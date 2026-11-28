@@ -8,19 +8,20 @@
 import { HttpError } from './http.mjs';
 
 // Familles (centaine du rang) et groupe d'affichage : 5xx sous « Mesures », 350 et 6xx dans la ligne d'informations
-export const FAMILLES = { 1: 'commande', 2: 'reglage', 3: 'mode', 4: 'action', 5: 'mesure', 6: 'technique' };
+const FAMILLES = { 1: 'commande', 2: 'reglage', 3: 'mode', 4: 'action', 5: 'mesure', 6: 'technique' };
 // Types de valeur : booleen, nombre, plage ({bas, haut}), choix (code d'une option), couleur ({hue 0-359, sat 0-1}), texte, aucune (action ponctuelle)
 // Drapeaux du referentiel (contrat « Capacités », .claude/rules/equipements.md) : secret (code d'appairage : affiche sur demande seulement, jamais dans une liste,
-// un journal, un diagnostic, une capture ni le depot) ; prive (localisation, coordonnees GPS : a l'ecran seulement, jamais gardees sur disque, journalisees ni dans un diagnostic).
+// un journal, un diagnostic, une capture ni le depot) ; prive (localisation, coordonnees GPS : a l'ecran seulement, jamais gardees sur disque, journalisees ni dans un diagnostic) ;
+// securite (V2.3 etape droits : serrure, alarme, sirene ; commande reservee a un appareil Admin, comme une capacite sensible : reservee()).
 const R = (cap, rang, widget, type, libelle, o = {}) => ({ cap, rang, widget, type, libelle, ...o });
 const PCT = { min: 0, max: 100, pas: 1, unite: '%' };
 export const REFERENTIEL = Object.freeze([
   // 1xx - commande principale
   R('onoff', 100, 'onoff', 'booleen', 'ON / OFF'),
   R('ouverture', 110, 'ouverture', 'choix', 'Ouverture'),
-  R('verrou', 120, 'choix', 'choix', 'Verrou'),
-  R('alarme', 125, 'choix', 'choix', 'Alarme'),
-  R('sirene', 130, 'onoff', 'booleen', 'Sirène'),
+  R('verrou', 120, 'choix', 'choix', 'Verrou', { securite: true }),
+  R('alarme', 125, 'choix', 'choix', 'Alarme', { securite: true }),
+  R('sirene', 130, 'onoff', 'booleen', 'Sirène', { securite: true }),
   R('cycle', 140, 'cycle', 'texte', 'Cycle'),
   R('lecture', 145, 'choix', 'choix', 'Lecture'),
   R('media', 146, 'valeur', 'texte', 'En cours'),
@@ -128,6 +129,10 @@ export const secrete = (cap) => !!(PAR_CAP.get(cap) || {}).secret;
 export const privee = (cap) => !!(PAR_CAP.get(cap) || {}).prive;
 // Commande sensible (V2.1 etape ecriture-generique) : deux appuis cote client, confirm: true exige par la route d'ecriture (descripteur sensible ou referentiel)
 export const sensible = (c) => !!(c && (c.sensible === true || (PAR_CAP.get(c.cap) || {}).sensible));
+// V2.3 etape droits : capacite de securite (serrure, alarme, sirene : referentiel ; vanne, porte de garage ou portail, mise a jour : descripteur de l'adaptateur)
+export const securite = (c) => !!(c && (c.securite === true || (PAR_CAP.get(c.cap) || {}).securite));
+// Commande reservee a un appareil Admin (ecriture generique, decision 5 de l'etape droits) : sensible ou de securite
+export const reservee = (c) => sensible(c) || securite(c);
 // Liste sans les capacites secretes (tout ce qui sort d'une liste ou part vers un journal passe par la)
 export const sansSecret = (liste) => (liste || []).filter((c) => !(c && (c.secret || secrete(c.cap))));
 export const famille = (cap) => { const r = PAR_CAP.get(cap); return r ? FAMILLES[Math.floor(r.rang / 100)] : null; };
@@ -212,7 +217,7 @@ export const composer = (liste) => trier(absorber(liste));
 export const nb = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 export const tx = (v) => (typeof v === 'string' && v ? v : null);
 export const bo = (v) => (typeof v === 'boolean' ? v : null);
-export const MAX_INCONNUE = 8192;
+const MAX_INCONNUE = 8192;
 export const copieInconnue = (v) => {
   if (v === undefined) return null;
   const j = JSON.stringify(v);

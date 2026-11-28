@@ -60,6 +60,12 @@ export async function animer(n, c, ms) {
   }
 }
 
+// V2.3 file-commune (contrat de core/appareils.mjs) : nombre de PATCH que appliquer(n, st) envoie au hub, reserves ensemble dans la file du service.
+export function ecritures(n, st) {
+  if (n.type === 'outlet' || st.on === false) return 1;
+  return Math.max(1, (st.on === true ? 1 : 0) + (st.level !== undefined ? 1 : 0) + (st.mode === 'color' || st.mode === 'temperature' ? 1 : 0));
+}
+
 export async function appliquer(n, st) {
   const id = n.id;
   if (n.type === 'outlet') {

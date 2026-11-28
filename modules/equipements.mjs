@@ -14,6 +14,8 @@ import { HttpError } from '../core/http.mjs';
 import { DONNEES, ecrireJson } from '../core/outils.mjs';
 import { equipements, codeAppairage, ecrireCapacite } from '../core/appareils.mjs';
 import { lireRegistre } from './pieces-registre.mjs';
+import { roleDemande } from '../core/routeur.mjs';
+import { reservee } from '../core/capacites.mjs';
 
 const FICHIER = 'equipements.json';
 export const MAX_CONNUS = 2000;
@@ -182,6 +184,18 @@ export function presence(liste) {
   }
   return r.sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || a.id.localeCompare(b.id)).slice(0, 12);
 }
+// V2.3 etape droits : equipement vu par un appareil Usage (copie ; pur, banc/unitaires/droits.test.mjs) : coordonnees GPS sans valeur ; commande sensible ou de securite
+// (reservee de core/capacites.mjs) rendue en lecture seule (ecriture false) ; les deux marquees reservee (mention « Réservé à un appareil Admin » de la vue) ; absorbees de meme.
+export function vuUsage(e) {
+  const k = (c) => {
+    if (!c || typeof c !== 'object') return c;
+    let o = c;
+    if (c.cap === 'coordonnees') o = { ...o, valeur: null, reservee: true };
+    else if (c.ecriture && reservee(c)) o = { ...o, ecriture: false, reservee: true };
+    return Array.isArray(o.absorbees) ? { ...o, absorbees: o.absorbees.map(k) } : o;
+  };
+  return Array.isArray(e && e.capacites) ? { ...e, capacites: e.capacites.map(k) } : e;
+}
 export const routes = [
   // ?frais=1 : sans le cache court (bouton Actualiser de la vue)
   ['GET', '/api/equipements', async (c) => {
@@ -197,7 +211,9 @@ export const routes = [
       liste.push({ id: a.id, adapter: a.id.split(':')[0], nom: a.nom || '(sans nom)', absent: true, absent_depuis: a.absent_depuis, joignable: false, piece: { id: null, name: 'Autres' },
         elements: [], capacites: [], codes: [], inconnues: 0, nouveau: false });
     }
-    return { equipements: liste, pannes: r.pannes, lisible, distant: !!c.req.distant, time: new Date().toISOString() };
+    // V2.3 etape droits : appareil Usage, position GPS retiree et commandes sensibles ou de securite en lecture (vuUsage)
+    const admin = roleDemande(c.req) === 'admin';
+    return { equipements: admin ? liste : liste.map(vuUsage), pannes: r.pannes, lisible, distant: !!c.req.distant, time: new Date().toISOString() };
   }],
   // Alarmes en cours (bandeau de toutes les vues, public/alarmes.js) : liste courte, depuis le cache court des equipements
   ['GET', '/api/equipements/alarmes', async () => {
@@ -227,7 +243,7 @@ export const routes = [
     const n = poserIcone(f.icones, b.id, b.icone);
     ecrireJson(FICHIER_ICONES, { v: 1, equipements: n }, 1);
     return { ok: true, equipements: n, time: new Date().toISOString() };
-  }],
+  }, { droit: 'usage' }],
   // {ids: [identifiants d'equipements vus]} : « Nouveau » retire (equipements actuellement rendus par un hub seulement)
   ['POST', '/api/equipements/vus', async (c) => {
     const b = await c.corps();
@@ -243,7 +259,7 @@ export const routes = [
     }
     if (n) ecrire(f.connus);
     return { ok: true, vus: n, time: new Date().toISOString() };
-  }, { corps: 128 * 1024 }],
+  }, { droit: 'usage', corps: 128 * 1024 }], // V2.3 etape droits (choix du 28/11) : « Nouveau » retire aussi par un appareil Usage
   // {id, confirm: true} : equipement absent du hub oublie (son rangement dans pieces.json est garde)
   ['POST', '/api/equipements/oublier', async (c) => {
     const b = await c.corps();
@@ -255,19 +271,19 @@ export const routes = [
     delete f.connus[b.id];
     ecrire(f.connus);
     return { ok: true, time: new Date().toISOString() };
-  }],
+  }, { droit: 'admin' }],
   ['GET', '/api/equipements/positions', async () => { const f = lirePositions(); return { positions: f.positions, lisible: f.lisible, time: new Date().toISOString() }; }],
-  ['POST', '/api/equipements/positions', async (c) => { const b = await c.corps(); return changerPositions((l) => ajouterPosition(l, b && b.position)); }],
-  ['POST', '/api/equipements/positions/supprimer', async (c) => { const b = await c.corps(); return changerPositions((l) => retirerPosition(l, b && b.position)); }],
+  ['POST', '/api/equipements/positions', async (c) => { const b = await c.corps(); return changerPositions((l) => ajouterPosition(l, b && b.position)); }, { droit: 'admin' }],
+  ['POST', '/api/equipements/positions/supprimer', async (c) => { const b = await c.corps(); return changerPositions((l) => retirerPosition(l, b && b.position)); }, { droit: 'admin' }],
   // {element, cap, valeur?, confirm?, options?} (options, V2.2 ha-ouvrants : code d'alarme ou de serrure, ton, volume, duree ; jamais gardees ni journalisees) : une capacite ecrivable de l'equipement (validee par son descripteur ; une commande a la fois par equipement ; relu 1 s apres)
   ['POST', /^\/api\/equipements\/([^/]{1,220})\/capacite$/, async (c) => {
     let id;
     try { id = decodeURIComponent(c.m[1]); } catch (e) { throw new HttpError(400, 'Équipement invalide.'); }
     const b = await c.corps();
     if (!CLE_RE.test(id) || !b || !pour(b.element) || !b.element || !pour(b.cap) || !/^[a-z_]{1,40}$/.test(b.cap)) throw new HttpError(400, 'Commande invalide.');
-    const e = await ecrireCapacite(id, b.element, b.cap, b.valeur === undefined ? null : b.valeur, b.confirm === true, b.options);
+    const e = await ecrireCapacite(id, b.element, b.cap, b.valeur === undefined ? null : b.valeur, b.confirm === true, b.options, roleDemande(c.req) === 'admin'); // V2.3 etape droits : sensible ou securite reservee a un appareil Admin (403 avant tout envoi)
     return { ok: true, equipement: e, time: new Date().toISOString() };
-  }],
+  }, { droit: 'usage' }],
   // {id, element, cap} : code d'appairage (capacite secrete) d'un element, sur demande ; ecoute locale seulement (contrat « Mode distant » : req.distant pose par server.mjs) ;
   // une capacite a la fois ; jamais journalise ni garde (reponse no-store de core/http.mjs) ; refuse en mode distant meme pour un appareil autorise.
   ['POST', '/api/equipements/code', async (c) => {
@@ -277,6 +293,6 @@ export const routes = [
     const k = await codeAppairage(b.id, b.element, b.cap);
     if (!k) throw new HttpError(404, 'Aucun code d\'appairage pour cet élément.');
     return { code: { libelle: k.libelle, valeur: k.valeur }, time: new Date().toISOString() };
-  }],
+  }, { droit: 'admin' }],
 ];
 // FIN

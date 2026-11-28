@@ -1,15 +1,15 @@
 /* @zone socle */
-/* entete.css : en-tête, boutons ronds, statut, menu latéral (tiroir) et voile. */
-.hl{display:flex;align-items:center}
+/* entete.css : en-tête (portrait ; règles du téléphone, communes depuis la V2.3 étape onglets-tablette), boutons ronds, statut, menu latéral (tiroir) et voile (masqués : tel.css). */
+.hl{display:flex;align-items:center;flex:1;min-width:0}
 h1{margin:0 14px 0 0;font-size:24px;font-weight:600}
 .status.ok{background:var(--succes-49-a18);color:var(--succes-69-b)}
 .status.bad{background:var(--danger-68-a20);color:var(--danger-80)}
 .scrim.open{display:block}
 .mcount{color:var(--muted);font-size:15px}
 .mitem.sel .mcount{color:var(--neutre-100)}
-header{padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex:none;position:relative;z-index:2;background:linear-gradient(180deg,var(--surface-11),var(--card));border-bottom:1px solid var(--ligne-a14);box-shadow:0 4px 14px var(--ombre-a40)}
-.where{margin:0 14px 0 6px;font-size:19px;font-weight:500;letter-spacing:.01em}
-.status{white-space:nowrap;padding:6px 12px;border-radius:16px;background:var(--card2);color:var(--muted);margin-right:12px;font-size:13px;font-weight:500;border:1px solid var(--encre-a8)}
+header{padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left));min-height:56px;display:flex;justify-content:space-between;align-items:center;flex:none;position:relative;z-index:2;background:linear-gradient(180deg,var(--surface-11),var(--card));border-bottom:1px solid var(--ligne-a14);box-shadow:0 4px 14px var(--ombre-a40)}
+.where{flex:0 1 auto;min-width:0;margin:0 10px 0 4px;font-size:18px;font-weight:500;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{flex:none;white-space:nowrap;padding:6px 12px;border-radius:16px;background:var(--card2);color:var(--muted);margin-right:8px;font-size:13px;font-weight:500;border:1px solid var(--encre-a8)}
 .stamp{font-size:12px;color:var(--muted)}
 .hbtn{width:48px;height:48px;min-height:0;padding:0;margin:0 6px 0 0;border-radius:50%;color:var(--text);display:flex;align-items:center;justify-content:center;flex:none;background:linear-gradient(180deg,var(--surface-18-b),var(--surface-10-b));border:1px solid var(--encre-a10);box-shadow:var(--relief-ombre),inset 0 1px 0 var(--reflet-a9)}
 .scrim{display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:20;background:var(--voile-a62)}
@@ -21,7 +21,6 @@ header{padding:10px 16px;display:flex;justify-content:space-between;align-items:
 .mitem:active{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel),var(--sel-lueur)}
 /* V1.6 : menu « ⋯ » de l'en-tête (navigation.js) : Actualiser, Plein écran, Affichage ; ancré sous le bouton, au-dessus des vues */
 .hr{position:relative;display:flex;align-items:center}
-#plusBtn{margin:0 10px 0 0}
 .pmenu{position:absolute;right:0;top:calc(100% + 10px);z-index:30;width:320px;padding:8px;border-radius:18px;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--ligne-a20);box-shadow:var(--flottant-ombre)}
 .pitem{display:flex;align-items:center;width:100%;min-height:48px;margin:0 0 4px;padding:0 14px;border-radius:12px;background:transparent;color:var(--text);font-size:16px;font-weight:400;text-align:left}
 .pitem.hidden{display:none} /* V1.9 : #fsBtn et #apkBtn selon l'APK (sinon display:flex l'emporte sur .hidden) */
@@ -30,8 +29,7 @@ header{padding:10px 16px;display:flex;justify-content:space-between;align-items:
 .paff{display:flex;flex-wrap:wrap;gap:6px}
 .paffb{flex:1 1 30%;min-width:0;min-height:44px;padding:0 6px;border-radius:12px;font-size:13px;font-weight:500;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-84-b)}
 .paffb.sel{color:var(--neutre-100);border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
-/* V1.6 : heure de la dernière lecture aussi dans le menu « ⋯ » ; tablette de moins de 700 px de large (portrait) : retirée de l'en-tête, Tout OFF sur une ligne */
+/* V1.6 : heure de la dernière lecture aussi dans le menu « ⋯ » (masqué depuis la V2.3 étape onglets-tablette, comme l'heure de l'en-tête : ligne Actualiser de l'écran Plus) */
 .pstamp{margin:-2px 14px 6px;font-size:12px;color:var(--muted)}
 .pstamp:empty{display:none}
-#alloff{white-space:nowrap}
-@media (max-width:700px){.tab .stamp{display:none}}
+#alloff{flex:none;min-height:44px;padding:0 14px;white-space:nowrap}

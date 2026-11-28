@@ -11,8 +11,8 @@
 .ca-code{padding:10px 14px 4px}
 .ca-chiffres{margin:8px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:.08em}
 .ca-col>.ca-liste{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
-.ca-client{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:8px 8px 8px 14px;border-radius:14px;background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
-.ca-txt{flex:1;min-width:0}
+.ca-client{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px 10px;margin-bottom:8px;padding:8px 8px 8px 14px;border-radius:14px;background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
+.ca-txt{flex:1 1 180px;min-width:0}
 .ca-nom{display:flex;align-items:center;font-size:16px}
 .ca-nomt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ca-ici{flex:none;margin-left:8px;padding:2px 8px;border-radius:10px;background:var(--succes-13);color:var(--succes-78);font-size:12px}
@@ -20,6 +20,14 @@
 .ca-rev{flex:none;min-height:44px;padding:0 14px;border-radius:12px;background:linear-gradient(180deg,var(--surface-16),var(--surface-10));color:var(--danger-77);border:1px solid var(--danger-68-a45);font-size:15px;font-weight:500}
 .ca-rev.arme{background:var(--danger-23);color:var(--neutre-100);border-color:var(--danger-68)}
 .ca-avert{color:var(--alerte-77-c)}
+.ca-role{flex:none;margin-left:8px;padding:2px 8px;border-radius:10px;background:var(--surface-16);color:var(--texte-84);font-size:12px}
+.ca-role.admin{background:var(--accent-32);color:var(--neutre-100)}
+.ca-chrole{flex:none;min-height:44px;padding:0 14px;border-radius:12px;background:linear-gradient(180deg,var(--surface-16),var(--surface-10));color:var(--texte-84);border:1px solid var(--carte-bord);font-size:15px;font-weight:500}
+.ca-chrole.arme{background:var(--accent-32);color:var(--neutre-100);border-color:var(--sel)}
+.ca-roles{display:flex;gap:8px;margin:4px 0 6px}
+.ca-rch{flex:1;min-height:44px;border-radius:12px;background:var(--carte-fond-2);color:var(--texte-84);border:1px solid var(--carte-bord);font-size:15px}
+.ca-rch.sel{background:var(--accent-32);color:var(--neutre-100);border-color:var(--sel)}
+.ca-lecture{margin-top:4px}
 .ca-lmode{align-items:center;padding:1px 0}
 .ca-lmode>.hb-val{flex:1}
 .ca-chg{position:relative;flex:none;min-height:32px;height:32px;margin:0 0 0 12px;padding:0 14px;font-size:14px}

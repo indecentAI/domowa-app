@@ -1,0 +1,10 @@
+{
+  "id": "simulateur",
+  "nom": "Source simulée (V2.3) : équipements fictifs marqués « Simulé », désactivée par défaut (donnees/simulateur.json), pilotés par la fenêtre « Simulateur » ; rangés dans les pièces localement, commandés un par un par Tout OFF et le ON/OFF de pièce (simule du manifeste)",
+  "module": "index.mjs",
+  "types": ["light", "outlet"],
+  "zone": "source-simulee",
+  "libelle": "Simulé",
+  "simule": true,
+  "cadence": 50
+}

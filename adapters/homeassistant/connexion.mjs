@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
-import { DONNEES, lireJson, ecrireJson, ecrireSecret, log } from '../../core/outils.mjs';
+import { HttpError } from '../../core/http.mjs';
+import { DONNEES, lireStrict, signalerIllisible, ecrireJson, ecrireSecret, log } from '../../core/outils.mjs';
 import { privee } from '../../core/reseau.mjs';
 
 const JETON = path.join(DONNEES, 'homeassistant-token.txt');
@@ -19,7 +20,7 @@ export const erreurCode = (code, extra) => Object.assign(new Error(code), { code
 export function lire() {
   const f = path.join(DONNEES, FICHIER);
   if (!fs.existsSync(f)) return { adresse: null, port: PORT_DEFAUT, illisible: false, deconnecte_le: null };
-  const j = lireJson(FICHIER, null);
+  const r = lireStrict(FICHIER), j = r.etat === 'ok' ? r.valeur : null; // V2.3 etape donnees-durables : illisible journalise une fois
   if (!j || typeof j !== 'object' || !privee(j.adresse)) return { adresse: null, port: PORT_DEFAUT, illisible: true, deconnecte_le: null };
   return { adresse: j.adresse, port: portValide(j.port) ? j.port : PORT_DEFAUT, illisible: false, deconnecte_le: typeof j.deconnecte_le === 'string' ? j.deconnecte_le : null };
 }
@@ -119,20 +120,30 @@ function demande(methode, chemin, corps, { adresse, port, jeton, delai = 8000 } 
   });
 }
 
+// V2.3 etape donnees-durables : configuration a modifier (appairage, deconnexion) : objet du fichier ({} s'il est absent) ; illisible (vide, JSON invalide,
+// autre chose qu'un objet) : refus 409 avant toute ecriture ou suppression (jeton compris), fichier jamais reecrit. Aussi verifie avant l'appairage.
+const ILLISIBLE = 'Configuration de Home Assistant illisible sur le serveur (homeassistant.json) : rien n\'a été enregistré.';
+export function modifiable() {
+  const r = lireStrict(FICHIER);
+  if (r.etat === 'absent') return {};
+  if (r.etat === 'ok' && r.valeur && typeof r.valeur === 'object' && !Array.isArray(r.valeur)) return r.valeur;
+  if (r.etat === 'ok') signalerIllisible(FICHIER);
+  throw new HttpError(409, ILLISIBLE);
+}
 // Appairage reussi (hub.mjs) : jeton ecrit par le serveur seul, 600, atomique ; adresse et port notes, deconnecte_le retire. Un echec ou une annulation ne touche a rien.
 export function enregistrer(adresse, port, jeton) {
   if (!privee(adresse) || !portValide(port) || !jetonValide(jeton)) throw erreurCode('HA_JETON_FORME');
+  const c = modifiable(); // avant le jeton : rien n'est ecrit si la configuration est illisible
   ecrireSecret(JETON, jeton);
-  const c = lireJson(FICHIER, {});
-  const n = Object.assign({}, c && typeof c === 'object' ? c : {}, { adresse, port, appaire_le: new Date().toISOString() });
+  const n = Object.assign({}, c, { adresse, port, appaire_le: new Date().toISOString() });
   delete n.deconnecte_le;
   ecrireJson(FICHIER, n);
   log('homeassistant : connecte, jeton enregistre');
 }
 export function deconnecter() {
-  const c = lireJson(FICHIER, {});
+  const c = modifiable(); // illisible : refus, jeton garde
   try { fs.unlinkSync(JETON); } catch (e) { if (e.code !== 'ENOENT') throw e; }
-  ecrireJson(FICHIER, Object.assign({}, c && typeof c === 'object' ? c : {}, { deconnecte_le: new Date().toISOString() }));
+  ecrireJson(FICHIER, Object.assign({}, c, { deconnecte_le: new Date().toISOString() }));
   log('homeassistant : deconnecte (jeton efface)');
 }
 

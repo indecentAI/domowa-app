@@ -147,14 +147,14 @@ async function appairer(c) {
 }
 
 export const routes = [
-  ['POST', '/api/hubs/recherche', rechercher],
-  ['POST', '/api/hubs/identifier', identifier],
-  ['POST', '/api/hubs/appairage', appairer],
+  ['POST', '/api/hubs/recherche', rechercher, { droit: 'admin' }],
+  ['POST', '/api/hubs/identifier', identifier, { droit: 'admin' }],
+  ['POST', '/api/hubs/appairage', appairer, { droit: 'admin' }],
   ['GET', '/api/hubs/appairage', async () => ({ session: vue(session), time: new Date().toISOString() })],
   ['POST', '/api/hubs/appairage/annuler', async () => {
     if (session && finir(session, 'annule', 'Appairage annulé.')) { session.ctrl.abort(); log('hubs : appairage annule', session.type); }
     return { session: vue(session), time: new Date().toISOString() };
-  }],
+  }, { droit: 'admin' }],
   ['GET', '/api/hubs', etatHubs],
   ['POST', /^\/api\/hubs\/([a-z0-9][a-z0-9-]{0,39})\/deconnexion$/, async (c) => {
     const body = await c.corps();
@@ -165,6 +165,6 @@ export const routes = [
     invalider();
     log('hubs : deconnexion', c.m[1]);
     return etatHubs();
-  }],
+  }, { droit: 'admin' }],
 ];
 // FIN

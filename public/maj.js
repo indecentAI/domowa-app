@@ -24,8 +24,8 @@
   const dispo = () => !!(d && d.etat === "disponible" && d.disponible);
   function point() {
     const o = dispo();
-    const b = $("plusBtn"), m = $("majBtn");
-    if (b) b.classList.toggle("mj-point", o);
+    const b = $("ongletPlus"), m = $("majBtn");
+    if (b) b.classList.toggle("mj-point", o && APP.admin()); // V2.3 étape droits : point de mise à jour pour un appareil Admin seulement ; étape onglets-tablette : sur l'onglet « Plus » (tel.js), les deux versions
     if (m) m.classList.toggle("mj-dispo", o);
     document.documentElement.classList.toggle("mj-a-jour", !o);
   }
@@ -84,7 +84,11 @@
     const r = d && d.dernier;
     if (!r) return;
     if (r.resultat === "ok") box.appendChild(el("div", "hb-ok", "Dernière opération réussie" + (r.vers ? " : " + r.vers : "") + (r.le ? " (" + heure(r.le) + ")" : "") + "."));
-    else if (r.resultat === "retour_auto") echec(box, "La version " + (r.vers || "proposée") + " n'a pas passé le contrôle : la version " + (r.de || "précédente") + " a été remise automatiquement. Rien n'est perdu.");
+    else if (r.resultat === "retour_auto") {
+      // V2.3 : l'étape en échec (maj.sh), sinon le contrôle comme avant
+      const quoi = r.etape === "mise_en_place" ? "n'a pas pu être mise en place" : r.etape === "dependances" ? "n'a pas pu installer ses dépendances" : "n'a pas passé le contrôle";
+      echec(box, "La version " + (r.vers || "proposée") + " " + quoi + " : la version " + (r.de || "précédente") + " a été remise automatiquement. Rien n'est perdu.");
+    }
     else echec(box, r.message || "La dernière mise à jour a échoué. Rien n'a été changé.");
   }
   function rendre() {
@@ -168,6 +172,7 @@
   APP.maj = { ouvrir: ouvrir, etat: () => d, rubrique: rubrique, rubriques: () => AIDE.map((a) => a[0]) }; // rubrique, rubriques : essais (chaque échec a sa rubrique)
   const m = $("majBtn"); if (m) m.onclick = ouvrir;
   try { const f = sessionStorage.getItem("majFaite"); if (f) { sessionStorage.removeItem("majFaite"); setTimeout(() => APP.banner("Mise à jour faite : " + f + ".", "ok"), 1500); } } catch (e) { /* rien */ }
+  APP.surRole(() => point(), 50); // V2.3 étape droits : rôle lu ou changé
   setTimeout(() => lire(), 4000);                // première lecture après le chargement de la page
   setInterval(() => { relectures = 0; lire(); }, 6 * 3600 * 1000);
 })();

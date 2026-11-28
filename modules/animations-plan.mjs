@@ -59,36 +59,39 @@ export function valider(a, icones) {
     o.icone = a.icone;
   }
   if (!Array.isArray(a.etapes) || a.etapes.length < 1 || a.etapes.length > LIMITES.etapes) throw err('Une animation compte 1 à ' + LIMITES.etapes + ' étapes.');
-  o.etapes = a.etapes.map((e, i) => {
-    const n = 'Étape ' + (i + 1);
-    if (!e || typeof e !== 'object') throw err(n + ' : invalide.');
-    if (!Array.isArray(e.lampes) || e.lampes.length < 1 || e.lampes.length > LIMITES.lampes) throw err(n + ' : 1 à ' + LIMITES.lampes + ' lampes.');
-    if (!e.lampes.every((x) => typeof x === 'string' && ID_RE.test(x)) || new Set(e.lampes).size !== e.lampes.length) throw err(n + ' : liste de lampes invalide.');
-    if (e.off !== undefined && typeof e.off !== 'boolean') throw err(n + ' : OFF vrai ou faux.');
-    const off = e.off === true;
-    const depart = e.depart === undefined ? 'apres' : e.depart;
-    if (depart !== 'avec' && depart !== 'apres') throw err(n + ' : départ « avec » ou « après » la précédente.');
-    const courbe = e.courbe === undefined ? 'lineaire' : e.courbe;
-    if (!COURBES.includes(courbe)) throw err(n + ' : courbe inconnue.');
-    const x = {
-      lampes: e.lampes.slice(), depart, courbe: off ? 'lineaire' : courbe,
-      delai: nombre(e.delai === undefined ? 0 : e.delai, 0, LIMITES.delaiMax, n + ', délai (s)'),
-      duree: nombre(e.duree, LIMITES.dureeMin, LIMITES.dureeMax, n + ', durée (s)'),
-      decalage: nombre(e.decalage === undefined ? 0 : e.decalage, 0, LIMITES.decalageMax, n + ', décalage (s)'),
-      luminosite: e.luminosite === undefined || e.luminosite === null ? null : entier(e.luminosite, 1, 100, n + ', luminosité'),
-      cible: null,
-    };
-    if (e.cible !== undefined && e.cible !== null) {
-      const c = e.cible;
-      if (c && c.type === 'couleur') x.cible = { type: 'couleur', teinte: entier(c.teinte, 0, 359, n + ', teinte'), saturation: entier(c.saturation, 0, 100, n + ', saturation') };
-      else if (c && c.type === 'blanc') x.cible = { type: 'blanc', kelvin: entier(c.kelvin, KELVIN_MIN, KELVIN_MAX, n + ', blanc (K)') };
-      else throw err(n + ' : cible « couleur » ou « blanc ».');
-    }
-    if (off) { x.off = true; x.cible = null; x.luminosite = null; }
-    else if (x.luminosite === null && !x.cible) throw err(n + ' : choisissez une luminosité, une couleur, un blanc ou OFF.');
-    return x;
-  });
+  o.etapes = a.etapes.map(validerEtape);
   return o;
+}
+
+// Etape n° i + 1 d'une animation (qualite 2026-11-28 : extraite de valider, comportement inchange) -> etape normalisee ; 400 au premier defaut
+export function validerEtape(e, i) {
+  const n = 'Étape ' + (i + 1);
+  if (!e || typeof e !== 'object') throw err(n + ' : invalide.');
+  if (!Array.isArray(e.lampes) || e.lampes.length < 1 || e.lampes.length > LIMITES.lampes) throw err(n + ' : 1 à ' + LIMITES.lampes + ' lampes.');
+  if (!e.lampes.every((x) => typeof x === 'string' && ID_RE.test(x)) || new Set(e.lampes).size !== e.lampes.length) throw err(n + ' : liste de lampes invalide.');
+  if (e.off !== undefined && typeof e.off !== 'boolean') throw err(n + ' : OFF vrai ou faux.');
+  const off = e.off === true;
+  const depart = e.depart === undefined ? 'apres' : e.depart;
+  if (depart !== 'avec' && depart !== 'apres') throw err(n + ' : départ « avec » ou « après » la précédente.');
+  const courbe = e.courbe === undefined ? 'lineaire' : e.courbe;
+  if (!COURBES.includes(courbe)) throw err(n + ' : courbe inconnue.');
+  const x = {
+    lampes: e.lampes.slice(), depart, courbe: off ? 'lineaire' : courbe,
+    delai: nombre(e.delai === undefined ? 0 : e.delai, 0, LIMITES.delaiMax, n + ', délai (s)'),
+    duree: nombre(e.duree, LIMITES.dureeMin, LIMITES.dureeMax, n + ', durée (s)'),
+    decalage: nombre(e.decalage === undefined ? 0 : e.decalage, 0, LIMITES.decalageMax, n + ', décalage (s)'),
+    luminosite: e.luminosite === undefined || e.luminosite === null ? null : entier(e.luminosite, 1, 100, n + ', luminosité'),
+    cible: e.cible !== undefined && e.cible !== null ? validerCible(e.cible, n) : null,
+  };
+  if (off) { x.off = true; x.cible = null; x.luminosite = null; }
+  else if (x.luminosite === null && !x.cible) throw err(n + ' : choisissez une luminosité, une couleur, un blanc ou OFF.');
+  return x;
+}
+// Cible d'une etape (n : « Étape k », pour les messages) : couleur {teinte, saturation} ou blanc {kelvin}
+export function validerCible(c, n) {
+  if (c && c.type === 'couleur') return { type: 'couleur', teinte: entier(c.teinte, 0, 359, n + ', teinte'), saturation: entier(c.saturation, 0, 100, n + ', saturation') };
+  if (c && c.type === 'blanc') return { type: 'blanc', kelvin: entier(c.kelvin, KELVIN_MIN, KELVIN_MAX, n + ', blanc (K)') };
+  throw err(n + ' : cible « couleur » ou « blanc ».');
 }
 
 // segments, courbe et horaire : employes ici (compiler, verifier) et exportes pour les essais (banc/unitaires/animations.test.mjs).

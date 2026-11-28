@@ -44,17 +44,19 @@
     // V1.4 : type dessiné dans la bulle (lumière, prise) ; vues à plat (Tous, catégories) : pièce sous la bulle (« Autres » par défaut)
     if (APP.piecesChoix) { var k = el("div", "bkind"); k.innerHTML = (APP.icones && APP.icones.element(d.id, 20)) || APP.piecesChoix.type(isLight ? "lumiere" : "prise"); b.appendChild(k); } // V2.1 : icône choisie dans la vue Équipements
     w.appendChild(b);
-    if (APP.room === "all") w.appendChild(el("div", "bpiece", d.room ? d.room.name : "Autres"));
+    if (APP.room === "all" || d.simule) w.appendChild(el("div", "bpiece", (d.simule ? "Simulé" + (APP.room === "all" ? " · " : "") : "") + (APP.room === "all" ? (d.room ? d.room.name : "Autres") : ""))); // V2.3 : appareil simulé marqué partout
     if (d.reachable) b.onclick = function () { APP.sel[d.id] = !APP.sel[d.id]; APP.render(); };
     return w;
   }
 
   APP.layout = {};
   APP.organize = false;
+  var motifVu = false;
 
   function loadLayout() {
     APP.api("GET", "/api/layout", null, function (err, d) {
       if (!err && d && d.layout) { APP.layout = d.layout; APP.render(); }
+      if (!err && d && d.lisible === false && !motifVu) { motifVu = true; APP.banner(String(d.motif || "Plan des pièces illisible sur le serveur."), "warn"); } // V2.3 étape donnees-durables : une fois par chargement
     });
   }
   // Place par défaut d'une bulle (aucune position enregistrée) : 5 colonnes comme avant sur un plan large ; plan étroit (V1.6) : moins de colonnes
@@ -131,7 +133,7 @@
     for (i = 0; i < v.length; i++) {
       w = tile(v[i]);
       if (!flow) { p = pos[v[i].id]; w.style.left = p.x + "%"; w.style.top = p.y + "%"; }
-      if (org) { bb = w.querySelector(".bubble"); if (bb) bb.onclick = null; attachDrag(w, v[i].id); }
+      if (org && APP.admin()) { bb = w.querySelector(".bubble"); if (bb) bb.onclick = null; attachDrag(w, v[i].id); }
       box.appendChild(w);
     }
   }
@@ -156,7 +158,7 @@
     if (on && isLight) k.style.color = APP.colorOf(true, d.colorMode, d.hue, d.sat, d.temp);
     txt = el("span", "tl-txt", "");
     txt.appendChild(el("span", "tl-nom", d.name));
-    txt.appendChild(el("span", "tl-etat", etatTel(d) + (APP.room === "all" ? " · " + (d.room ? d.room.name : "Autres") : "")));
+    txt.appendChild(el("span", "tl-etat", etatTel(d) + (d.simule ? " · Simulé" : "") + (APP.room === "all" ? " · " + (d.room ? d.room.name : "Autres") : "")));
     b.appendChild(txt);
     b.setAttribute("aria-label", d.name + " : " + etatTel(d) + (APP.telSel ? (sel ? ", sélectionné" : ", non sélectionné") : ", réglages"));
     if (APP.telSel) b.setAttribute("aria-pressed", sel ? "true" : "false");

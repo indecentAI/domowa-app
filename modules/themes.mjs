@@ -93,7 +93,7 @@ export const routes = [
     if (!ID_PERSO.test(e.id) && !Object.keys(e.couleurs).length) l.splice(l.findIndex((t) => t.id === e.id), 1);
     ecrireJson(FICHIER, x.themes);
     return reponse(x, e.id);
-  }],
+  }, { droit: 'admin' }],
   ['POST', '/api/themes/supprimer', async (c) => {
     const b = await c.corps();
     if (!objet(b) || b.confirm !== true || typeof b.id !== 'string') throw new HttpError(400, 'Confirmation requise.');
@@ -104,6 +104,6 @@ export const routes = [
     x.themes.themes.splice(i, 1);
     ecrireJson(FICHIER, x.themes);
     return reponse(x);
-  }],
+  }, { droit: 'admin' }],
 ];
 // FIN

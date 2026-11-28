@@ -288,9 +288,11 @@
   const st = APP.$("status");
   st.setAttribute("role", "button");
   st.title = "Hubs : état et connexion";
-  st.onclick = ouvrir;
+  // V2.3 étape droits : la fenêtre « Hubs » est réservée à un appareil Admin (appareil Usage : l'état reste affiché, rien ne s'ouvre)
+  const ouvrirSiAdmin = () => { if (APP.admin()) ouvrir(); };
+  st.onclick = ouvrirSiAdmin;
   st.tabIndex = 0; // V1.6 : focus au clavier, Entrée ou Espace ouvrent la fenêtre comme un appui
-  st.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrir(); } };
+  st.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrirSiAdmin(); } };
   APP.hubs = { ouvrir: ouvrir };
 })();
 // FIN

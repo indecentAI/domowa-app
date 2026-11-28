@@ -231,14 +231,14 @@
 
   const AIDE = [
     { titre: "Créer une pièce", lignes: [
-      "1. Touchez « + » au bout de la ligne des pièces de l'accueil (ou « + » en bas de la section Pièces du menu ; sur le smartphone : onglet Plus › Nouvelle pièce).",
+      "1. Touchez « + » au bout de la ligne des pièces de l'accueil (ou onglet Plus › Nouvelle pièce).",
       "2. Tapez le nom (1 à 30 caractères ; un nom déjà pris, même avec d'autres majuscules ou accents, est refusé, comme « Autres », réservé à la pièce par défaut) et touchez une icône.",
       APP.lieu("3. Cochez au moins un appareil : ceux qui n'ont pas de pièce sont en haut. Un appareil déjà rangé quitte sa pièce actuelle (« quittera … »). Les appareils indépendants (lave-linge, appareils SmartThings, caméras) sont en bas : ils sont rangés sur cet appareil, sans effet sur le hub."),
       "4. Touchez « Créer », relisez le résumé, puis « Confirmer la création ». La pièce apparaît sur l'accueil.",
     ] },
     { titre: "Ce qu'il faut savoir", lignes: [
       APP.lieu("Avec au moins un appareil du hub, la pièce est créée dans le hub lui-même : elle apparaît aussi dans l'application du hub. Sans appareil du hub, elle reste sur cet appareil (pièce locale) et sera créée dans le hub dès qu'un appareil du hub y sera rangé."),
-      "Pour renommer, changer l'icône, ranger des appareils ou supprimer une pièce : crayon de sa carte sur l'accueil (ou appui long sur la carte), ou crayon en bas de la section Pièces du menu.",
+      "Pour renommer, changer l'icône, ranger des appareils ou supprimer une pièce : crayon de sa carte sur l'accueil (ou appui long sur la carte), ou onglet Plus › Pièces.",
       "Si le hub ne répond pas, rien n'est créé et un message l'indique.",
       "Si la pièce est créée mais qu'un appareil n'a pas pu y être déplacé, la fenêtre le dit : rien n'est annulé ni renvoyé automatiquement. Rangez-le ensuite avec la pastille de sa pièce (appareil sélectionné).",
       "« Résultat inconnu » : le hub n'a pas répondu à temps. Rouvrez la fenêtre : si la pièce existe déjà, son nom est refusé ; sinon, vous pouvez réessayer.",
@@ -296,7 +296,7 @@
   const CRAYON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   const PLUS = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   APP.homePieces(() => {
-    const w = el("div", "hwrap hplusw"), b = el("button", "hcard hplus", "");
+    const w = el("div", "hwrap hplusw adm"), b = el("button", "hcard hplus", ""); // adm : V2.3 étape droits, réservé à un appareil Admin
     b.id = "npOuvrir"; b.title = "Nouvelle pièce"; b.setAttribute("aria-label", "Nouvelle pièce");
     b.innerHTML = PLUS;
     b.onclick = ouvrir;
@@ -304,7 +304,7 @@
     return w;
   });
   APP.nav.outilsPieces((fermerMenu) => {
-    const r = el("div", "np-outils");
+    const r = el("div", "np-outils adm"); // adm : V2.3 étape droits, réservé à un appareil Admin
     const ed = el("button", "np-outil", ""), nv = el("button", "np-outil", "");
     ed.id = "menuPiecesModifier"; ed.title = "Modifier les pièces"; ed.setAttribute("aria-label", "Modifier les pièces"); ed.innerHTML = CRAYON;
     ed.onclick = () => { fermerMenu(); if (APP.piecesGestion) APP.piecesGestion.ouvrir(APP.view === "lights" && APP.room && APP.room !== "all" && APP.room !== "none" ? APP.room : null); };

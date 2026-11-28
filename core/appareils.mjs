@@ -5,16 +5,46 @@
 // et motif si le refus ne concerne que cet appareil), hub (contrat « Hubs » de .claude/rules/hubs.md : routes generiques de modules/hubs.mjs), gestionPieces (creation de pieces, contrat « Pièces » de .claude/rules/pieces.md :
 // {nom, icones: [cles generiques], creer({nom, icone}) -> {id}, deplacer(pieceId, ids)} ; exige pieces() ; routes de modules/pieces-creation.mjs).
 // Delais : lister, pieces, equipements, scenesHub et ecrire sont bornes ici (borne, 10 s) ; appliquer, relire, piece et animer non : l'adaptateur borne lui-meme ses commandes.
-// Manifeste : { id, nom, module, types (informatif : jamais lu), zone?, actif?, libelle? (nom affiche dans le bandeau de panne, sinon id) }. Refuse au chargement (journal) :
+// Manifeste : { id, nom, module, types (informatif : jamais lu), zone?, actif?, libelle? (nom affiche dans le bandeau de panne, sinon id), cadence? (V2.3 file-commune : ecritures par seconde de la file du service, 1 a 100, defaut 10) }. Refuse au chargement (journal) :
 // manifeste illisible, identifiant invalide (ID_RE) ou deja pris, module illisible, lister ou appliquer absent ; erreur ignore s'il n'est pas une fonction.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DIR, log, borne, sleep } from './outils.mjs';
 import { ajouterTraducteur, HttpError } from './http.mjs';
-import { estOnOff, ID_RE } from './modele.mjs';
-import { composer, sansSecret, secrete, definition, groupe, ENVELOPPES, valider, sensible } from './capacites.mjs';
+import { estOnOff, estReel, ID_RE } from './modele.mjs';
+import { creerFile } from './file.mjs';
+import { composer, sansSecret, secrete, definition, groupe, ENVELOPPES, valider, sensible, reservee } from './capacites.mjs';
 
+/**
+ * Interface d'un adaptateur (module adapters/<id>/index.mjs ; qualite 2026-11-28 : contrat ecrit en JSDoc, l'en-tete ci-dessus reste la reference).
+ * Appareil, equipement et descripteurs : formes du modele commun (core/modele.mjs, core/capacites.mjs).
+ * @typedef {Record<string, any>} Appareil appareil du modele commun ({id, name, kind, room, caps, state, ...})
+ * @typedef {{on?: boolean, level?: number, mode?: 'color' | 'temperature', hue?: number, sat?: number, kelvin?: number}} Reglage
+ * @typedef {[string, string | RegExp, (c: any) => Promise<unknown>, object?]} Route meme format que les modules (core/routeur.mjs)
+ * @typedef {object} Adaptateur
+ * @property {() => Promise<Appareil[]>} lister obligatoire (borne ici, 10 s)
+ * @property {(appareil: Appareil, set: Reglage) => Promise<unknown>} appliquer obligatoire (borne par l'adaptateur)
+ * @property {(appareil: Appareil) => Promise<Appareil | null>} [relire]
+ * @property {() => Promise<{id: string, name: string}[]>} [pieces]
+ * @property {(roomId: string, type: string, set: Reglage) => Promise<unknown>} [piece] commande groupee native
+ * @property {(appareil: Appareil, cible: Reglage, ms: number) => Promise<unknown>} [animer] une ecriture d'une seule valeur, fondu fait par l'appareil
+ * @property {(appareil: Appareil, set: Reglage) => number} [ecritures] nombre d'ecritures d'un envoi (file du service)
+ * @property {() => Promise<Record<string, any>[]>} [equipements] V2.1, contrat « Capacités »
+ * @property {(element: string, cap: string, valeur: unknown, descripteur: object, options?: object) => Promise<unknown>} [ecrire] V2.1, ecriture generique
+ * @property {{lister: () => Promise<any[]>, lancer: (id: string) => Promise<unknown>, annuler?: (id: string) => Promise<unknown>}} [scenesHub] contrat « Scènes du hub »
+ * @property {(e: any) => [number, string] | null} [erreur] traduction d'une erreur en [statut, message]
+ * @property {Route[]} [routes] routes propres
+ * @property {Record<string, any>} [hub] contrat « Hubs »
+ * @property {{appareils: (...a: any[]) => any}} [rangement] rangement des appareils dans les pieces locales (modules/pieces-registre.mjs)
+ * @property {unknown} [handle] ancien format des routes : plus lu, signale par le routeur
+ * @property {{nom: string, icones: string[], creer: (p: {nom: string, icone: string}) => Promise<{id: string}>, deplacer: (pieceId: string, ids: string[]) => Promise<unknown>}} [gestionPieces] contrat « Pièces »
+ */
+/**
+ * @typedef {{id: string, nom: string, module: string, types?: string[], zone?: string, actif?: boolean, libelle?: string, simule?: boolean, cadence?: number}} Manifeste
+ * @typedef {{id: string, m: Manifeste, a: Adaptateur}} AdaptateurCharge
+ */
+/** @type {AdaptateurCharge[]} */
 const adaptateurs = []; // { id, m: manifeste, a: module }
 let pret = null;
 // base : dossier des adaptateurs (adapters/ du projet ; un autre dossier pour les essais unitaires). Charge une seule fois par processus.
@@ -80,7 +110,8 @@ const DELAI = 10000;
 let gen = 0;
 // Appareil rendu par un adaptateur : caps et state toujours des objets (un adaptateur qui les omet ne fait pas tomber les routes communes).
 const objet = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-const normaliser = (l, id) => l.filter((d) => d && typeof d === 'object').map((d) => ({ ...d, caps: objet(d.caps), state: objet(d.state), adapter: id }));
+// V2.3 : manifeste simule: true (source simulée) -> appareils marqués simule (jamais dans une commande native de pièce, ne masquent pas « Hors ligne » : estReel de core/modele.mjs) ; sinon le champ est retiré.
+const normaliser = (l, x) => l.filter((d) => d && typeof d === 'object').map((d) => { const r = { ...d, caps: objet(d.caps), state: objet(d.state), adapter: x.id }; if (x.m.simule === true) r.simule = true; else delete r.simule; return r; });
 const caches = new Map();
 const enPanne = new Map(); // id -> { adapter, libelle, motif }
 export function invalider() { gen++; }
@@ -91,7 +122,7 @@ function listerUn(x) {
   if (c.vol && c.volGen === gen) return c.vol;
   const g = gen;
   const p = borne(() => x.a.lister(), DELAI)
-    .then((l) => { const r = normaliser(l, x.id); if (g === gen) { c.liste = r; c.gen = g; c.t = Date.now(); } return r; });
+    .then((l) => { const r = normaliser(l, x); if (g === gen) { c.liste = r; c.gen = g; c.t = Date.now(); } return r; });
   c.volGen = g;
   return enVol(c, p);
 }
@@ -146,17 +177,57 @@ export async function lister(adapter) {
     if (e) { if (!err) err = e; } else liste.push(...r.value);
   });
   const l = uniques(liste);
-  if (err && !l.some(estOnOff)) throw err;
+  if (err && !l.some((d) => estOnOff(d) && estReel(d))) throw err; // V2.3 : un appareil simulé ne masque jamais « Hors ligne »
   return l;
 }
 export async function trouver(id, adapter) { return (await lister(adapter)).find((d) => d.id === id) || null; }
 
-function de(d) {
+function deX(d) {
   const x = adaptateurs.find((y) => y.id === d.adapter);
   if (!x) throw new Error('adaptateur absent : ' + d.adapter);
-  return x.a;
+  return x;
 }
-export async function appliquer(d, set) { const a = de(d); invalider(); await a.appliquer(d, set); }
+const de = (d) => deX(d).a;
+// V2.3 etape file-commune (P2) : une file d'ecritures (creerFile de core/file.mjs) par service d'adaptateur ; toutes les ecritures y passent (appliquer, piece,
+// animer, ecriture generique), une commande de piece ou une ecriture generique comptant pour une ecriture, un appliquer pour ecritures(d, set) de l'adaptateur
+// s'il l'exporte (nombre de requetes envoyees au service, 1 a 4 ; DIRIGERA : une par valeur), sinon une. Plafond : cadence du manifeste (ecritures par seconde, 1 a 100 ;
+// absente : CADENCE_DEFAUT). Priorite : Tout OFF, puis commandes manuelles (appareil, piece, lot, scenario, equipement), puis animations (qui gardent leur propre
+// file : 4 par seconde, 0,5 s par lampe). Un envoi a la fois par cible, sans ecart minimal ; ecritures comptees jusqu'a la reponse (plafond tenu a l'arrivee). Entree pas envoyee a temps (DELAI_FILE ; animation : DELAI_ANIMATION) :
+// jamais envoyee ensuite, rejet FILE_OCCUPEE (« Commande non envoyée : file occupée. ») ; aucune commande renvoyee.
+export const PRIORITE = { toutOff: 3, manuel: 2, animation: 1 };
+const CADENCE_DEFAUT = 10, DELAI_FILE = 10000, DELAI_ANIMATION = 1000;
+export const FILE_OCCUPEE = 'Commande non envoyée : file occupée.';
+/** @typedef {import('./file.mjs').EntreeFile & {cle: string, n?: number, fn: () => unknown, ok: (v: unknown) => void, ko: (e: unknown) => void}} EntreeService */
+/** @type {Map<string, import('./file.mjs').File<EntreeService>>} */
+const files = new Map(); // id d'adaptateur -> file
+export const cadenceDe = (m) => (m && Number.isInteger(m.cadence) && m.cadence >= 1 && m.cadence <= 100 ? m.cadence : CADENCE_DEFAUT);
+ajouterTraducteur((e) => (e && e.code === 'FILE_OCCUPEE' ? [503, FILE_OCCUPEE] : null));
+function fileDe(x) {
+  let f = files.get(x.id);
+  if (!f) {
+    f = creerFile(/** @type {import('./file.mjs').OptionsFile<EntreeService>} */ ({
+      plafond: cadenceDe(x.m), ecart: 0, jusquaReponse: true, cleDe: (c) => c.cle, ecritures: (c) => c.n || 1,
+      envoyer: (c) => { let p; try { p = Promise.resolve(c.fn()); } catch (e) { p = Promise.reject(e); } p.then(c.ok, c.ko); return p; },
+      abandon: (c) => c.ko(Object.assign(new Error('file occupee'), { code: 'FILE_OCCUPEE' })),
+    }));
+    files.set(x.id, f);
+  }
+  return f;
+}
+// Ecriture fn() passee par la file du service x ; cle : cible ; rend le resultat de fn (ou son erreur, ou FILE_OCCUPEE). Mise en file synchrone : l'ordre des appels est garde.
+// n : ecritures que fn envoie au service (reservees ensemble ; 1 par defaut).
+export function envoyer(x, cle, priorite, fn, delai = DELAI_FILE, n = 1) {
+  return new Promise((ok, ko) => { const now = Date.now(); fileDe(x).ajouter([{ cle, priorite, due: now, limite: now + delai, fn, ok, ko, n }]); });
+}
+function nbEcritures(x, d, set) {
+  if (typeof x.a.ecritures !== 'function') return 1;
+  try { const n = x.a.ecritures(d, set); return Number.isInteger(n) && n >= 1 && n <= 4 ? n : 1; } catch (e) { return 1; }
+}
+export async function appliquer(d, set, priorite = PRIORITE.manuel) {
+  const x = deX(d);
+  invalider();
+  await envoyer(x, d.id, priorite, () => { invalider(); return x.a.appliquer(d, set); }, DELAI_FILE, nbEcritures(x, d, set));
+}
 export async function relire(d) {
   const a = de(d);
   invalider();
@@ -171,14 +242,14 @@ export async function animer(d, cible, ms) {
   const sortes = ['on', 'level', 'hue', 'kelvin'].filter((k) => cible && cible[k] !== undefined);
   if (sortes.length !== 1) throw new Error('animer : une seule valeur par écriture');
   invalider();
-  await a.animer(d, cible, ms);
+  await envoyer(deX(d), d.id, PRIORITE.animation, () => a.animer(d, cible, ms), DELAI_ANIMATION);
 }
 // Commande groupee native d'une piece (d0 = un appareil de la piece) ; leve une erreur si l'adaptateur ne sait pas faire.
-export async function piece(d0, type, set) {
-  const a = de(d0);
+export async function piece(d0, type, set, priorite = PRIORITE.manuel) {
+  const x = deX(d0), a = x.a;
   if (!a.piece) throw new Error('commande de pièce non gérée');
   invalider();
-  await a.piece(d0.room.id, type, set);
+  await envoyer(x, 'piece:' + d0.room.id, priorite, () => { invalider(); return a.piece(d0.room.id, type, set); });
 }
 // Adaptateurs qui savent creer une piece (gestionPieces avec creer et deplacer, et pieces() pour relire).
 export const gestionsPieces = () => adaptateurs.filter((x) => x.a.gestionPieces && typeof x.a.gestionPieces.creer === 'function' && typeof x.a.gestionPieces.deplacer === 'function' && typeof x.a.pieces === 'function' && !retrait(x))
@@ -218,11 +289,13 @@ function equipUn(x, frais) {
   if (c.vol) return c.vol;
   const origine = String((x.a.hub && typeof x.a.hub.nom === 'string' && x.a.hub.nom) || x.m.libelle || x.id).slice(0, 40); // nom affiche (puce de la tuile)
   const p = borne(() => x.a.equipements(), DELAI).then((l) => {
-    const r = (Array.isArray(l) ? l : []).filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && ID_ADAPTE.test(e.id) && e.id.startsWith(x.id + ':')).map((e) => ({ ...e, adapter: x.id, origine: origine }));
+    const r = (Array.isArray(l) ? l : []).filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && ID_ADAPTE.test(e.id) && e.id.startsWith(x.id + ':')).map((e) => ({ ...e, adapter: x.id, origine: origine, ...(x.m.simule === true ? { simule: true } : {}) }));
     c.liste = r; c.t = Date.now(); return r;
   });
   return enVol(c, p);
 }
+// V2.3 : cache court d'un adaptateur oublie (source simulee : action du panneau vue aussitot par la lecture suivante)
+export function invaliderEquipements(id) { const c = cachesEq.get(id); if (c) c.t = 0; }
 // Capacite presentee au client : rang, widget, type et groupe du referentiel (enveloppe : type et widget de sa nature), libelle et unite par defaut ; absorbees de meme.
 function presenter(c) {
   const d = definition(c.cap) || {}, n = ENVELOPPES.includes(c.cap) ? definition(c.nature) || {} : null;
@@ -316,7 +389,8 @@ export function optionsCommande(o) {
   }
   return r;
 }
-export async function ecrireCapacite(id, element, cap, valeur, confirm, options) {
+// V2.3 etape droits : admin false (appareil Usage) -> commande sensible ou de securite (reservee de core/capacites.mjs) refusee en 403, avant tout envoi au hub ; absent = admin.
+export async function ecrireCapacite(id, element, cap, valeur, confirm, options, admin = true) {
   const o = optionsCommande(options);
   await charger();
   const x = proprietaire(id);
@@ -326,12 +400,13 @@ export async function ecrireCapacite(id, element, cap, valeur, confirm, options)
   if (!e) throw new HttpError(404, 'Équipement inconnu.');
   const c = (Array.isArray(e.capacites) ? e.capacites : []).find((k) => k && k.element === element && k.cap === cap && !(k.secret || secrete(k.cap)));
   if (!c) throw new HttpError(404, 'Commande inconnue pour cet équipement.');
+  if (admin === false && reservee(c)) throw new HttpError(403, 'Réservé à un appareil Admin.');
   const v = valider(c, valeur);
   if (sensible(c) && confirm !== true) throw new HttpError(409, 'Confirmation requise.');
   if (enCours.has(id)) throw new HttpError(409, 'Une commande est déjà en cours pour cet équipement.');
   enCours.add(id);
   try {
-    await borne(() => x.a.ecrire(element, cap, v, c, o), DELAI);
+    await envoyer(x, id, PRIORITE.manuel, () => borne(() => x.a.ecrire(element, cap, v, c, o), DELAI)); // V2.3 file-commune : file du service
     await sleep(RELECTURE_MS);
     const apres = (await equipUn(x, true)).find((y) => y.id === id);
     return apres ? composerEquipement(apres) : null;

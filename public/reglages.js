@@ -36,7 +36,7 @@
   }
 
   // Couleurs personnalisees : une seule liste pour toutes les instances (GET/POST /api/colors), mode suppression commun
-  var CUSTOM = [], delMode = false, delSince = 0, instances = [], numero = 0;
+  var CUSTOM = [], delMode = false, delSince = 0, instances = [], numero = 0, motifVu = false;
   function renderAll() { for (var i = 0; i < instances.length; i++) instances[i].renderCustom(); }
   function exitDel() { if (delMode) { delMode = false; renderAll(); } }
   function addCustom(P) {
@@ -56,6 +56,7 @@
   function loadCustom() {
     APP.api("GET", "/api/colors", null, function (err, d) {
       if (!err && d && d.colors) { CUSTOM = d.colors; renderAll(); }
+      if (!err && d && d.lisible === false && !motifVu) { motifVu = true; APP.banner(String(d.motif || "Couleurs personnalisées illisibles sur le serveur."), "warn"); } // V2.3 étape donnees-durables : une fois par chargement
     });
   }
   document.addEventListener("click", function (e) {
@@ -206,7 +207,7 @@
         lpFired = false;
         if (delMode) return;
         if (lpTimer) clearTimeout(lpTimer);
-        lpTimer = setTimeout(function () { lpTimer = null; lpFired = true; delMode = true; delSince = Date.now(); renderAll(); }, 700);
+        lpTimer = setTimeout(function () { lpTimer = null; if (!APP.admin()) return; lpFired = true; delMode = true; delSince = Date.now(); renderAll(); }, 700); // V2.3 étape droits : suppression réservée à un appareil Admin
       };
       b.onpointerup = b.onpointercancel = b.onpointerleave = function () { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
       b.onclick = function () {

@@ -12,6 +12,8 @@ button:disabled{opacity:.4}
 .banner.warn{background:var(--alerte-15);color:var(--alerte-77)}
 .banner.ok{background:var(--succes-14);color:var(--succes-76)}
 .hidden,.view.hidden{display:none}
+/* V2.3 étape droits : élément réservé à un appareil Admin (classe adm), masqué pour un appareil Usage (classe role-usage de <html>, app.js) ; le serveur refuse de toute façon (403) */
+html.role-usage .adm{display:none!important}
 html{margin:0;height:100%;overflow:hidden}
 .view{display:flex;padding:12px 12px 24px;align-items:flex-start;flex:1;min-height:0;overflow:hidden}
 #viewLights{align-items:stretch}
@@ -19,7 +21,6 @@ html{margin:0;height:100%;overflow:hidden}
 input{font-family:"Outfit",Roboto,Arial,sans-serif}
 body{margin:0;font-size:18px;overflow:hidden;display:flex;flex-direction:column;height:100dvh;font-family:"Outfit",Roboto,Arial,sans-serif;background:var(--bg) radial-gradient(ellipse at 50% -15%,var(--surface-13) 0,var(--bg) 62%);color:var(--text)}
 /* Encoches (étape encoche) : la page couvre tout l'écran dans l'APK ; version tablette sur un appareil à encoche (réglage « Affichage ») : contenu hors de l'encoche, fond jusqu'au bord. Sans encoche : 0. Téléphone : tel.css. */
-.tab body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 ::-webkit-scrollbar{width:0;height:0}
 .b-light{margin-right:10px;background:linear-gradient(180deg,var(--surface-16),var(--surface-10));color:var(--text);border:1px solid var(--encre-a9);font-weight:500;border-radius:16px;box-shadow:var(--relief-ombre),inset 0 1px 0 var(--reflet-a7);min-height:46px;font-size:15px}
 .b-small{margin-right:8px;background:linear-gradient(180deg,var(--surface-16),var(--surface-10));color:var(--text);border:1px solid var(--encre-a9);font-weight:500;box-shadow:var(--relief-ombre),inset 0 1px 0 var(--reflet-a7);min-height:44px;font-size:14px;border-radius:14px}
@@ -38,7 +39,7 @@ body{margin:0;font-size:18px;overflow:hidden;display:flex;flex-direction:column;
 @keyframes b-tourne{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.b-anneau{animation-duration:2.4s}}
 button:active{filter:brightness(1.15)}
-.banner{position:fixed;left:50%;bottom:20px;width:max-content;max-width:min(560px,calc(100vw - 24px));margin:0;padding:12px 18px;border-radius:14px;border:1px solid var(--encre-a12);font-size:15px;line-height:1.35;z-index:1000;box-shadow:var(--flottant-ombre);cursor:pointer;padding-right:44px;opacity:0;transform:translate(-50%,24px);transition:opacity .25s ease,transform .25s ease}
+.banner{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));width:max-content;max-width:min(560px,calc(100vw - 24px));margin:0;padding:12px 18px;border-radius:14px;border:1px solid var(--encre-a12);font-size:15px;line-height:1.35;z-index:1000;box-shadow:var(--flottant-ombre);cursor:pointer;padding-right:44px;opacity:0;transform:translate(-50%,24px);transition:opacity .25s ease,transform .25s ease}
 .banner.show{opacity:1;transform:translate(-50%,0)}
 .banner::after{content:"\00d7";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:20px;opacity:.7}
 .ccard>.banner{bottom:96px}

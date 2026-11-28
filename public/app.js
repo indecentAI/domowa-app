@@ -1,4 +1,4 @@
-// @zone socle | Objet global APP : $, el, api (XHR), bandeau, statut, setBusy, distant et lieu (V1.8 : page servie par l'ecoute reseau, « cet appareil » -> « le serveur »), colorOf, find, lights, selIds, roomKey, refresh (15 s, bandeau des pannes partielles ; crochets APP.surActualisation), render (crochets APP.onRender), showTab (crochets APP.surVue), demarrage.
+// @zone socle | Objet global APP : $, el, api (XHR ; crochets APP.surRequete), bandeau, statut, setBusy, distant et lieu (V1.8 : page servie par l'ecoute reseau, « cet appareil » -> « le serveur »), colorOf, find, lights, selIds, roomKey, refresh (15 s, bandeau des pannes partielles ; crochets APP.surActualisation), render (crochets APP.onRender), showTab (crochets APP.surVue), demarrage.
 var APP = window.APP = {
   devices: [], room: "all", sel: {}, busy: false, dragging: false,
   connErr: false, scenes: []
@@ -22,7 +22,38 @@ var APP = window.APP = {
     return t.replace(/\bde cet appareil\b/g, "du serveur").replace(/\bDe cet appareil\b/g, "Du serveur").replace(/\bcet appareil\b/g, "le serveur").replace(/\bCet appareil\b/g, "Le serveur");
   };
 
+  // V2.3 étape droits : rôle de cet appareil (« admin » | « usage »). Écoute locale : toujours admin. Écoute réseau : lu dans GET /api/status (repli : GET /api/clients,
+  // moi.role, quand le serveur n'a pas encore de hub), relu à chaque actualisation et après un refus ; null tant qu'il n'est pas connu (rien de réservé n'est montré).
+  // Classe « role-usage » sur <html> : tout élément de classe « adm » est masqué (base.css) ; APP.admin() pour les tests d'affichage ; crochet APP.surRole(fn(role), ordre).
+  APP.REFUS = "Réservé à un appareil Admin.";
+  APP.role = APP.distant ? null : "admin";
+  function classeRole(usage) { var h = document.documentElement; if (h && h.classList) h.classList.toggle("role-usage", usage); }
+  classeRole(APP.distant); // écoute réseau : réservé masqué tant que le rôle n'est pas lu
+  APP.admin = function () { return APP.role === "admin"; };
+  function poserRole(r) {
+    var n = r === "admin" || r === "usage" ? r : null;
+    classeRole(n !== "admin");
+    if (n === APP.role) return;
+    APP.role = n;
+    roles.lancer(n);
+    if (APP.render) APP.render();
+  }
+  APP.lireRole = function () {
+    if (!APP.distant) return;
+    APP.api("GET", "/api/status", null, function (err, d) {
+      if (!err && d && d.role) { poserRole(d.role); return; }
+      APP.api("GET", "/api/clients", null, function (e2, c) { if (!e2 && c && c.moi) poserRole(c.moi.role); });
+    });
+  };
+  // Requete au serveur : les crochets APP.surRequete(fn({methode, url, corps}), ordre) d'abord (prevision.js 10 : mise a jour immediate) ; chacun peut rendre une
+  // fonction (err, d) appelee a la reponse, avant cb, dans le meme ordre ; crochet isole (qualite 2026-11-28 : remplace la derniere enveloppe, celle de prevision.js).
+  var requetes = crochets("APP.surRequete");
+  APP.surRequete = requetes.ajouter;
   APP.api = function (method, url, body, cb) {
+    var suites = requetes.lancer({ methode: method, url: url, corps: body });
+    xhr(method, url, body, function (err, d) { suites(err, d); cb(err, d); });
+  };
+  function xhr(method, url, body, cb) {
     var x = new XMLHttpRequest();
     x.open(method, url, true);
     x.timeout = method === "GET" ? 20000 : 60000;
@@ -32,13 +63,14 @@ var APP = window.APP = {
       var d = null;
       try { d = JSON.parse(x.responseText); } catch (e) {}
       if (x.status === 401 && APP.distant) { if (!APP.renvoi) { APP.renvoi = true; window.location.replace("/appairage.html"); } return; } // V1.8 : appareil non autorise ou revoque
+      if (x.status === 403 && d && d.error === APP.REFUS) { APP.banner(APP.REFUS, "warn"); APP.lireRole(); cb(APP.REFUS, null); return; } // V2.3 etape droits : refus du serveur, texte fixe, rôle relu
       if ((x.status >= 200 && x.status < 300) || x.status === 207) cb(null, d);
       else cb((d && d.error) || ("Erreur " + x.status), d);
     };
     x.onerror = function () { cb(APP.distant ? "Serveur injoignable. Est-il démarré, et cet appareil sur le même réseau ?" : "Serveur local injoignable. Termux est-il lancé ?", null); };
     x.ontimeout = function () { cb("Délai dépassé.", null); };
     x.send(body ? JSON.stringify(body) : null);
-  };
+  }
 
   var bannerTimer = null, bannerHide = null;
   APP.bannerMsg = "";
@@ -125,25 +157,33 @@ var APP = window.APP = {
   // l'erreur va dans la console du navigateur, une fois par crochet (nom du crochet et ordre).
   function crochets(nom) {
     var liste = [];
+    function signaler(c, e) {
+      if (c.signale) return;
+      c.signale = true;
+      if (typeof console !== "undefined" && console.error) console.error("Crochet " + nom + " (ordre " + c.o + ") en échec :", e);
+    }
     return {
       ajouter: function (fn, ordre) {
         liste.push({ fn: fn, o: ordre || 50, i: liste.length, signale: false });
         liste.sort(function (a, b) { return a.o - b.o || a.i - b.i; });
       },
+      // Rend la fonction qui appelle, dans le meme ordre et isolees de meme, les suites rendues par les crochets (APP.surRequete ; ignoree ailleurs).
       lancer: function (arg) {
+        var suites = [];
         for (var i = 0; i < liste.length; i++) {
-          try { liste[i].fn(arg); } catch (e) {
-            if (liste[i].signale) continue;
-            liste[i].signale = true;
-            if (typeof console !== "undefined" && console.error) console.error("Crochet " + nom + " (ordre " + liste[i].o + ") en échec :", e);
-          }
+          try { var r = liste[i].fn(arg); if (typeof r === "function") suites.push({ fn: r, c: liste[i] }); } catch (e) { signaler(liste[i], e); }
         }
+        return function (a, b) {
+          for (var j = 0; j < suites.length; j++) { try { suites[j].fn(a, b); } catch (e) { signaler(suites[j].c, e); } }
+        };
       }
     };
   }
 
   // Actualisation : appareils ON/OFF (GET /api/devices), puis les crochets APP.surActualisation(fn, ordre), toujours appeles, meme si la lecture
   // des appareils est sautee (glisser, commande en cours) : pieces-liste.js 10 (GET /api/pieces/liste), animations.js 20 (GET /api/animations).
+  var roles = crochets("APP.surRole"); // V2.3 étape droits : rôle connu ou changé (menu « ⋯ », écran Plus du téléphone, vues ouvertes)
+  APP.surRole = roles.ajouter;
   var actualisations = crochets("APP.surActualisation");
   APP.surActualisation = actualisations.ajouter;
   function lireAppareils() {
@@ -164,7 +204,7 @@ var APP = window.APP = {
       APP.render();
     });
   }
-  APP.refresh = function () { lireAppareils(); actualisations.lancer(); };
+  APP.refresh = function () { lireAppareils(); actualisations.lancer(); APP.lireRole(); };
 
   // Rendu : chaque fichier ajoute sa partie avec APP.onRender(fn, ordre), executee par ordre croissant
   // (pieces 10, menu 20, bulles 30, carte SmartThings 35, appareils independants de la piece 36, selection 40, piece de la selection 45, panneau des lumieres 90).

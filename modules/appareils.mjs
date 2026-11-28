@@ -2,9 +2,10 @@
 import { HttpError } from '../core/http.mjs';
 import { sleep, versionInstallee } from '../core/outils.mjs';
 import { lister, trouver, appliquer, relire, pieces, pannes } from '../core/appareils.mjs';
-import { ancien, pourClient, reglage, manque, estOnOff } from '../core/modele.mjs';
+import { ancien, pourClient, reglage, manque, estOnOff, estReel } from '../core/modele.mjs';
 import { liberer } from './animations-moteur.mjs';
 import { etat } from '../core/serveur.mjs';
+import { roleDemande } from '../core/routeur.mjs';
 
 // V1.9 : version installee (VERSION, lue au demarrage), donnee par /api/status (APK anterieures a v1.8-2 ; les suivantes la lisent dans GET /api/clients). Sans VERSION : null.
 const VERSION = versionInstallee();
@@ -12,7 +13,7 @@ const VERSION = versionInstallee();
 const maintenant = () => new Date().toISOString();
 
 export const routes = [
-  ['GET', '/api/status', async (c) => ({ ok: true, hub: 'connecté', commandables: (await lister()).filter(estOnOff).length, mode: etat().mode, distant: !!c.req.distant, version: VERSION, time: maintenant() })],
+  ['GET', '/api/status', async (c) => ({ ok: true, hub: 'connecté', commandables: (await lister()).filter((d) => estOnOff(d) && estReel(d)).length, mode: etat().mode, distant: !!c.req.distant, role: roleDemande(c.req), version: VERSION, time: maintenant() })],
  ['GET', '/api/devices', async () => { const devices = pourClient(await lister()); return { devices, pannes: pannes(), time: maintenant() }; }],
   ['GET', '/api/rooms', async () => ({ rooms: await pieces() })],
   ['POST', /^\/api\/devices\/([A-Za-z0-9_-]{1,80})\/(power|brightness|cmd)$/, async (c) => {
@@ -37,6 +38,6 @@ export const routes = [
     await appliquer(d, set);
     await sleep(700);
     return { device: ancien(await relire(d)) };
-  }],
+  }, { droit: 'usage' }],
 ];
 // FIN

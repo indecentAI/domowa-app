@@ -123,7 +123,7 @@
     h.classList.toggle("hcam-masq", !!masques.cameras);
   }
   // Accueil vide hors du mode (tout est masqué) : chemin pour réafficher
-  const vide = () => el("div", "horg-vide", "Tout est masqué sur l'accueil. Pour réafficher : " + (APP.tel ? "onglet Plus" : "menu « ⋯ »") + " › Organiser l'accueil › Affichage.");
+  const vide = () => el("div", "horg-vide", "Tout est masqué sur l'accueil. Pour réafficher : onglet Plus › Organiser l'accueil › Affichage.");
 
   // Avant / Après : un pas dans l'ordre affiché (le focus reste sur le même bouton après la reconstruction)
   function pas(rub, cle, sens) {
@@ -298,7 +298,7 @@
   }
 
   const AIDE = [
-    { titre: "Organiser l'accueil", lignes: ["Menu « ⋯ » › Organiser l'accueil (smartphone : onglet Plus). Chaque carte montre une poignée et deux flèches ; elle ne s'ouvre plus et ses boutons ne commandent plus rien tant que le mode est ouvert.", "Terminé, Retour ou Échap : retour à l'accueil normal. Changer d'écran quitte aussi le mode."] },
+    { titre: "Organiser l'accueil", lignes: ["Onglet Plus › Organiser l'accueil. Chaque carte montre une poignée et deux flèches ; elle ne s'ouvre plus et ses boutons ne commandent plus rien tant que le mode est ouvert.", "Terminé, Retour ou Échap : retour à l'accueil normal. Changer d'écran quitte aussi le mode."] },
     { titre: "Déplacer une carte", lignes: ["Glissez la poignée (six points) : la carte se place sous votre doigt ; près du bord, la ligne (ou la page) défile.", "Sans glisser : ‹ place la carte avant sa voisine, › après. Les cartes restent dans leur rubrique.", "La carte « + » reste au bout des pièces."] },
     { titre: "Choisir ce qui s'affiche", lignes: ["« Affichage… » : ordre des rubriques (▲ ▼), et pour chaque rubrique, la colonne des caméras et chaque carte : Affichée ou Masquée.", "Une carte masquée reste visible, grisée et marquée « Masquée », en mode Organiser : rien n'est jamais perdu.", "Si tout est masqué, l'accueil le dit et rappelle où réafficher. Tout OFF et les menus restent toujours là. Les favoris des cartes Scénarios et Animations se choisissent par l'étoile, dans leur onglet."] },
     { titre: "Enregistrement", lignes: ["Chaque changement est enregistré aussitôt dans les données de cet appareil, pour tous les appareils (smartphone, tablette, mode distant).", "Une nouvelle pièce, catégorie ou carte d'action arrive au bout de sa rubrique, affichée. Une pièce supprimée sort de l'ordre ; pendant une panne (hub ou cloud injoignable), sa place est gardée."] },

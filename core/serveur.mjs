@@ -1,4 +1,5 @@
 // @zone distant | Mode du serveur (V1.8) : donnees/serveur.json {v: 1, mode: local | distant, adresse (IPv4 privee), port} (absent = local ; invalide : mode local, fichier jamais reecrit), certificat TLS de l'ecoute reseau (donnees/tls/, cree par openssl, recree seulement si l'adresse change), ouverture de l'ecoute reseau (ouvrirEcouteReseau : nouvel essai toutes les 30 s si l'adresse est absente), etat de l'ecoute reseau (etat, declarer) lu par les routes ; V1.9 revision 2 : changerEcoute (mode change depuis l'application, sans redemarrage, rien de change si l'ecoute ne s'ouvre pas).
+// @ts-check (qualite 2026-11-28 : contrat verifie par tsc --checkJs, banc/LISEZMOI.md « Typage »)
 // L'ecoute locale 127.0.0.1:8080 (HTTP, sans appairage) existe toujours ; l'ecoute reseau (HTTPS, jeton exige : core/acces.mjs) seulement en mode distant.
 // L'appartenance de l'adresse a la machine est verifiee par l'ouverture de l'ecoute elle-meme (EADDRNOTAVAIL) : Android peut refuser la liste des interfaces.
 import fs from 'node:fs';
@@ -7,11 +8,30 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import https from 'node:https';
 import { execFileSync } from 'node:child_process';
-import { DONNEES } from './outils.mjs';
+import { DONNEES, ecrireAtomique, syncDossier } from './outils.mjs';
 import { privee } from './ipv4.mjs';
 
+/** @typedef {{v?: number, mode: 'local' | 'distant', adresse?: string, port?: number, invalide?: boolean}} ConfigServeur resultat de lireConfig */
+/** @typedef {{key: string, cert: string, empreinte: string, cree?: boolean}} Certificat */
+/** @typedef {{mode?: string, ecoute?: boolean, adresse?: string | null, port?: number | null, url?: string | null, empreinte?: string | null, motif?: string | null}} EtatEcoute */
+/** @typedef {{essais: number, serveur: any, annonce: any, ferme: boolean, fermer?: () => void}} SuiviEcoute ecoute reseau en cours (fermer : plus de nouvel essai) */
+/**
+ * Dependances de l'ecoute reseau (server.mjs) ; creer, certificat, declarer, afficher, attendre et annoncer sont remplacables (essais : banc/unitaires/ecoute.test.mjs).
+ * @typedef {object} DependancesEcoute
+ * @property {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => unknown} traiter gestionnaire des requetes de l'ecoute reseau
+ * @property {(adresse: string | null, port?: number) => void} reglerReseau Host et Origin attendus (core/http.mjs)
+ * @property {(...parts: string[]) => void} journal
+ * @property {() => {connexion: () => void, echecTls: (e: any) => void}} diagnostic core/portier.mjs
+ * @property {(opts: object, h: DependancesEcoute['traiter']) => import('node:events').EventEmitter & {listen: Function, close: Function}} [creer] https.createServer
+ * @property {(adresse: string) => Certificat} [certificat]
+ * @property {(e: EtatEcoute) => EtatEcoute} [declarer]
+ * @property {(...x: unknown[]) => void} [afficher]
+ * @property {(f: () => void, ms: number) => unknown} [attendre]
+ * @property {(a: {adresse: string, port: number}) => unknown} [annoncer] annonce mDNS (core/annonce.mjs)
+ */
+
 export const PORT_DEFAUT = 8443;
-export const FICHIER = 'serveur.json';
+const FICHIER = 'serveur.json';
 const TLS = () => path.join(DONNEES, 'tls');
 // privee() : meme definition que core/reseau.mjs (core/ipv4.mjs, sans dependance : ce fichier sert aussi aux scripts, sans charger le registre des adaptateurs)
 export { privee };
@@ -40,8 +60,7 @@ export function ecrireConfig(c, dossier = DONNEES) {
   if (!v) throw new Error('configuration invalide');
   fs.mkdirSync(dossier, { recursive: true, mode: 0o700 });
   const f = path.join(dossier, FICHIER);
-  fs.writeFileSync(f + '.tmp', JSON.stringify({ v: 1, ...v }, null, 1));
-  fs.renameSync(f + '.tmp', f);
+  ecrireAtomique(f, JSON.stringify({ v: 1, ...v }, null, 1));
   return v;
 }
 // Adresses IPv4 privees de la machine ([] si le systeme refuse la liste : Android)
@@ -78,13 +97,14 @@ export function certificat(adresse, dossier = TLS()) {
   fs.chmodSync(d, 0o700);
   const k = path.join(d, 'cle.pem'), c = path.join(d, 'certificat.pem');
   try {
-    execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', k + '.tmp', '-out', c + '.tmp', '-days', '3650',
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', k + '.openssl', '-out', c + '.openssl', '-days', '3650',
       '-subj', '/CN=Domowa', '-addext', 'subjectAltName=IP:' + adresse, '-addext', 'basicConstraints=critical,CA:FALSE', '-addext', 'keyUsage=critical,digitalSignature',
       '-addext', 'extendedKeyUsage=serverAuth'], { stdio: 'ignore', timeout: 60000 });
-    fs.chmodSync(k + '.tmp', 0o600); fs.chmodSync(c + '.tmp', 0o600);
-    fs.renameSync(k + '.tmp', k); fs.renameSync(c + '.tmp', c);
+    // V2.3 etape donnees-durables : sortie d'openssl recopiee par ecrireAtomique (600, fsync), puis retiree
+    ecrireAtomique(k, fs.readFileSync(k + '.openssl'), 0o600); ecrireAtomique(c, fs.readFileSync(c + '.openssl'), 0o600);
+    for (const f of [k + '.openssl', c + '.openssl']) fs.unlinkSync(f);
   } catch (e) {
-    for (const f of [k + '.tmp', c + '.tmp']) { try { fs.unlinkSync(f); } catch (x) { /* absent */ } }
+    for (const f of [k + '.openssl', c + '.openssl']) { try { fs.unlinkSync(f); } catch (x) { /* absent */ } }
     throw Object.assign(new Error('certificat'), { code: 'TLS_CREATION' });
   }
   const neuf = lireCertificat(adresse, d);
@@ -92,9 +112,10 @@ export function certificat(adresse, dossier = TLS()) {
   return essai ? { ...neuf, cree: true, essai: d } : { ...neuf, cree: true };
 }
 // Certificat d'essai mis en place dans donnees/tls/ (cle puis certificat, renommages), dossier d'essai retire.
-export function installerCertificat(dossier) {
+function installerCertificat(dossier) {
   const d = TLS();
   for (const f of ['cle.pem', 'certificat.pem']) fs.renameSync(path.join(dossier, f), path.join(d, f));
+  syncDossier(d);
   try { fs.rmdirSync(dossier); } catch (e) { /* deja retire */ }
 }
 // Empreinte du certificat en place pour cette adresse (scripts ; null si absent)
@@ -113,6 +134,11 @@ export function motifEcoute(code) {
   if (code === 'EADDRINUSE') return 'Le port choisi est déjà pris.';
   return 'L\'accès réseau n\'a pas pu s\'ouvrir.';
 }
+/**
+ * @param {ConfigServeur} config
+ * @param {DependancesEcoute} d
+ * @returns {SuiviEcoute | null} null : mode local ou certificat impossible
+ */
 export function ouvrirEcouteReseau(config, d) {
   const o = { certificat, declarer, afficher: (...x) => console.log(...x), attendre: (f, ms) => setTimeout(f, ms), creer: (opts, h) => https.createServer(opts, h), annoncer: () => {}, ...d };
   branche = { o, suivi: null }; // V1.9 revision 2 : dependances gardees pour changerEcoute (aussi en mode local)
@@ -242,5 +268,6 @@ async function changer(cible, o) {
 // {mode, ecoute (l'ecoute reseau est ouverte), adresse, port, url, empreinte, motif (texte si l'ecoute a echoue)}
 const courant = { mode: 'local', ecoute: false, adresse: null, port: null, url: null, empreinte: null, motif: null };
 export const etat = () => ({ ...courant });
-export function declarer(e) { Object.assign(courant, e); if (courant.adresse && courant.port) courant.url = 'https://' + courant.adresse + ':' + courant.port; return etat(); }
+/** @param {EtatEcoute} e @returns {EtatEcoute} */
+function declarer(e) { Object.assign(courant, e); if (courant.adresse && courant.port) courant.url = 'https://' + courant.adresse + ':' + courant.port; return etat(); }
 // FIN

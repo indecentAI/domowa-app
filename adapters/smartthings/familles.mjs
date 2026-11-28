@@ -170,6 +170,6 @@ export const routes = [
     if (vol) await withTimeout(vol, 15000).catch(() => {});
     else if (Date.now() - essai >= ACTU) await withTimeout(lancer(true), 15000).catch(() => {});
     return reponse();
-  }],
+  }, { droit: 'usage' }],
 ];
 // FIN

@@ -194,7 +194,7 @@ const routesLave = [
     vue = Date.now();
     if (Date.now() - essai >= 5000) await withTimeout(relireMaintenant(), 15000).catch(() => {});
     return reponse();
-  }],
+  }, { droit: 'usage' }],
   // Reglages avant le depart (machine prete) : programme ?, temperature ?, essorage ? ; valeurs declarees par la machine pour le programme vise.
   // Envoi dans l'ordre programme (qui remet les reglages par defaut), temperature, essorage ; une seule commande a la fois, jamais renvoyee ;
   // envoi partiel signale (ce qui est parti n'est pas annule). Ne demarre jamais.
@@ -241,7 +241,7 @@ const routesLave = [
       await relireMaintenant();
       return reponse();
     } finally { commandeEnCours = false; }
-  }],
+  }, { droit: 'usage' }],
   // Commande : etat relu juste avant l'envoi (commande a distance ON, en ligne, etat compatible), une seule a la fois, relecture 3 s apres.
   ['POST', /^\/api\/washers\/(st-[A-Za-z0-9-]{1,72})\/commande$/, async (c) => {
     const body = await c.corps();
@@ -265,7 +265,7 @@ const routesLave = [
       await relireMaintenant();
       return reponse();
     } finally { commandeEnCours = false; }
-  }],
+  }, { droit: 'usage' }],
 ];
 // Rangement local dans les pieces (V1.4, contrat « Pièces ») : lave-linge et familles, depuis les caches ; jamais d'ecriture vers le cloud.
 export const rangement = {

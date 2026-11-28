@@ -18,6 +18,8 @@ DEPOT_PUBLIC=${DEPOT_PUBLIC:-https://github.com/indecentAI/domowa-app.git}
 CLE=distribution/cle-publique.pem
 stop() { echo "ECHEC : $*"; echo "RIEN N'A ETE CHANGE."; exit 1; }
 [ -d .git ] || stop "ce dossier n'est pas un clone du depot (README : mise a jour par Git)"
+# V2.3 : un clone complet du depot prive (banc/ present : simulateur, essais) n'est pas une installation : son controle verrait les fichiers du banc
+[ -e banc ] && [ "${1:-}" != etat ] && stop "clone du banc : utilisez git pull (dossier banc/ present ; maj.sh met a jour une installation)"
 command -v git > /dev/null || stop "git absent : pkg install git"
 
 court() { git log -1 --format='%h %s' "$1"; }
@@ -36,14 +38,15 @@ lisible() { # lisible <etiquette>
   if [ "$n" = 1 ]; then echo "V$v"; else echo "V$v revision $n"; fi
 }
 nom() { local e; e=$(etiquette "$1"); if [ -n "$e" ]; then lisible "$e"; else court "$1"; fi; }
-resultat() { # resultat <de> <vers> <ok|retour_auto|echec> : lu par l'application apres le redemarrage
+resultat() { # resultat <de> <vers> <ok|retour_auto|echec> [etape] : lu par l'application apres le redemarrage (V2.3 : etape en echec, mise_en_place|dependances|controle)
   mkdir -p sauvegardes && chmod 700 sauvegardes
-  printf '{"de":"%s","vers":"%s","resultat":"%s","le":"%s"}\n' "$(nom "$1" | tr -d '"\\')" "$(nom "$2" | tr -d '"\\')" "$3" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RES.tmp" && mv "$RES.tmp" "$RES"
+  printf '{"de":"%s","vers":"%s","resultat":"%s","le":"%s"%s}\n' "$(nom "$1" | tr -d '"\\')" "$(nom "$2" | tr -d '"\\')" "$3" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${4:+,\"etape\":\"$4\"}" > "$RES.tmp" && mv "$RES.tmp" "$RES"
 }
 # Un arbre qui porte ses dependances (depot public) : node_modules suivi par Git
 suivi() { [ -n "$(git ls-tree --name-only "$1" node_modules 2> /dev/null)" ]; }
-npmci() { echo "Dependances modifiees : npm ci..."; mkdir -p sauvegardes; npm ci --omit=dev --no-audit --no-fund > sauvegardes/maj-npm.txt 2>&1; }
-passer() { # passer <vers> <de> : place le code et ses dependances a <vers>
+npmci() { echo "Dependances modifiees : npm ci..."; mkdir -p sauvegardes; npm ci --omit=dev --no-audit --no-fund > sauvegardes/maj-npm.txt 2>&1 || { KO=dependances; return 1; }; }
+passer() { # passer <vers> <de> : place le code et ses dependances a <vers> ; echec : KO = etape (mise_en_place ou dependances)
+  KO=mise_en_place
   if suivi "$1" && ! suivi "$2" && [ -d node_modules ]; then # node_modules non suivi : il bloquerait l'arrivee des fichiers suivis
     mkdir -p sauvegardes; rm -rf sauvegardes/node_modules-prive; mv node_modules sauvegardes/node_modules-prive || return 1
   fi
@@ -56,12 +59,19 @@ passer() { # passer <vers> <de> : place le code et ses dependances a <vers>
   git diff --quiet "$2" "$1" -- package.json package-lock.json && return 0
   npmci
 }
-aller() { # aller <cible> <actuelle> : retour automatique a <actuelle> si les dependances ou le controle echouent
-  mkdir -p sauvegardes
-  if passer "$1" "$2" && node outils/ia.mjs check > sauvegardes/maj-check.txt 2>&1; then return 0; fi
-  echo "Controle KO (voir sauvegardes/maj-check.txt) : retour a $(court "$2")"
-  passer "$2" "$1"
-  resultat "$2" "$1" retour_auto
+aller() { # aller <cible> <actuelle> : retour automatique a <actuelle> si la mise en place, les dependances ou le controle echouent
+  mkdir -p sauvegardes; rm -f sauvegardes/maj-check.txt # V2.3 : jamais de renvoi vers le controle d'une operation precedente
+  local e
+  if passer "$1" "$2"; then
+    node outils/ia.mjs check > sauvegardes/maj-check.txt 2>&1 && return 0
+    e=controle; echo "Controle KO (ia.mjs check : voir sauvegardes/maj-check.txt) : retour a $(court "$2")"
+  else
+    e=$KO
+    if [ "$e" = dependances ]; then echo "Dependances KO (npm ci : voir sauvegardes/maj-npm.txt) : retour a $(court "$2")"
+    else echo "Mise en place KO (git reset ou node_modules) : retour a $(court "$2")"; fi
+  fi
+  passer "$2" "$1" || echo "ATTENTION : retour incomplet (etape $KO) : ./maj.sh etat, puis me le signaler"
+  resultat "$2" "$1" retour_auto "$e"
   return 1
 }
 redemarrer() {

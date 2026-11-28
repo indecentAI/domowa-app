@@ -33,6 +33,7 @@ function envoyer(c, marquer) {
     }
   })().then(() => {}, (e) => {
     if (!r || runs.get(r.cle) !== r) return;
+    if (e && e.code === 'FILE_OCCUPEE') { r.sautees++; return; } // V2.3 file-commune : file du service occupee (commande manuelle prioritaire) : changement saute, sans rattrapage
     if (e && e.appareil) ignorer(r, c.lampe, e.motif || 'refusée par le hub');
     else suspendre(r, (describe(e) || [0, 'Hub injoignable.'])[1]);
   });

@@ -1,7 +1,7 @@
 // @zone homeassistant hubs | Contrat hub de l'adaptateur Home Assistant (contrat « Hubs » de .claude/rules/hubs.md) : un hub (id homeassistant-1), utilise (jeton present), etat (sonde GET /api/config, 4 s), adresses, deconnexion, recherche mDNS _home-assistant._tcp, appairage par jeton d'acces longue duree (champ secret), aide de la fenetre. Sans secret.
 import { HttpError } from '../../core/http.mjs';
 import { privee, rechercherMdns, ADRESSE_REFUSEE } from '../../core/reseau.mjs';
-import { lire, etatLocal, obtenir, enregistrer, deconnecter, erreur, jetonPresent, PORT_DEFAUT, portValide, jetonValide } from './connexion.mjs';
+import { modifiable, lire, etatLocal, obtenir, enregistrer, deconnecter, erreur, jetonPresent, PORT_DEFAUT, portValide, jetonValide } from './connexion.mjs';
 
 const ID = 'homeassistant-1';
 const texte = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
@@ -17,6 +17,7 @@ const champs = [
 function verifier(ch) {
   const a = typeof ch.adresse === 'string' ? ch.adresse.trim() : '';
   if (!privee(a)) throw new HttpError(400, ADRESSE_REFUSEE);
+  modifiable(); // V2.3 etape donnees-durables : homeassistant.json illisible : refus 409 avant tout contact
   const p = typeof ch.port === 'string' ? ch.port.trim() : '';
   const port = p === '' ? PORT_DEFAUT : (/^\d{1,5}$/.test(p) ? Number(p) : NaN);
   if (!portValide(port)) throw new HttpError(400, 'Port refusé : un nombre de 1 à 65535 (8123 par défaut).');
@@ -85,6 +86,7 @@ export const hub = {
       '« Home Assistant injoignable » : vérifiez l\'adresse, le port et le Wi-Fi.',
       '« Redirection refusée » ou « Réponse illisible » : l\'adresse ne mène pas à l\'interface de Home Assistant (port, ou HTTPS seulement).',
       'Recherche sans résultat : Android bloque parfois la recherche sur le réseau ; tapez l\'adresse à la main.',
+      '« Configuration de Home Assistant illisible » : donnees/homeassistant.json est abîmé et n\'est jamais réécrit ; serveur arrêté, restaurez-le depuis sauvegardes/ ou supprimez-le, puis connectez Home Assistant.',
       'Équipement mal lu : dans Home Assistant, Outils de développement > Modèle, collez le contenu de scripts/homeassistant-diagnostic.txt et transmettez le résultat (sans nom ni valeur).',
     ] },
   ],

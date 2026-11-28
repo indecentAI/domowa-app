@@ -1,8 +1,9 @@
-// @zone distant | Routes du mode distant (V1.8) : POST /api/appairage {code, nom} (ecoute reseau, sans jeton : pose le cookie « domowa »), POST /api/appairage/code (ecoute locale ou client autorise : code a 8 chiffres, 5 min), GET /api/clients (mode, adresse a ouvrir, empreinte du certificat, version installee, appareils autorises), POST /api/clients/:id/revoquer {confirm: true}, POST /api/serveur/mode {mode, adresse?, port?, confirm} (V1.9 revision 2 : ecoute locale seulement, sans redemarrage). Regles : core/acces.mjs ; etat de l'ecoute : core/serveur.mjs.
+// @zone distant | Routes du mode distant (V1.8) : POST /api/appairage {code, nom} (ecoute reseau, sans jeton : pose le cookie « domowa »), POST /api/appairage/code (ecoute locale ou client autorise : code a 8 chiffres, 5 min), GET /api/clients (mode, adresse a ouvrir, empreinte du certificat, version installee, appareils autorises), POST /api/clients/:id/revoquer {confirm: true}, V2.3 etape droits : POST /api/appairage/code {role?: admin | usage (usage par defaut)}, POST /api/clients/:id/role {role, confirm: true} (Admin seulement : droit de route, core/routeur.mjs), GET /api/clients -> role de chaque appareil et moi: {role} (appareil Usage : code toujours null), POST /api/serveur/mode {mode, adresse?, port?, confirm} (V1.9 revision 2 : ecoute locale seulement, sans redemarrage). Regles : core/acces.mjs ; etat de l'ecoute : core/serveur.mjs.
 import { HttpError } from '../core/http.mjs';
 import { acces, cookie, cookieEfface, MAX_CLIENTS } from '../core/acces.mjs';
 import { etat, changerEcoute, adressesMachine, privee, portValide, PORT_DEFAUT } from '../core/serveur.mjs';
 import { versionInstallee } from '../core/outils.mjs';
+import { roleDemande } from '../core/routeur.mjs';
 
 // V1.9 (revision) : version installee (VERSION, lue au demarrage) aussi dans GET /api/clients : l'APK la lit ici, car GET /api/status
 // repond 409 tant qu'aucun hub n'est configure (serveur neuf). Sans VERSION : null.
@@ -13,11 +14,11 @@ const maintenant = () => new Date().toISOString();
 // V1.9 revision 2 : modifiable (le mode se change d'ici : ecoute locale, machine du serveur), adresses (IPv4 privees de la machine, proposees ;
 // [] si le systeme refuse la liste, Android) et port ; seulement pour l'ecoute locale.
 function reponse(req) {
-  const e = etat(), local = !req.distant;
+  const e = etat(), local = !req.distant, role = roleDemande(req);
   return {
     serveur: { mode: e.mode, ecoute: e.ecoute, url: e.mode === 'distant' ? e.url : null, empreinte: e.ecoute ? e.empreinte : null, motif: e.motif, version: VERSION,
       modifiable: local, adresses: local ? adressesMachine() : null, port: e.mode === 'distant' ? e.port : PORT_DEFAUT },
-    distant: !!req.distant, clients: acces.lister(req.client ? req.client.id : null), max: MAX_CLIENTS, lisible: acces.lisible(), code: acces.codeEnCours(), time: maintenant(),
+    distant: !!req.distant, clients: acces.lister(req.client ? req.client.id : null), max: MAX_CLIENTS, lisible: acces.lisible(), code: role === 'admin' ? acces.codeEnCours() : null, moi: { role }, time: maintenant(),
   };
 }
 // POST /api/serveur/mode {mode: local | distant, adresse?, port? (8443 par defaut), confirm: true} (V1.9 revision 2) : ecoute locale seulement (403 depuis
@@ -55,16 +56,24 @@ export const routes = [
     const r = acces.appairer(b.code, b.nom);
     c.res.setHeader('Set-Cookie', cookie(r.jeton));
     return { ok: true, client: r.client, time: maintenant() };
-  }],
-  ['POST', '/api/appairage/code', async (c) => { await c.corps(); ouvert(); return { ...acces.demanderCode(), time: maintenant() }; }],
+  }, { droit: 'usage' }],
+  ['POST', '/api/appairage/code', async (c) => { const b = await c.corps(); ouvert(); return { ...acces.demanderCode(b && b.role), time: maintenant() }; }, { droit: 'admin' }],
   ['GET', '/api/clients', async (c) => reponse(c.req)],
-  ['POST', '/api/serveur/mode', changerMode],
+  ['POST', '/api/serveur/mode', changerMode, { droit: 'admin' }],
   ['POST', /^\/api\/clients\/([a-z0-9]{8})\/revoquer$/, async (c) => {
     const b = await c.corps();
     if (b.confirm !== true) throw new HttpError(400, 'Confirmation requise.');
     acces.revoquer(c.m[1]);
     if (c.req.client && c.req.client.id === c.m[1]) { c.res.setHeader('Set-Cookie', cookieEfface()); c.req.client = null; }
     return reponse(c.req);
-  }],
+  }, { droit: 'admin' }],
+  // V2.3 etape droits : {role: admin | usage, confirm: true} ; effet a la requete suivante de cet appareil, sans reconnexion ; se retrograder est permis (l'ecoute locale reste Admin)
+  ['POST', /^\/api\/clients\/([a-z0-9]{8})\/role$/, async (c) => {
+    const b = await c.corps();
+    if (!b || b.confirm !== true) throw new HttpError(400, 'Confirmation requise.');
+    acces.changerRole(c.m[1], b.role);
+    if (c.req.client && c.req.client.id === c.m[1]) { c.req.client = { ...c.req.client, role: b.role }; c.req.role = b.role; }
+    return reponse(c.req);
+  }, { droit: 'admin' }],
 ];
 // FIN

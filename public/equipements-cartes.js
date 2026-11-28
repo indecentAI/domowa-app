@@ -527,6 +527,7 @@
   }
   function boutonPosition(eq, k, rendre) {
     const b = el("div", "eq-code"), cle = eq.id + "|" + k.element + "|" + k.cap;
+    if (k.reservee) { b.appendChild(el("span", "eq-l", "Position")); b.appendChild(el("b", "", APP.REFUS)); return b; } // V2.3 étape droits : appareil Usage, jamais reçue
     if (pos && pos.cle === cle) {
       b.appendChild(el("span", "eq-l", "Position"));
       b.appendChild(el("b", "eq-codev", String(k.valeur)));

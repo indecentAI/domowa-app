@@ -3,7 +3,7 @@
 export const SORTIE = ['-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '48k', '-ar', '16000', '-ac', '1',
   '-max_muxing_queue_size', '1024', '-avoid_negative_ts', 'make_zero',
   '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-frag_duration', '500000', '-flush_packets', '1', '-f', 'mp4', 'pipe:1'];
-export const BOITE_MAX = 8 * 1024 * 1024; // une boîte de plus de 8 Mo : flux illisible (un fragment HD de 0,5 s pèse quelques centaines de Ko)
+const BOITE_MAX = 8 * 1024 * 1024; // une boîte de plus de 8 Mo : flux illisible (un fragment HD de 0,5 s pèse quelques centaines de Ko)
 const NON_SYNC = 0x00010000;
 
 // Découpeur : pousser(morceau) -> boîtes complètes [{type, buf}] (buf = boîte entière, en-tête compris) ; erreur (texte) dès qu'une boîte est mal formée, puis plus rien.

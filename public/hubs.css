@@ -3,6 +3,8 @@
 #status{cursor:pointer;position:relative}
 #status::before{content:"";position:absolute;inset:-8px -4px;border-radius:20px}
 #status::after{content:" ›";opacity:.7}
+html.role-usage #status{cursor:default} /* V2.3 étape droits : appareil Usage, la fenêtre « Hubs » ne s'ouvre pas (hubs.js) */
+html.role-usage #status::after{content:none}
 .hb-scrim{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:var(--voile-a70)}
 .hb-panel{display:flex;flex-direction:column;width:600px;max-width:94%;max-height:92%;border-radius:24px;background:var(--carte-fond);border:1px solid var(--carte-bord);box-shadow:var(--carte-ombre)}
 .hb-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px}

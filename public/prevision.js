@@ -1,7 +1,7 @@
-// @zone socle | Mise a jour immediate : un POST connu est applique a l'affichage avant la reponse, annule si echec total, relu 2,5 s apres.
+// @zone socle | Mise a jour immediate (crochet APP.surRequete 10 d'app.js) : un POST connu est applique a l'affichage avant la reponse, annule si echec total, relu 2,5 s apres.
 // Regle : APP.prevoir(/regex de l'url/, function (m, corps) { return [{id, st}] ou null; }). La commande generique /api/devices/:id/cmd {set} est prevue d'office (regle ui-client) ; power et brightness, sans appelant dans le client, n'ont pas de regle.
 (function () {
-  var rawApi = APP.api, checkTimer = null;
+  var checkTimer = null;
   function cloneDev(d) { var o = {}, k; for (k in d) if (d.hasOwnProperty(k)) o[k] = d[k]; return o; }
   function indexOfDev(id) { var i; for (i = 0; i < APP.devices.length; i++) if (APP.devices[i].id === id) return i; return -1; }
   function applySt(d, st) {
@@ -74,15 +74,14 @@
     if (checkTimer) clearTimeout(checkTimer);
     checkTimer = setTimeout(function () { checkTimer = null; APP.refresh(); }, 2500);
   }
-  APP.api = function (method, url, body, cb) {
-    var items = method === "POST" ? predict(url, body) : null, snap = (items && items.length) ? optimistic(items) : null;
-    rawApi(method, url, body, function (err, d) {
-      if (items) {
-        if (err && !(d && (d.failed || d.devices))) { if (snap && snap.length) rollback(snap); }
-        else checkLater();
-      }
-      cb(err, d);
-    });
-  };
+  // Crochet APP.surRequete d'app.js (qualite 2026-11-28 : plus d'enveloppe de APP.api) : prevision avant l'envoi, annulation ou relecture a la reponse, avant cb.
+  APP.surRequete(function (r) {
+    var items = r.methode === "POST" ? predict(r.url, r.corps) : null, snap = (items && items.length) ? optimistic(items) : null;
+    if (!items) return null;
+    return function (err, d) {
+      if (err && !(d && (d.failed || d.devices))) { if (snap && snap.length) rollback(snap); }
+      else checkLater();
+    };
+  }, 10);
 })();
 // FIN

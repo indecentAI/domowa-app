@@ -1,5 +1,18 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
+## V2.3 - Onglets, raccourcis des pièces et rôles
+- Navigation commune à la tablette et au smartphone : barre d'onglets Accueil, Appareils, Scénarios, Animations, Plus ; en paysage, rail à gauche avec l'état des hubs en haut et Tout OFF en bas.
+- Onglets personnalisés (Plus › Onglets) : retirer, ajouter un écran, une pièce ou une catégorie, changer l'ordre ; réglage propre à chaque appareil, Tout OFF toujours présent.
+- Raccourcis d'une pièce : jusqu'à 8 blocs dans la vue d'une pièce, un équipement entier ou une seule de ses valeurs ; « Organiser » (appareil Admin) les ajoute, les déplace ou les retire.
+- Rôles des appareils autorisés : Admin (tous les droits) ou Usage (usage courant, sans réglages, suppressions ni commandes de sécurité) ; nouvel appareil en Usage, rôle changé dans « Appareils autorisés ».
+- Relance automatique : un serveur arrêté sans qu'on l'ait demandé redémarre 5 s après, 5 fois au plus en 10 minutes.
+- Simulateur (Plus › Simulateur) : une lampe, une prise, des capteurs et un thermomètre marqués « Simulé », à côté des vrais appareils, pour essayer l'application sans risque.
+- Tout OFF passe toujours en premier : les commandes vers le hub partent dans l'ordre, au rythme qu'il accepte, Tout OFF devant les commandes manuelles et les animations.
+- Données plus sûres : chaque enregistrement est écrit d'un bloc ; un fichier abîmé n'est jamais écrasé, l'application le signale et n'enregistre plus rien dedans.
+- Home Assistant : une entité d'un domaine inhabituel ne bloque plus la lecture de tous les équipements.
+
+Détails : rail et écrans Appareils et Plus (tel.js sur les deux versions), onglets dans le stockage local de l'appareil ; raccourcis dans donnees/pieces-vues.json (GET et POST /api/pieces-vues, dans sauvegarde.sh) ; rôles dans donnees/clients.json (role absent = admin), contrôle par route dans core/routeur.mjs (403 « Réservé à un appareil Admin. ») ; surveillant.sh lancé par start.sh, arrêté d'abord par stop.sh ; source simulée adapters/simulateur/ et donnees/simulateur.json ; file d'écritures par service (core/file.mjs : DIRIGERA 10, Home Assistant 20 écritures par seconde ; « Commande non envoyée : file occupée. » après 10 s) ; ecrireAtomique et lireStrict de core/outils.mjs (409 qui nomme le fichier) ; table des domaines Home Assistant (domaines.mjs) lue par clé propre ; banc : chaînes fonctionnelles (banc/chaines.txt, CHAINES=auto), simulateur indépendant sur 127.0.0.1:8090, attentes d'état au lieu de pauses fixes. SmartThings gelé (refactor à venir) : chaîne du banc non déroulée. Écarts connus : si Android ferme aussi le surveillant, seuls Termux:Boot et l'application Domowa relancent le serveur ; étapes 6 à 10 du nettoyage (caméras, équipements, distribution, APK, documentation) reportées.
+
 ## V2.2 - Commandes Home Assistant et thèmes
 - Home Assistant : presque tous ses équipements se commandent maintenant depuis la vue Équipements, avec seulement ce que chacun sait faire.
 - Interrupteurs, entrées, nombres, listes, textes, dates et heures, boutons, scènes, scripts et mises à jour (script et mise à jour en deux appuis).

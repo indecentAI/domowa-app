@@ -54,7 +54,7 @@
     b.innerHTML = '<span class="pc-pasic">' + (meme ? dessin(ps[0].icone, 18) : AUTRES_SVG) + '</span><span class="pc-pasnom"></span><span class="pc-chev">' + CHEVRON + "</span>";
     b.querySelector(".pc-pasnom").textContent = meme ? ps[0].nom : "Pièces différentes";
     b.title = "Ranger dans une pièce"; b.setAttribute("aria-label", "Pièce : " + (meme ? ps[0].nom : "différentes") + ". Ranger dans une pièce");
-    b.onclick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); ouvrir(l, nom); };
+    b.onclick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); if (APP.admin()) ouvrir(l, nom); }; // V2.3 étape droits : ranger, réservé à un appareil Admin (la pastille reste lisible)
     return b;
   }
 
@@ -80,7 +80,7 @@
   }
   function cleGenre(g) {
     const k = String(g || "").toLowerCase();
-    return k.indexOf("lave") === 0 ? "lave" : k.indexOf("cam") === 0 ? "camera" : /traceur/.test(k) ? "traceur" : /capteur/.test(k) ? "capteur" : "appareil";
+    return k === "lumiere" || k === "prise" ? k : k.indexOf("lave") === 0 ? "lave" : k.indexOf("cam") === 0 ? "camera" : /traceur/.test(k) ? "traceur" : /capteur/.test(k) ? "capteur" : "appareil";
   }
   function desarmer() { arme = false; clearTimeout(armeT); }
   function fermer() {

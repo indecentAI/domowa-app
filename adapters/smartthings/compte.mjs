@@ -53,7 +53,7 @@ export const routes = [
     await traduire(enregistrerApplication(id, sec));
     attente = null;
     return etat();
-  })],
+  }), { droit: 'admin' }],
   ['POST', '/api/smartthings/connexion', async (c) => seul(async () => {
     const b = await c.corps();
     const scope = b.commande === false ? SCOPES.lecture : SCOPES.commande;
@@ -61,7 +61,7 @@ export const routes = [
     const url = await traduire(Promise.resolve().then(() => adresseAutorisation(scope, state)));
     attente = { state, scope, t: Date.now() };
     return { url, scope, retour: RETOUR };
-  })],
+  }), { droit: 'admin' }],
   ['POST', '/api/smartthings/code', async (c) => seul(async () => {
     const b = await c.corps();
     if (typeof b.texte !== 'string' || !b.texte.trim() || b.texte.length > 3500) throw new HttpError(400, 'Coller le code (ou la page httpbin entière).');
@@ -73,13 +73,13 @@ export const routes = [
     if (state && state !== a.state) throw new HttpError(400, 'Ce code ne correspond pas à la dernière demande : recommencer la connexion.');
     await traduire(echangerCode(code, a.scope));
     return etat();
-  })],
+  }), { droit: 'admin' }],
   ['POST', '/api/smartthings/deconnexion', async (c) => seul(async () => {
     const b = await c.corps();
     if (b.confirm !== true) throw new HttpError(400, 'Confirmation requise.');
     await traduire(effacerJetons());
     attente = null;
     return etat();
-  })],
+  }), { droit: 'admin' }],
 ];
 // FIN

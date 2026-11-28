@@ -83,6 +83,8 @@
 .horg-poig.horg-inactif{opacity:.35;cursor:default}
 .hwrap.horg-tenue{z-index:3}
 .horg-tenue .horg-ov{border:2px solid var(--sel);box-shadow:var(--sel-lueur)}
+/* V2.3 étape onglets-tablette : carte tenue, aimantation de la ligne suspendue (sinon le défilement au bord, 12 px par image, est ramené au point d'arrêt le plus proche quand une carte large, « Scénarios » avec ses favoris, sépare deux arrêts) */
+.hline:has(.horg-tenue){scroll-snap-type:none}
 /* Écran bas (paysage de 680 px de haut ou moins) : cartes compactes, 4 rubriques et caméras sans défilement vertical */
 @media (max-height:680px) and (min-width:821px){
 .hmain{padding-top:8px}

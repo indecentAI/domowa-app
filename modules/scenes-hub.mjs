@@ -12,7 +12,7 @@ const action = (nom) => async (c) => {
 };
 export const routes = [
   ['GET', '/api/scenes-hub', async () => ({ ...(await scenesHub()), time: new Date().toISOString() })],
-  ['POST', '/api/scenes-hub/lancer', action('lancer')],
-  ['POST', '/api/scenes-hub/annuler', action('annuler')],
+  ['POST', '/api/scenes-hub/lancer', action('lancer'), { droit: 'usage' }],
+  ['POST', '/api/scenes-hub/annuler', action('annuler'), { droit: 'usage' }],
 ];
 // FIN

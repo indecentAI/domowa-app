@@ -90,6 +90,7 @@
     APP.api("GET", "/api/cameras/list", null, function (err, d) {
       if (!root) return;
       S.mine = !err && d && d.cameras ? d.cameras : [];
+      S.motif = !err && d && d.lisible === false ? String(d.motif || "Liste des caméras illisible sur le serveur.") : null; // V2.3 étape donnees-durables
       renderMine();
     });
   }
@@ -133,6 +134,7 @@
     var i;
     if (!C) return;
     C.mine.innerHTML = "";
+    if (S.motif) { C.mine.appendChild(el("div", "cj-err", S.motif)); return; } // cameras.json illisible : rien n'est modifiable
     if (!S.mine.length) { C.mine.appendChild(el("div", "cj-status", "Aucune cam\u00e9ra enregistr\u00e9e.")); return; }
     for (i = 0; i < S.mine.length; i++) C.mine.appendChild(mineRow(S.mine[i]));
   }

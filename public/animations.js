@@ -320,7 +320,8 @@
     const go = bouton(r ? "sapply an-stop" : "sapply b-main", r ? "Arrêter" : "Lancer", () => poster("/api/animations/" + a.id + "/" + (r ? "arreter" : "lancer"), {}, r ? "« " + a.nom + " » arrêtée." : "« " + a.nom + " » lancée."));
     go.disabled = envoi;
     row.appendChild(go);
-    const del = bouton("sdel", "", () => { if (confirm("Supprimer l'animation « " + a.nom + " » ?")) poster("/api/animations/" + a.id + "/supprimer", {}, "Animation supprimée."); });
+    const del = bouton("sdel adm", "", // V2.3 étape droits : suppression réservée à un appareil Admin
+      () => { if (confirm("Supprimer l'animation « " + a.nom + " » ?")) poster("/api/animations/" + a.id + "/supprimer", {}, "Animation supprimée."); });
     del.innerHTML = ICON_TRASH; del.title = "Supprimer"; del.setAttribute("aria-label", "Supprimer");
     row.appendChild(del);
     c.appendChild(row);

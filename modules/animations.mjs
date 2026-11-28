@@ -40,7 +40,7 @@ export const routes = [
     let a;
     try { a = valider(body && body.animation, SCENE_ICONS); } catch (e) { if (e instanceof HttpError) return { ok: false, erreurs: [e.message] }; throw e; }
     return verifier(a, (await inventaire()).nom);
-  }, LONG],
+  }, { ...LONG, droit: 'usage' }],
   ['POST', '/api/animations', async (c) => {
     const a = await preparer(await c.corps());
     const { liste } = lireAnimations();
@@ -49,13 +49,13 @@ export const routes = [
     liste.push(a);
     ecrireAnimations(liste);
     c.envoyer(201, { animation: a, ...(await complet(liste)) });
-  }, LONG],
+  }, { ...LONG, droit: 'usage' }],
   ['POST', '/api/animations/essai', async (c) => {
     const a = await preparer(await c.corps());
     a.nom = 'Essai : ' + a.nom;
     await lancer(a, { essai: true });
     return complet();
-  }, LONG],
+  }, { ...LONG, droit: 'usage' }],
   ['POST', /^\/api\/animations\/([a-z0-9]{1,20})\/(modifier|supprimer|dupliquer|lancer|arreter|favori)$/, async (c) => {
     const id = c.m[1], action = c.m[2];
     if (id === 'essai' && action === 'arreter') { arreter('essai'); return complet(); }
@@ -86,6 +86,6 @@ export const routes = [
     }
     ecrireAnimations(liste);
     return { ...(await complet(liste)), enMarche: enMarche(id) };
-  }, LONG],
+  }, { ...LONG, droit: (m) => (m[2] === 'supprimer' ? 'admin' : 'usage') }],
 ];
 // FIN

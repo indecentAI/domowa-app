@@ -6,7 +6,7 @@ import { createDirigeraClient } from 'dirigera';
 import { HttpError } from '../../core/http.mjs';
 import { withTimeout } from '../../core/outils.mjs';
 import { privee, rechercherMdns, ADRESSE_REFUSEE } from '../../core/reseau.mjs';
-import { enregistrer, ID } from './connexion.mjs';
+import { enregistrer, modifiable, ID } from './connexion.mjs';
 
 // Recherche : [{adresse, nom}] (rechercherMdns de core/reseau.mjs : IPv4 privees, sans doublon, 5 s).
 export const rechercher = ({ signal }) => rechercherMdns('ihsp', { signal });
@@ -25,6 +25,7 @@ export const champs = [{ cle: 'adresse', libelle: 'Adresse du hub', type: 'adres
 export function verifier(ch) {
   const a = typeof ch.adresse === 'string' ? ch.adresse.trim() : '';
   if (!privee(a)) throw new HttpError(400, ADRESSE_REFUSEE);
+  modifiable(); // V2.3 etape donnees-durables : dirigera.json illisible : refus 409 avant tout contact avec le hub
   return { adresse: a };
 }
 export async function appairer({ adresse }, { etape, signal }) {

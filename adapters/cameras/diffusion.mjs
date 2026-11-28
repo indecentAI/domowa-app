@@ -2,10 +2,10 @@
 import { HttpError } from '../../core/http.mjs';
 import { creerDecoupeur, pisteVideo, imageCle } from './mp4.mjs';
 
-export const MAX_FLUX = 2; // caméras regardées en même temps (un ffmpeg chacune)
+const MAX_FLUX = 2; // caméras regardées en même temps (un ffmpeg chacune)
 export const MAX_APPAREILS = 4; // appareils qui regardent une même caméra
-export const DEMARRAGE_MS = 15000;
-export const SILENCE_MS = 7000; // ffmpeg n'envoie plus rien depuis 7 s (caméra déconnectée) : arrêt
+const DEMARRAGE_MS = 15000;
+const SILENCE_MS = 7000; // ffmpeg n'envoie plus rien depuis 7 s (caméra déconnectée) : arrêt
 export const RETARD_MAX = 1.5 * 1024 * 1024; // octets en attente d'envoi vers un appareil au-delà desquels il saute des fragments
 export const RETARD_FIN_MS = 20000; // appareil en retard depuis 20 s : coupé (son lecteur se reconnecte)
 const INIT_MAX = 1024 * 1024; // en-tête (ftyp, moov...) de plus de 1 Mo : flux illisible

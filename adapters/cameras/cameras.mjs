@@ -146,6 +146,6 @@ export const routes = routesGestion(stop).concat([
     return { cameras: l.map((c) => Object.assign({ id: c.id, name: nomDe(c), ptz: c.ptz !== false, hd: cheminHd(c) !== null }, sonde.etat(c), { diffusion: diffusions.etat(c.id) })) };
   }],
   ['GET', /^\/api\/cameras\/([A-Za-z0-9_-]{1,80})\/stream$/, flux],
-  ['POST', /^\/api\/cameras\/([A-Za-z0-9_-]{1,80})\/move$/, mouvement],
+  ['POST', /^\/api\/cameras\/([A-Za-z0-9_-]{1,80})\/move$/, mouvement, { droit: 'usage' }],
 ]);
 // FIN

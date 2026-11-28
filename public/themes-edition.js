@@ -87,12 +87,12 @@
       b.appendChild(el("span", "th-nom", t.nom));
       b.appendChild(el("span", "th-tag", t.verrou ? "d'origine, verrouillé" : t.modifie ? "modifié" : t.perso ? "créé" : ""));
       li.appendChild(b);
-      li.appendChild(bouton("b-small th-act", t.verrou ? "Copier" : "Modifier", () => editer(t, !!t.verrou)));
+      li.appendChild(bouton("b-small th-act adm", t.verrou ? "Copier" : "Modifier", () => editer(t, !!t.verrou)));
       l.appendChild(li);
     });
     box.appendChild(l);
     const nb = (window.APP_THEMES || []).filter((t) => t.perso || t.modifie).length;
-    const n = bouton("b-main th-nouveau", "Nouveau thème", () => { desarmer(); vue = "base"; erreur = ""; rendre(); });
+    const n = bouton("b-main th-nouveau adm", "Nouveau thème", () => { desarmer(); vue = "base"; erreur = ""; rendre(); });
     if (nb >= maxi) { n.disabled = true; box.appendChild(el("div", "th-aide", maxi + " thèmes personnalisés au plus : supprimez-en un pour en créer un autre.")); }
     box.appendChild(n);
   }

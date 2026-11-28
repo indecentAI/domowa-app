@@ -56,6 +56,7 @@ export const hub = {
       '« Hub inaccessible » : vérifiez l\'adresse, le Wi-Fi et que le hub est allumé.',
       '« Erreur de certificat TLS » : l\'appareil à cette adresse n\'est pas un hub IKEA ; vérifiez l\'adresse.',
       'Recherche sans résultat : Android bloque parfois la recherche sur le réseau ; tapez l\'adresse à la main.',
+      '« Configuration du hub illisible » : donnees/dirigera.json est abîmé et n\'est jamais réécrit ; serveur arrêté, restaurez-le depuis sauvegardes/ ou supprimez-le, puis connectez le hub.',
     ] },
   ],
   appairage: { champs, verifier, appairer },

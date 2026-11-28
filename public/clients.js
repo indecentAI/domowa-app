@@ -1,4 +1,4 @@
-// @zone distant | Fenêtre « Appareils autorisés » (V1.8, préfixe ca-, cadre hb- de hubs.css) : mode du serveur (local ou distant), adresse à ouvrir depuis un autre appareil, empreinte du certificat, « Autoriser un appareil » (code à 8 chiffres et compte à rebours : POST /api/appairage/code), appareils autorisés (GET /api/clients), « Révoquer » en deux appuis (POST /api/clients/:id/revoquer), aide « ? ». V1.9 révision 2 : sur la machine du serveur (serveur.modifiable), vue « mode » : ouvrir aux autres appareils, changer d'adresse, revenir au mode local (POST /api/serveur/mode, deux appuis). APP.clients {ouvrir}.
+// @zone distant | Fenêtre « Appareils autorisés » (V1.8, préfixe ca-, cadre hb- de hubs.css) : mode du serveur (local ou distant), adresse à ouvrir depuis un autre appareil, empreinte du certificat, « Autoriser un appareil » (code à 8 chiffres et compte à rebours : POST /api/appairage/code), appareils autorisés (GET /api/clients), « Révoquer » en deux appuis (POST /api/clients/:id/revoquer), aide « ? ». V1.9 révision 2 : sur la machine du serveur (serveur.modifiable), vue « mode » : ouvrir aux autres appareils, changer d'adresse, revenir au mode local (POST /api/serveur/mode, deux appuis). V2.3 étape droits : rôle de chaque appareil (Admin, Usage), « Changer le rôle » en deux appuis (POST /api/clients/:id/role), rôle choisi avant « Autoriser un appareil » (Usage proposé d'office) ; appareil Usage : liste en lecture seule. APP.clients {ouvrir}.
 (function () {
   "use strict";
   const el = APP.el, $ = APP.$;
@@ -11,15 +11,17 @@
     ["Réglage du mode refusé", "Adresse refusée : il faut l'adresse privée de cette machine sur le Wi-Fi (exemple 192.168.1.20), pas une adresse Internet. Port refusé : un nombre de 1024 à 65535 (8443 par défaut). « déjà ouvert à cette adresse » ou « déjà réservé à cette machine » : rien à faire. « depuis un autre appareil » : le mode ne se change que sur la machine du serveur (sécurité). « déjà en cours » ou « pas prêt » : attendre un instant et réessayer."],
     ["Écriture impossible", "Le serveur n'a pas pu enregistrer la liste des appareils autorisés (donnees/clients.json) : place insuffisante ou droits du dossier donnees/. Rien n'a été changé. Libérer de la place sur la machine du serveur, puis réessayer ; server.log donne le détail."],
     ["Liste illisible", "Le fichier des appareils autorisés (donnees/clients.json) est illisible : par sécurité, aucun appareil ne peut se connecter et le fichier n'est jamais réécrit. Sur la machine du serveur, serveur arrêté : renommer donnees/clients.json (par exemple en clients.json.ancien), puis redémarrer : la liste repart vide, autorisez de nouveau chaque appareil."],
-    ["Autoriser un appareil", "1. Touchez « Autoriser un appareil » : un code à 8 chiffres s'affiche, valable 5 minutes, une seule fois. 2. Sur l'autre appareil, ouvrez dans Chrome l'adresse affichée (elle commence par https). 3. Tapez le code et donnez un nom à l'appareil. Il reste autorisé un an, sans mot de passe à retenir."],
+    ["Autoriser un appareil", "1. Choisissez le rôle du nouvel appareil (Usage proposé d'office, Admin pour tous les droits), puis touchez « Autoriser un appareil » : un code à 8 chiffres s'affiche, valable 5 minutes, une seule fois. 2. Sur l'autre appareil, ouvrez dans Chrome l'adresse affichée (elle commence par https). 3. Tapez le code et donnez un nom à l'appareil. Il reste autorisé un an, sans mot de passe à retenir."],
     ["L'avertissement de certificat", "Le serveur crée lui-même son certificat : le navigateur ne le connaît pas et affiche un avertissement à la première visite. Avant de continuer, ouvrez le détail du certificat dans le navigateur et comparez son empreinte SHA-256 avec celle de cette fenêtre : si elles sont identiques, vous parlez bien à votre serveur."],
     ["L'autre appareil n'arrive pas à ouvrir l'adresse", "Il doit être sur le même Wi-Fi que le serveur, et pas sur un réseau invité : beaucoup de box isolent les appareils de ce réseau (option « AP isolé » ou « isolation des clients »). Android 17 et plus : le navigateur doit avoir l'autorisation « Appareils à proximité » (Paramètres > Applications > Chrome > Autorisations) ; sans elle, Chrome dit seulement « Ce site est inaccessible ». Si l'accès réseau est fermé (motif dans cette fenêtre) : Wi-Fi coupé au démarrage (le serveur réessaie seul toutes les 30 s), adresse changée (relancer node scripts/serveur.mjs distant), ou openssl absent (Termux : pkg install openssl-tool)."],
     ["Révoquer", "« Révoquer » (deux appuis) retire aussitôt le droit d'un appareil : perdu, prêté ou remplacé. Pour le remettre, il suffit de l'autoriser de nouveau. Dix appareils au plus."],
+    ["Rôles Admin et Usage", "Chaque appareil autorisé a un rôle. Admin : tous les droits. Usage : l'usage courant de la maison (lumières, prises, pièces, Tout OFF, scénarios et animations, caméras, volets et stores, chauffage, lave-linge), sans les réglages (pièces, plan, accueil, thèmes communs, hubs, caméras, mise à jour, appareils autorisés) ni les commandes sensibles (serrure, alarme, sirène, vanne, porte de garage, portail, script, mise à jour d'un équipement) ni les suppressions ; la position GPS ne lui est jamais envoyée. Le serveur le vérifie à chaque demande : un appareil Usage qui essaie quand même reçoit « Réservé à un appareil Admin. ». Le rôle se choisit avant « Autoriser un appareil » (Usage proposé d'office) et se change ici, par « Changer le rôle » (deux appuis), sans reconnexion. Les appareils autorisés avant cette version sont Admin. La machine du serveur est toujours Admin : on ne peut jamais se retrouver sans Admin, même en passant cet appareil en Usage."],
     ["Code refusé", "Un code dure 5 minutes et ne sert qu'une fois : passé ce délai, en demander un nouveau. Sur l'autre appareil, recopier les 8 chiffres sans erreur. Après 5 codes faux, le code est annulé et il faut attendre 5 minutes avant d'en demander un autre."],
     ["Machine sans écran", "Sur la machine du serveur, en terminal : node scripts/appairage.mjs affiche l'adresse, l'empreinte et un code."],
     ["Application Android Domowa", "Elle trouve le serveur sur le Wi-Fi et affiche son empreinte : comparez-la avec celle de cette fenêtre (groupes 1 et 4), puis entrez le code d'« Autoriser un appareil ». Elle apparaît ici comme les autres appareils autorisés."]
   ];
   let d = null, root = null, body = null, vue = "main", erreur = "", info = "", occupe = false, arme = "", armeT = null, code = null, tic = null, sonde = null, nb0 = 0;
+  let roleNouveau = "usage"; // V2.3 étape droits : rôle du prochain appareil autorisé (Usage proposé d'office)
   let saisie = null, armeCible = "", cible = ""; // cible : rubrique de l'aide à montrer (« Que faire ? ») // vue « mode » : {adresse, port} saisis (le temps de la fenêtre) ; adresse:port de la confirmation en attente
 
   const date = (iso) => { const t = new Date(iso); return !iso || isNaN(t) ? "jamais" : t.toLocaleDateString("fr-FR") + " " + t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
@@ -50,6 +52,7 @@
     [/Code refusé|codes refusés|a expiré|n'est plus valable/, "Code refusé"],
     [/appareils sont déjà autorisés|Appareil inconnu/, "Révoquer"],
     [/illisible/, "Liste illisible"],
+    [/Rôle inconnu|Réservé à un appareil Admin/, "Rôles Admin et Usage"],
     [/écriture impossible|non enregistrée/, "Écriture impossible"],
     [/Mode local : aucun autre appareil/, "Ouvrir aux autres appareils"],
     [/Adresse refusée|Port refusé|déjà ouvert à cette adresse|déjà réservé à cette machine|autre appareil|déjà en cours|pas prêt|Mode inconnu|Confirmation requise|machine du serveur|Rien n'a été changé/, "Réglage du mode refusé"]
@@ -67,10 +70,10 @@
   // Code affiché : compte à rebours chaque seconde, liste relue toutes les 3 s (un appareil de plus : autorisé, retour à la liste)
   function demander() {
     occupe = true; erreur = ""; info = ""; rendre();
-    APP.api("POST", "/api/appairage/code", {}, (err, r) => {
+    APP.api("POST", "/api/appairage/code", { role: roleNouveau }, (err, r) => {
       occupe = false;
       if (err || !r || !r.code) { erreur = err || "Réponse inattendue du serveur."; rendre(); return; }
-      code = { valeur: r.code, fin: Date.now() + (r.duree || 300) * 1000 }; nb0 = d ? d.clients.length : 0;
+      code = { valeur: r.code, fin: Date.now() + (r.duree || 300) * 1000, role: r.role === "admin" ? "admin" : "usage" }; nb0 = d ? d.clients.length : 0;
       stop();
       tic = setInterval(() => { if (code && Date.now() >= code.fin) { finCode("Le code a expiré : en demander un nouveau.", true); return; } majCompte(); }, 1000);
       sonde = setInterval(() => APP.api("GET", "/api/clients", null, (e2, r2) => {
@@ -95,6 +98,24 @@
       if (err) erreur = err; else { if (r) d = r; info = "« " + c.nom + " » n'est plus autorisé."; if (c.courant) { window.location.replace("/appairage.html"); return; } }
       rendre();
     });
+  }
+  // V2.3 étape droits : rôle d'un appareil, effet immédiat (sans reconnexion) ; cet appareil passé en Usage : rôle relu, menus refaits
+  function changerRole(c, role) {
+    occupe = true; erreur = ""; info = ""; rendre();
+    APP.api("POST", "/api/clients/" + c.id + "/role", { role: role, confirm: true }, (err, r) => {
+      occupe = false;
+      if (err) erreur = err; else { if (r) d = r; info = "« " + c.nom + " » est maintenant " + (role === "admin" ? "Admin" : "Usage") + "."; if (c.courant) APP.lireRole(); }
+      rendre();
+    });
+  }
+  const nomRole = (r) => (r === "admin" ? "Admin" : "Usage");
+  // Choix du rôle avant « Autoriser un appareil » : deux boutons de 44 px, Usage proposé d'office
+  function choixRole(box) {
+    box.appendChild(el("div", "hb-lab", "Rôle du nouvel appareil"));
+    const r = el("div", "ca-roles");
+    ["usage", "admin"].forEach((k) => { const b = bouton("ca-rch" + (roleNouveau === k ? " sel" : ""), nomRole(k), () => { roleNouveau = k; rendre(); }); b.setAttribute("aria-pressed", roleNouveau === k ? "true" : "false"); r.appendChild(b); });
+    box.appendChild(r);
+    box.appendChild(el("div", "hb-note", roleNouveau === "admin" ? "Admin : tous les droits, réglages et mise à jour compris." : "Usage : l'usage courant de la maison, sans les réglages ni les commandes sensibles (serrure, alarme, porte de garage…)."));
   }
   // V1.9 révision 2 : changement de mode sur la machine du serveur (écoute locale), sans redémarrage ; rien n'est changé si l'accès ne s'ouvre pas.
   function versMode() { desarmer(); erreur = ""; info = ""; vue = "mode"; saisie = null; rendre(); }
@@ -190,7 +211,7 @@
   }
   function vueCode(box) {
     const s = el("div", "hb-session ca-code");
-    s.appendChild(el("div", "hb-etape", "Code à taper sur l'autre appareil"));
+    s.appendChild(el("div", "hb-etape", "Code pour un appareil " + nomRole(code.role)));
     const v = el("div", "hb-compte ca-chiffres", code.valeur.slice(0, 4) + " " + code.valeur.slice(4)); v.id = "caCode";
     s.appendChild(v);
     const c = el("div", "hb-note", ""); c.id = "caCompte"; s.appendChild(c);
@@ -199,6 +220,7 @@
     box.appendChild(bouton("b-light hb-large", "Terminer", () => finCode("")));
   }
   function liste(box) {
+    const admin = !d.moi || d.moi.role === "admin"; // V2.3 étape droits : appareil Usage, liste en lecture seule
     box.appendChild(el("div", "hb-sec", "Appareils autorisés (" + d.clients.length + " sur " + d.max + ")"));
     const l = el("div", "ca-liste");
     if (!d.clients.length) l.appendChild(el("div", "hb-note", d.serveur.mode === "distant" ? "Aucun appareil autorisé pour l'instant." : "Aucun."));
@@ -206,10 +228,19 @@
       const r = el("div", "ca-client"), t = el("div", "ca-txt");
       const n = el("div", "ca-nom"), cle = "r-" + c.id;
       n.appendChild(el("span", "ca-nomt", c.nom));
+      n.appendChild(el("span", "ca-role" + (c.role === "admin" ? " admin" : ""), nomRole(c.role)));
       if (c.courant) n.appendChild(el("span", "ca-ici", "cet appareil"));
       t.appendChild(n);
-      t.appendChild(arme === cle && c.courant ? el("div", "ca-vu ca-avert", "Cet appareil devra être autorisé de nouveau avec un code.") : el("div", "ca-vu", "Dernière visite : " + date(c.vu_le)));
+      const cr = "o-" + c.id, vers = c.role === "admin" ? "usage" : "admin";
+      t.appendChild(arme === cle && c.courant ? el("div", "ca-vu ca-avert", "Cet appareil devra être autorisé de nouveau avec un code.")
+        : arme === cr && c.courant && vers === "usage" ? el("div", "ca-vu ca-avert", "Cet appareil n'aura plus accès aux réglages. L'Admin reste possible depuis la machine du serveur.")
+        : el("div", "ca-vu", "Dernière visite : " + date(c.vu_le)));
       r.appendChild(t);
+      if (!admin) { l.appendChild(r); return; }
+      r.appendChild(bouton("ca-chrole" + (arme === cr ? " arme" : ""), arme === cr ? "Confirmer : " + nomRole(vers) : "Changer le rôle", () => {
+        if (arme !== cr) { arme = cr; clearTimeout(armeT); armeT = setTimeout(() => { arme = ""; rendre(); }, 8000); rendre(); return; }
+        desarmer(); changerRole(c, vers);
+      }));
       r.appendChild(bouton("ca-rev" + (arme === cle ? " arme" : ""), arme === cle ? "Confirmer" : "Révoquer", () => {
         if (arme !== cle) { arme = cle; clearTimeout(armeT); armeT = setTimeout(() => { arme = ""; rendre(); }, 8000); rendre(); return; }
         desarmer(); revoquer(c);
@@ -217,6 +248,7 @@
       l.appendChild(r);
     });
     box.appendChild(l);
+    if (!admin) box.appendChild(el("div", "hb-note ca-lecture", "Les réglages sont réservés aux appareils Admin."));
   }
   function rendre() {
     if (!root) return;
@@ -233,9 +265,9 @@
     if (vue === "mode" && d.serveur.modifiable) { vueMode(body); return; }
     const cols = el("div", "ca-cols"), g = el("div", "ca-col"), dr = el("div", "ca-col ca-droite");
     serveur(g);
-    if (d.serveur.mode === "distant" && d.serveur.ecoute && d.lisible) {
+    if (d.serveur.mode === "distant" && d.serveur.ecoute && d.lisible && (!d.moi || d.moi.role === "admin")) {
       if (code) vueCode(g);
-      else g.appendChild(bouton("b-main hb-large", occupe ? "Un instant…" : "Autoriser un appareil", demander));
+      else { choixRole(g); g.appendChild(bouton("b-main hb-large", occupe ? "Un instant…" : "Autoriser un appareil", demander)); }
     }
     if (info) g.appendChild(el("div", "hb-ok", info));
     if (erreur) echec(g, erreur);

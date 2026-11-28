@@ -4,3 +4,4 @@ sauvegardes/
 *.log
 *.log.old
 server.pid
+surveillant.pid

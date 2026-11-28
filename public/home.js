@@ -124,12 +124,12 @@
     c.className = "hcard hroom";
     if (x.key === "none") return w;
     if (APP.homeEdite) {
-      ed = el("button", "hedit", "");
+      ed = el("button", "hedit adm", ""); // adm : V2.3 étape droits, crayon réservé à un appareil Admin
       ed.innerHTML = ICON_CRAYON; ed.title = "Modifier la pièce"; ed.setAttribute("aria-label", "Modifier " + x.label);
       ed.onclick = function () { APP.homeEdite(x.key); };
       w.appendChild(ed);
       var stop = function () { clearTimeout(t); t = null; };
-      c.addEventListener("pointerdown", function (e) { long = false; stop(); x0 = e.clientX; y0 = e.clientY; t = setTimeout(function () { t = null; long = true; APP.homeEdite(x.key); }, 600); });
+      c.addEventListener("pointerdown", function (e) { long = false; stop(); x0 = e.clientX; y0 = e.clientY; t = setTimeout(function () { t = null; if (!APP.admin()) return; long = true; APP.homeEdite(x.key); }, 600); });
       c.addEventListener("pointermove", function (e) { if (t && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) stop(); });
       c.addEventListener("pointerup", stop); c.addEventListener("pointerleave", stop); c.addEventListener("pointercancel", stop);
       c.addEventListener("contextmenu", function (e) { e.preventDefault(); });

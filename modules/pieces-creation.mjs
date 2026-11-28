@@ -5,10 +5,8 @@
 // sans appareil du hub : piece locale (registre, modules/pieces-registre.mjs), 201. Appareils independants (locaux) ranges dans le registre.
 // Pieces creees dans le hub notees dans donnees/pieces-creees.json [{id, adapter, nom, cree_le, supprimee_le?}].
 // Expose aussi a modules/pieces-gestion.mjs (modification, suppression) : lecture, controles, notes, creation dans le service, verrou commun.
-import fs from 'node:fs';
-import path from 'node:path';
 import { HttpError, describe } from '../core/http.mjs';
-import { DONNEES, log, sleep, withTimeout, borne, lireJson, ecrireJson } from '../core/outils.mjs';
+import { log, sleep, withTimeout, borne, lireJson, lireStrict, signalerIllisible, ecrireJson } from '../core/outils.mjs';
 import { charger, gestionsPieces, hubs, invalider, lister } from '../core/appareils.mjs';
 import { ID_RE, estOnOff } from '../core/modele.mjs';
 import { lireRegistre, majRegistre, independants, estLocale, nouvelleLocale } from './pieces-registre.mjs';
@@ -69,12 +67,14 @@ export async function contenu(x) {
 
 // Pieces creees depuis l'application (trace ; V1.4 : nom mis a jour au renommage, supprimee_le a la suppression) : fichier illisible jamais ecrase.
 const NOTES = 'pieces-creees.json';
-function notes() { const l = lireJson(NOTES, null); return Array.isArray(l) ? l.filter((n) => n && typeof n === 'object') : []; }
+function notes() { const l = lireJson(NOTES, null); return Array.isArray(l) ? l.filter((n) => n && typeof n === 'object') : []; } // lecture seule
 // fn(liste) modifie la liste (false : rien a changer) ; rien n'est ecrit si le fichier existe mais est illisible
 export function majNotes(fn, quoi) {
-  const l = lireJson(NOTES, null);
-  if (!Array.isArray(l) && fs.existsSync(path.join(DONNEES, NOTES))) { log('pieces :', NOTES, 'illisible,', quoi, 'non noté(e)'); return; }
-  const liste = Array.isArray(l) ? l : [];
+  // V2.3 etape donnees-durables : lecture stricte ; illisible : jamais reecrit, journal une fois par demarrage. Pas de 409 : la note suit une operation
+  // deja faite sur le hub (pièce créée, renommée ou supprimée), qu'un refus ne déferait pas.
+  const r = lireStrict(NOTES);
+  if (r.etat === 'illisible' || (r.etat === 'ok' && !Array.isArray(r.valeur))) { signalerIllisible(NOTES); log('pieces :', quoi, 'non noté(e)'); return; }
+  const liste = r.etat === 'ok' ? r.valeur : [];
   if (fn(liste) === false) return; // rien a changer : fichier non reecrit
   ecrireJson(NOTES, liste.slice(-MAX_NOTES), 1);
 }
@@ -161,19 +161,35 @@ export async function creerAuService(x, nom, icone, avant) {
   }
 }
 
-async function creer(c) {
-  const b = await c.corps();
-  await charger();
+// Demande de creation lue et validee avant toute lecture du hub (qualite 2026-11-28 : extraite de creer) -> {x (null : piece locale), nom, icone, ids, loc}
+export function lireCreation(b, gestions) {
   const nom = nomValide(b.nom);
   if (!nom) throw new HttpError(400, 'Nom invalide : 1 à ' + MAX_NOM + ' caractères.');
   const ids = listeIds(b.appareils, 'd\'appareils');
   const loc = listeIds(b.locaux, 'd\'appareils indépendants');
   if (!ids.length && !loc.length) throw new HttpError(400, 'Choisissez au moins un appareil.');
   // Piece du hub (au moins un appareil du hub) ou piece locale (appareils independants seulement)
-  const x = gestionsPieces().find((y) => y.id === b.adapter) || (!ids.length && !b.adapter ? gestionsPieces()[0] : null);
+  const x = gestions.find((y) => y.id === b.adapter) || (!ids.length && !b.adapter ? gestions[0] : null);
   if (ids.length && !x) throw new HttpError(404, 'Création de pièce non gérée.');
   const icone = b.icone;
   if (x ? !iconesDe(x).includes(icone) : !(typeof icone === 'string' && /^[a-z]{1,20}$/.test(icone))) throw new HttpError(400, 'Icône inconnue.');
+  return { x: x || null, nom, icone, ids, loc };
+}
+// Piece locale : registre seulement (aucun effet sur le hub)
+function creerLocale(c, nom, icone, loc, par, hubIds) {
+  const id = nouvelleLocale();
+  majRegistre((r) => {
+    r.locales.push({ id, nom, icone, cree_le: new Date().toISOString() });
+    for (const i of loc) r.rangement[i] = id;
+  }, hubIds);
+  log('pieces : pièce locale créée,', loc.length, 'appareil(s) indépendant(s) rangé(s)');
+  return c.envoyer(201, { piece: { id, nom, adapter: null, locale: true }, confirmee: true, deplaces: [], echecs: [], ranges: loc.map((i) => ({ id: i, nom: par.get(i).nom })), time: new Date().toISOString() });
+}
+
+async function creer(c) {
+  const b = await c.corps();
+  await charger();
+  const { x, nom, icone, ids, loc } = lireCreation(b, gestionsPieces());
   return avecVerrou(async () => {
     // 1. Lecture fraiche : rien n'est ecrit si elle echoue
     let avant = { pieces: [], appareils: [] };
@@ -184,16 +200,7 @@ async function creer(c) {
     if (ids.some((id) => !parId.has(id))) throw new HttpError(400, 'Appareil inconnu : la liste a changé, rouvrez la fenêtre.');
     const par = await verifierIndependants(loc, null);
     const hubIds = x ? avant.pieces.map((p) => p.id) : null;
-    // Piece locale : registre seulement (aucun effet sur le hub)
-    if (!ids.length) {
-      const id = nouvelleLocale();
-      majRegistre((r) => {
-        r.locales.push({ id, nom, icone, cree_le: new Date().toISOString() });
-        for (const i of loc) r.rangement[i] = id;
-      }, hubIds);
-      log('pieces : pièce locale créée,', loc.length, 'appareil(s) indépendant(s) rangé(s)');
-      return c.envoyer(201, { piece: { id, nom, adapter: null, locale: true }, confirmee: true, deplaces: [], echecs: [], ranges: loc.map((i) => ({ id: i, nom: par.get(i).nom })), time: new Date().toISOString() });
-    }
+    if (!ids.length) return creerLocale(c, nom, icone, loc, par, hubIds);
     // 2. Creation dans le hub : une seule demande ; en cas d'echec, relecture (jamais de renvoi)
     const { id, confirmee } = await creerAuService(x, nom, icone, avant.pieces);
     noter({ id, adapter: x.id, nom, cree_le: new Date().toISOString() });
@@ -250,6 +257,6 @@ async function vue() {
 export const routes = [
   ['GET', '/api/pieces', vue],
   ['GET', '/api/pieces/liste', liste],
-  ['POST', '/api/pieces', creer, { corps: CORPS_PIECES }],
+  ['POST', '/api/pieces', creer, { droit: 'admin', corps: CORPS_PIECES }],
 ];
 // FIN

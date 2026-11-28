@@ -1,0 +1,19 @@
+/* @zone source-simulee | Fenêtre « Simulateur » (V2.3, préfixe si-, cadre hb- de hubs.css) : réglage OFF / ON de la source simulée, grille des équipements simulés (3 colonnes sur la tablette, 1 sur le smartphone). */
+.si-panel{width:860px}
+.si-ligne{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 6px}
+.si-lib{font-size:16px;font-weight:500;color:var(--text)}
+.si-segs{width:200px;margin:0}
+.si-note{margin-top:4px}
+.si-grille{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.si-carte{display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:12px;border-radius:16px;background:var(--carte-fond-2);border:1px solid var(--carte-bord);min-height:96px}
+.si-carte.hs .si-nom{color:var(--muted)}
+.si-tete{display:flex;flex-direction:column;gap:2px;min-width:0}
+.si-nom{font-size:15px;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.si-etat{font-size:13px;color:var(--muted)}
+.si-etat.on{color:var(--text);font-weight:500}
+.si-etat.alarme{color:var(--danger)}
+.si-actions{display:flex;flex-wrap:wrap;gap:6px}
+.si-act,.si-joi{min-height:44px;flex:1 1 auto}
+.si-pm{flex:0 0 52px;font-size:18px}
+.tel .si-panel{width:100%}
+.tel .si-grille{grid-template-columns:minmax(0,1fr)}

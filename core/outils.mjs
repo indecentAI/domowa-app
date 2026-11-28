@@ -1,4 +1,4 @@
-// @zone socle | Utilitaires communs : DIR (racine du projet), DONNEES (donnees/, 700 ; V1.8 : dossier choisi par DOMOWA_DONNEES, choisirDonnees), log horodate, sleep, versionInstallee, withTimeout (10 s), borne (appel borne), lireJson/ecrireJson dans donnees/ (ecriture atomique), ecrireSecret (600, atomique), nouvelId.
+// @zone socle | Utilitaires communs : DIR (racine du projet), DONNEES (donnees/, 700 ; V1.8 : dossier choisi par DOMOWA_DONNEES, choisirDonnees), log horodate, sleep, versionInstallee, withTimeout (10 s), borne (appel borne), lireJson (lecture seule), lireStrict et signalerIllisible (fichier reecrit : illisible jamais reecrit), ecrireAtomique (fsync), ecrireJson, ecrireSecret (600), nouvelId.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,23 +29,64 @@ export function withTimeout(p, ms = 10000) {
 export const borne = (fn, ms) => withTimeout(Promise.resolve().then(fn), ms);
 
 // Fichier de donnees a la racine : contenu JSON, ou defaut si absent ou illisible (la validation reste au module appelant).
+// Seulement pour une lecture qui n'ecrit jamais ensuite : un module qui reecrit le fichier lit par lireStrict (V2.3 etape donnees-durables).
 export function lireJson(nom, defaut) {
   try { return JSON.parse(fs.readFileSync(path.join(DONNEES, nom), 'utf8')); } catch (e) { return defaut; }
 }
+// Lecture stricte (V2.3 etape donnees-durables) -> {etat: 'absent' | 'ok' | 'illisible', valeur} : absent = ENOENT ; illisible = fichier vide, JSON invalide
+// ou autre erreur de lecture (droits, dossier...) ; la validation de forme reste au module, qui appelle alors signalerIllisible. Regle commune :
+// illisible = lecture vide pour l'affichage, jamais reecrit, ecritures refusees (409, message qui nomme le fichier) ; journal une fois par demarrage.
+export function lireStrict(nom) {
+  let t;
+  try { t = fs.readFileSync(path.join(DONNEES, nom), 'utf8'); } catch (e) {
+    if (e && e.code === 'ENOENT') return { etat: 'absent', valeur: undefined };
+    signalerIllisible(nom); return { etat: 'illisible', valeur: undefined };
+  }
+  try { if (t.trim()) return { etat: 'ok', valeur: JSON.parse(t) }; } catch (e) { /* JSON invalide */ }
+  signalerIllisible(nom);
+  return { etat: 'illisible', valeur: undefined };
+}
+const signales = new Set();
+export function signalerIllisible(nom) {
+  if (signales.has(nom)) return;
+  signales.add(nom);
+  log('donnees :', nom, 'illisible : jamais reecrit, ecritures refusees (voir la sauvegarde)');
+}
+// Ecriture durable (V2.3 etape donnees-durables ; une seule pour tout le projet) : fichier temporaire (mode demande), fsync du fichier, renommage, fsync du
+// dossier (une coupure juste apres ne laisse jamais un fichier vide ou tronque). Erreur de fsync du dossier EINVAL ou EISDIR (selon le systeme de fichiers)
+// ignoree ; toute autre erreur remonte, temporaire retire. Format et emplacement inchanges.
+export function ecrireAtomique(fichier, texte, mode) {
+  const tmp = fichier + '.tmp';
+  const fd = fs.openSync(tmp, 'w', mode === undefined ? 0o666 : mode);
+  try {
+    fs.writeFileSync(fd, texte);
+    if (mode !== undefined) fs.fchmodSync(fd, mode); // mode garde meme si le temporaire existait deja
+    fs.fsyncSync(fd);
+  } catch (e) {
+    try { fs.closeSync(fd); } catch (x) { /* deja ferme */ }
+    try { fs.unlinkSync(tmp); } catch (x) { /* deja retire */ }
+    throw e;
+  }
+  fs.closeSync(fd);
+  fs.renameSync(tmp, fichier);
+  syncDossier(path.dirname(fichier));
+}
+// fsync d'un dossier apres un renommage (ecrireAtomique ; certificat installe par core/serveur.mjs) : EINVAL ou EISDIR ignores.
+export function syncDossier(dossier) {
+  let d = null;
+  try { d = fs.openSync(dossier, 'r'); fs.fsyncSync(d); }
+  catch (e) { if (!e || (e.code !== 'EINVAL' && e.code !== 'EISDIR')) throw e; }
+  finally { if (d !== null) fs.closeSync(d); }
+}
 export function ecrireJson(nom, obj, indent) {
   fs.mkdirSync(DONNEES, { recursive: true, mode: 0o700 });
-  const f = path.join(DONNEES, nom);
-  fs.writeFileSync(f + '.tmp', JSON.stringify(obj, null, indent));
-  fs.renameSync(f + '.tmp', f);
+  ecrireAtomique(path.join(DONNEES, nom), JSON.stringify(obj, null, indent));
 }
-// Secret (jeton d'un hub, V2.2 revision 2 : commun aux adaptateurs) : ecrit par le serveur seul, 600, atomique (fichier temporaire puis renommage) ;
+// Secret (jeton d'un hub, V2.2 revision 2 : commun aux adaptateurs) : ecrit par le serveur seul, 600, durable (ecrireAtomique) ;
 // fichier : chemin absolu sous DONNEES. Jamais journalise ni renvoye par l'appelant.
 export function ecrireSecret(fichier, texte) {
   fs.mkdirSync(DONNEES, { recursive: true, mode: 0o700 });
-  const tmp = fichier + '.tmp';
-  fs.writeFileSync(tmp, texte, { mode: 0o600 });
-  fs.chmodSync(tmp, 0o600);
-  fs.renameSync(tmp, fichier);
+  ecrireAtomique(fichier, texte, 0o600);
 }
 // Identifiant (scenarios, animations, couleurs, pieces locales) : instant (base 36), compteur (2 caracteres : uniques jusqu'a 1296 dans la meme milliseconde ;
 // le seul hasard de 4 caracteres se repetait parfois, vu au banc), hasard (4 caracteres) ; 14 caracteres [a-z0-9], sous la limite de 20 des routes.

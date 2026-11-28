@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import https from 'node:https';
 import tls from 'node:tls';
-import { DONNEES, log } from '../../core/outils.mjs';
+import { DONNEES, log, ecrireAtomique } from '../../core/outils.mjs';
 
 const HOTE = 'api.smartthings.com', PORT = 443; // liste fermee : seul hote contacte
 const FICHIER = path.join(DONNEES, 'smartthings.json');
@@ -124,12 +124,8 @@ export function creerClient(d = {}) {
     return c;
   }
   function ecrireSecrets(c) {
-    const t = FIC + '.tmp-serveur';
     fs.mkdirSync(path.dirname(FIC), { recursive: true, mode: 0o700 });
-    const fd = fs.openSync(t, 'w', 0o600);
-    try { fs.writeSync(fd, JSON.stringify(c, null, 2)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-    fs.chmodSync(t, 0o600);
-    fs.renameSync(t, FIC);
+    ecrireAtomique(FIC, JSON.stringify(c, null, 2), 0o600); // V2.3 etape donnees-durables : fsync du fichier puis du dossier
   }
   // Change quand le fichier est remplace (nouvelle autorisation, restauration) : sert a relancer tout de suite apres une panne de configuration.
   function versionSecrets() { try { return fs.statSync(FIC).mtimeMs; } catch (e) { return 0; } }

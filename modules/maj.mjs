@@ -1,4 +1,5 @@
 // @zone distribution | Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible, dernier resultat), POST /api/maj/verifier, /api/maj/appliquer, /api/maj/retour. Tout passe par maj.sh (info, application sans question, retour) : meme controle, meme retour automatique qu'en terminal.
+// @ts-check (qualite 2026-11-28 : contrat verifie par tsc --checkJs, banc/LISEZMOI.md « Typage »)
 // Reseau : seule la lecture du depot de distribution par git (maj.sh info ; exception ecrite dans CLAUDE.md) ; au plus une par minute a la demande, et une par 24 h a la
 // lecture de GET /api/maj (aucune tache de fond). Rien n'est applique sans POST /appliquer confirme. gere_par : application (clone Git avec maj.sh),
 // home_assistant (DOMOWA_GERE_PAR : l'image est mise a jour par Home Assistant), aucun (dossier qui n'est pas un clone).
@@ -11,12 +12,39 @@ import { toutArreter } from './animations-moteur.mjs';
 import { verrou } from './pieces-creation.mjs';
 import { appairageEnCours } from './hubs.mjs';
 
+/** @typedef {{on: (evenement: string, fn: (...a: any[]) => void) => unknown, unref?: () => void}} Processus */
+/**
+ * Dependances remplacables (essais : banc/unitaires/maj.test.mjs) ; absentes : celles du serveur.
+ * @typedef {object} DependancesMaj
+ * @property {string} [dir] dossier de l'application
+ * @property {Record<string, string | undefined>} [env] environnement (DOMOWA_GERE_PAR)
+ * @property {() => number} [horloge]
+ * @property {(...parts: string[]) => void} [journal]
+ * @property {() => string | null} [occupe] operation du serveur en cours : message du refus, sinon null
+ * @property {(motif: string) => unknown} [arreterAnimations]
+ * @property {(args: string[], plus: Record<string, string>, ms: number) => Promise<string | null>} [executer] bash, sortie ou null en echec
+ * @property {(args: string[], plus: Record<string, string>, fd: number | 'ignore') => Processus} [detacher] maj.sh detache
+ */
+/**
+ * Etat rendu par GET /api/maj (champs principaux ; d'autres peuvent s'ajouter).
+ * @typedef {{installee: any, disponible: any, etat: string, motif: string | null, gere_par: string, canal: any, retour: any, dernier: any, verifie_le: string | null, verification: boolean, time: string, [cle: string]: any}} EtatMaj
+ */
+/**
+ * @typedef {object} Maj
+ * @property {() => Promise<EtatMaj>} etat
+ * @property {() => Promise<EtatMaj>} verifier lecture du depot au plus une fois par minute
+ * @property {(b: any) => Promise<EtatMaj>} appliquer {confirm: true, cle}
+ * @property {(b: any) => Promise<EtatMaj>} retour {confirm: true}
+ */
+
 const JOUR = 24 * 3600 * 1000, MINUTE = 60 * 1000, DUREE_MAX = 5 * MINUTE;
 const ETIQUETTE = /^v(\d+\.\d+)-(\d+)$/;
+const ETAPES = ['mise_en_place', 'dependances', 'controle']; // V2.3 : etape en echec d'un retour automatique (maj.sh, maj-resultat.json)
 
-// gere_par d'un dossier : application (clone Git avec maj.sh), home_assistant (DOMOWA_GERE_PAR), aucun
+// gere_par d'un dossier : application (clone Git avec maj.sh), home_assistant (DOMOWA_GERE_PAR), aucun (V2.3 : aussi un clone du banc, banc/ present : git pull)
+export const estBanc = (dir = DIR) => fs.existsSync(path.join(dir, 'banc'));
 export const gerePar = (dir = DIR, env = process.env) => (env.DOMOWA_GERE_PAR === 'home_assistant' ? 'home_assistant'
-  : (fs.existsSync(path.join(dir, '.git')) && fs.existsSync(path.join(dir, 'maj.sh')) ? 'application' : 'aucun'));
+  : (fs.existsSync(path.join(dir, '.git')) && fs.existsSync(path.join(dir, 'maj.sh')) && !estBanc(dir) ? 'application' : 'aucun'));
 
 // « v1.8-2 » -> {version: '1.8', revision: 2, nom: 'V1.8 révision 2'} ; autre : null
 export function lireEtiquette(e) {
@@ -51,6 +79,7 @@ function occupeServeur() {
 // Qualite 2026-11-13 : etat, limites de lecture et refus regroupes dans creerMaj (dependances remplacables : dossier, environnement, horloge,
 // lancement de maj.sh, processus detache, serveur occupe, arret des animations, journal), essayes sans reseau ni maj.sh (banc/unitaires/maj.test.mjs).
 // executer(args, env, ms) -> sortie (texte) ou null en echec ; detacher(args, env, fd) -> processus (evenements error et exit, unref).
+/** @param {DependancesMaj} [d] @returns {Maj} */
 export function creerMaj(d = {}) {
   const dir = d.dir || DIR, env = d.env || process.env, horloge = d.horloge || Date.now;
   const journal = d.journal || log, occupe = d.occupe || occupeServeur, arreterAnimations = d.arreterAnimations || toutArreter;
@@ -84,7 +113,9 @@ export function creerMaj(d = {}) {
     try {
       const r = JSON.parse(fs.readFileSync(RESULTAT, 'utf8'));
       if (r && typeof r === 'object' && ['ok', 'retour_auto', 'echec'].includes(r.resultat)) {
-        return { de: String(r.de || '').slice(0, 120), vers: String(r.vers || '').slice(0, 120), resultat: r.resultat, le: String(r.le || '').slice(0, 30) };
+        const d = { de: String(r.de || '').slice(0, 120), vers: String(r.vers || '').slice(0, 120), resultat: r.resultat, le: String(r.le || '').slice(0, 30) };
+        if (ETAPES.includes(r.etape)) d.etape = r.etape; // V2.3 : etape du retour automatique (maj.sh)
+        return d;
       }
     } catch { /* absent ou illisible : aucun resultat */ }
     return null;
@@ -97,7 +128,8 @@ export function creerMaj(d = {}) {
     try { version = fs.readFileSync(path.join(dir, 'VERSION'), 'utf8').trim(); } catch { /* sans VERSION */ }
     base.installee = { version, revision: null, nom: 'V' + version };
     if (gere !== 'application') {
-      base.motif = gere === 'home_assistant' ? 'Cette installation se met à jour dans Home Assistant.' : 'Cette installation n\'est pas un clone du dépôt : mise à jour à la main.';
+      base.motif = gere === 'home_assistant' ? 'Cette installation se met à jour dans Home Assistant.'
+        : estBanc(dir) ? 'Clone du banc : utilisez git pull.' : 'Cette installation n\'est pas un clone du dépôt : mise à jour à la main.';
       return base;
     }
     const local = lireInfo(await executer(['maj.sh', 'info'], { INFO_SANS_RESEAU: '1' }, 10000));
@@ -196,8 +228,8 @@ export function creerMaj(d = {}) {
 const maj = creerMaj();
 export const routes = [
   ['GET', '/api/maj', async () => maj.etat()],
-  ['POST', '/api/maj/verifier', async () => maj.verifier()],
-  ['POST', '/api/maj/appliquer', async (c) => { c.envoyer(202, await maj.appliquer(await c.corps())); }],
-  ['POST', '/api/maj/retour', async (c) => { c.envoyer(202, await maj.retour(await c.corps())); }],
+  ['POST', '/api/maj/verifier', async () => maj.verifier(), { droit: 'admin' }],
+  ['POST', '/api/maj/appliquer', async (c) => { c.envoyer(202, await maj.appliquer(await c.corps())); }, { droit: 'admin' }],
+  ['POST', '/api/maj/retour', async (c) => { c.envoyer(202, await maj.retour(await c.corps())); }, { droit: 'admin' }],
 ];
 // FIN

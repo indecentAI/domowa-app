@@ -304,7 +304,7 @@
     if (sousTitre) nom.appendChild(el("span", "sc-gsous", sousTitre));
     const st = el("div", "sc-getat"), pastille = el("span", "sc-pastille"), texte = el("span", "sc-gtexte", "");
     st.appendChild(pastille); st.appendChild(texte);
-    const b = el("button", "sc-user");
+    const b = el("button", "sc-user adm"); // adm : V2.3 étape droits, compte SmartThings réservé à un appareil Admin
     b.innerHTML = ICONE_USER;
     b.onclick = () => ouvrir(false);
     const actu = el("button", "sc-actu");

@@ -3,11 +3,13 @@
 // V1.5 : un scenario n'a pas d'animation (l'animation porte tout, onglet Animations).
 (function () {
   var $ = APP.$, el = APP.el;
+  var motif = null; // V2.3 étape donnees-durables : motif de GET /api/scenarios quand le fichier est illisible (lisible false)
 
   APP.renderScenes = function () {
     var box = $("sceneList"); box.replaceChildren();
     var i;
-    if (!APP.scenes.length && !scenesHub.length) { box.appendChild(el("p", "", "Aucun scénario enregistré.")); return; }
+    if (motif) box.appendChild(el("p", "", motif)); // V2.3 étape donnees-durables : scenarios.json illisible sur le serveur
+    if (!APP.scenes.length && !scenesHub.length) { if (!motif) box.appendChild(el("p", "", "Aucun scénario enregistré.")); return; }
     for (i = 0; i < APP.scenes.length; i++) box.appendChild(card(APP.scenes[i]));
     for (i = 0; i < scenesHub.length; i++) box.appendChild(carteHub(scenesHub[i]));
   };
@@ -16,6 +18,7 @@
     APP.api("GET", "/api/scenarios", null, function (err, d) {
       if (err || !d) { APP.banner(err || "Réponse inattendue.", "err"); return; }
       APP.scenes = d.scenarios || [];
+      motif = d.lisible === false ? String(d.motif || "Scénarios illisibles sur le serveur.") : null;
       APP.renderScenes();
     });
     chargerHub();
@@ -105,7 +108,7 @@
     var row = el("div", "srow");
     var a = el("button", "sapply b-main", "");
     libelleAppliquer(a, enCours === s.id);
-    var d = el("button", "sdel", "");
+    var d = el("button", "sdel adm", ""); // V2.3 étape droits : suppression réservée à un appareil Admin
     d.innerHTML = ICON_TRASH;
     d.title = "Supprimer"; d.setAttribute("aria-label", "Supprimer");
     a.onclick = function () { applyScene(s, a); };

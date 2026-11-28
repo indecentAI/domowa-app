@@ -52,6 +52,7 @@
 .eq-rng{flex:1;min-width:0;height:44px;margin:-7px 0;accent-color:var(--alerte-77);background:transparent}
 .eq-puce{font-size:12px;border-radius:9px;padding:2px 8px;white-space:nowrap;font-weight:600;flex:none}
 .eq-neuf{background:var(--alerte-71);color:var(--alerte-6)}
+.eq-simu{background:var(--local-26);color:var(--local-86)}
 /* configuration */
 .eq-detail{width:360px;flex:none;display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .eq-config{display:flex;flex-direction:column;gap:10px}

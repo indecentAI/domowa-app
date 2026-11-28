@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { HttpError } from '../../core/http.mjs';
 import { ID_RE } from '../../core/modele.mjs';
-import { DONNEES, lireJson, log } from '../../core/outils.mjs';
+import { DONNEES, lireStrict, signalerIllisible, ecrireAtomique, log } from '../../core/outils.mjs';
 import { lancer, liste, adresseLocale, estIPv4 } from './decouverte.mjs';
 import { sonde as joignabilite } from './sonde.mjs';
 
@@ -24,8 +24,20 @@ let jobCourant = null;
 let ajoutEnCours = false;
 
 // ---------- fichiers ----------
-function ecrire(fichier, texte, mode) { const t = fichier + '.tmp'; fs.writeFileSync(t, texte, { mode }); fs.renameSync(t, fichier); }
-function lireCameras() { const j = lireJson('cameras.json', null); return Array.isArray(j) ? j.filter((c) => c && ID_RE.test(String(c.id))) : []; }
+const ecrire = ecrireAtomique; // V2.3 etape donnees-durables : ecriture durable commune (fsync)
+// V2.3 etape donnees-durables : cameras.json illisible (vide, JSON invalide, autre chose qu'une liste) = liste vide affichee, jamais reecrit, ajout,
+// renommage et suppression refuses (409 ILLISIBLE) ; absent = aucune camera.
+const ILLISIBLE = 'Liste des caméras illisible sur le serveur (cameras.json) : rien n\'a été enregistré.';
+function lireFichier() {
+  const r = lireStrict('cameras.json');
+  if (r.etat === 'absent') return { liste: [], lisible: true };
+  if (r.etat === 'ok' && Array.isArray(r.valeur)) return { liste: r.valeur.filter((c) => c && ID_RE.test(String(c.id))), lisible: true };
+  if (r.etat === 'ok') signalerIllisible('cameras.json');
+  return { liste: [], lisible: false };
+}
+const lireCameras = () => lireFichier().liste;
+// Liste a modifier : refus 409 si le fichier est illisible (rien n'est ecrit, secret compris)
+function camerasModifiables() { const f = lireFichier(); if (!f.lisible) throw new HttpError(409, ILLISIBLE); return f.liste; }
 function ecrireCameras(l) { ecrire(path.join(DONNEES, 'cameras.json'), JSON.stringify(l, null, 1) + '\n', 0o644); }
 const fichierSecret = (id) => (ID_RE.test(String(id)) ? path.join(SECRETS, id + '.json') : null);
 export function secretDe(id) {
@@ -159,7 +171,7 @@ async function ajouter(c) {
   const b = await c.corps();
   verifierAjout(b);
   const essai = b.test === true;
-  if (!essai && lireCameras().some((x) => x.host === b.ip)) throw new HttpError(409, 'Cette caméra est déjà ajoutée.');
+  if (!essai && camerasModifiables().some((x) => x.host === b.ip)) throw new HttpError(409, 'Cette caméra est déjà ajoutée.');
   if (ajoutEnCours) throw new HttpError(409, 'Un test est déjà en cours.');
   ajoutEnCours = true;
   let r;
@@ -167,7 +179,7 @@ async function ajouter(c) {
   catch (e) { throw new HttpError(422, String((e && e.message) || 'Test impossible.').split(b.pwd).join('***')); }
   finally { ajoutEnCours = false; }
   if (essai) return { ok: true, test: true, path: r.path, pathHd: r.pathHd, ptz: r.ptz, hd: !!r.pathHd, rtspPort: r.rtspPort, onvifPort: r.onvifPort };
-  const cams = lireCameras();
+  const cams = camerasModifiables();
   let id; do { id = 'cam-' + crypto.randomBytes(3).toString('hex'); } while (cams.some((x) => x.id === id));
   const cam = { id, name: 'Caméra ' + b.ip.split('.')[3], host: b.ip, path: r.path, ptz: r.ptz };
   if (b.title) cam.title = b.title;
@@ -181,7 +193,7 @@ async function ajouter(c) {
 }
 async function renommerOuSupprimer(c, stopFlux) {
   const b = await c.corps();
-  const cams = lireCameras(), cam = cams.find((x) => x.id === c.m[1]);
+  const cams = camerasModifiables(), cam = cams.find((x) => x.id === c.m[1]);
   if (!cam) throw new HttpError(404, 'Caméra inconnue.');
   if (c.m[2] === 'rename') {
     if (typeof b.title !== 'string' || (b.title !== '' && !texte(b.title, 40))) throw new HttpError(400, 'Nom invalide (40 caractères au plus).');
@@ -204,19 +216,20 @@ export const routesGestion = (stopFlux) => [
     if (jobCourant && jobCourant.etat === 'en cours') jobCourant.annuler();
     jobCourant = lancer();
     return { ok: true };
-  }],
+  }, { droit: 'admin' }],
   ['POST', '/api/cameras/discover/cancel', async (c) => {
     await c.corps();
     if (jobCourant && jobCourant.etat === 'en cours') jobCourant.annuler();
     return { ok: true };
-  }],
-  ['GET', '/api/cameras/discover', async () => etatRecherche()],
+  }, { droit: 'admin' }],
+  ['GET', '/api/cameras/discover', async () => etatRecherche(), { droit: 'admin' }],
   ['GET', '/api/cameras/list', async () => {
-    const l = lireCameras();
+    const f = lireFichier(), l = f.liste;
     await joignabilite.actualiser(l, true); // V1.7 : etat et motif de chaque camera (sonde.mjs), comme GET /api/cameras
-    return { cameras: l.map((c) => Object.assign({ id: c.id, title: nomDe(c), host: String(c.host || ''), ptz: c.ptz !== false, hd: !!c.path_hd, secret: !!secretDe(c.id) }, joignabilite.etat(c))) };
-  }],
-  ['POST', '/api/cameras/add', ajouter],
-  ['POST', /^\/api\/cameras\/([A-Za-z0-9_-]{1,80})\/(rename|delete)$/, (c) => renommerOuSupprimer(c, stopFlux)],
+    const r = { cameras: l.map((c) => Object.assign({ id: c.id, title: nomDe(c), host: String(c.host || ''), ptz: c.ptz !== false, hd: !!c.path_hd, secret: !!secretDe(c.id) }, joignabilite.etat(c))) };
+    return f.lisible ? r : Object.assign(r, { lisible: false, motif: ILLISIBLE }); // V2.3 etape donnees-durables
+  }, { droit: 'admin' }],
+  ['POST', '/api/cameras/add', ajouter, { droit: 'admin' }],
+  ['POST', /^\/api\/cameras\/([A-Za-z0-9_-]{1,80})\/(rename|delete)$/, (c) => renommerOuSupprimer(c, stopFlux), { droit: 'admin' }],
 ];
 // FIN

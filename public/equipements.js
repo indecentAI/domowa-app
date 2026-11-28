@@ -114,7 +114,10 @@
   // ---------- tuile : trois lignes de taille fixe ----------
   function rond(cls, html, lib) { const b = el("button", "eq-rond" + (cls ? " " + cls : ""), ""); b.innerHTML = html; b.setAttribute("aria-label", lib); return b; }
   // Bouton d'une commande indisponible (lecture seule, injoignable) : état montré, inactif ; un appui ouvre la configuration
-  function inactif(b, eq) { b.classList.add("eq-inactif"); b.setAttribute("aria-disabled", "true"); b.title = "Commande indisponible."; b.onclick = (e) => { if (e) e.stopPropagation(); ouvrir(eq); }; return b; }
+  // V2.3 étape pieces-vues-affichage : tuile construite hors de la vue (raccourcis d'une pièce, APP.equipements.tuile) : ouverture fournie par l'appelant, lue à la construction
+  let ouvrirIci = null;
+  const ouvreur = () => ouvrirIci || ouvrir;
+  function inactif(b, eq) { const f = ouvreur(); b.classList.add("eq-inactif"); b.setAttribute("aria-disabled", "true"); b.title = "Commande indisponible."; b.onclick = (e) => { if (e) e.stopPropagation(); f(eq); }; return b; }
   // Action rapide d'une capacité : envoi par APP.cartes.ecrire si elle est écrivable, sinon inactive
   // Commande non exposée par le hub : aucun bouton (un élément vide garde la place) ; exposée mais injoignable : inactive
   // V2.2 ha-ouvrants : valeur absente des options (sens non déclaré) : aucun bouton ; capacité sensible : confirm (le sens risqué passe par ouvrirSeul)
@@ -125,7 +128,7 @@
     const t = el("div", "eq-tuile eq-f-" + f + (eq.id === selId ? " sel" : "") + (eq.absent || hs ? " hs" : "") + (al ? " alarme" : "") + (jo ? " joue" : ""));
     t.setAttribute("data-id", eq.id); t.setAttribute("data-famille", f);
     // Appui ailleurs que sur l'action : ouvre la configuration (bouton couvrant la tuile, sous les actions)
-    const o = el("button", "eq-ouvrir", ""); o.setAttribute("aria-label", eq.nom + " : configuration"); o.onclick = () => ouvrir(eq);
+    const o = el("button", "eq-ouvrir", ""), fo = ouvreur(); o.setAttribute("aria-label", eq.nom + " : configuration"); o.onclick = () => fo(eq);
     t.appendChild(o);
     if (n.length || al) { const p = el("span", "eq-notif", ""); p.setAttribute("role", "img"); p.setAttribute("aria-label", "Notification : " + (al ? ["Alarme"] : []).concat(n).join(", ")); t.appendChild(p); }
     const l1 = el("div", "eq-l1"), ic = el("span", "eq-ic", "");
@@ -133,7 +136,7 @@
     t.appendChild(l1);
     const neuf = () => (eq.nouveau ? el("span", "eq-puce eq-neuf", "Nouveau") : null);
     const val = (txt, cls) => { const v = el("div", "eq-v2" + (cls ? " " + cls : ""), txt); t.appendChild(v); return v; };
-    const fin = (p) => { const x = neuf(); if (x) p.insertBefore(x, p.firstChild); };
+    const fin = (p) => { const x = neuf(); if (x) p.insertBefore(x, p.firstChild); if (eq.simule) p.insertBefore(el("span", "eq-puce eq-simu", "Simulé"), p.firstChild); }; // V2.3 : source simulée
     if (eq.absent) { val("—"); fin(precision(t, "Absent depuis le " + date(eq.absent_depuis, true))); return t; }
     if (hs) { val("—"); fin(precision(t, "Injoignable")); return t; }
     if (f === "lampe" || f === "prise") {
@@ -292,7 +295,9 @@
     h.appendChild(el("span", "pc-unnom", eq.nom));
     const d = appareil(eq);
     // Lampe et prise : pastille de pièce du panneau des lumières (fenêtre « Ranger ») ; autres : pièce en texte
-    if ((f === "lampe" || f === "prise") && d && APP.piecesChoix) h.appendChild(APP.piecesChoix.pastille([d.id], eq.nom));
+    if (eq.simule) h.appendChild(el("span", "eq-puce eq-simu", "Simulé")); // V2.3 : source simulée ; rangé comme un appareil indépendant (registre local)
+    if (eq.simule && APP.piecesChoix && eq.elements && eq.elements[0]) h.appendChild(APP.piecesChoix.pastille([eq.elements[0]], eq.nom));
+    else if ((f === "lampe" || f === "prise") && d && APP.piecesChoix) h.appendChild(APP.piecesChoix.pastille([d.id], eq.nom));
     else if (!eq.absent && f !== "hub") h.appendChild(el("span", "eq-pp", (eq.piece && eq.piece.name) || "Autres"));
     const q = el("button", "eq-aide", "?"); q.setAttribute("aria-label", "Aide"); q.onclick = () => { aide = true; rendreDetail(); };
     h.appendChild(q);
@@ -314,11 +319,14 @@
     if (R) { APP.reglagesRetirer(R); R = null; }
     box.appendChild(entete(eq, f));
     raisons(eq).forEach((r) => box.appendChild(el("div", "eq-raison", r)));
+    // V2.3 étape droits : appareil Usage, commandes sensibles ou de sécurité reçues en lecture seule (reservee, GET /api/equipements) : dites
+    const rs = caps(eq).filter((c) => c.reservee && c.cap !== "coordonnees").map((c) => c.libelle).filter((l, i, t) => l && t.indexOf(l) === i);
+    if (rs.length) box.appendChild(el("div", "eq-note eq-reserve", "Réservé à un appareil Admin : " + rs.join(", ").toLowerCase() + "."));
     if (alarme(eq)) box.appendChild(el("div", "eq-raison eq-alarme", caps(eq).filter((c) => ALERTES[c.cap] && c.valeur === true).map(texte).join(", ")));
     if (eq.absent) {
       const c = el("div", "eq-carte");
       c.appendChild(el("div", "eq-note", "Absent du hub depuis le " + date(eq.absent_depuis) + ". Il sera oublié 30 jours après ; son rangement dans les pièces est gardé."));
-      const o = el("button", "eq-bouton eq-oublier" + (oubli === eq.id ? " arme" : ""), oubli === eq.id ? "Toucher encore pour oublier" : "Oublier maintenant");
+      const o = el("button", "eq-bouton eq-oublier adm" + (oubli === eq.id ? " arme" : ""), oubli === eq.id ? "Toucher encore pour oublier" : "Oublier maintenant");
       o.onclick = () => oublier(eq.id);
       c.appendChild(o); box.appendChild(c);
       return box;
@@ -436,15 +444,15 @@
       const b = el("button", "eq-pre", (supprimer ? "✕ " : "") + x + " %");
       b.setAttribute("aria-label", supprimer ? "Supprimer le préréglage " + x + " %" : "Préréglage " + x + " %");
       b.oncontextmenu = () => false;
-      b.onpointerdown = () => { lpFait = false; if (supprimer) return; clearTimeout(lpT); lpT = setTimeout(() => { lpFait = true; modeSupprimer(true); }, 700); };
+      b.onpointerdown = () => { lpFait = false; if (supprimer) return; clearTimeout(lpT); lpT = setTimeout(() => { if (!APP.admin()) return; lpFait = true; modeSupprimer(true); }, 700); }; // V2.3 étape droits : préréglages communs, Admin seulement
       b.onpointerup = b.onpointercancel = b.onpointerleave = () => clearTimeout(lpT);
       b.onclick = () => { if (lpFait) { lpFait = false; return; } if (supprimer) retirerPosition(x); else poser(x); };
       boutons.push({ b, v: x }); g.appendChild(b);
     });
     if (supprimer) { const fin = el("button", "eq-pre eq-fini", "Terminé"); fin.onclick = () => modeSupprimer(false); g.appendChild(fin); }
-    else { plus = el("button", "eq-pre eq-plus", "+"); plus.setAttribute("aria-label", "Ajouter la position visée aux préréglages"); plus.onclick = () => ajouterPosition(cible()); g.appendChild(plus); }
+    else { plus = el("button", "eq-pre eq-plus adm", "+"); plus.setAttribute("aria-label", "Ajouter la position visée aux préréglages"); plus.onclick = () => ajouterPosition(cible()); g.appendChild(plus); }
     p.appendChild(g);
-    p.appendChild(el("div", "eq-note", "« + » ajoute la position visée ; appui long sur un préréglage pour le supprimer."));
+    p.appendChild(el("div", "eq-note adm", "« + » ajoute la position visée ; appui long sur un préréglage pour le supprimer."));
     if (hs) p.setAttribute("inert", "");
     box.appendChild(p);
     inclinaison(eq, box, hs);
@@ -653,7 +661,9 @@
     if (propre) { if (!positionsLues) lirePositions(); rendre(); demarrer(); charger(); } else arreter();
   }, 35);
   APP.nav.categorie({ key: VUE, label: "Équipements", count: () => null }); // toujours présente, sans nombre : les lumières et prises sont déjà comptées
-  APP.equipements = { charger: charger, liste: () => liste, famille: famille, raisons: raisons, montrer: montrer };
+  // tuile(eq, ouvrirFn) (V2.3 étape pieces-vues-affichage) : même tuile que la grille, pour les raccourcis d'une pièce ; un appui hors des actions appelle ouvrirFn(eq)
+  function tuileHors(eq, fn) { ouvrirIci = typeof fn === "function" ? fn : null; try { return tuile(eq); } finally { ouvrirIci = null; } }
+  APP.equipements = { charger: charger, liste: () => liste, famille: famille, raisons: raisons, montrer: montrer, tuile: tuileHors };
   // Écriture générique : équipement relu remplacé dans la liste (sans attendre la lecture suivante) ; échec : relecture
   C.surEquipement((e, id) => {
     if (!vue) return;

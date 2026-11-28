@@ -2,7 +2,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 
-export const ONVIF_PORT = 2020;
+const ONVIF_PORT = 2020;
 export const NS = { tds: 'http://www.onvif.org/ver10/device/wsdl', trt: 'http://www.onvif.org/ver10/media/wsdl', tptz: 'http://www.onvif.org/ver20/ptz/wsdl', tt: 'http://www.onvif.org/ver10/schema',
   tev: 'http://www.onvif.org/ver10/events/wsdl', wsnt: 'http://docs.oasis-open.org/wsn/b-2', wsa: 'http://www.w3.org/2005/08/addressing' };
 // Actions du service d'événements (event.wsdl de l'ONVIF), portées par wsa:Action.

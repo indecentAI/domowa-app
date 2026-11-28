@@ -19,6 +19,8 @@ export const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 // capacite onoff de role eclairage ou prise ; un chauffage, une vanne, un appareil quelconque ont onoff mais n'y entrent jamais. Appareil sans capacites (forme ancienne) : caps.onoff.
 const ROLES_ONOFF = ['eclairage', 'prise'];
 const onoffCommun = (l) => l.find((c) => c && c.cap === 'onoff' && ROLES_ONOFF.includes(c.role));
+// V2.3 : appareil reel (pas de la source simulee : champ simule pose par core/appareils.mjs d'apres le manifeste) ; commande native d'une piece (Tout OFF, ON/OFF de piece) et « Hors ligne » : reels seulement (simules : commandes un par un).
+export const estReel = (d) => !(d && d.simule === true);
 export const estOnOff = (d) => !!(d && (Array.isArray(d.capacites) ? onoffCommun(d.capacites) : d.caps && d.caps.onoff));
 
 export function reglage(s) {
@@ -88,7 +90,7 @@ export function ancien(d) {
   return {
     id: d.id, name: d.name, kind: d.type, room: d.room, isOn: typeof s.on === 'boolean' ? s.on : null, reachable: d.reachable,
     level: nb(s.level), canDim: !!c.level, colorMode: s.colorMode || null, hue: nb(s.hue), sat: nb(s.sat), temp: nb(s.ctemp),
-    tempLo: nb(c.ctempMin), tempHi: nb(c.ctempMax), canColor: !!c.color, canTemp: !!c.ctemp,
+    tempLo: nb(c.ctempMin), tempHi: nb(c.ctempMax), canColor: !!c.color, canTemp: !!c.ctemp, ...(d.simule === true ? { simule: true } : {}),
   };
 }
 // FIN

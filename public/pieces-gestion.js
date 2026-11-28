@@ -309,7 +309,7 @@
       "Le dessin de chaque appareil indique son type (lumière, prise, lave-linge, traceur…) ; la fenêtre « Ranger » indique aussi son origine (hub ou SmartThings).",
     ] },
     { titre: "Modifier une pièce", lignes: [
-      "1. Sur l'accueil, touchez le crayon d'une carte de pièce (ou faites un appui long sur la carte) ; ou, dans le menu, le crayon en bas de la section Pièces ; sur le smartphone : onglet Plus › Pièces.",
+      "1. Sur l'accueil, touchez le crayon d'une carte de pièce (ou faites un appui long sur la carte) ; ou onglet Plus › Pièces.",
       APP.lieu("2. À gauche, la liste de toutes les pièces : touchez-en une. « locale » : pièce gardée sur cet appareil seulement."),
       "3. Changez le nom ou l'icône, cochez les appareils à y ranger, puis touchez « Enregistrer ».",
       "Un appareil du hub déjà dans la pièce porte un cadenas : pour le retirer, rangez-le dans une autre pièce (le hub ne permet pas de retirer un appareil de sa pièce).",

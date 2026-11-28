@@ -99,7 +99,7 @@ export const routes = [
     if (n.rubriques) x.accueil.rubriques = n.rubriques;
     ecrireJson(FICHIER, x.accueil);
     return reponse(x);
-  }, { corps: CORPS_ACCUEIL }],
+  }, { droit: 'admin', corps: CORPS_ACCUEIL }],
   ['POST', '/api/accueil/defaut', async (c) => {
     const b = await c.corps();
     if (!b || b.confirm !== true) throw new HttpError(400, 'Confirmation requise.');
@@ -107,6 +107,6 @@ export const routes = [
     const a = vide();
     ecrireJson(FICHIER, a);
     return reponse({ accueil: a, lisible: true });
-  }],
+  }, { droit: 'admin' }],
 ];
 // FIN

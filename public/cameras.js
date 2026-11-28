@@ -409,7 +409,7 @@
     return c;
   }
   function entete() {
-    var h = el("div", "hcamhead"), b = el("button", "cj-plus", "");
+    var h = el("div", "hcamhead"), b = el("button", "cj-plus adm", ""); // adm : V2.3 étape droits, ajout et réglages réservés à un appareil Admin
     h.appendChild(el("div", "hlabel", "Cam\u00e9ras"));
     b.innerHTML = SV + '<path d="M12 5v14M5 12h14"/></svg>';
     b.setAttribute("aria-label", "Ajouter ou g\u00e9rer les cam\u00e9ras");
