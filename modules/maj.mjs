@@ -46,6 +46,8 @@ export const estBanc = (dir = DIR) => fs.existsSync(path.join(dir, 'banc'));
 export const gerePar = (dir = DIR, env = process.env) => (env.DOMOWA_GERE_PAR === 'home_assistant' ? 'home_assistant'
   : (fs.existsSync(path.join(dir, '.git')) && fs.existsSync(path.join(dir, 'maj.sh')) && !estBanc(dir) ? 'application' : 'aucun'));
 
+// Nom d'une version écrit par maj.sh en ASCII (« V2.3 revision 3 ») -> « V2.3 révision 3 », comme lireEtiquette (V2.3 révision 4)
+export const lisible = (t) => String(t).replace(/ revision (\d+)/g, ' révision $1');
 // « v1.8-2 » -> {version: '1.8', revision: 2, nom: 'V1.8 révision 2'} ; autre : null
 export function lireEtiquette(e) {
   const m = ETIQUETTE.exec(String(e || ''));
@@ -113,7 +115,7 @@ export function creerMaj(d = {}) {
     try {
       const r = JSON.parse(fs.readFileSync(RESULTAT, 'utf8'));
       if (r && typeof r === 'object' && ['ok', 'retour_auto', 'echec'].includes(r.resultat)) {
-        const d = { de: String(r.de || '').slice(0, 120), vers: String(r.vers || '').slice(0, 120), resultat: r.resultat, le: String(r.le || '').slice(0, 30) };
+        const d = { de: lisible(String(r.de || '').slice(0, 120)), vers: lisible(String(r.vers || '').slice(0, 120)), resultat: r.resultat, le: String(r.le || '').slice(0, 30) };
         if (ETAPES.includes(r.etape)) d.etape = r.etape; // V2.3 : etape du retour automatique (maj.sh)
         return d;
       }
@@ -136,7 +138,7 @@ export function creerMaj(d = {}) {
     base.canal = local.canal === 'public' ? 'public' : 'prive';
     const e = lireEtiquette(local.installee);
     if (e) base.installee = e; else if (local.commit) base.installee.nom += ' (étape ' + local.commit.slice(0, 7) + ')';
-    if (local.retour) base.retour = { nom: (local.retour_nom || local.retour.slice(0, 7)).slice(0, 120) };
+    if (local.retour) base.retour = { nom: lisible((local.retour_nom || local.retour.slice(0, 7)).slice(0, 120)) };
     base.dernier = dernier();
     if (echec) base.dernier = { de: '', vers: '', resultat: 'echec', message: echec.message, le: echec.le };
     if (enCours()) { base.etat = 'en_cours'; return base; }

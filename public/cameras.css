@@ -27,7 +27,7 @@
 .cvol{-webkit-appearance:none;appearance:none;width:96px;height:44px;margin:0 10px 0 0;background:transparent}
 .cvol::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(to right,#fff var(--p,100%),rgba(255,255,255,.28) var(--p,100%))}
 .cvol::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-6px;border:0;border-radius:50%;background:#fff}
-.cq{font:600 14px/1 Outfit,sans-serif}
+.cq{font:600 14px/1 var(--police),sans-serif}
 .cview .cq{position:absolute;right:10px;top:10px;width:40px;height:40px;margin:0;background:rgba(13,17,23,.6);border-color:rgba(255,255,255,.28)}
 .cview .cq.on{color:#fff;border-color:var(--actif-contour);box-shadow:var(--halo-blanc)}
 .cbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;padding:0;margin-right:10px;vertical-align:middle;border-radius:50%;background:var(--surface-7);border:2px solid var(--trait-18);color:var(--text)}

@@ -4,6 +4,26 @@
 @font-face{font-family:"Outfit";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/outfit-400.woff2) format("woff2")}
 @font-face{font-family:"Outfit";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/outfit-500.woff2) format("woff2")}
 @font-face{font-family:"Outfit";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/outfit-600.woff2) format("woff2")}
+/* V2.3 étape themes-police : polices au choix d'un thème (variable --police de themes.css, posée par version.js ; seule la police du thème est téléchargée ; licences SIL OFL : fonts/licences/ ; Lora sans 300 : 400 servi) */
+@font-face{font-family:"Nunito";font-weight:300;font-style:normal;font-display:swap;src:url(fonts/nunito-300.woff2) format("woff2")}
+@font-face{font-family:"Nunito";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/nunito-400.woff2) format("woff2")}
+@font-face{font-family:"Nunito";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/nunito-500.woff2) format("woff2")}
+@font-face{font-family:"Nunito";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/nunito-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:300;font-style:normal;font-display:swap;src:url(fonts/barlow-300.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/barlow-400.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/barlow-500.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/barlow-600.woff2) format("woff2")}
+@font-face{font-family:"Lora";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/lora-400.woff2) format("woff2")}
+@font-face{font-family:"Lora";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/lora-500.woff2) format("woff2")}
+@font-face{font-family:"Lora";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/lora-600.woff2) format("woff2")}
+@font-face{font-family:"Zilla Slab";font-weight:300;font-style:normal;font-display:swap;src:url(fonts/zilla-slab-300.woff2) format("woff2")}
+@font-face{font-family:"Zilla Slab";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/zilla-slab-400.woff2) format("woff2")}
+@font-face{font-family:"Zilla Slab";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/zilla-slab-500.woff2) format("woff2")}
+@font-face{font-family:"Zilla Slab";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/zilla-slab-600.woff2) format("woff2")}
+@font-face{font-family:"Exo 2";font-weight:300;font-style:normal;font-display:swap;src:url(fonts/exo-2-300.woff2) format("woff2")}
+@font-face{font-family:"Exo 2";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/exo-2-400.woff2) format("woff2")}
+@font-face{font-family:"Exo 2";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/exo-2-500.woff2) format("woff2")}
+@font-face{font-family:"Exo 2";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/exo-2-600.woff2) format("woff2")}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 button{font-family:inherit;font-size:17px;border:0;border-radius:14px;min-height:52px;padding:0 18px;font-weight:600;cursor:pointer;color:var(--text)}
 button:disabled{opacity:.4}
@@ -18,8 +38,8 @@ html{margin:0;height:100%;overflow:hidden}
 .view{display:flex;padding:12px 12px 24px;align-items:flex-start;flex:1;min-height:0;overflow:hidden}
 #viewLights{align-items:stretch}
 
-input{font-family:"Outfit",Roboto,Arial,sans-serif}
-body{margin:0;font-size:18px;overflow:hidden;display:flex;flex-direction:column;height:100dvh;font-family:"Outfit",Roboto,Arial,sans-serif;background:var(--bg) radial-gradient(ellipse at 50% -15%,var(--surface-13) 0,var(--bg) 62%);color:var(--text)}
+input{font-family:var(--police),Roboto,Arial,sans-serif}
+body{margin:0;font-size:18px;overflow:hidden;display:flex;flex-direction:column;height:100dvh;font-family:var(--police),Roboto,Arial,sans-serif;background:var(--bg) radial-gradient(ellipse at 50% -15%,var(--surface-13) 0,var(--bg) 62%);color:var(--text)}
 /* Encoches (étape encoche) : la page couvre tout l'écran dans l'APK ; version tablette sur un appareil à encoche (réglage « Affichage ») : contenu hors de l'encoche, fond jusqu'au bord. Sans encoche : 0. Téléphone : tel.css. */
 ::-webkit-scrollbar{width:0;height:0}
 .b-light{margin-right:10px;background:linear-gradient(180deg,var(--surface-16),var(--surface-10));color:var(--text);border:1px solid var(--encre-a9);font-weight:500;border-radius:16px;box-shadow:var(--relief-ombre),inset 0 1px 0 var(--reflet-a7);min-height:46px;font-size:15px}

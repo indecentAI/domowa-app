@@ -4,7 +4,10 @@
 .mj-col{display:flex;flex-direction:column;min-width:0}
 .mj-col>*{flex:none}
 .mj-titre{font-size:14px}
-.mj-actions{display:flex;flex-direction:column;gap:10px}
+.mj-col .hb-ligne{gap:16px;align-items:baseline}
+.mj-col .hb-lib{min-width:0}
+.mj-col .hb-val{flex:none;white-space:nowrap;text-align:right}
+.mj-actions{display:flex;flex-direction:column;gap:10px;margin-top:6px}
 .mj-actions button{min-height:44px}
 .mj-actions .hb-large{margin-top:0}
 .mj-body{display:flex;flex-direction:column}
@@ -29,5 +32,6 @@
 .mj-point::before{content:"";position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--succes-59);box-shadow:0 0 0 2px var(--trait-9)}
 .pitem.mj-dispo::after{content:" ●";color:var(--succes-59)}
 .tel .mj-panel{width:100%}
-.tel .mj-duo{grid-template-columns:1fr;gap:4px}
+/* V2.3 révision 4 : colonnes empilées dès que la fenêtre est étroite (smartphone, et tablette ou version tablette en portrait), pas seulement en version smartphone */
+@media (max-width:760px){.mj-duo{grid-template-columns:1fr;gap:4px}}
 .tel .mj-pied{position:sticky;bottom:-18px;z-index:2;margin:14px -14px -18px;padding:12px 14px 14px;background:var(--surface-8)}

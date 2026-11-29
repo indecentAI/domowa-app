@@ -1,5 +1,5 @@
 /* @zone themes */
-/* Fenêtre « Thèmes » (V2.2 étape 10, themes-edition.js) : cadre hb- de hubs.css (smartphone : plein écran, règles .tel de hubs.css), préfixe th- ; couleurs : variables de themes.css seulement. */
+/* Fenêtre « Thèmes » (V2.2 étape 10, themes-edition.js) : cadre hb- de hubs.css (smartphone : plein écran, règles .tel de hubs.css), préfixe th- ; police d'un thème (V2.3 étape themes-police) : .th-pol, .th-polices ; couleurs : variables de themes.css seulement. */
 .th-panel{width:860px}
 .th-aide{margin:2px 4px 6px;color:var(--muted);font-size:14px;line-height:1.4}
 .th-info{margin:0 0 6px}
@@ -21,6 +21,13 @@
 .th-coul.sel{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
 .th-pas{flex:none;width:24px;height:24px;border-radius:50%;border:1px solid var(--trait-33)}
 .th-lib{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th-pol{grid-column:1 / -1}
+.th-aa{flex:none;width:24px;text-align:center;font-size:17px;font-weight:500}
+.th-polices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.th-police{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0;min-height:46px;padding:2px 10px;border-radius:12px;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--text);font-size:15px;font-weight:500;line-height:1.2;text-align:left}
+.th-police.sel{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
+.th-pnom{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th-pex{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
 .th-sous{margin:0 4px 6px;color:var(--muted);font-size:13px}
 .th-props{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .th-prop{flex:none;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--trait-33)}

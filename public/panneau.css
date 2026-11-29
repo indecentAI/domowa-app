@@ -1,7 +1,7 @@
 /* @zone lumieres */
 /* panneau.css : colonne droite (panneau de réglage, préfixe q-). Construit par panel.js. */
 #panel{display:block}
-.right{width:360px;flex:none;border-radius:20px;top:8px;position:static;align-self:stretch;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;background:transparent;border:0;padding:0 4px 0 0;font-family:"Outfit",Roboto,Arial,sans-serif}
+.right{width:360px;flex:none;border-radius:20px;top:8px;position:static;align-self:stretch;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;background:transparent;border:0;padding:0 4px 0 0;font-family:var(--police),Roboto,Arial,sans-serif}
 .q-root.q-off .q-card{opacity:.4;pointer-events:none}
 .q-card>*{position:relative;z-index:1}
 .q-c1::before{content:"";position:absolute;left:0;right:0;top:0;height:60%;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0,rgba(255,232,180,var(--ga,0)) 0,rgba(255,232,180,0) 70%)}

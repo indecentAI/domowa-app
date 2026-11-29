@@ -3,7 +3,7 @@
    1. :root = thème Sombre (par défaut, valeurs exactes d'avant les thèmes). 2. Bloc dérivé : pour tout autre thème, chaque variable recalculée depuis les ancres et les familles
    du thème (color-mix) ; un thème qui ne définit que ses ancres est déjà complet. 3. Un bloc par thème (:root[data-theme="<id>"]) : variables seulement, jamais un sélecteur de composant.
    Le thème est posé par version.js (attribut data-theme de <html>, registre APP_THEMES). Recette « ajouter un thème » : .claude/rules/ui-style.md. */
-:root{--bg:#0a0d13;--card:#10141b;--card2:#171c26;--line:rgba(140,165,210,.16);--muted:#8a97ad;--text:#e9eef7;--accent:#4da3ff;
+:root{--police:"Outfit";--bg:#0a0d13;--card:#10141b;--card2:#171c26;--line:rgba(140,165,210,.16);--muted:#8a97ad;--text:#e9eef7;--accent:#4da3ff;
  --carte-fond:linear-gradient(180deg,#212c42,#182033);--carte-haut:#212c42;--carte-fond-2:#161e2f;--carte-bord:transparent;--carte-ombre:0 6px 14px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.05);--fenetre-plein:linear-gradient(180deg,#141922,#0f131a);
  --relief-ombre:0 4px 10px rgba(0,0,0,.4);--relief-ombre-petit:0 2px 6px rgba(0,0,0,.4);--flottant-ombre:0 10px 24px rgba(0,0,0,.5);
  --sel-lueur:0 0 10px rgba(170,210,255,.3);--halo-blanc:0 0 8px rgba(255,255,255,.25);--halo-vert:0 0 6px rgba(82,217,138,.3);--halo-ambre:0 0 8px rgba(255,220,150,.3);--actif-contour:rgba(255,255,255,.85);

@@ -1,10 +1,11 @@
-// @zone themes | Fenêtre « Thèmes » (V2.2 étape 10, préfixe th-, cadre hb- de hubs.css) : choix du thème de cet appareil (Automatique, thèmes du registre APP_THEMES, page rechargée) ; éditeur : palette du thème (10 couleurs, CLES de modules/themes.mjs), chaque couleur choisie parmi celles du thème ou librement (input color), aperçu en direct sur toute la page, contrastes vérifiés (4,5:1 : texte et texte atténué sur le fond et les cartes ; enregistrement refusé en dessous) ; Sombre d'origine verrouillé (« Copier »), thèmes du registre modifiables (« Rétablir », deux appuis), thèmes créés (« Nouveau thème » à partir d'un thème, nom, « Supprimer », deux appuis). Serveur : GET /api/themes, POST /api/themes, POST /api/themes/supprimer ; copie locale par APP_THEME.recharger (version.js), relue au premier chargement et à l'ouverture. APP.themes {ouvrir, synchroniser, contraste, palette}.
+// @zone themes | Fenêtre « Thèmes » (V2.2 étape 10, préfixe th-, cadre hb- de hubs.css) : choix du thème de cet appareil (Automatique, thèmes du registre APP_THEMES, page rechargée) ; éditeur : palette du thème (10 couleurs, CLES de modules/themes.mjs), chaque couleur choisie parmi celles du thème ou librement (input color) ; V2.3 étape themes-police : police du thème (case « Police » de la grille, APP_THEME.POLICES, Outfit par défaut), aperçu en direct sur toute la page, contrastes vérifiés (4,5:1 : texte et texte atténué sur le fond et les cartes ; enregistrement refusé en dessous) ; Sombre d'origine verrouillé (« Copier »), thèmes du registre modifiables (« Rétablir », deux appuis), thèmes créés (« Nouveau thème » à partir d'un thème, nom, « Supprimer », deux appuis). Serveur : GET /api/themes, POST /api/themes, POST /api/themes/supprimer ; copie locale par APP_THEME.recharger (version.js), relue au premier chargement et à l'ouverture. APP.themes {ouvrir, synchroniser, contraste, palette}.
 (function () {
   "use strict";
   const el = APP.el, TH = window.APP_THEME, CLES = TH.CLES;
   const NOMS = { fond: "Fond", carte: "Cartes", texte: "Texte", attenue: "Texte atténué", accent: "Accent", succes: "ON, succès", alerte: "Alerte", danger: "Danger, Tout OFF", chaud: "Chaud", local: "Pièces locales" };
   const LUES = { fond: "--bg", carte: "--card", texte: "--text", attenue: "--muted" }; // variable lue pour chaque couleur (les autres : --<clé>)
-  const AIDE = "Choisissez le thème de cet appareil ; « Modifier » change ses couleurs pour tous les appareils. Le thème Sombre d'origine ne se modifie pas : « Copier » en fait un nouveau thème. Texte et texte atténué doivent rester lisibles sur le fond et sur les cartes (contraste 4,5:1 au moins). Les couleurs des lampes restent leurs vraies couleurs.";
+  const POL = TH.POLICES, famille = (id) => (POL.find((p) => p.id === id) || POL[0]).famille + ",sans-serif", nomPolice = (id) => (POL.find((p) => p.id === id) || POL[0]).nom;
+  const AIDE = "Choisissez le thème de cet appareil ; « Modifier » change ses couleurs et sa police pour tous les appareils. Le thème Sombre d'origine ne se modifie pas : « Copier » en fait un nouveau thème. Texte et texte atténué doivent rester lisibles sur le fond et sur les cartes (contraste 4,5:1 au moins). Les couleurs des lampes restent leurs vraies couleurs.";
   let root = null, body = null, vue = "liste", ed = null, erreur = "", info = "", occupe = false, arme = "", armeT = null, maxi = 20;
 
   // Couleurs lues dans la page (variables résolues par une sonde) : rgb(), rgba() ou color(srgb r g b) -> #rrggbb
@@ -84,7 +85,7 @@
       const b = bouton("th-choix", "", () => APP.theme.choisir(t.id));
       b.setAttribute("aria-pressed", choix === t.id ? "true" : "false");
       b.appendChild(pastilles(palette(t)));
-      b.appendChild(el("span", "th-nom", t.nom));
+      const nm = el("span", "th-nom", t.nom); nm.style.fontFamily = famille(t.police); b.appendChild(nm);
       b.appendChild(el("span", "th-tag", t.verrou ? "d'origine, verrouillé" : t.modifie ? "modifié" : t.perso ? "créé" : ""));
       li.appendChild(b);
       li.appendChild(bouton("b-small th-act adm", t.verrou ? "Copier" : "Modifier", () => editer(t, !!t.verrou)));
@@ -117,12 +118,12 @@
     const origine = palette(bt, true), depart = palette(t);
     let nom = t.nom;
     if (copie) { const noms = (window.APP_THEMES || []).map((x) => x.nom); nom = t.nom + " (copie)"; for (let i = 2; noms.includes(nom) && i < 50; i++) nom = t.nom + " (copie " + i + ")"; nom = nom.slice(0, 30); }
-    ed = { id: copie ? null : t.id, base, perso: copie || !!t.perso, attr: copie ? (base === "sombre" ? "sombre-copie" : base) : t.attr, nom, origine, couleurs: Object.assign({}, depart), choisie: "fond", modele: t };
+    ed = { id: copie ? null : t.id, base, perso: copie || !!t.perso, attr: copie ? (base === "sombre" ? "sombre-copie" : base) : t.attr, nom, origine, couleurs: Object.assign({}, depart), police: t.police || POL[0].id, choisie: "fond", modele: t };
     vue = "edition"; apercu(); rendre();
   }
   // Couleurs envoyées : seulement celles qui diffèrent de la base d'origine
   function differences() { const c = {}; CLES.forEach((k) => { if (ed.couleurs[k] !== ed.origine[k]) c[k] = ed.couleurs[k]; }); return c; }
-  function apercu() { TH.poser({ attr: ed.attr, couleurs: differences(), couleur: ed.couleurs.fond }); }
+  function apercu() { TH.poser({ attr: ed.attr, couleurs: differences(), couleur: ed.couleurs.fond, police: ed.police }); }
   function controles() { return PAIRES.map(([a, b, lib, min]) => { const r = contraste(ed.couleurs[a], ed.couleurs[b]); return { lib, r, min, ok: r >= min, bloque: min >= 4.5 }; }); }
 
   function enregistrer() {
@@ -130,6 +131,7 @@
     if (ko.length) return;
     if (ed.perso && !String(ed.nom || "").trim()) { erreur = "Donnez un nom au thème."; rendre(); return; }
     const theme = { base: ed.base, couleurs: differences() };
+    if (ed.police !== POL[0].id) theme.police = ed.police; // Outfit : jamais écrite
     if (ed.perso) { theme.nom = String(ed.nom).trim(); if (ed.id) theme.id = ed.id; } else theme.id = ed.id;
     occupe = true; erreur = ""; rendre();
     APP.api("POST", "/api/themes", { theme }, (err, r) => {
@@ -168,8 +170,26 @@
       b.appendChild(el("span", "th-lib", NOMS[k]));
       grille.appendChild(b);
     });
+    const bp = bouton("th-coul th-pol" + (ed.choisie === "police" ? " sel" : ""), "", () => { ed.choisie = "police"; rendre(); });
+    bp.setAttribute("aria-pressed", ed.choisie === "police" ? "true" : "false");
+    const aa = el("span", "th-aa", "Aa"); aa.style.fontFamily = famille(ed.police); bp.appendChild(aa);
+    bp.appendChild(el("span", "th-lib", "Police · " + nomPolice(ed.police)));
+    grille.appendChild(bp);
     g.appendChild(grille);
-    // Couleur choisie : celles du thème (palette en cours, et la valeur d'origine), ou une autre
+    if (ed.choisie === "police") vuePolice(d); else vueCouleur(d);
+    const cb = el("div", "th-contr"); cb.id = "thContr"; d.appendChild(cb);
+    const ok = bouton("b-main th-ok", "Enregistrer", enregistrer); ok.id = "thOk";
+    if (occupe) { ok.setAttribute("aria-busy", "true"); ok.textContent = "Chargement…"; }
+    d.appendChild(ok);
+    if (ed.id && (ed.perso || ed.modele.modifie)) {
+      const cle = "sup", lib = ed.perso ? "Supprimer" : "Rétablir les réglages d'origine";
+      d.appendChild(bouton("hb-deco th-sup" + (arme === cle ? " arme" : ""), arme === cle ? (ed.perso ? "Supprimer « " + ed.nom + " » ?" : "Rétablir ?") : lib, () => { if (arme === cle) { desarmer(); supprimer(); } else { armer(cle); rendre(); } }));
+    }
+    cols.appendChild(g); cols.appendChild(d); box.appendChild(cols);
+    majContrastes();
+  }
+  // Couleur choisie : celles du thème (palette en cours, et la valeur d'origine), ou une autre
+  function vueCouleur(d) {
     const k = ed.choisie, v = ed.couleurs[k];
     d.appendChild(el("div", "hb-sec", NOMS[k] + " · " + v));
     const props = [];
@@ -189,16 +209,20 @@
     inp.onchange = () => rendre();
     autre.appendChild(inp); autre.appendChild(el("span", "", "Autre couleur…"));
     d.appendChild(autre);
-    const cb = el("div", "th-contr"); cb.id = "thContr"; d.appendChild(cb);
-    const ok = bouton("b-main th-ok", "Enregistrer", enregistrer); ok.id = "thOk";
-    if (occupe) { ok.setAttribute("aria-busy", "true"); ok.textContent = "Chargement…"; }
-    d.appendChild(ok);
-    if (ed.id && (ed.perso || ed.modele.modifie)) {
-      const cle = "sup", lib = ed.perso ? "Supprimer" : "Rétablir les couleurs d'origine";
-      d.appendChild(bouton("hb-deco th-sup" + (arme === cle ? " arme" : ""), arme === cle ? (ed.perso ? "Supprimer « " + ed.nom + " » ?" : "Rétablir ?") : lib, () => { if (arme === cle) { desarmer(); supprimer(); } else { armer(cle); rendre(); } }));
-    }
-    cols.appendChild(g); cols.appendChild(d); box.appendChild(cols);
-    majContrastes();
+  }
+  // Police du thème (V2.3 étape themes-police) : chaque choix écrit dans sa police, aperçu en direct sur toute la page
+  function vuePolice(d) {
+    d.appendChild(el("div", "hb-sec", "Police · " + nomPolice(ed.police)));
+    const l = el("div", "th-polices");
+    POL.forEach((p, i) => {
+      const b = bouton("th-police" + (p.id === ed.police ? " sel" : ""), "", () => { ed.police = p.id; apercu(); rendre(); });
+      b.setAttribute("aria-pressed", p.id === ed.police ? "true" : "false");
+      b.style.fontFamily = famille(p.id);
+      b.appendChild(el("span", "th-pnom", p.nom));
+      b.appendChild(el("span", "th-pex", i === 0 ? "par défaut" : "Salon 21,5 °C"));
+      l.appendChild(b);
+    });
+    d.appendChild(l);
   }
   function majContrastes() {
     const cb = document.getElementById("thContr"), ok = document.getElementById("thOk");

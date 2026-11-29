@@ -2,7 +2,7 @@
 Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe, L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).
 Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones demandees.
 
-## socle (~48.7k tok)
+## socle (~49.9k tok)
 - config.mjs 84 : Constantes LOCAL_HOST, LOCAL_PORT. L'adresse du hub DIRIGERA (ancienne constante HUB_IP) est dans donnees/d... E: LOCAL_HOST LOCAL_PORT
 - core/file.mjs 2.0k : File d'ecritures commune (qualite 2026-11-12, socle de la proposition P2) : plafond d'ecritures par seconde... E: creerFile
 - core/http.mjs 982 : Outils HTTP : HOSTS/ORIGINS autorises, HttpError, send (JSON no-store), readBody (JSON, 4 Ko max par defaut... E: ORIGINS reglerReseau hoteValide HttpError send CORPS_MAX readBody checkWrite ajouterTraducteur describe I: ../config.mjs
@@ -13,7 +13,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - core/routeur.mjs 2.3k : Registre de routes : charge modules/*.mjs puis les routes apportees par les adaptateurs. Un module exporte ... E: REFUS_DROIT droitDeclare roleDemande tailleCorps defaut enregistrer preparer inventaire droits droitPour repondre api I: outils.mjs http.mjs appareils.mjs
 - maj.sh 4.2k : Mise a jour depuis le depot : etapes ou version affichees puis confirmees, avance seule (jamais de fusion),...
 - public/app.js 4.0k : Objet global APP : $, el, api (XHR ; crochets APP.surRequete), bandeau, statut, setBusy, distant et lieu (V... E: APP.el APP.lieu APP.admin APP.lireRole APP.api APP.banner APP.setBusy APP.colorOf APP.find APP.lights APP.selIds APP.roomKey APP.refresh APP.render APP.showTab
-- public/base.css 1.8k : variables, polices, page figée, boutons génériques, bandeau, vues. Charger en premier.
+- public/base.css 2.6k : variables, polices, page figée, boutons génériques, bandeau, vues. Charger en premier.
 - public/commandes.js 824 : Verification apres commande et compte rendu : APP.verify(devices, items) -> noms en ecart, APP.report(repon... E: APP.verify APP.report APP.applyLights
 - public/entete.css 1.4k : en-tête (portrait ; règles du téléphone, communes depuis la V2.3 étape onglets-tablette), boutons ronds, st...
 - public/index.html 2.3k : Structure de la page (header (portrait seulement depuis la V2.3 étape onglets-tablette), barre d'onglets #o...
@@ -21,7 +21,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/navigation.js 2.6k : Navigation commune aux deux versions (V1.6) : menu « ⋯ » de l'en-tête (masqué dans les deux versions depuis... E: APP.affichage APP.theme APP.fermerDessus
 - public/prevision.js 1.3k : Mise a jour immediate (crochet APP.surRequete 10 d'app.js) : un POST connu est applique a l'affichage avant... E: APP.prevoir
 - public/themes.css 11.8k : themes.css (V2.2 étape 6, thème clair) : toutes les variables de l'interface. Chargée juste après base.css ...
-- public/version.js 2.5k : Choix de la version (V1.6) : classe « tel » (smartphone) ou « tab » (tablette) posée sur <html> avant le pr...
+- public/version.js 2.9k : Choix de la version (V1.6) : classe « tel » (smartphone) ou « tab » (tablette) posée sur <html> avant le pr...
 - sauvegarde.sh 331 : Sauvegarde des fichiers .json de donnees/ sans secret (liste fermee : jamais dirigera-token.txt, camera-sec...
 - server.mjs 1.1k : Point d'entree : ecoute locale HTTP 127.0.0.1:8080 (controle Host, sans appairage) et, en mode distant (V1.... I: config.mjs core/http.mjs core/outils.mjs core/routeur.mjs core/serveur.mjs core/acces.mjs core/portier.mjs core/annonce.mjs
 - start.sh 643 : Demarre le serveur (sauvegarde des donnees, nohup, attente) et ouvre Chrome. V2.3 etape relance : par surve...
@@ -191,21 +191,21 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - scripts/appairage.mjs 907 : Code d'appairage en terminal (V1.8, machine sans ecran), serveur demarre en mode distant : node scripts/app... I: ../config.mjs
 - scripts/serveur.mjs 1.3k : Mode du serveur (V1.8), serveur arrete : node scripts/serveur.mjs (etat) | distant [adresse] [port] (ouvre ... I: ../config.mjs ../core/serveur.mjs
 
-## distribution (~21.9k tok)
+## distribution (~22.1k tok)
 - distribution/installer.sh 5.2k : Installation en une commande (Termux ou Linux) depuis le depot public : paquets manquants, Node 20 au moins...
 - maj.sh (voir socle)
-- modules/maj.mjs 4.4k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible, dernier resu... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/retour E: estBanc gerePar lireEtiquette lireInfo lireNotes creerMaj routes I: ../core/http.mjs ../core/outils.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs
+- modules/maj.mjs 4.5k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible, dernier resu... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/retour E: estBanc gerePar lisible lireEtiquette lireInfo lireNotes creerMaj routes I: ../core/http.mjs ../core/outils.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs
 - outils/publier.sh 1.5k : Publie un arbre public (node outils/ia.mjs publier <arbre>) dans le depot de distribution : un commit par p...
-- public/maj.css 732 : fenêtre « Mises à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs : classes hb...
+- public/maj.css 838 : fenêtre « Mises à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs : classes hb...
 - public/maj.js 5.9k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique) : serveur... E: APP.maj
 
 ## apk (~2.6k tok)
 - public/apk.js 2.6k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). D... E: APP.apk
 
-## themes (~7.5k tok)
-- modules/themes.mjs 2.1k : Thèmes personnalisés (V2.2 étape 10) : donnees/themes.json {v: 1, themes: [{id, base, nom?, couleurs: {cle:... R: GET /themes ; POST /themes /themes/supprimer E: CLES MAX VERROUILLE vide analyser valider routes I: ../core/http.mjs ../core/outils.mjs
-- public/themes-edition.css 863 : Fenêtre « Thèmes » (V2.2 étape 10, themes-edition.js) : cadre hb- de hubs.css (smartphone : plein écran, rè...
-- public/themes-edition.js 4.5k : Fenêtre « Thèmes » (V2.2 étape 10, préfixe th-, cadre hb- de hubs.css) : choix du thème de cet appareil (Au... E: APP.themes
+## themes (~8.4k tok)
+- modules/themes.mjs 2.2k : Thèmes personnalisés (V2.2 étape 10) : donnees/themes.json {v: 1, themes: [{id, base, nom?, couleurs: {cle:... R: GET /themes ; POST /themes /themes/supprimer E: CLES POLICES MAX VERROUILLE vide analyser valider routes I: ../core/http.mjs ../core/outils.mjs
+- public/themes-edition.css 1.1k : Fenêtre « Thèmes » (V2.2 étape 10, themes-edition.js) : cadre hb- de hubs.css (smartphone : plein écran, rè...
+- public/themes-edition.js 5.1k : Fenêtre « Thèmes » (V2.2 étape 10, préfixe th-, cadre hb- de hubs.css) : choix du thème de cet appareil (Au... E: APP.themes
 
 ## diagnostic (~3.4k tok)
 scripts/camera-evenements.mjs 2.0k, scripts/camera-test.mjs 1.1k, scripts/decouverte-test.mjs 391

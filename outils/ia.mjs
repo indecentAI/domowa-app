@@ -328,7 +328,7 @@ function arbreTout(rel) {
 }
 
 // Paquet de version : tout le code + documentation + public/ complet (polices) ; jamais les donnees, secrets, journaux, sauvegardes.
-const RACINE_VERSION = ['CLAUDE.md', 'INDEX.md', 'README.md', 'HISTORIQUE.md', 'VERSION', 'package.json', 'package-lock.json', 'scripts/homeassistant-diagnostic.txt']; // V2.0 : modele de diagnostic a coller dans Home Assistant (pas du code, livre tel quel)
+const RACINE_VERSION = ['CLAUDE.md', 'INDEX.md', 'README.md', 'HISTORIQUE.md', 'VERSION', 'package.json', 'package-lock.json', 'scripts/homeassistant-diagnostic.txt', 'LICENCES-POLICES.txt']; // V2.0 : modele de diagnostic a coller dans Home Assistant (pas du code, livre tel quel) ; V2.3 etape themes-police : licences des polices de public/fonts/ (SIL OFL : livrees avec les polices)
 const PUBLIC_OK = new Set(['.html', '.css', '.js', '.woff2', '.png', '.svg', '.ico', '.webmanifest']);
 // Fichiers d'une version (paquet et depot public) : code indexe, documentation, public/ complet (polices)
 function nomsVersion(liste) {

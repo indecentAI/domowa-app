@@ -1,4 +1,4 @@
-// @zone themes | Thèmes personnalisés (V2.2 étape 10) : donnees/themes.json {v: 1, themes: [{id, base, nom?, couleurs: {cle: "#rrggbb"}}]} (sans secret, commun à tous les appareils ; le choix du thème reste propre à chaque appareil) ; entrée d'id égal à sa base = thème du registre modifié (jamais sombre) ; id perso-… = thème créé (nom, base = thème du registre dont il part, sombre compris) ; GET /api/themes, POST /api/themes {theme}, POST /api/themes/supprimer {id, confirm} ; analyser et valider (purs, essais banc/unitaires/themes.test.mjs).
+// @zone themes | Thèmes personnalisés (V2.2 étape 10) : donnees/themes.json {v: 1, themes: [{id, base, nom?, couleurs: {cle: "#rrggbb"}, police?}]} (V2.3 étape themes-police : police?, une de POLICES, absente = Outfit) (sans secret, commun à tous les appareils ; le choix du thème reste propre à chaque appareil) ; entrée d'id égal à sa base = thème du registre modifié (jamais sombre) ; id perso-… = thème créé (nom, base = thème du registre dont il part, sombre compris) ; GET /api/themes, POST /api/themes {theme}, POST /api/themes/supprimer {id, confirm} ; analyser et valider (purs, essais banc/unitaires/themes.test.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { HttpError } from '../core/http.mjs';
@@ -7,6 +7,8 @@ import { DONNEES, ecrireJson, nouvelId } from '../core/outils.mjs';
 const FICHIER = 'themes.json';
 // Couleurs modifiables (palette de l'éditeur ; public/version.js en tire les variables de themes.css, même liste)
 export const CLES = ['fond', 'carte', 'texte', 'attenue', 'accent', 'succes', 'alerte', 'danger', 'chaud', 'local'];
+// Polices proposées en plus d'Outfit (par défaut, jamais écrite) : fichiers public/fonts/<id>-<graisse>.woff2, même liste que POLICES de public/version.js
+export const POLICES = ['nunito', 'barlow', 'lora', 'zilla-slab', 'exo-2'];
 export const MAX = 20; // entrées (thèmes modifiés et créés)
 export const VERROUILLE = 'sombre'; // thème d'origine, jamais modifié
 const ID_BASE = /^[a-z][a-z0-9]{1,19}$/, ID_PERSO = /^perso-[a-z0-9]{4,16}$/, HEX = /^#[0-9a-f]{6}$/;
@@ -25,6 +27,7 @@ function entree(t) {
   for (const k of CLES) if (typeof c[k] === 'string' && HEX.test(c[k].toLowerCase())) couleurs[k] = c[k].toLowerCase();
   const r = { id: t.id, base: t.base, couleurs };
   if (perso) r.nom = t.nom.trim();
+  if (POLICES.includes(t.police)) r.police = t.police; // inconnue : ignorée (Outfit)
   return r;
 }
 // Lecture tolérante du fichier (texte, ou null s'il est absent) : absent = vide ; illisible = vide et lisible false (jamais réécrit : écritures refusées) ;
@@ -43,12 +46,12 @@ export function analyser(texte) {
   }
   return { themes: r, lisible: true };
 }
-// Corps d'un POST /api/themes : {theme: {id?, base, nom?, couleurs}} ; sans id (ou id perso-…) avec nom : thème créé ou modifié ; id = base : thème du registre modifié.
+// Corps d'un POST /api/themes : {theme: {id?, base, nom?, couleurs, police?}} ; sans id (ou id perso-…) avec nom : thème créé ou modifié ; id = base : thème du registre modifié.
 // Validation stricte (400) ; rend l'entrée à écrire (id créé côté serveur pour un nouveau thème).
 export function valider(corps) {
   const t = objet(corps) && objet(corps.theme) ? corps.theme : null;
   if (!t) throw new HttpError(400, 'Thème invalide.');
-  for (const k of Object.keys(t)) if (!['id', 'base', 'nom', 'couleurs'].includes(k)) throw new HttpError(400, 'Réglage inconnu.');
+  for (const k of Object.keys(t)) if (!['id', 'base', 'nom', 'couleurs', 'police'].includes(k)) throw new HttpError(400, 'Réglage inconnu.');
   if (typeof t.base !== 'string' || !ID_BASE.test(t.base)) throw new HttpError(400, 'Thème de départ invalide.');
   const perso = t.id === undefined || t.id === null || (typeof t.id === 'string' && ID_PERSO.test(t.id));
   if (!perso) {
@@ -63,8 +66,10 @@ export function valider(corps) {
     if (typeof t.couleurs[k] !== 'string' || !HEX.test(t.couleurs[k].toLowerCase())) throw new HttpError(400, 'Couleur invalide : #rrggbb attendu.');
     couleurs[k] = t.couleurs[k].toLowerCase();
   }
+  if (t.police !== undefined && !POLICES.includes(t.police)) throw new HttpError(400, 'Police inconnue.');
   const r = { id: perso ? (t.id || 'perso-' + nouvelId()) : t.id, base: t.base, couleurs };
   if (perso) r.nom = t.nom.trim();
+  if (t.police !== undefined) r.police = t.police;
   return r;
 }
 
@@ -89,8 +94,8 @@ export const routes = [
       if (l.length >= MAX) throw new HttpError(409, MAX + ' thèmes personnalisés au plus : supprimez-en un.');
       l.push(e);
     }
-    // Thème du registre sans aucune couleur changée : rien à garder (retour à l'origine)
-    if (!ID_PERSO.test(e.id) && !Object.keys(e.couleurs).length) l.splice(l.findIndex((t) => t.id === e.id), 1);
+    // Thème du registre sans aucune couleur changée ni police : rien à garder (retour à l'origine)
+    if (!ID_PERSO.test(e.id) && !Object.keys(e.couleurs).length && !e.police) l.splice(l.findIndex((t) => t.id === e.id), 1);
     ecrireJson(FICHIER, x.themes);
     return reponse(x, e.id);
   }, { droit: 'admin' }],
