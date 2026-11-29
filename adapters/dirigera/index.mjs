@@ -8,6 +8,7 @@ export { erreur };
 export { hub } from './hub.mjs';
 export { gestionPieces } from './pieces.mjs';
 export { ecrire } from './ecriture.mjs'; // V2.1 etape ecriture-generique : POST /api/equipements/:id/capacite
+import { appliquerHub } from './ecriture.mjs';
 // Scenes du hub (V2.1 etape scenes-hub ; contrat « Scènes du hub » de .claude/rules/hubs.md) : liste (scenes.list), lancer (scenes.trigger), annuler (scenes.undo) ;
 // POST jamais renvoye par got ; aucune modification de scene (application IKEA).
 export const scenesHub = {
@@ -66,23 +67,7 @@ export function ecritures(n, st) {
   return Math.max(1, (st.on === true ? 1 : 0) + (st.level !== undefined ? 1 : 0) + (st.mode === 'color' || st.mode === 'temperature' ? 1 : 0));
 }
 
-export async function appliquer(n, st) {
-  const id = n.id;
-  if (n.type === 'outlet') {
-    if (st.level !== undefined || st.mode !== undefined || st.on === undefined) return;
-    await auHub((c) => c.outlets.setIsOn({ id, isOn: st.on }));
-    return;
-  }
-  if (st.on === false) { await auHub((c) => c.lights.setIsOn({ id, isOn: false })); return; }
-  if (st.on === true) await auHub((c) => c.lights.setIsOn({ id, isOn: true }));
-  if (st.level !== undefined) await auHub((c) => c.lights.setLightLevel({ id, lightLevel: st.level }));
-  if (st.mode === 'color') {
-    if (!n.caps.color) throw new Error('couleur non gérée');
-    await auHub((c) => c.lights.setLightColor({ id, colorHue: st.hue, colorSaturation: st.sat }));
-  } else if (st.mode === 'temperature') {
-    if (!n.caps.ctemp) throw new Error('température non gérée');
-    await auHub((c) => c.lights.setLightTemperature({ id, colorTemperature: st.kelvin }));
-  }
-}
+// Commande d'une lumiere ou d'une prise : appliquerAvec de traductions.mjs sur le vrai hub (V2.3 simu-dirigera : meme code pour le hub simule)
+export const appliquer = (n, st) => appliquerHub(n, st);
 
 // FIN

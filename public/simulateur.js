@@ -1,15 +1,17 @@
-// @zone source-simulee | Fenêtre « Simulateur » (V2.3, préfixe si-, cadre hb- de hubs.css, simulateur.css) : source simulée OFF / ON (désactivée par défaut) et panneau des équipements fictifs
-// (bouton physique de la lampe et de la prise, capteurs de porte, de mouvement et de fuite, thermomètre, joignable / hors ligne). GET /api/simulateur (relu toutes les 3 s, fenêtre ouverte),
-// POST /api/simulateur {actif}, POST /api/simulateur/action {id, action}. Ouverte par #simuBtn du menu « ⋯ » et la ligne « Simulateur » de l'écran Plus (tel.js). APP.simulateur {ouvrir}.
+// @zone source-simulee | Fenêtre « Simulateur » (V2.3, préfixe si-, cadre hb- de hubs.css, simulateur.css) : un réglage OFF / ON par hub simulé (étape simu-dirigera : hub DIRIGERA simulé ; simu-ha :
+// Home Assistant simulé ; désactivés par défaut) et le panneau de ses appareils (état et actions rendus par le serveur : bouton physique, capteurs, appui de télécommande, pile, joignable / hors ligne). GET /api/simulateur (relu
+// toutes les 3 s, fenêtre ouverte), POST /api/simulateur {source, actif}, POST /api/simulateur/action {source, id, action}. Ouverte par #simuBtn du menu « ⋯ » et la ligne « Simulateur » de l'écran Plus (tel.js). APP.simulateur {ouvrir}.
 (function () {
   "use strict";
   const el = APP.el, $ = APP.$;
   const AIDE = [
-    ["À quoi sert le simulateur ?", "Il ajoute au vrai serveur quelques équipements fictifs, marqués « Simulé », affichés à côté des vrais appareils (vues Lumières et Équipements, sur cet appareil comme sur les appareils autorisés et dans l'application Android). Ils servent à essayer l'application sans toucher à la maison."],
-    ["Activer, désactiver", "« ON » ajoute les équipements simulés (état de départ : lampe et prise OFF, porte fermée, aucune fuite). « OFF » les retire : la vue Équipements les montre « Absent » comme un appareil retiré du hub, puis les oublie après 30 jours ou par « Oublier ». Rien d'autre n'est effacé : leur pièce et un scénario qui cite la lampe simulée la retrouvent à la réactivation (désactivée, elle est signalée en échec)."],
-    ["Pièces et Tout OFF", "Un équipement simulé se range dans une pièce comme un appareil indépendant (pastille de la pièce, fenêtre « Ranger ») : le rangement est gardé dans cet appareil (donnees/pieces.json), jamais envoyé au hub. Le ON/OFF d'une pièce et Tout OFF commandent aussi la lampe et la prise simulées. Ils ne masquent jamais « Hors ligne » quand le hub est injoignable. Aucun hub, aucun réseau : tout reste dans le serveur."],
-    ["Le panneau", "« Bouton physique » : bascule la lampe ou la prise comme un appui sur l'appareil, sans passer par l'application (l'application le voit à sa lecture suivante). Porte, mouvement, fuite : changent l'état du capteur (une fuite déclenche le bandeau d'alarme). Thermomètre : − et + de 0,5 °C. « Hors ligne » : l'équipement devient injoignable (commandes refusées) ; « En ligne » le remet."],
-    ["Redémarrage du serveur", "Le choix ON / OFF est gardé (donnees/simulateur.json). L'état des équipements simulés repart de l'état de départ."]
+    ["À quoi sert le simulateur ?", "Il ajoute au vrai serveur des hubs simulés, avec leurs équipements marqués « Simulé », affichés à côté des vrais appareils (vues Lumières et Équipements, sur cet appareil comme sur les appareils autorisés et dans l'application Android). Ils servent à essayer l'application sans toucher à la maison."],
+    ["Hub DIRIGERA simulé", "Le hub lui-même et un appareil de chaque type qu'on peut connecter à un hub DIRIGERA : lampes (couleur, blanc, simple), prises (dont une à mesure), store, purificateur, enceinte, capteurs (air, porte, mouvement avec luminosité, présence, fuite), télécommandes (lampes, bouton à deux modes, raccourci, son, store) et répéteur. Ils sont décrits et commandés par le même code que le vrai hub : ce qui marche ici marche avec le vrai."],
+    ["Home Assistant simulé", "Home Assistant lui-même et une entité de chaque domaine que l'application sait lire : lumières (couleur, blanc, variateur, simple), prise, climats (radiateur avec ses capteurs, climatiseur), chauffe-eau, déshumidificateur, ventilateur, volet, porte de garage, vanne, serrure (code 1357), alarme (code 2468), sirène, télé, télécommande, aspirateur, tondeuse, réglages (nombre, choix, texte, date, heure), boutons, scène, script, entrées, capteurs, détecteurs, qualité de l'air, événement, mise à jour, traceur et personne. Les commandes passent par le même code que pour un vrai Home Assistant et sont refusées comme lui le ferait (valeur hors bornes, code faux)."],
+    ["Activer, désactiver", "Chaque hub simulé s'active à part. « ON » l'ajoute dans son état de départ (lampes OFF, portes fermées, aucune fuite). « OFF » le retire : la vue Équipements montre ses équipements « Absent » comme des appareils retirés du hub, puis les oublie après 30 jours ou par « Oublier ». Rien d'autre n'est effacé : leur pièce et un scénario qui cite une lampe simulée la retrouvent à la réactivation (désactivée, elle est signalée en échec)."],
+    ["Pièces et Tout OFF", "Un équipement simulé se range dans une pièce comme un appareil indépendant (pastille de la pièce, fenêtre « Ranger ») : le rangement est gardé dans cet appareil (donnees/pieces.json), jamais envoyé au vrai hub. Le ON/OFF d'une pièce et Tout OFF commandent aussi les lampes et prises simulées. Ils ne masquent jamais « Hors ligne » quand le vrai hub est injoignable. Aucun réseau : tout reste dans le serveur."],
+    ["Le panneau", "Chaque carte est un appareil du hub simulé. « Bouton physique » : bascule l'appareil comme un appui sur lui, sans passer par l'application (l'application le voit à sa lecture suivante). « Appui » d'une télécommande : commande ses appareils liés. Porte, mouvement, présence, fuite, air : changent la mesure (une fuite déclenche le bandeau d'alarme ; un mouvement allume sa lampe liée). « Pile faible » : batterie à 15 % (notification). « Hors ligne » : l'appareil devient injoignable ; sur la carte du hub, tout le hub simulé (panne « Simulé » : les appareils simulés disparaissent des vues jusqu'au retour « En ligne », sans être marqués « Absent »). Hub : « Annoncer une mise à jour » ; l'installation se lance depuis la vue Équipements et dure 20 s. Le store avance de 10 % par seconde."],
+    ["Redémarrage du serveur", "Le choix ON / OFF de chaque hub simulé est gardé (donnees/simulateur.json). L'état de ses appareils repart de l'état de départ."]
   ];
   let d = null, root = null, body = null, aide = false, erreur = "", occupe = false, tic = null;
 
@@ -37,31 +39,23 @@
     tic = setInterval(() => { if (!document.hidden && !occupe && !aide) lire(); }, 3000);
   }
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; b.disabled = occupe; return b; }
-  const nombre = (v, n) => String(Math.round(v * Math.pow(10, n)) / Math.pow(10, n)).replace(".", ",");
-  // État lisible et action principale d'un équipement fictif
-  function decrire(e) {
-    if (e.genre === "lampe") return { etat: e.on ? "ON · " + e.level + " % · " + e.kelvin + " K" : "OFF", on: e.on, actions: [["bouton", "Bouton physique"]] };
-    if (e.genre === "prise") return { etat: e.on ? "ON" : "OFF", on: e.on, actions: [["bouton", "Bouton physique"]] };
-    if (e.genre === "porte") return { etat: e.ouvert ? "Ouverte" : "Fermée", on: e.ouvert, actions: [["porte", e.ouvert ? "Fermer" : "Ouvrir"]] };
-    if (e.genre === "mouvement") return { etat: e.presence ? "Présence" : "Calme", on: e.presence, actions: [["presence", e.presence ? "Fin de présence" : "Détecter"]] };
-    if (e.genre === "fuite") return { etat: e.fuite ? "Fuite" : "Sèche", alarme: e.fuite, actions: [["fuite", e.fuite ? "Sécher" : "Fuite"]] };
-    return { etat: nombre(e.temperature, 1) + " °C · " + e.humidite + " %", actions: [["moins", "−"], ["plus", "+"]] };
-  }
-  function carte(e) {
-    const x = decrire(e), c = el("div", "si-carte" + (e.joignable ? "" : " hs"));
+  // Carte d'un appareil du hub simulé : nom, type, état lisible (rendu par le serveur), actions et Hors ligne / En ligne
+  function carte(src, e) {
+    const x = e.etat || {}, c = el("div", "si-carte" + (e.joignable ? "" : " hs"));
     c.setAttribute("data-id", e.id);
     const t = el("div", "si-tete");
     t.appendChild(el("span", "si-nom", e.nom));
-    t.appendChild(el("span", "si-etat" + (x.on ? " on" : "") + (x.alarme ? " alarme" : ""), e.joignable ? x.etat : "Hors ligne"));
+    t.appendChild(el("span", "si-type", e.type));
+    t.appendChild(el("span", "si-etat" + (x.on ? " on" : "") + (x.alarme ? " alarme" : ""), e.joignable ? x.texte : "Hors ligne"));
     c.appendChild(t);
     const a = el("div", "si-actions");
-    for (const k of x.actions) {
-      const b = bouton("b-small si-act" + (k[0] === "plus" || k[0] === "moins" ? " si-pm" : ""), k[1], () => envoyer("/api/simulateur/action", { id: e.id, action: k[0] }));
+    for (const k of e.actions || []) {
+      const b = bouton("b-small si-act" + (k.code === "plus" || k.code === "moins" ? " si-pm" : ""), k.libelle, () => envoyer("/api/simulateur/action", { source: src, id: e.id, action: k.code }));
       if (!e.joignable) b.disabled = true;
-      if (k[0] === "moins" || k[0] === "plus") b.setAttribute("aria-label", e.nom + (k[0] === "plus" ? " : plus 0,5 °C" : " : moins 0,5 °C"));
+      if (k.code === "moins" || k.code === "plus") b.setAttribute("aria-label", e.nom + (k.code === "plus" ? " : plus 0,5 °C" : " : moins 0,5 °C"));
       a.appendChild(b);
     }
-    a.appendChild(bouton("b-small si-joi", e.joignable ? "Hors ligne" : "En ligne", () => envoyer("/api/simulateur/action", { id: e.id, action: "joignable" })));
+    a.appendChild(bouton("b-small si-joi", e.joignable ? "Hors ligne" : "En ligne", () => envoyer("/api/simulateur/action", { source: src, id: e.id, action: "joignable" })));
     c.appendChild(a);
     return c;
   }
@@ -75,20 +69,21 @@
     }
     if (erreur) body.appendChild(el("div", "hb-err", erreur));
     if (!d) { body.appendChild(el("div", "hb-note", "Lecture…")); return; }
-    const l = el("div", "si-ligne");
-    l.appendChild(el("div", "si-lib", "Source simulée"));
-    const s = el("div", "q-segs si-segs");
-    const seg = (on) => { const b = bouton("q-seg" + (d.actif === on ? " sel " + (on ? "on" : "off") : ""), on ? "ON" : "OFF", () => { if (d.actif !== on) envoyer("/api/simulateur", { actif: on }); }); b.setAttribute("aria-pressed", d.actif === on ? "true" : "false"); return b; };
-    s.appendChild(seg(false)); s.appendChild(seg(true));
-    if (!d.lisible) s.querySelectorAll("button").forEach((b) => { b.disabled = true; });
-    l.appendChild(s);
-    body.appendChild(l);
-    if (!d.lisible) body.appendChild(el("div", "hb-err", "donnees/simulateur.json illisible : source désactivée, réglage non modifiable (voir la sauvegarde)."));
-    if (!d.actif) { body.appendChild(el("p", "hb-p si-note", "Désactivée : aucun équipement simulé. « ON » ajoute une lampe, une prise, des capteurs de porte, de mouvement et de fuite et un thermomètre, marqués « Simulé », à côté des vrais appareils. Ils se rangent dans les pièces et suivent Tout OFF.")); return; }
-    body.appendChild(el("div", "hb-sec", "Équipements simulés"));
-    const g = el("div", "si-grille");
-    for (const e of d.equipements || []) g.appendChild(carte(e));
-    body.appendChild(g);
+    if (!d.lisible) body.appendChild(el("div", "hb-err", "donnees/simulateur.json illisible : hubs simulés désactivés, réglage non modifiable (voir la sauvegarde)."));
+    for (const src of d.sources || []) {
+      const l = el("div", "si-ligne");
+      l.setAttribute("data-source", src.id);
+      l.appendChild(el("div", "si-lib", src.nom));
+      const s = el("div", "q-segs si-segs");
+      const seg = (on) => { const b = bouton("q-seg" + (src.actif === on ? " sel " + (on ? "on" : "off") : ""), on ? "ON" : "OFF", () => { if (src.actif !== on) envoyer("/api/simulateur", { source: src.id, actif: on }); }); b.setAttribute("aria-pressed", src.actif === on ? "true" : "false"); if (!d.lisible) b.disabled = true; return b; };
+      s.appendChild(seg(false)); s.appendChild(seg(true));
+      l.appendChild(s);
+      body.appendChild(l);
+      if (!src.actif) { body.appendChild(el("p", "hb-p si-note", "Désactivé. « ON » ajoute ce hub simulé et ses appareils, marqués « Simulé », à côté des vrais appareils. Ils se rangent dans les pièces et suivent Tout OFF.")); continue; }
+      const g = el("div", "si-grille");
+      for (const e of src.equipements || []) g.appendChild(carte(src.id, e));
+      body.appendChild(g);
+    }
   }
   const m = $("simuBtn"); if (m) m.onclick = ouvrir;
   APP.simulateur = { ouvrir: ouvrir };

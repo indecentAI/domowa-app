@@ -1,77 +1,93 @@
-// @zone source-simulee | Source simulée (V2.3, demande du 27/11 : équipements fictifs dans le vrai serveur, à côté des vrais appareils) : désactivée par défaut, activée d'un appui (fenêtre « Simulateur »,
-// donnees/simulateur.json {v: 1, actif, change_le} : sans secret ; absent = désactivée ; illisible : désactivée, jamais réécrit, 409). Désactivée : lister() et equipements() rendent [] (équipements « Absent »
-// dans la vue Équipements, comme un appareil retiré du hub ; rien n'est effacé). État des appareils fictifs en mémoire (repart de l'état initial au redémarrage). Manifeste simule: true : le cœur marque
-// appareils et équipements (simule) : jamais dans la commande native d'une pièce (commandés un par un : ON/OFF de pièce, Tout OFF), ni ne masquent « Hors ligne ». Rangement local (rangement, pieces.json). Aucun réseau. Routes : GET /api/simulateur -> {actif, lisible, equipements}, POST /api/simulateur {actif},
-// POST /api/simulateur/action {id, action} (modele.mjs : ACTIONS, joignable pour tous) -> même réponse.
-import fs from 'node:fs';
-import path from 'node:path';
-import { DONNEES, lireJson, ecrireJson, log } from '../../core/outils.mjs';
+// @zone source-simulee | Source simulée (V2.3, demande du 27/11 : équipements fictifs dans le vrai serveur, à côté des vrais appareils ; V2.3 étape simu-dirigera, demande du 29/11 : un hub
+// simulé par marque, chacun avec un appareil de chaque type, décrits et commandés par le vrai code de l'adaptateur de la marque ; étape simu-ha : Home Assistant simulé, une entité par domaine). Chaque hub simulé est désactivé par défaut, activé d'un appui
+// (fenêtre « Simulateur », donnees/simulateur.json v2, modele.mjs : sans secret ; absent = tout désactivé ; illisible : désactivé, jamais réécrit, 409). Désactivé : ses appareils et équipements
+// disparaissent (« Absent » dans la vue Équipements, comme un appareil retiré du hub ; rien n'est effacé). État en mémoire (repart de l'état initial à l'activation et au redémarrage).
+// Manifeste simule: true : le cœur marque appareils et équipements (simule) : jamais dans la commande native d'une pièce (commandés un par un : ON/OFF de pièce, Tout OFF), ni ne masquent
+// « Hors ligne ». Hub simulé injoignable (panneau) : lister et equipements en 503 (panne « Simulé », équipements jamais « Absent »). Rangement local (rangement, pieces.json). Aucun réseau.
+// Routes : GET /api/simulateur -> {lisible, sources: [{id, nom, actif, equipements: [{id, nom, type, joignable, etat: {texte, on?, alarme?}, actions: [{code, libelle}]}]}], time} ;
+// POST /api/simulateur {source, actif} ; POST /api/simulateur/action {source, id, action} -> même réponse (Admin).
+import { lireStrict, signalerIllisible, ecrireJson, log } from '../../core/outils.mjs';
 import { HttpError } from '../../core/http.mjs';
 import { invalider, invaliderEquipements, pieces } from '../../core/appareils.mjs';
 import { lireRegistre, estLocale } from '../../modules/pieces-registre.mjs';
-import * as M from './modele.mjs';
+import { SOURCES, lireReglage, ecrireReglage } from './modele.mjs';
+import { creerHub } from './dirigera.mjs';
+import { creerHa } from './homeassistant.mjs';
 
 const FICHIER = 'simulateur.json';
-let etat = M.etatInitial();
-let vu = null;
-// Réglage : {actif, lisible}
+const CREER = { dirigera: creerHub, homeassistant: creerHa };
+// Source d'un identifiant d'appareil ou d'élément : simu-dg-… (DIRIGERA), ha-<domaine>-simu_… (Home Assistant, identifiants de l'adaptateur Home Assistant)
+const MOTIF = { dirigera: /^simu-dg-/, homeassistant: /^ha-[a-z_]+-simu_/ };
+const hubs = {}; // source -> hub simulé (créé à l'activation)
 export function reglage() {
-  if (!fs.existsSync(path.join(DONNEES, FICHIER))) return { actif: false, lisible: true };
-  const j = lireJson(FICHIER, null);
-  if (!j || typeof j !== 'object' || Array.isArray(j) || typeof j.actif !== 'boolean') return { actif: false, lisible: false };
-  return { actif: j.actif, lisible: true };
+  const l = lireStrict(FICHIER);
+  const r = lireReglage(l.etat === 'absent' ? null : l.etat === 'ok' ? l.valeur : false);
+  if (!r.lisible) signalerIllisible(FICHIER);
+  return r;
 }
-const actif = () => reglage().actif;
+// Hubs actifs (créés au premier usage après un redémarrage : état de départ)
+function actifs() {
+  const r = reglage().sources, l = [];
+  for (const s of SOURCES) {
+    if (!r[s.id]) { delete hubs[s.id]; continue; }
+    if (!hubs[s.id]) hubs[s.id] = CREER[s.id]();
+    l.push([s.id, hubs[s.id]]);
+  }
+  return l;
+}
+const hubDe = (id) => { const s = Object.keys(MOTIF).find((k) => typeof id === 'string' && MOTIF[k].test(id)); return s && actifs().find((x) => x[0] === s); };
+const absent = () => new HttpError(404, 'Appareil simulé absent (source désactivée).');
 
 // Pièce d'un appareil simulé (V2.3, demande du 27/11 : rangement dans les pièces) : registre local (donnees/pieces.json, comme un appareil indépendant ; jamais le hub).
 // Pièce locale : son nom du registre ; pièce du hub : nom lu par pieces() du cœur, gardé 30 s (hub injoignable : dernier nom connu, sinon « Autres »).
 let noms = { t: 0, m: new Map() };
-async function salles() {
+async function salles(ids) {
   const r = lireRegistre(), loc = new Map(r.locales.map((p) => [p.id, p.nom]));
-  const ids = M.FICTIFS.map((f) => f.id).filter((id) => r.rangement[id]);
-  if (ids.some((id) => !estLocale(r.rangement[id])) && Date.now() - noms.t > 30000) {
+  if (ids.some((id) => r.rangement[id] && !estLocale(r.rangement[id])) && Date.now() - noms.t > 30000) {
     try { const l = await pieces(); noms = { t: Date.now(), m: new Map(l.filter((p) => p && typeof p.id === 'string').map((p) => [p.id, String(p.name || p.id)])) }; } catch (e) { noms.t = Date.now(); }
   }
   return (id) => { const p = r.rangement[id], n = p && (loc.get(p) || noms.m.get(p)); return n ? { id: p, name: n } : null; };
 }
-export async function lister() { return actif() ? M.appareils(etat, await salles()) : []; }
+export function erreur(e) { return e instanceof HttpError ? [e.status, e.message] : null; }
+export async function lister() {
+  const l = actifs(); if (!l.length) return [];
+  const salle = await salles(l.flatMap(([, h]) => h.ids()));
+  return (await Promise.all(l.map(([, h]) => h.lister(salle)))).flat();
+}
 // Appareils rangeables (pieces-registre.mjs) : source désactivée, aucun (leur rangement est gardé pour la réactivation)
-export const rangement = { nom: 'Simulé', appareils: () => (actif() ? M.rangeables() : []) };
-export async function relire(d) {
-  const a = actif() ? M.appareils(etat, await salles()).find((x) => x.id === d.id) : null;
-  if (!a) throw new HttpError(404, 'Appareil simulé absent (source désactivée).');
-  return a;
+export const rangement = { nom: 'Simulé', appareils: () => actifs().flatMap(([, h]) => h.rangeables()) };
+export async function relire(d) { const x = hubDe(d.id); if (!x) throw absent(); return x[1].relire(d.id, await salles([d.id])); }
+export async function appliquer(d, set) { const x = hubDe(d.id); if (!x) throw absent(); await x[1].appliquer(d, set || {}); }
+// Écriture générique (contrat « Capacités ») : par le code d'écriture de la marque, sur le hub simulé
+export async function ecrire(element, cap, valeur, descripteur, options) { const x = hubDe(element); if (!x) throw absent(); await x[1].ecrire(element, cap, valeur, descripteur, options); }
+export async function equipements() { return (await Promise.all(actifs().map(([, h]) => h.equipements()))).flat(); }
+
+function reponse() {
+  const r = reglage(), a = new Map(actifs());
+  return { lisible: r.lisible, sources: SOURCES.map((s) => ({ id: s.id, nom: s.nom, actif: !!r.sources[s.id], equipements: a.has(s.id) ? a.get(s.id).panneau() : [] })), time: new Date().toISOString() };
 }
-export async function appliquer(d, set) {
-  if (!actif()) throw new HttpError(404, 'Appareil simulé absent (source désactivée).');
-  M.appliquer(etat, d.id, set || {});
-}
-export async function equipements() {
-  if (!actif()) return [];
-  if (!vu) vu = new Date().toISOString();
-  return M.equipements(etat, vu);
-}
-const reponse = () => { const r = reglage(); return { actif: r.actif, lisible: r.lisible, equipements: r.actif ? M.panneau(etat) : [], time: new Date().toISOString() }; };
+const source = (b) => { if (!b || !SOURCES.some((s) => s.id === b.source)) throw new HttpError(400, 'Source simulée inconnue.'); return b.source; };
 export const routes = [
   ['GET', '/api/simulateur', async () => reponse()],
   ['POST', '/api/simulateur', async (c) => {
-    const b = await c.corps();
-    if (!b || typeof b.actif !== 'boolean') throw new HttpError(400, 'Réglage invalide.');
+    const b = await c.corps(), s = source(b);
+    if (typeof b.actif !== 'boolean') throw new HttpError(400, 'Réglage invalide.');
     const r = reglage();
-    if (!r.lisible) throw new HttpError(409, 'donnees/simulateur.json illisible : réglage non modifié.');
-    if (r.actif !== b.actif) {
-      ecrireJson(FICHIER, { v: 1, actif: b.actif, change_le: new Date().toISOString() });
-      if (b.actif) { etat = M.etatInitial(); vu = new Date().toISOString(); }
-      log('source simulée :', b.actif ? 'activée' : 'désactivée');
+    if (!r.lisible) throw new HttpError(409, 'donnees/simulateur.json illisible : rien n\'a été enregistré.');
+    if (r.sources[s] !== b.actif) {
+      ecrireJson(FICHIER, ecrireReglage({ ...r.sources, [s]: b.actif }, new Date().toISOString()));
+      delete hubs[s]; // activation : état de départ
+      log('source simulée', s, ':', b.actif ? 'activée' : 'désactivée');
       invalider(); invaliderEquipements('simulateur');
     }
     return reponse();
   }, { droit: 'admin' }],
   ['POST', '/api/simulateur/action', async (c) => {
-    const b = await c.corps();
-    if (!b || typeof b.id !== 'string' || typeof b.action !== 'string') throw new HttpError(400, 'Action invalide.');
-    if (!actif()) throw new HttpError(409, 'Source simulée désactivée.');
-    M.agir(etat, b.id, b.action, new Date().toISOString());
+    const b = await c.corps(), s = source(b);
+    if (typeof b.id !== 'string' || typeof b.action !== 'string') throw new HttpError(400, 'Action invalide.');
+    const h = actifs().find((x) => x[0] === s);
+    if (!h) throw new HttpError(409, 'Source simulée désactivée.');
+    h[1].agir(b.id, b.action);
     invalider(); invaliderEquipements('simulateur');
     return reponse();
   }, { droit: 'admin' }],

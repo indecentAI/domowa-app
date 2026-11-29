@@ -28,13 +28,14 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - stop.sh 286 : Arrete le serveur (surveillant.pid puis server.pid, V2.3 etape relance) et libere le verrou de veille. V1.8...
 - surveillant.sh 718 : Surveillant du serveur (V2.3 etape relance) : lance node server.mjs, ecrit son pid dans server.pid (lu par ...
 
-## appareils (~30.2k tok)
+## appareils (~30.7k tok)
 - adapters/dirigera/connexion.mjs 3.1k : Connexion au hub DIRIGERA : adresse (donnees/dirigera.json, migree de config.mjs), jeton (donnees/dirigera-... E: ID lire jetonPresent etatLocal client sansRenvoi modifiable enregistrer deconnecter erreur auHub sansRenvoyer I: ../../core/http.mjs ../../core/outils.mjs ../../core/reseau.mjs evenements.mjs
-- adapters/dirigera/ecriture.mjs 2.1k : Ecriture generique DIRIGERA (V2.1 etape ecriture-generique ; cartes du 21/11, section 18) : ecrire(element,... E: ecrire I: ../../core/http.mjs ../../core/outils.mjs connexion.mjs modele.mjs
+- adapters/dirigera/ecriture.mjs 230 : Ecriture generique DIRIGERA (V2.1 etape ecriture-generique) : ecrire(element, cap, valeur, descripteur) = t... E: HUB ecrire appliquerHub I: connexion.mjs traductions.mjs
 - adapters/dirigera/evenements.mjs 1.5k : Evenements du hub DIRIGERA (V2.1 etape evenements ; cartes du 21/11, section 1) : abonnement par la bibliot... E: recevoir constater heures suivre arreter _essai I: ../../core/outils.mjs
-- adapters/dirigera/index.mjs 2.0k : Adaptateur DIRIGERA : lister, relire (versModele de modele.mjs : capacites, V2.1), equipements (V2.1 : tout... E: scenesHub lister equipements relire pieces piece animer ecritures appliquer erreur hub gestionPieces ecrire I: connexion.mjs pieces.mjs modele.mjs evenements.mjs hub.mjs ecriture.mjs
+- adapters/dirigera/index.mjs 1.8k : Adaptateur DIRIGERA : lister, relire (versModele de modele.mjs : capacites, V2.1), equipements (V2.1 : tout... E: scenesHub lister equipements relire pieces piece animer ecritures appliquer erreur hub gestionPieces ecrire I: connexion.mjs pieces.mjs modele.mjs evenements.mjs hub.mjs ecriture.mjs
 - adapters/dirigera/manifest.json 83 : Manifeste : Hub IKEA DIRIGERA : lumieres et prises (HTTPS local, TLS strict, adresse donnees/dirigera.json, jeton donnees/dirigera-token.txt, npm dirigera 2.0.2 ; contrat hub)
 - adapters/dirigera/modele.mjs 6.8k : Adaptateur DIRIGERA : description en capacites de tout appareil et du hub de la bibliotheque dirigera 2.0.2... E: decrire versModele versEquipements planLier horaire I: ../../core/modele.mjs ../../core/capacites.mjs ../../core/http.mjs L: opts@11 cond@15 decrire@93 a_@96 versModele@122 versEquipements@139 crDe@182 nomDe@183 lies@184 planLier@220 horaire@231
+- adapters/dirigera/traductions.mjs 2.6k : Traductions DIRIGERA sans la bibliotheque (V2.3 simu-dirigera : sorties de ecriture.mjs et index.mjs, compo... E: traductions ecrireAvec appliquerAvec I: ../../core/http.mjs ../../core/outils.mjs modele.mjs
 - adapters/homeassistant/manifest.json 125 : Manifeste : Home Assistant (HTTP local, adresse IPv4 privee, adresse donnees/homeassistant.json, jeton donnees/homeassistant-token.txt ; contrat hub) : lumieres et prises (V2.0), toutes les entites en capacites (V2.1, vue Equipements), ecriture generique en liste fermee (V2.2)
 - core/appareils.mjs 9.5k : Registre des adaptateurs (adapters/<id>/manifest.json + module) : liste commune des appareils (cache 1 s, i... E: charger actifs extensions hubs adressesHubs enRetrait hubBloque invalider pannes uniques lister trouver PRIORITE FILE_OCCUPEE cadenceDe envoyer appliquer relire peutAnimer animer piece gestionsPieces rangeables pieces CACHE_EQUIP invaliderEquipements equipements codeAppairage scenesHub actionScene optionsCommande ecrireCapacite I: outils.mjs http.mjs modele.mjs file.mjs capacites.mjs L: charger@51 actifs@75 extensions@77 hubs@79 adressesHubs@80 avecUtilise@89 sur@90 utilise@91 retrait@92 enRetrait@99 hubBloque@100 objet@112 normaliser@114 invalider@117 listerUn@118 enVol@130 fin@132 motif@136 panne@142 noter@143 pannes@150 signaler@155 uniques@156 lister@167 trouver@183 deX@185 de@190 cadenceDe@203 fileDe@205 envoyer@219 nbEcritures@222 appliquer@226 relire@231 peutAnimer@238 animer@239 piece@248 gestionsPieces@255 rangeables@259 pieces@262 proprietaire@284 equipUn@285 invaliderEquipements@298 presenter@300 composerEquipement@309 equipements@317 codeAppairage@333 scenesHub@343 actionScene@360 optionsCommande@379 ecrireCapacite@393
 - core/confirmation.mjs 499 : Confirmation d'une commande groupee (Tout OFF, piece, lot de lumieres) : attendre 1 s, relire, reprendre un... E: DELAI_CONFIRMATION confirmer I: outils.mjs appareils.mjs modele.mjs
@@ -43,10 +44,11 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - modules/pieces.mjs 803 : Route ON/OFF d'une piece {on, kind: light|outlet} : commande de piece native (V2.3 : appareils simules rang... R: POST /rooms/:id/power E: routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs ../core/confirmation.mjs animations-moteur.mjs
 - modules/tout-off.mjs 933 : Route Tout OFF {confirm: true} : une commande de piece par piece pour les lumieres, puis appareil par appar... R: POST /actions/all-off E: routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs ../core/confirmation.mjs animations-moteur.mjs
 
-## equipements (~53.0k tok)
+## equipements (~53.7k tok)
 - adapters/dirigera/ecriture.mjs (voir appareils)
 - adapters/dirigera/evenements.mjs (voir appareils)
 - adapters/dirigera/modele.mjs (voir appareils)
+- adapters/dirigera/traductions.mjs (voir appareils)
 - adapters/homeassistant/domaines.mjs 8.3k : Home Assistant, description par domaine integre (fonctions pures, sans reseau ni fichier) : table DESCRIPTI... E: objet horodatage DESCRIPTIONS inconnu I: ../../core/capacites.mjs L: objet@11 liste@12 a_@13 de@24 options@25 parDrapeaux@27 bit@28 horodatage@40 nombre@41 clavierCode@43 connu@44 coordonnees@45 niveau@269 choix@277 texte@279 traceur@286 inconnu@296
 - adapters/homeassistant/ecriture.mjs 5.1k : Ecriture generique Home Assistant (V2.2 etape ha-ecriture ; contrat « Capacités ») : ecrire(element, cap, v... E: COMMANDES ecrivable actionDe ecrire masquer I: ../../core/http.mjs ../../core/capacites.mjs connexion.mjs modele.mjs
 - adapters/homeassistant/modele.mjs 4.9k : Home Assistant, fonctions pures (sans reseau ni fichier) : identifiant d'appareil <-> entite (domaines inte... E: DOMAINES MAX_APPAREILS idDe EXCLUS idLecture entiteDe retenue decrire versModele actionLumiere depuisEtats versEquipements I: ../../core/modele.mjs ../../core/capacites.mjs domaines.mjs
@@ -84,12 +86,14 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - adapters/homeassistant/modele.mjs (voir equipements)
 - adapters/homeassistant/registre.mjs 1.4k : Registre de Home Assistant par l'API WebSocket (V2.1), lecture seule : entites (config/entity_registry/list... E: dialoguer lireRegistre I: connexion.mjs ../../core/reseau.mjs
 
-## source-simulee (~6.7k tok)
-- adapters/simulateur/index.mjs 1.6k : Source simulée (V2.3, demande du 27/11 : équipements fictifs dans le vrai serveur, à côté des vrais apparei... R: GET /simulateur ; POST /simulateur /simulateur/action E: reglage lister rangement relire appliquer equipements routes I: ../../core/outils.mjs ../../core/http.mjs ../../core/appareils.mjs ../../modules/pieces-registre.mjs modele.mjs
-- adapters/simulateur/manifest.json 140 : Manifeste : Source simulée (V2.3) : équipements fictifs marqués « Simulé », désactivée par défaut (donnees/simulateur.json), pilotés par la fenêtre « Simulateur » ; rangés dans les pièces localement, commandés un par un par Tout OFF et le ON/OFF de pièce (simule du manifeste)
-- adapters/simulateur/modele.mjs 2.0k : Source simulée (V2.3), fonctions pures : équipements fictifs fixes (lampe, prise, porte, mouvement, fuite, ... E: FICTIFS ACTIONS etatInitial capacites appareil appareils equipements appliquer agir rangeables panneau I: ../../core/modele.mjs ../../core/http.mjs
-- public/simulateur.css 395 : Fenêtre « Simulateur » (V2.3, préfixe si-, cadre hb- de hubs.css) : réglage OFF / ON de la source simulée, ...
-- public/simulateur.js 2.6k : Fenêtre « Simulateur » (V2.3, préfixe si-, cadre hb- de hubs.css, simulateur.css) : source simulée OFF / ON... E: APP.simulateur
+## source-simulee (~24.7k tok)
+- adapters/simulateur/dirigera.mjs 8.2k : Hub DIRIGERA simulé (V2.3 étape simu-dirigera, demande du 29/11 : un appareil de chaque type connectable au... E: inventaire ACTIONS creerHub I: ../../core/http.mjs ../dirigera/modele.mjs ../dirigera/traductions.mjs L: ident@13 brut@15 inventaire@24 g@25 statutInitial@58 copie@72 nombre@73 creerHub@76 iso@81 avancer@83 trouver@97 noter@98 bouger@104 poser@113 membres@137 set@138 joint@185 versSimu@188 cle@189 etatDe@192 pile@209 panneau@210 basculer@228 store@229 agir@230
+- adapters/simulateur/homeassistant.mjs 10.4k : Home Assistant simulé (V2.3 étape simu-ha, demande du 29/11 : une entité de chaque domaine géré par l'adapt... E: CODE_ALARME depart SERVICES ACTIONS creerHa I: ../../core/http.mjs ../homeassistant/modele.mjs ../homeassistant/ecriture.mjs L: F@12 depart@14 registre@67 champs@83 pct@84 drap@85 pose@86 ouvr@87 liste@88 nombre@89 option@90 texte@91 serrure@92 alarme@98 lumiere@105 virgule@214 dom@215 creerHa@217 iso@220 trouver@221 accessible@222 copie@223 changer@224 service@226 lire@234 versSimu@235 equipementsBruts@236 etatDe@238 panneau@253 agir@267
+- adapters/simulateur/index.mjs 2.1k : Source simulée (V2.3, demande du 27/11 : équipements fictifs dans le vrai serveur, à côté des vrais apparei... R: GET /simulateur ; POST /simulateur /simulateur/action E: reglage erreur lister rangement relire appliquer ecrire equipements routes I: ../../core/outils.mjs ../../core/http.mjs ../../core/appareils.mjs ../../modules/pieces-registre.mjs modele.mjs dirigera.mjs homeassistant.mjs
+- adapters/simulateur/manifest.json 175 : Manifeste : Source simulée (V2.3) : hubs simulés marqués « Simulé » (étape simu-dirigera : hub DIRIGERA simulé, un appareil de chaque type, vrai code de l'adaptateur DIRIGERA), désactivés par défaut (donnees/simulateur.json), pilotés par la fenêtre « Simulateur » ; rangés dans les pièces localement, commandés un par un par Tout OFF et le ON/OFF de pièce (simule du manifeste)
+- adapters/simulateur/modele.mjs 524 : Source simulée (V2.3), fonctions pures : réglage par hub simulé (donnees/simulateur.json). V2.3 étape simu-... E: SOURCES lireReglage ecrireReglage
+- public/simulateur.css 476 : Fenêtre « Simulateur » (V2.3, préfixe si-, cadre hb- de hubs.css) : réglage OFF / ON de chaque hub simulé, ...
+- public/simulateur.js 2.8k : Fenêtre « Simulateur » (V2.3, préfixe si-, cadre hb- de hubs.css, simulateur.css) : un réglage OFF / ON par... E: APP.simulateur
 
 ## pieces (~46.2k tok)
 - adapters/dirigera/pieces.mjs 1.5k : DIRIGERA, pieces (contrat gestionPieces, contrat « Pièces » de .claude/rules/pieces.md) : icones generiques... E: iconeGenerique gestionPieces I: ../../core/http.mjs connexion.mjs
@@ -195,8 +199,8 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/maj.css 591 : fenêtre « Mise à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs : classes hb-...
 - public/maj.js 4.2k : Fenêtre « Mise à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css) : version installée, version disponible ... E: APP.maj
 
-## apk (~1.3k tok)
-- public/apk.js 1.3k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). D... E: APP.apk
+## apk (~1.6k tok)
+- public/apk.js 1.6k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). D... E: APP.apk
 
 ## themes (~7.5k tok)
 - modules/themes.mjs 2.1k : Thèmes personnalisés (V2.2 étape 10) : donnees/themes.json {v: 1, themes: [{id, base, nom?, couleurs: {cle:... R: GET /themes ; POST /themes /themes/supprimer E: CLES MAX VERROUILLE vide analyser valider routes I: ../core/http.mjs ../core/outils.mjs
