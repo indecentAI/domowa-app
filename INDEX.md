@@ -175,7 +175,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 
 ## telephone (~7.9k tok)
 - public/tel.css 1.6k : barre d'onglets et écrans « Appareils » et « Plus » (tel.js), communs aux deux versions depuis la V2.3 étap...
-- public/tel.js 6.2k : Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette... E: APP.onglets APP.telFeuille L: cleValide@24 normaliser@25 lireReglage@31 enregistrer@40 candidats@49 actif@65 bouton@78 construire@92 placerStatut@110 majOnglets@116 ligne@122 rendreAppareils@128 rendrePlus@140 SV@182 petit@184 bascule@189 ligneF@194 deplacer@202 remplir@208 ouvrirReglage@242 paysage@253 fermerFeuille@254 ouvrirFeuille@255
+- public/tel.js 6.3k : Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette... E: APP.onglets APP.telFeuille L: cleValide@24 normaliser@25 lireReglage@31 enregistrer@40 candidats@49 actif@65 bouton@78 construire@92 placerStatut@110 majOnglets@116 ligne@122 rendreAppareils@128 rendrePlus@140 SV@183 petit@185 bascule@190 ligneF@195 deplacer@203 remplir@209 ouvrirReglage@243 paysage@254 fermerFeuille@255 ouvrirFeuille@256
 
 ## distant (~29.1k tok)
 - core/acces.mjs 3.7k : Appareils autorises a joindre l'ecoute reseau (V1.8, mode distant) : code d'appairage (8 chiffres, usage un... E: COOKIE MAX_CLIENTS ROLES roleDe nomValide jetonDe cookie cookieEfface creerAcces acces I: outils.mjs http.mjs
@@ -191,16 +191,16 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - scripts/appairage.mjs 907 : Code d'appairage en terminal (V1.8, machine sans ecran), serveur demarre en mode distant : node scripts/app... I: ../config.mjs
 - scripts/serveur.mjs 1.3k : Mode du serveur (V1.8), serveur arrete : node scripts/serveur.mjs (etat) | distant [adresse] [port] (ouvre ... I: ../config.mjs ../core/serveur.mjs
 
-## distribution (~20.1k tok)
+## distribution (~21.9k tok)
 - distribution/installer.sh 5.2k : Installation en une commande (Termux ou Linux) depuis le depot public : paquets manquants, Node 20 au moins...
 - maj.sh (voir socle)
 - modules/maj.mjs 4.4k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible, dernier resu... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/retour E: estBanc gerePar lireEtiquette lireInfo lireNotes creerMaj routes I: ../core/http.mjs ../core/outils.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs
 - outils/publier.sh 1.5k : Publie un arbre public (node outils/ia.mjs publier <arbre>) dans le depot de distribution : un commit par p...
-- public/maj.css 591 : fenêtre « Mise à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs : classes hb-...
-- public/maj.js 4.2k : Fenêtre « Mise à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css) : version installée, version disponible ... E: APP.maj
+- public/maj.css 732 : fenêtre « Mises à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs : classes hb...
+- public/maj.js 5.9k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique) : serveur... E: APP.maj
 
-## apk (~1.6k tok)
-- public/apk.js 1.6k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). D... E: APP.apk
+## apk (~2.6k tok)
+- public/apk.js 2.6k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). D... E: APP.apk
 
 ## themes (~7.5k tok)
 - modules/themes.mjs 2.1k : Thèmes personnalisés (V2.2 étape 10) : donnees/themes.json {v: 1, themes: [{id, base, nom?, couleurs: {cle:... R: GET /themes ; POST /themes /themes/supprimer E: CLES MAX VERROUILLE vide analyser valider routes I: ../core/http.mjs ../core/outils.mjs

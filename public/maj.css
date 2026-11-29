@@ -1,12 +1,18 @@
-/* @zone distribution | fenêtre « Mise à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs : classes hb- de hubs.css) et point du menu « ⋯ » quand une version est disponible. */
-.mj-panel{width:min(560px,100%)}
+/* @zone distribution | fenêtre « Mises à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs : classes hb- de hubs.css ; V2.3 révision 3 (maj-unique) : colonnes Serveur et Application côte à côte, empilées sur le smartphone) et point de l'onglet « Plus » quand une version est disponible. */
+.mj-panel{width:min(880px,100%)}
+.mj-duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.mj-col{display:flex;flex-direction:column;min-width:0}
+.mj-col>*{flex:none}
+.mj-titre{font-size:14px}
+.mj-actions{display:flex;flex-direction:column;gap:10px}
+.mj-actions button{min-height:44px}
+.mj-actions .hb-large{margin-top:0}
 .mj-body{display:flex;flex-direction:column}
 .mj-body>*{flex:none}
-.mj-body>.mj-notes{flex:0 1 auto;min-height:72px}
-.mj-notes{margin:0 0 8px;padding:10px 14px;border-radius:12px;background:var(--surface-12);max-height:34vh;overflow-y:auto}
+.mj-notes{margin:0 0 10px;padding:10px 14px;border-radius:12px;background:var(--surface-12);max-height:min(26vh,calc(100vh - 480px));min-height:72px;overflow-y:auto}
 .mj-note{font-size:14px;line-height:1.45;margin:6px 0;color:var(--texte-84);word-break:break-word}
 .mj-note.mj-tete{font-weight:600;color:var(--neutre-100)}
-.mj-pied{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.mj-pied{display:flex;flex-direction:column;gap:10px;margin-top:8px}
 .mj-pied button{min-height:44px}
 .mj-arme{outline:2px solid var(--alerte-70);outline-offset:2px}
 .mj-motif{color:var(--alerte-77-c)}
@@ -23,4 +29,5 @@
 .mj-point::before{content:"";position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--succes-59);box-shadow:0 0 0 2px var(--trait-9)}
 .pitem.mj-dispo::after{content:" ●";color:var(--succes-59)}
 .tel .mj-panel{width:100%}
+.tel .mj-duo{grid-template-columns:1fr;gap:4px}
 .tel .mj-pied{position:sticky;bottom:-18px;z-index:2;margin:14px -14px -18px;padding:12px 14px 14px;background:var(--surface-8)}

@@ -1,9 +1,10 @@
-// @zone distribution | Fenêtre « Mise à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css) : version installée, version disponible et nouveautés (GET /api/maj), « Vérifier maintenant », « Mettre à jour » et « Revenir à … » en deux appuis ; attente du redémarrage du serveur puis rechargement de la page. Point sur le menu « ⋯ » quand une version est disponible. APP.maj {ouvrir, etat}.
+// @zone distribution | Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique) : serveur et application côte à côte). Serveur : version installée, version disponible et nouveautés (GET /api/maj), « Mettre à jour » et « Revenir à … » en deux appuis (Admin), attente du redémarrage du serveur puis rechargement de la page. Application : APK (APP.apk.maj : version installée, disponible, « Télécharger »), ancien APK (vers ses réglages) ou navigateur (servie par le serveur). « Vérifier maintenant » pour les deux. Point vert sur l'onglet « Plus » quand l'un a une version disponible. APP.maj {ouvrir, etat, dispo}.
 (function () {
   "use strict";
   const el = APP.el, $ = APP.$;
   const AIDE = [
-    ["À quoi sert cette fenêtre ?", "Elle montre la version installée et, s'il y en a une, la version plus récente publiée. Rien ne s'installe tout seul : c'est vous qui lancez la mise à jour."],
+    ["À quoi sert cette fenêtre ?", "Elle réunit les deux mises à jour : à gauche le serveur, à droite l'application de cet appareil. Pour chacun : la version installée et, s'il y en a une, la version plus récente publiée. Rien ne s'installe tout seul : c'est vous qui lancez la mise à jour."],
+    ["Serveur ou application ?", "Le serveur fait tourner Domowa et garde les données (pièces, scénarios, réglages) : sa mise à jour vaut pour tous les appareils. L'application est ce qui l'affiche : l'application Android se met à jour sur chaque appareil, à part. Dans un navigateur, l'application vient du serveur et se met à jour avec lui."],
     ["D'où vient la nouvelle version ?", "Du dépôt public de l'application, sur GitHub. Seule cette lecture sort de la maison : aucune donnée, aucun mot de passe n'est envoyé. Chaque version publiée est signée ; une version dont la signature est fausse est refusée."],
     ["Que se passe-t-il pendant la mise à jour ?", "Les animations en cours sont arrêtées, les données sont sauvegardées, la nouvelle version est installée puis contrôlée, et le serveur redémarre (moins d'une minute). La page se recharge seule. Les réglages, pièces, scénarios et comptes ne sont pas touchés."],
     ["Et si la nouvelle version ne marche pas ?", "Si le contrôle échoue, la version précédente est remise automatiquement. Vous pouvez aussi revenir vous-même en arrière avec « Revenir à … »."],
@@ -16,16 +17,24 @@
     ["La version proposée a changé", "Une nouvelle version a été publiée pendant que la fenêtre était ouverte : « Vérifier maintenant », relisez les nouveautés, puis recommencez."],
     ["La mise à jour a échoué", "Rien n'a été changé. Le détail est dans sauvegardes/maj-dernier.txt sur la machine du serveur. Causes fréquentes : Internet coupé pendant le téléchargement, place insuffisante. Réessayez ; en terminal : ./maj.sh."],
     ["En terminal", "Les mêmes opérations existent en terminal : ./maj.sh, ./maj.sh etat, ./maj.sh retour."],
-    ["Application Android Domowa", "Cette fenêtre met à jour le serveur. L'application Android se met à jour à part, depuis ses propres réglages."]
+    ["Mettre à jour l'application Android", "« Télécharger » ouvre la page de la version dans le navigateur. Ouvrez le fichier .apk, puis « Mettre à jour » : Android vérifie qu'il vient du même auteur, et les réglages de l'application (serveur enregistré) sont gardés. L'application vérifie au plus une fois par jour (« Vérifier maintenant » : tout de suite) ; seule la page des versions publiées sur github.com est lue, rien n'est envoyé. Revenir en arrière : désinstaller, puis installer le fichier .apk de la version précédente ; il faut alors refaire « Se connecter à un serveur »."],
+    ["Ancienne application Android", "Une application Android plus ancienne ne se met pas à jour depuis cette fenêtre : « Réglages de l'application » ouvre ses réglages, rubrique À propos (« Vérifier les mises à jour », puis « Télécharger »). Une fois à jour, elle apparaît ici."],
+    ["Appareil Usage", "Seul un appareil Admin met à jour le serveur : la colonne Serveur est en lecture seule. L'application de cet appareil se met à jour quel que soit son rôle."]
   ];
   let d = null, root = null, body = null, vue = "main", erreur = "", occupe = false, arme = "", armeT = null, attente = null, relectures = 0;
 
   const heure = (iso) => { const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleDateString("fr-FR") + " " + t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
   const dispo = () => !!(d && d.etat === "disponible" && d.disponible);
+  // V2.3 révision 3 (maj-unique) : application Android (apk.js est chargé après ce fichier : lu à l'usage)
+  const M = () => (APP.apk && APP.apk.maj && APP.apk.maj.present ? APP.apk.maj : null);
+  let abonne = false;
+  function abonner() { const A = M(); if (A && !abonne) { abonne = true; A.surEtat(() => { point(); rendre(); }); } return A; }
+  const appDispo = () => { const A = M(); return !!(A && A.capable && A.etat() && A.etat().disponible); };
+  const unDispo = () => (dispo() && APP.admin()) || appDispo(); // serveur : appareil Admin seulement ; application : tout rôle
   function point() {
-    const o = dispo();
+    const o = unDispo();
     const b = $("ongletPlus"), m = $("majBtn");
-    if (b) b.classList.toggle("mj-point", o && APP.admin()); // V2.3 étape droits : point de mise à jour pour un appareil Admin seulement ; étape onglets-tablette : sur l'onglet « Plus » (tel.js), les deux versions
+    if (b) b.classList.toggle("mj-point", o); // V2.3 étape droits : serveur pour un appareil Admin seulement ; étape onglets-tablette : sur l'onglet « Plus » (tel.js), les deux versions ; V2.3 révision 3 : ou application
     if (m) m.classList.toggle("mj-dispo", o);
     document.documentElement.classList.toggle("mj-a-jour", !o);
   }
@@ -44,13 +53,14 @@
     root.onclick = (e) => { if (e.target === root) fermer(); };
     const panel = el("div", "hb-panel mj-panel"), head = el("div", "hb-head"), ics = el("div", "hb-ics");
     const q = el("button", "hb-ic", "?"), x = el("button", "hb-ic", "×");
-    head.appendChild(el("div", "hb-titre", "Mise à jour"));
+    head.appendChild(el("div", "hb-titre", "Mises à jour"));
     q.title = "Aide"; q.setAttribute("aria-label", "Aide"); q.onclick = () => { vue = vue === "aide" ? "main" : "aide"; rendre(); };
     x.title = "Fermer"; x.setAttribute("aria-label", "Fermer"); x.onclick = fermer;
     ics.appendChild(q); ics.appendChild(x); head.appendChild(ics);
     body = el("div", "hb-body mj-body");
     panel.appendChild(head); panel.appendChild(body); root.appendChild(panel); document.body.appendChild(root);
     rendre(); relectures = 0; lire();
+    const A = abonner(); if (A) A.verifier(false); // au plus une lecture par 24 h (application), sinon le dernier résultat
   }
   function ligne(lib, val, cls) { const l = el("div", "hb-ligne"); l.appendChild(el("span", "hb-lib", lib)); l.appendChild(el("span", "hb-val" + (cls ? " " + cls : ""), val)); return l; }
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; b.disabled = occupe; return b; }
@@ -107,31 +117,78 @@
       if (!attente.perdu) body.appendChild(el("div", "mj-barre"));
       return;
     }
-    if (!d) { body.appendChild(el("div", "hb-note", erreur || "Lecture…")); return; }
+    const A = M(), duo = el("div", "mj-duo");
+    duo.appendChild(colServeur()); duo.appendChild(colApp());
+    body.appendChild(duo);
+    const pied = el("div", "mj-pied");
+    const v = bouton("b-light hb-large", occupe || (A && A.etat() && A.etat().attente) ? "Vérification…" : "Vérifier maintenant", verifier);
+    if (!peutVerifierServeur() && !(A && A.capable)) v.disabled = true;
+    pied.appendChild(v);
+    body.appendChild(pied);
+  }
+  const peutVerifierServeur = () => !!(d && d.gere_par === "application" && APP.admin());
+  function colonne(titre) { const c = el("div", "mj-col"); c.appendChild(el("div", "hb-sec mj-titre", titre)); return c; }
+  function colServeur() {
+    const col = colonne("Serveur");
+    if (!d) { col.appendChild(el("div", "hb-note", erreur || "Lecture…")); return col; }
     const c = el("div", "hb-bloc");
     c.appendChild(ligne("Version installée", d.installee ? d.installee.nom : "?"));
     if (d.gere_par === "application") {
       c.appendChild(ligne("Version disponible", dispo() ? d.disponible.nom : (d.etat === "a_jour" ? "Aucune : à jour" : (d.verification ? "Vérification…" : "Inconnue")), dispo() ? "ok" : ""));
       if (d.verifie_le) c.appendChild(ligne("Dernière vérification", heure(d.verifie_le)));
     }
-    body.appendChild(c);
-    if (d.motif) echec(body, d.motif, d.etat === "disponible" || d.gere_par !== "application" ? "hb-note" : "hb-note mj-motif");
-    if (erreur) echec(body, erreur);
-    resultat(body);
-    if (d.gere_par !== "application") return;
+    col.appendChild(c);
+    if (d.motif) echec(col, d.motif, d.etat === "disponible" || d.gere_par !== "application" ? "hb-note" : "hb-note mj-motif");
+    if (erreur) echec(col, erreur);
+    resultat(col);
+    if (d.gere_par !== "application") return col;
+    if (!APP.admin()) { if (dispo()) col.appendChild(el("div", "hb-note", "Mise à jour du serveur : depuis un appareil Admin.")); return col; }
     if (dispo() && d.disponible.notes && d.disponible.notes.length) {
-      body.appendChild(el("div", "hb-sec", "Nouveautés"));
+      col.appendChild(el("div", "hb-sec", "Nouveautés"));
       const n = el("div", "mj-notes");
       d.disponible.notes.forEach((t, i) => n.appendChild(el("div", i === 0 ? "mj-note mj-tete" : "mj-note", t)));
-      body.appendChild(n);
+      col.appendChild(n);
     }
-    const pied = el("div", "mj-pied");
-    if (dispo() && !d.motif) pied.appendChild(deuxAppuis("maj", "b-main hb-large", "Mettre à jour", "Confirmer la mise à jour vers " + d.disponible.nom, () => envoyer("appliquer", { confirm: true, cle: d.disponible.cle })));
-    pied.appendChild(bouton("b-light hb-large", occupe ? "Vérification…" : "Vérifier maintenant", verifier));
-    if (d.retour) pied.appendChild(deuxAppuis("retour", "b-small hb-large mj-retour", "Revenir à " + d.retour.nom, "Confirmer le retour à " + d.retour.nom, () => envoyer("retour", { confirm: true })));
-    body.appendChild(pied);
+    const act = el("div", "mj-actions");
+    if (dispo() && !d.motif) act.appendChild(deuxAppuis("maj", "b-main hb-large", "Mettre à jour", "Confirmer la mise à jour vers " + d.disponible.nom, () => envoyer("appliquer", { confirm: true, cle: d.disponible.cle })));
+    if (d.retour) act.appendChild(deuxAppuis("retour", "b-small hb-large mj-retour", "Revenir à " + d.retour.nom, "Confirmer le retour à " + d.retour.nom, () => envoyer("retour", { confirm: true })));
+    if (act.childNodes.length) col.appendChild(act);
+    return col;
+  }
+  // V2.3 révision 3 (maj-unique) : application de cet appareil (APK, ancien APK, navigateur)
+  function colApp() {
+    const A = M(), col = colonne("Application");
+    const c = el("div", "hb-bloc");
+    col.appendChild(c);
+    if (!A) {
+      c.appendChild(ligne("Version", d && d.installee ? d.installee.nom : "?"));
+      col.appendChild(el("div", "hb-note", "Dans ce navigateur, l'application vient du serveur : elle se met à jour avec lui."));
+      return col;
+    }
+    const e = A.etat();
+    c.appendChild(ligne("Version installée", (e && e.installee) || A.version || "?"));
+    if (!A.capable) {
+      col.appendChild(el("div", "hb-note", "Cette version de l'application vérifie ses mises à jour dans ses propres réglages (À propos)."));
+      const act = el("div", "mj-actions");
+      act.appendChild(bouton("b-light hb-large mj-apk-reglages", "Réglages de l'application", () => APP.apk.reglages()));
+      col.appendChild(act);
+      return col;
+    }
+    const lib = !e || e.attente ? "Vérification…" : e.disponible ? e.disponible : e.etat === "a_jour" ? "Aucune : à jour" : e.etat === "aucune" ? "Aucune version publiée" : "Inconnue";
+    c.appendChild(ligne("Version disponible", lib, e && e.disponible && !e.attente ? "ok" : ""));
+    if (e && e.le) c.appendChild(ligne("Dernière vérification", heure(new Date(e.le).toISOString())));
+    if (e && e.etat === "injoignable" && !e.attente) echec(col, "Dépôt injoignable : il faut Internet pour vérifier.", "hb-note");
+    if (e && e.disponible) {
+      const act = el("div", "mj-actions");
+      act.appendChild(bouton("b-main hb-large mj-telecharger", "Télécharger " + e.disponible, () => { A.telecharger(); APP.banner("Ouvrez le fichier .apk téléchargé, puis « Mettre à jour ».", "ok"); }));
+      col.appendChild(act);
+      col.appendChild(el("div", "hb-note", "Ouvrez ensuite le fichier .apk, puis « Mettre à jour » : les réglages de l'application sont gardés."));
+    }
+    return col;
   }
   function verifier() {
+    const A = M(); if (A && A.capable) A.verifier(true);
+    if (!peutVerifierServeur()) { rendre(); return; }
     occupe = true; erreur = ""; rendre();
     APP.api("POST", "/api/maj/verifier", {}, (err, r) => { occupe = false; if (err) erreur = err; else if (r) { d = r; point(); } rendre(); });
   }
@@ -169,11 +226,11 @@
     setTimeout(tour, 2000);
   }
 
-  APP.maj = { ouvrir: ouvrir, etat: () => d, rubrique: rubrique, rubriques: () => AIDE.map((a) => a[0]) }; // rubrique, rubriques : essais (chaque échec a sa rubrique)
+  APP.maj = { ouvrir: ouvrir, etat: () => d, dispo: unDispo, rubrique: rubrique, rubriques: () => AIDE.map((a) => a[0]) }; // rubrique, rubriques : essais (chaque échec a sa rubrique)
   const m = $("majBtn"); if (m) m.onclick = ouvrir;
   try { const f = sessionStorage.getItem("majFaite"); if (f) { sessionStorage.removeItem("majFaite"); setTimeout(() => APP.banner("Mise à jour faite : " + f + ".", "ok"), 1500); } } catch (e) { /* rien */ }
   APP.surRole(() => point(), 50); // V2.3 étape droits : rôle lu ou changé
-  setTimeout(() => lire(), 4000);                // première lecture après le chargement de la page
+  setTimeout(() => { lire(); const A = abonner(); if (A) A.verifier(false); }, 4000); // première lecture après le chargement de la page (application : au plus une par 24 h)
   setInterval(() => { relectures = 0; lire(); }, 6 * 3600 * 1000);
 })();
 // FIN

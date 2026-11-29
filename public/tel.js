@@ -155,7 +155,8 @@
     if (adm && APP.camerasOpen) l.appendChild(ligne("Caméras", null, () => APP.camerasOpen()));
     if (adm && APP.hubs) l.appendChild(ligne("Hubs", null, () => APP.hubs.ouvrir()));
     if (adm && APP.stCompte) l.appendChild(ligne("Compte SmartThings", null, () => APP.stCompte.ouvrir()));
-    if (adm && APP.maj) l.appendChild(ligne("Mise à jour", APP.maj.etat() && APP.maj.etat().etat === "disponible" ? "●" : null, () => APP.maj.ouvrir(), "tf-maj"));
+    // V2.3 révision 3 (maj-unique) : « Mises à jour », serveur et application au même endroit ; appareil Usage : dans l'APK seulement (son application), serveur en lecture
+    if (APP.maj && (adm || (APP.apk && APP.apk.present))) l.appendChild(ligne("Mises à jour", APP.maj.dispo() ? "●" : null, () => APP.maj.ouvrir(), "tf-maj"));
     if (APP.clients) l.appendChild(ligne("Appareils autorisés", null, () => APP.clients.ouvrir()));
     if (adm && APP.simulateur) l.appendChild(ligne("Simulateur", null, () => APP.simulateur.ouvrir(), "tf-simu")); // V2.3 : source simulée
     if (APP.apk && APP.apk.present) l.appendChild(ligne("Réglages de l'application", null, () => APP.apk.reglages(), "tf-apk")); // V1.9 : APK seulement
