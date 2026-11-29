@@ -202,10 +202,10 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 ## apk (~2.6k tok)
 - public/apk.js 2.6k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). D... E: APP.apk
 
-## themes (~8.4k tok)
+## themes (~10.1k tok)
 - modules/themes.mjs 2.2k : Thèmes personnalisés (V2.2 étape 10) : donnees/themes.json {v: 1, themes: [{id, base, nom?, couleurs: {cle:... R: GET /themes ; POST /themes /themes/supprimer E: CLES POLICES MAX VERROUILLE vide analyser valider routes I: ../core/http.mjs ../core/outils.mjs
-- public/themes-edition.css 1.1k : Fenêtre « Thèmes » (V2.2 étape 10, themes-edition.js) : cadre hb- de hubs.css (smartphone : plein écran, rè...
-- public/themes-edition.js 5.1k : Fenêtre « Thèmes » (V2.2 étape 10, préfixe th-, cadre hb- de hubs.css) : choix du thème de cet appareil (Au... E: APP.themes
+- public/themes-edition.css 1.8k : Fenêtre « Thèmes » (V2.2 étape 10, themes-edition.js) : cadre hb- de hubs.css (smartphone : plein écran, rè...
+- public/themes-edition.js 6.1k : Fenêtre « Thèmes » (V2.2 étape 10, préfixe th-, cadre hb- de hubs.css) : choix du thème de cet appareil (Au... E: APP.themes L: hex2@12 enHex@13 lirePalette@19 palette@27 lum@34 contraste@35 synchroniser@39 desarmer@48 armer@49 fermer@50 ouvrir@55 versListe@67 bouton@68 pastilles@69 vueListe@72 vueBase@101 editer@114 differences@125 apercu@126 controles@127 enregistrer@129 supprimer@145 choisirOnglet@157 onglet@162 vueEdition@169 vueCouleurs@193 vueCouleur@208 vuePolice@230 construirePied@243 majContrastes@257 rendre@277
 
 ## diagnostic (~3.4k tok)
 scripts/camera-evenements.mjs 2.0k, scripts/camera-test.mjs 1.1k, scripts/decouverte-test.mjs 391
