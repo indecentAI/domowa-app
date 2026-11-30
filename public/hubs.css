@@ -20,6 +20,7 @@ html.role-usage #status::after{content:none}
 .hb-val{margin-left:12px;text-align:right}
 .hb-val.ok{color:var(--succes-59)}
 .hb-val.ko{color:var(--danger-77)}
+.hb-simnom{display:flex;align-items:center;gap:8px;margin-bottom:2px;font-size:15px;font-weight:600}
 .hb-motif{margin:2px 0 4px;font-size:14px;color:var(--danger-85);text-align:right}
 .hb-note{margin:8px 0;font-size:13px;line-height:1.4;color:var(--muted)}
 .hb-rang{display:flex;align-items:center;gap:10px;margin-top:10px}

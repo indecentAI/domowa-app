@@ -197,6 +197,14 @@ var APP = window.APP = {
         return;
       }
       APP.devices = d.devices;
+      // V2.3 étape simu-hors-ligne : vrai hub injoignable, appareils simulés présents : « Hors ligne » et bandeau gardés, simulés affichés
+      if (d.horsLigne) {
+        APP.connErr = true; setStatus(false, "Hors ligne");
+        APP.banner(d.horsLigne, "err");
+        $("stamp").textContent = "Actualisé à " + now();
+        APP.render();
+        return;
+      }
       setStatus(true, "Connecté"); // V2.0 : sans le type de hub (DIRIGERA ou Home Assistant)
       if (APP.connErr) { APP.banner("", ""); APP.connErr = false; APP.pannesMsg = ""; }
       montrerPannes(d.pannes);

@@ -55,6 +55,18 @@ export async function lister() {
   return (await Promise.all(l.map(([, h]) => h.lister(salle)))).flat();
 }
 // Appareils rangeables (pieces-registre.mjs) : source désactivée, aucun (leur rangement est gardé pour la réactivation)
+// Hubs simulés (V2.3 étape simu-connecte, demande du 29/11 : « aucune différence avec le mode normal, sauf les éléments marqués simulés ») : contrat « Hubs » sans appairage.
+// utilise() vrai dès qu'un hub simulé est actif : sans vrai hub configuré, les vrais adaptateurs de hub passent en retrait (ni « Aucun hub configuré. », ni « Hors ligne ») ;
+// le cœur ne le compte jamais pour bloquer un vrai hub (hubBloque) ni pour le masquer quand il est configuré (retrait). etat() : un hub par source active, connecte ou erreur
+// (hub simulé « Hors ligne » du panneau), equipement = équipement de famille hub (widget de la fenêtre « Hubs »). Ni recherche, ni appairage, ni déconnexion (fenêtre « Simulateur »).
+const EQUIP_HUB = { dirigera: 'simulateur:simu-dg-hub' };
+export const hub = {
+  nom: 'Simulé', max: SOURCES.length, priorite: 99,
+  utilise: () => { const r = reglage().sources; return SOURCES.some((s) => r[s.id]); },
+  adresses: () => [],
+  etat: async () => actifs().map(([id, h]) => ({ id: 'simulateur-' + id, nom: SOURCES.find((s) => s.id === id).nom, etat: h.joignable() ? 'connecte' : 'erreur', motif: h.joignable() ? null : 'Hub simulé injoignable (fenêtre « Simulateur »).', equipement: EQUIP_HUB[id] || null })),
+  aide: [{ titre: 'Hubs simulés', lignes: ['Un hub simulé actif (Plus › Simulateur) apparaît ici comme un hub connecté, marqué « Simulé ». Il s\'active, se désactive et se met hors ligne dans la fenêtre « Simulateur » ; il ne bloque jamais la connexion d\'un vrai hub.'] }],
+};
 export const rangement = { nom: 'Simulé', appareils: () => actifs().flatMap(([, h]) => h.rangeables()) };
 export async function relire(d) { const x = hubDe(d.id); if (!x) throw absent(); return x[1].relire(d.id, await salles([d.id])); }
 export async function appliquer(d, set) { const x = hubDe(d.id); if (!x) throw absent(); await x[1].appliquer(d, set || {}); }

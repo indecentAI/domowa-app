@@ -103,10 +103,12 @@
     // V2.0 : aucun type de hub affiché ; un type bloqué (un autre hub est utilisé, un hub à la fois) est masqué en entier.
     // Repli : si tous les types sont bloqués (deux jetons laissés par une version de travail), tous restent montrés, Déconnecter seul proposé.
     const libres = etat.types.filter((t) => !t.bloque);
-    (libres.length ? libres : etat.types).forEach((t) => {
+    (libres.some((t) => !t.simule) ? libres : etat.types).forEach((t) => { // V2.3 : un type simulé (jamais bloqué) ne compte pas pour le repli
       if (t.panne) box.appendChild(el("div", "hb-err", "Lecture impossible : " + t.panne));
       etat.hubs.filter((h) => h.type === t.type).forEach((h) => {
         const b = el("div", "hb-bloc"), x = TEXTE_ETAT[h.etat] || TEXTE_ETAT.erreur;
+        // V2.3 étape simu-connecte : hub simulé = même bloc qu'un hub connecté, son nom et la puce « Simulé » ; ni Reconnecter ni Déconnecter (fenêtre « Simulateur »)
+        if (h.simule) { const n = el("div", "hb-simnom", h.nom); n.appendChild(el("span", "eq-puce eq-simu", "Simulé")); b.appendChild(n); }
         ligne(b, "État", x[0], x[1]);
         if (h.adresse) ligne(b, "Adresse", h.adresse);
         if (h.motif) b.appendChild(el("div", "hb-motif", h.motif));
@@ -114,7 +116,7 @@
         if (h.etat !== "connecte" && t.champs && !t.bloque) r.appendChild(bouton("b-main", "Reconnecter", () => reconnecter(t, h)));
         if (t.champs && !t.bloque) r.appendChild(bouton("b-small", "Changer de hub", () => ouvrirForm(t, h)));
         if (r.childNodes.length) b.appendChild(r);
-        if (h.etat !== "deconnecte") {
+        if (h.etat !== "deconnecte" && !h.simule) {
           const conf = arme === h.id;
           b.appendChild(bouton("hb-deco" + (conf ? " arme" : ""), conf ? "Confirmer la déconnexion" : "Déconnecter", () => {
             if (!conf) { arme = h.id; clearTimeout(armeT); armeT = setTimeout(() => { arme = null; if (root) rendre(); }, 5000); rendre(); return; }
@@ -124,7 +126,7 @@
         }
         box.appendChild(b);
         // Hub connecté : logiciel, soleil et heure, localisation, code d'appairage, options (widget commun de equipements-cartes.js ; équipement de cet adaptateur)
-        const eq = h.etat === "connecte" && APP.cartes ? equip.find((e) => String(e.id).split(":")[0] === t.type) : null;
+        const eq = h.etat === "connecte" && APP.cartes ? equip.find((e) => (h.simule ? e.id === h.equipement : String(e.id).split(":")[0] === t.type)) : null;
         if (eq) { const w = el("div", "eq-cartes hb-equip"); APP.cartes.hub(eq, w, () => { if (root && vue === "main") rendre(); }, distantEq); if (w.childNodes.length) box.appendChild(w); }
       });
     });

@@ -1,7 +1,7 @@
 // @zone appareils | Route Tout OFF {confirm: true} : une commande de piece par piece pour les lumieres, puis appareil par appareil (prises, sans piece, pieces en echec), relue apres 1 s, reprise une fois (core/confirmation.mjs) ; V2.3 file-commune : priorite Tout OFF dans la file de chaque service ; journal "all-off".
 import { HttpError } from '../core/http.mjs';
 import { log } from '../core/outils.mjs';
-import { lister, appliquer, piece, PRIORITE } from '../core/appareils.mjs';
+import { lister, listerEtat, pannesReelles, appliquer, piece, PRIORITE } from '../core/appareils.mjs';
 import { estOnOff, estReel } from '../core/modele.mjs';
 import { confirmer } from '../core/confirmation.mjs';
 import { toutArreter } from './animations-moteur.mjs';
@@ -11,7 +11,9 @@ export const routes = [
     const body = await c.corps();
     if (body.confirm !== true) throw new HttpError(400, 'Confirmation requise.');
     toutArreter('Tout OFF'); // V1.5 : toutes les animations arretees, sans retour a l'etat de depart
-    const targets = (await lister()).filter((d) => estOnOff(d) && d.state.on === true); // appareils ON/OFF seulement (CLAUDE.md, estOnOff) ; V2.3 (demande du 27/11) : appareils simules compris
+    const etat = await listerEtat();
+    if (etat.horsLigne && !etat.liste.some(estOnOff)) throw etat.horsLigne; // aucun appareil : « Hors ligne » comme avant
+    const targets = etat.liste.filter((d) => estOnOff(d) && d.state.on === true); // appareils ON/OFF seulement (CLAUDE.md, estOnOff) ; V2.3 (demande du 27/11) : appareils simules compris
     // Lumieres : UNE commande par piece (le hub les applique toutes ensemble : ~90 ms mesure).
     const parPiece = new Map();
     // V2.3 : un appareil simule (estReel faux) n'est jamais couvert par la commande native d'une piece : commande a lui
@@ -38,6 +40,8 @@ export const routes = [
       reprendre: (t) => appliquer(t, { on: false }, PRIORITE.toutOff),
     });
     restants.forEach((t) => failed.push({ id: t.id, name: t.name, reason: 'toujours ON' }));
+    // V2.3 etape simu-hors-ligne : vrai hub hors ligne, simules commandes : chaque adaptateur reel en panne signale en echec (id « hub:<adaptateur> »)
+    if (etat.horsLigne) pannesReelles().forEach((p) => failed.push({ id: 'hub:' + p.adapter, name: p.libelle, reason: p.motif }));
     log('all-off pièces:', parPiece.size, 'individuels:', individuels, 'relances:', relances, 'échecs:', failed.length);
     c.envoyer(failed.length ? 207 : 200, { ok: failed.length === 0, requested: targets.length, failed, devices: after });
   }, { droit: 'usage' }],

@@ -1,7 +1,7 @@
 // @zone appareils | Routes appareils : etat (V1.8 : mode local | distant du serveur, distant = demande arrivee par l'ecoute reseau ; V1.9 : version), liste des appareils ON/OFF (format ancien ; les cameras ont leurs routes) + pannes partielles, pieces ; commande d'un appareil : power, brightness (anciennes) et cmd {set} (generique, controlee contre caps). Reponse {device} relue apres 700 ms.
-import { HttpError } from '../core/http.mjs';
+import { HttpError, describe } from '../core/http.mjs';
 import { sleep, versionInstallee } from '../core/outils.mjs';
-import { lister, trouver, appliquer, relire, pieces, pannes } from '../core/appareils.mjs';
+import { lister, listerEtat, trouver, appliquer, relire, pieces, pannes } from '../core/appareils.mjs';
 import { ancien, pourClient, reglage, manque, estOnOff, estReel } from '../core/modele.mjs';
 import { liberer } from './animations-moteur.mjs';
 import { etat } from '../core/serveur.mjs';
@@ -12,9 +12,18 @@ const VERSION = versionInstallee();
 
 const maintenant = () => new Date().toISOString();
 
+const reels = async () => { const r = await listerEtat(); if (r.horsLigne) throw r.horsLigne; return r.liste; };
+
 export const routes = [
-  ['GET', '/api/status', async (c) => ({ ok: true, hub: 'connecté', commandables: (await lister()).filter((d) => estOnOff(d) && estReel(d)).length, mode: etat().mode, distant: !!c.req.distant, role: roleDemande(c.req), version: VERSION, time: maintenant() })],
- ['GET', '/api/devices', async () => { const devices = pourClient(await lister()); return { devices, pannes: pannes(), time: maintenant() }; }],
+  // V2.3 etape simu-hors-ligne : /api/status leve toujours « Hors ligne » (vrai hub injoignable), simules ou non ; /api/devices rend les simules et horsLigne (message), sans erreur
+  ['GET', '/api/status', async (c) => ({ ok: true, hub: 'connecté', commandables: (await reels()).filter((d) => estOnOff(d) && estReel(d)).length, mode: etat().mode, distant: !!c.req.distant, role: roleDemande(c.req), version: VERSION, time: maintenant() })],
+  ['GET', '/api/devices', async () => {
+    const r = await listerEtat();
+    if (r.horsLigne && !r.liste.some(estOnOff)) throw r.horsLigne;
+    const rep = { devices: pourClient(r.liste), pannes: pannes(), time: maintenant() };
+    if (r.horsLigne) rep.horsLigne = describe(r.horsLigne)[1];
+    return rep;
+  }],
   ['GET', '/api/rooms', async () => ({ rooms: await pieces() })],
   ['POST', /^\/api\/devices\/([A-Za-z0-9_-]{1,80})\/(power|brightness|cmd)$/, async (c) => {
     const body = await c.corps();

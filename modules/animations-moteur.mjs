@@ -3,7 +3,7 @@
 // sans rattrapage, arret apres 5 min. Lampe passee OFF hors de l'application (relue toutes les 5 s) -> retiree. Commandes : animer() du registre (contrat animer de l'adaptateur).
 import { log, borne } from '../core/outils.mjs';
 import { HttpError, describe } from '../core/http.mjs';
-import { lister, animer, peutAnimer, invalider } from '../core/appareils.mjs';
+import { lister, listerEtat, animer, peutAnimer, invalider } from '../core/appareils.mjs';
 import { estOnOff } from '../core/modele.mjs';
 import { creerFile } from '../core/file.mjs';
 import { LIMITES, verifier, compiler, retour, decouper } from './animations-plan.mjs';
@@ -90,7 +90,7 @@ async function sonder(r) {
   if (runs.get(r.cle) !== r || r.etat !== 'suspendue' || r.sondeEnCours) return;
   if (Date.now() - r.depuis > PANNE_MAX) { terminer(r, 'panne', false, 'Hub injoignable depuis 5 min : animation arrêtée.'); return; }
   r.sondeEnCours = true;
-  try { const l = await lister(); for (const d of l) appareils.set(d.id, d); if (runs.get(r.cle) === r && r.etat === 'suspendue') reprendre(r); } catch (e) { /* toujours en panne */ } finally { r.sondeEnCours = false; }
+  try { const e = await listerEtat(); if (e.horsLigne) return; for (const d of e.liste) appareils.set(d.id, d); if (runs.get(r.cle) === r && r.etat === 'suspendue') reprendre(r); } catch (e) { /* toujours en panne */ } finally { r.sondeEnCours = false; }
 }
 // Reprise sans rattrapage : la suite du cycle en cours (commandes encore a venir), ou un nouveau cycle si celui-ci est passe
 function reprendre(r) {
@@ -123,7 +123,7 @@ async function controle() {
   let l;
   const tLecture = Date.now();
   invalider();
-  try { l = await lister(); } catch (e) { return; }
+  try { const e = await listerEtat(); if (e.horsLigne) return; l = e.liste; } catch (e) { return; } // V2.3 : vrai hub hors ligne (simules seuls) : rien d'ignore
   for (const d of l) appareils.set(d.id, d);
   const now = Date.now();
   for (const r of [...runs.values()]) {

@@ -269,7 +269,7 @@ export function creerHub(horloge = () => Date.now()) {
   }
 
   return {
-    X, client, panneau, agir,
+    X, client, panneau, agir, joignable: () => hubJoignable,
     // Lumières et prises au modèle commun (versModele de l'adaptateur DIRIGERA) ; salle(id) : pièce du rangement local
     lister: async (salle) => (await X.auHub((c) => c.devices.list())).filter((d) => d.type === 'light' || d.type === 'outlet').map((d) => ({ ...versModele(d), room: salle ? salle(d.id) : null })),
     relire: async (id, salle) => ({ ...versModele(await X.auHub((c) => c.devices.get({ id }))), room: salle ? salle(id) : null }),

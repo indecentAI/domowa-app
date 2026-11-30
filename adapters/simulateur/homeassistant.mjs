@@ -309,7 +309,7 @@ export function creerHa(horloge = () => Date.now()) {
   }
 
   return {
-    panneau, agir, service, etats: () => copie(etats),
+    panneau, agir, service, etats: () => copie(etats), joignable: () => joint,
     lister: async (salle) => depuisEtats(lire()).map((d) => ({ ...d, room: salle ? salle(d.id) : null })),
     relire: async (id, salle) => { accessible(); return { ...versModele(copie(trouver(entiteDe(id)))), room: salle ? salle(id) : null }; },
     appliquer: async (n, st) => { const x = actionLumiere(n, st); if (x) service(x.chemin, x.corps); },

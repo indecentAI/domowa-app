@@ -89,23 +89,28 @@ export function adressesHubs() {
 const avecUtilise = (x) => !!(x.a.hub && typeof x.a.hub === 'object' && typeof x.a.hub.utilise === 'function');
 const sur = (f, defaut) => { try { return f(); } catch (e) { return defaut; } };
 const utilise = (x) => avecUtilise(x) && sur(() => x.a.hub.utilise() === true, false);
+// V2.3 etape simu-connecte : un hub simule (manifeste simule) n'est jamais en retrait ni ne bloque un vrai hub ; utilise, il met en retrait les vrais hubs non configures
+// (sans vrai hub : ni « Aucun hub configuré. » ni « Hors ligne », comme un hub connecte), jamais un vrai hub utilise (injoignable : « Hors ligne », etape simu-hors-ligne).
+const simuleX = (x) => x.m.simule === true;
 function retrait(x) {
-  if (!avecUtilise(x) || utilise(x)) return false;
-  const hs = adaptateurs.filter(avecUtilise);
-  if (hs.some(utilise)) return true;
+  if (!avecUtilise(x) || simuleX(x) || utilise(x)) return false;
+  const hs = adaptateurs.filter((y) => avecUtilise(y) && !simuleX(y));
+  if (adaptateurs.some((y) => avecUtilise(y) && utilise(y))) return true;
   const garde = hs.find((y) => sur(() => (y.a.hub.adresses ? y.a.hub.adresses() : []).length > 0, false)) || hs[0];
   return garde !== x;
 }
 export const enRetrait = (id) => { const x = adaptateurs.find((y) => y.id === id); return !!x && retrait(x); };
 export function hubBloque(id) {
-  const autre = adaptateurs.find((y) => y.id !== id && utilise(y));
+  const x = adaptateurs.find((y) => y.id === id);
+  if (x && simuleX(x)) return null;
+  const autre = adaptateurs.find((y) => y.id !== id && !simuleX(y) && utilise(y));
   return autre ? String(autre.a.hub.nom || autre.id) : null;
 }
 
 // Cache par adaptateur : une seule lecture en vol par generation ; toute commande change de generation (la lecture suivante est fraiche).
 // Isolation des pannes : chaque adaptateur a DELAI ms au plus ; lister() rend la liste des adaptateurs qui ont repondu, pannes() dit lesquels manquent
-// [{adapter, libelle, motif}] (motif = traduction de l'adaptateur, jamais e.message). S'il ne reste alors aucun appareil ON/OFF
-// (ex. hub injoignable, tous en echec), l'erreur est levee comme avant. lister(id) : un seul adaptateur (erreur s'il echoue).
+// [{adapter, libelle, motif}] (motif = traduction de l'adaptateur, jamais e.message). S'il ne reste alors aucun appareil ON/OFF reel
+// (ex. hub injoignable, tous en echec) : « Hors ligne » (listerEtat, horsLigne), erreur levee par lister() seulement sans aucun simule ON/OFF. lister(id) : un seul adaptateur (erreur s'il echoue).
 const DELAI = 10000;
 let gen = 0;
 // Appareil rendu par un adaptateur : caps et state toujours des objets (un adaptateur qui les omet ne fait pas tomber les routes communes).
@@ -164,7 +169,10 @@ export function uniques(l) {
   }
   return out;
 }
-export async function lister(adapter) {
+// V2.3 etape simu-hors-ligne : listerEtat(adapter) -> {liste, horsLigne} ; horsLigne = erreur d'un adaptateur quand aucun appareil ON/OFF reel ne repond
+// (« Hors ligne »), null sinon ; les appareils simules restent dans liste. lister() ne leve cette erreur que s'il ne reste aucun appareil ON/OFF du tout
+// (simules compris) : un simule ne masque jamais « Hors ligne » (horsLigne, /api/status), mais reste commandable.
+export async function listerEtat(adapter) {
   await charger();
   for (const x of adaptateurs) if (retrait(x)) noter(x, null); // hub en retrait : plus une panne
   const choisis = adaptateurs.filter((x) => (!adapter || x.id === adapter) && !retrait(x));
@@ -177,9 +185,15 @@ export async function lister(adapter) {
     if (e) { if (!err) err = e; } else liste.push(...r.value);
   });
   const l = uniques(liste);
-  if (err && !l.some((d) => estOnOff(d) && estReel(d))) throw err; // V2.3 : un appareil simulé ne masque jamais « Hors ligne »
-  return l;
+  return { liste: l, horsLigne: err && !l.some((d) => estOnOff(d) && estReel(d)) ? err : null };
 }
+export async function lister(adapter) {
+  const r = await listerEtat(adapter);
+  if (r.horsLigne && !r.liste.some(estOnOff)) throw r.horsLigne;
+  return r.liste;
+}
+// Pannes des adaptateurs reels (manifeste sans simule) : Tout OFF les signale en echec quand le vrai hub est hors ligne.
+export const pannesReelles = () => pannes().filter((p) => { const x = adaptateurs.find((y) => y.id === p.adapter); return !(x && x.m.simule === true); });
 export async function trouver(id, adapter) { return (await lister(adapter)).find((d) => d.id === id) || null; }
 
 function deX(d) {

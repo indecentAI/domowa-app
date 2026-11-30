@@ -225,11 +225,11 @@
  .eq-grand{font-size:22px}
  .eq-posv{font-size:26px}
 }
-/* téléphone : tuiles de 180 px, configuration en feuille (empiler est permis en portrait) */
+/* téléphone : tuiles sur toute la largeur (170 px au moins, 2 colonnes à 390 px, 1 à 340 px) ; configuration en feuille (.eq-feuille : téléphone, ou version tablette sous 820 px de large ; empiler est permis en portrait) */
 .tel #viewEquip{flex-direction:column;padding:10px}
-.tel .eq-grille{grid-template-columns:repeat(auto-fill,180px);gap:10px;justify-content:center;padding:6px 0}
-.tel .eq-tuile{width:180px}
-.tel .eq-detail{display:none}
-.tel .eq-detail.ouvert{display:flex;position:fixed;left:0;right:0;bottom:0;top:12%;width:auto;z-index:30;background:var(--fenetre-plein);border-radius:22px 22px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));gap:10px;box-shadow:var(--carte-ombre)}
-.tel .eq-detail.ouvert .eq-fermer{display:block;flex:none;min-height:48px;border-radius:14px;background:var(--surface-16-d);font-size:15px;font-weight:500}
+.tel .eq-grille{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;padding:6px 0}
+.tel .eq-tuile{width:auto}
+.eq-feuille .eq-detail{display:none}
+.eq-feuille .eq-detail.ouvert{display:flex;position:fixed;left:0;right:0;bottom:0;top:12%;width:auto;z-index:30;background:var(--fenetre-plein);border-radius:22px 22px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));gap:10px;box-shadow:var(--carte-ombre)}
+.eq-feuille .eq-detail.ouvert .eq-fermer{display:block;flex:none;min-height:48px;border-radius:14px;background:var(--surface-16-d);font-size:15px;font-weight:500}
 /* FIN */

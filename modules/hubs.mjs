@@ -16,7 +16,9 @@ async function lireUn(x) {
   try {
     const l = await borne(() => x.hub.etat(), 6000);
     const r = (Array.isArray(l) ? l : []).filter((h) => h && ID.test(String(h.id)) && (proprietaire(h.id) || {}).id === x.id);
-    return { hubs: r.map((h) => ({ id: h.id, type: x.id, nom: texte(h.nom, 60) || texte(x.hub.nom, 60) || x.id, adresse: texte(h.adresse, 64), etat: ETATS.includes(h.etat) ? h.etat : 'erreur', motif: texte(h.motif, 120) })), panne: null };
+    // V2.3 etape simu-connecte : hub d'un adaptateur simule (manifeste) marque simule, avec l'equipement de son widget (equipement « <adaptateur>:… »)
+    const sim = x.m.simule === true, eq = (h) => (sim && typeof h.equipement === 'string' && h.equipement.startsWith(x.id + ':') ? texte(h.equipement, 200) : null);
+    return { hubs: r.map((h) => ({ id: h.id, type: x.id, nom: texte(h.nom, 60) || texte(x.hub.nom, 60) || x.id, adresse: texte(h.adresse, 64), etat: ETATS.includes(h.etat) ? h.etat : 'erreur', motif: texte(h.motif, 120), ...(sim ? { simule: true, equipement: eq(h) } : {}) })), panne: null };
   } catch (e) {
     return { hubs: [], panne: (e && e.code) === 'ETIMEDOUT' ? 'Délai dépassé.' : 'Lecture impossible.' };
   }
@@ -44,7 +46,7 @@ async function etatHubs() {
   const xs = ordonnes();
   const lus = await Promise.all(xs.map(lireUn));
   return {
-    types: xs.map((x, i) => ({ type: x.id, nom: texte(x.hub.nom, 60) || x.id, max: Number.isInteger(x.hub.max) && x.hub.max > 0 ? x.hub.max : 1, nb: lus[i].hubs.length, panne: lus[i].panne, recherche: typeof x.hub.rechercher === 'function', champs: champsDe(x), aide: aideDe(x), bloque: bloqueDe(x) })),
+    types: xs.map((x, i) => ({ ...(x.m.simule === true ? { simule: true } : {}), type: x.id, nom: texte(x.hub.nom, 60) || x.id, max: Number.isInteger(x.hub.max) && x.hub.max > 0 ? x.hub.max : 1, nb: lus[i].hubs.length, panne: lus[i].panne, recherche: typeof x.hub.rechercher === 'function', champs: champsDe(x), aide: aideDe(x), bloque: bloqueDe(x) })),
     hubs: lus.flatMap((l) => l.hubs),
     time: new Date().toISOString(),
   };

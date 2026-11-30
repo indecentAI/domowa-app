@@ -514,8 +514,15 @@
   // « Nouveau » : retiré quand l'utilisateur ouvre l'équipement (une demande par équipement)
   function vu(eq) {
     if (!eq || !eq.nouveau || vusEnvoyes[eq.id]) return;
-    vusEnvoyes[eq.id] = true;
-    APP.api("POST", "/api/equipements/vus", { ids: [eq.id] }, (err) => { if (!err) { eq.nouveau = false; rendreGrille(); } else delete vusEnvoyes[eq.id]; });
+    // Retirée tout de suite : la réponse peut tarder (hub injoignable) et une relecture entre-temps ne la remet pas (charger)
+    const id = eq.id;
+    vusEnvoyes[id] = true; eq.nouveau = false;
+    APP.api("POST", "/api/equipements/vus", { ids: [id] }, (err) => {
+      if (!err) return;
+      delete vusEnvoyes[id];
+      liste.forEach((e) => { if (e.id === id) e.nouveau = true; });
+      rendre(true);
+    });
   }
   function toutVu() {
     const ids = liste.filter((e) => e.nouveau).map((e) => e.id);
@@ -615,10 +622,15 @@
     d.appendChild(fermer);
     d.scrollTop = defil;
   }
+  // Configuration en feuille (V2.3 étape equipements-etroit) : smartphone, ou version tablette sous 820 px de large ; jamais d'équipement ouvert d'office
+  const etroit = window.matchMedia ? window.matchMedia("(max-width: 819.98px)") : null;
+  const feuille = () => document.documentElement.classList.contains("tel") || !!(etroit && etroit.matches);
+  if (etroit && etroit.addEventListener) etroit.addEventListener("change", () => { if (vue) rendre(); });
   function rendre(auto) {
     if (!vue) return;
-    const v = visibles();
-    if (!v.some((e) => e.id === selId)) selId = v.length ? v[0].id : null;
+    const v = visibles(), f = feuille();
+    $("viewEquip").classList.toggle("eq-feuille", f);
+    if (!v.some((e) => e.id === selId)) selId = f ? null : v.length ? v[0].id : null;
     rendreGrille(); rendreDetail(auto === true);
   }
 
@@ -638,7 +650,7 @@
         if (err !== "Route inconnue." && vue) { pannes = [{ libelle: "Équipements", motif: err || "réponse inattendue du serveur" }]; rendre(); }
         return;
       }
-      liste = d.equipements; pannes = d.pannes || []; distant = !!d.distant || APP.distant; existe = true;
+      liste = d.equipements; liste.forEach((e) => { if (vusEnvoyes[e.id]) e.nouveau = false; }); pannes = d.pannes || []; distant = !!d.distant || APP.distant; existe = true;
       if (!d.lisible) pannes = pannes.concat([{ libelle: "Suivi des équipements", motif: "equipements.json illisible : « Nouveau » et « Absent » ne sont pas suivis." }]);
       const k = C.codeAffiche();
       if (k && !liste.some((e) => e.id === k.id)) C.effacerCode();
