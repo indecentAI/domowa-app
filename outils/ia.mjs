@@ -24,7 +24,7 @@ const EXTRA = { 'adapters/cameras/cameras-marques.json': ['cameras-ajout', 'Base
 const MANIFESTE = /^adapters\/[^/]+\/manifest\.json$/; // manifeste d'adaptateur : zone appareils, role = champ nom
 const extra = (r) => EXTRA[r] || (MANIFESTE.test(r) ? ['appareils', null] : null);
 const COMPACT = new Set(['diagnostic']); // zones listees sur une seule ligne (noms et tailles)
-const ORDRE = ['socle', 'appareils', 'equipements', 'equipements-vue', 'hubs', 'fenetres', 'homeassistant', 'source-simulee', 'pieces', 'lumieres', 'plan', 'scenarios', 'animations', 'accueil', 'cameras', 'cameras-ajout', 'electromenager', 'telephone', 'distant', 'distribution', 'apk', 'themes', 'diagnostic', 'outils'];
+const ORDRE = ['socle', 'appareils', 'equipements', 'equipements-vue', 'hubs', 'fenetres', 'homeassistant', 'source-simulee', 'pieces', 'lumieres', 'plan', 'scenarios', 'animations', 'accueil', 'cameras', 'cameras-ajout', 'electromenager', 'telephone', 'distant', 'distribution', 'apk', 'themes', 'signaler', 'diagnostic', 'outils'];
 const BUDGET_CLAUDE = 30000; // octets : budget de CLAUDE.md a la racine (~9k tokens charges a chaque session) ; depasse : avertissement de check, jamais un echec
 const BUDGET_REGLE = 40000; // octets : budget d'un fichier de regles (.claude/rules, android/CLAUDE.md, banc/CLAUDE.md) ; meme principe
 const GROS = 20000; // octets : au-dela, l'index donne les reperes de fonctions (nom@ligne) du fichier
@@ -342,6 +342,7 @@ function nomsVersion(liste) {
 // Controle de publication, bloquant : ce qui est publie ne se retire pas. Aucune adresse IPv4 privee (sauf l'exemple des champs de saisie), adresse de
 // courriel, identifiant d'appareil (UUID) ni adresse materielle (MAC) ; le README ne decrit plus la cle de deploiement (inutile au lecteur du depot public).
 const IP_EXEMPLE = new Set(['192.168.1.20']); // exemple affiche dans les champs d'adresse (hubs.js, cameras-ajout.js, appairage.mjs)
+const COURRIEL_PUBLIC = new Set(['domowa.support@gmail.com']); // V2.3 revision 8 (signaler) : adresse de support dediee, choisie par l'utilisateur (signaler.js, README) ; seule exception
 const PUBLIC_EN_PLUS = ['distribution', 'domo-wa']; // dossiers publies en entier (cle publique de signature, app Home Assistant) ; et repository.yaml
 const GITIGNORE_PUBLIC = '# Depot public de distribution : donnees, sauvegardes et journaux restent sur l\'appareil\ndonnees/\nsauvegardes/\n*.log\n*.log.old\nserver.pid\nsurveillant.pid\n';
 const TEXTE = new Set(['.mjs', '.js', '.css', '.html', '.sh', '.json', '.md', '.yaml', '.yml', '.pem', '.txt', '.svg', '.webmanifest', '']);
@@ -349,7 +350,7 @@ function fuitesPubliques(r, txt) {
   const p = [];
   const vu = (motif, quoi, garde) => { for (const m of txt.matchAll(motif)) if (!garde || garde(m[0])) { p.push(r + ' : ' + quoi + ' (ligne ' + txt.slice(0, m.index).split('\n').length + ')'); break; } };
   vu(/\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b/g, 'adresse IPv4 privee', (x) => !IP_EXEMPLE.has(x));
-  vu(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[a-z]{2,}\b/g, 'adresse de courriel', (x) => !/^git@github\.com$/.test(x) && !/@users\.noreply\.github\.com$/.test(x) && !/@(?:\d+x)?\.(?:png|svg)$/.test(x));
+  vu(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[a-z]{2,}\b/g, 'adresse de courriel', (x) => !COURRIEL_PUBLIC.has(x) && !/^git@github\.com$/.test(x) && !/@users\.noreply\.github\.com$/.test(x) && !/@(?:\d+x)?\.(?:png|svg)$/.test(x));
   vu(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, 'identifiant d\'appareil (UUID)');
   vu(/\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b/g, 'adresse materielle (MAC)');
   if (r === 'README.md') vu(/github-domo-wa|Deploy keys?|git@github/g, 'installation par cle de deploiement (depot prive) encore decrite');

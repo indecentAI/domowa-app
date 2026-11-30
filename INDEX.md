@@ -173,9 +173,9 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/st-familles.js 3.5k : Familles SmartThings generiques, LECTURE SEULE : capteurs, interrupteurs, audio, autres appareils (vue #vie...
 - scripts/smartthings.mjs 4.2k : configuration (config, autoriser) et diagnostic (liste, machine, lecture seule) du cloud SmartThings, sans ...
 
-## telephone (~8.4k tok)
+## telephone (~8.5k tok)
 - public/tel.css 1.7k : barre d'onglets et écrans « Appareils » et « Plus » (tel.js), communs aux deux versions depuis la V2.3 étap...
-- public/tel.js 6.7k : Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette... E: APP.onglets APP.telFeuille L: cleValide@24 normaliser@25 lireReglage@31 estPlus@40 enregistrer@41 candidats@50 actif@66 bouton@80 construire@94 placerStatut@112 majOnglets@118 ligne@124 rendreAppareils@130 lignesReglages@144 rendreReglages@154 rendrePlus@163 SV@204 petit@206 bascule@211 ligneF@216 deplacer@224 remplir@230 ouvrirReglage@264 paysage@275 fermerFeuille@276 ouvrirFeuille@277
+- public/tel.js 6.8k : Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette... E: APP.onglets APP.telFeuille L: cleValide@24 normaliser@25 lireReglage@31 estPlus@40 enregistrer@41 candidats@50 actif@66 bouton@80 construire@94 placerStatut@112 majOnglets@118 ligne@124 rendreAppareils@130 lignesReglages@144 rendreReglages@155 rendrePlus@164 SV@205 petit@207 bascule@212 ligneF@217 deplacer@225 remplir@231 ouvrirReglage@265 paysage@276 fermerFeuille@277 ouvrirFeuille@278
 
 ## distant (~29.1k tok)
 - core/acces.mjs 3.7k : Appareils autorises a joindre l'ecoute reseau (V1.8, mode distant) : code d'appairage (8 chiffres, usage un... E: COOKIE MAX_CLIENTS ROLES roleDe nomValide jetonDe cookie cookieEfface creerAcces acces I: outils.mjs http.mjs
@@ -199,17 +199,21 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/maj.css 838 : fenêtre « Mises à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs : classes hb...
 - public/maj.js 5.9k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique) : serveur... E: APP.maj
 
-## apk (~2.6k tok)
-- public/apk.js 2.6k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). D... E: APP.apk
+## apk (~2.8k tok)
+- public/apk.js 2.8k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). D... E: APP.apk
 
 ## themes (~10.1k tok)
 - modules/themes.mjs 2.2k : Thèmes personnalisés (V2.2 étape 10) : donnees/themes.json {v: 1, themes: [{id, base, nom?, couleurs: {cle:... R: GET /themes ; POST /themes /themes/supprimer E: CLES POLICES MAX VERROUILLE vide analyser valider routes I: ../core/http.mjs ../core/outils.mjs
 - public/themes-edition.css 1.8k : Fenêtre « Thèmes » (V2.2 étape 10, themes-edition.js) : cadre hb- de hubs.css (smartphone : plein écran, rè...
 - public/themes-edition.js 6.1k : Fenêtre « Thèmes » (V2.2 étape 10, préfixe th-, cadre hb- de hubs.css) : choix du thème de cet appareil (Au... E: APP.themes L: hex2@12 enHex@13 lirePalette@19 palette@27 lum@34 contraste@35 synchroniser@39 desarmer@48 armer@49 fermer@50 ouvrir@55 versListe@67 bouton@68 pastilles@69 vueListe@72 vueBase@101 editer@114 differences@125 apercu@126 controles@127 enregistrer@129 supprimer@145 choisirOnglet@157 onglet@162 vueEdition@169 vueCouleurs@193 vueCouleur@208 vuePolice@230 construirePied@243 majContrastes@257 rendre@277
 
+## signaler (~5.4k tok)
+- public/signaler.css 889 : Fenêtre « Signaler un problème » (étape signaler, préfixe sg-, cadre hb- de hubs.css) : deux grands choix, ...
+- public/signaler.js 4.6k : Fenêtre « Signaler un problème » (étape signaler, préfixe sg-, cadre hb- de hubs.css, signaler.css) : bug (... E: APP.signaler
+
 ## diagnostic (~3.4k tok)
 scripts/camera-evenements.mjs 2.0k, scripts/camera-test.mjs 1.1k, scripts/decouverte-test.mjs 391
 
-## outils (~11.7k tok)
-- outils/ia.mjs 10.2k : Outil IA : INDEX.md genere, paquet minimal par zone pour un nouveau chat, controle avant/apres patch. L: extra@25 decoupe@32 tok@33 k@34 fin@35 arbre@37 lire@47 reperes@91 zonesDe@102 blocZone@110 texteIndex@127 fichiersIndex@136 secrets@149 essai@151 pwd@154 fuite@158 ecrireIndex@160 motifsRegle@171 globVersRegex@176 taille@177 fichiersRegles@178 reglesPour@183 choisisPour@192 couts@194 pack@205 syntaxeModules@232 check@240 ko@242 droits@265 avertissements@297 arbreRelatif@311 arbreTout@320 nomsVersion@334 fuitesPubliques@348 vu@350 arbreEntier@358 prealablePublier@369 publier@377 copier@398 release@411
+## outils (~11.8k tok)
+- outils/ia.mjs 10.3k : Outil IA : INDEX.md genere, paquet minimal par zone pour un nouveau chat, controle avant/apres patch. L: extra@25 decoupe@32 tok@33 k@34 fin@35 arbre@37 lire@47 reperes@91 zonesDe@102 blocZone@110 texteIndex@127 fichiersIndex@136 secrets@149 essai@151 pwd@154 fuite@158 ecrireIndex@160 motifsRegle@171 globVersRegex@176 taille@177 fichiersRegles@178 reglesPour@183 choisisPour@192 couts@194 pack@205 syntaxeModules@232 check@240 ko@242 droits@265 avertissements@297 arbreRelatif@311 arbreTout@320 nomsVersion@334 fuitesPubliques@349 vu@351 arbreEntier@359 prealablePublier@370 publier@378 copier@399 release@412
 - outils/publier.sh (voir distribution)

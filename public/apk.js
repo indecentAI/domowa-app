@@ -1,4 +1,4 @@
-// @zone apk | Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). Dans l'APK (User-Agent « Domowa-APK/ », APP_VERSION.apk de version.js) : reçoit le canal du pont (message « domowa-pont » portant un MessagePort, envoyé par l'application après chaque chargement ; le dernier reçu est adopté, comme dans l'assistant) et expose APP.apk {present, geo, reglages(), retour(peut), video(etat)} (geo, V2.2 apk-geo : l'APK ouvre les liens geo:, « (geo) » dans le User-Agent). Requêtes {id, op, args} sur la liste fermée de l'application (reglages {version, theme} : ouvrir les réglages de l'application, avec la version du serveur lue dans GET /api/clients (serveur.version ; 1,5 s au plus, sinon null) et, V2.3 étape theme-apk, la palette du thème affiché (null pour le Sombre d'origine) ; retour {peut} : la page sait traiter le bouton Retour ; video {joue, l, h} (étape apk-pip) : une caméra est en direct, dimensions de son image, envoyé quand cela change, de nouveau sur un canal neuf) ; une requête sans canal attend le canal, le dernier état de retour seul est gardé. Messages reçus de l'application : {evt: "bandeau"} (après le chemin A), texte fixe écrit ici ; {evt: "pip", actif} (étape apk-pip : image dans l'image, booléen strict -> APP.camPip) ; V2.3 révision 3 (maj-unique) : APP.apk.maj {capable (« maj » annoncé dans le User-Agent), version (version installée, d'après le User-Agent), etat(), verifier(demandee), telecharger(), surEtat(fn)} : requêtes majApk {demandee} et telechargerApk, réponse par {evt: "majApk", etat, etiquette, le, verifiee, installee} (champs revérifiés, noms de version écrits ici). Aucune adresse, aucun secret.
+// @zone apk | Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). Dans l'APK (User-Agent « Domowa-APK/ », APP_VERSION.apk de version.js) : reçoit le canal du pont (message « domowa-pont » portant un MessagePort, envoyé par l'application après chaque chargement ; le dernier reçu est adopté, comme dans l'assistant) et expose APP.apk {present, geo, mail (V2.3 révision 8 (apk-mail) : « mail » dans le User-Agent, liens mailto: vers l'adresse de support), reglages(), retour(peut), video(etat)} (geo, V2.2 apk-geo : l'APK ouvre les liens geo:, « (geo) » dans le User-Agent). Requêtes {id, op, args} sur la liste fermée de l'application (reglages {version, theme} : ouvrir les réglages de l'application, avec la version du serveur lue dans GET /api/clients (serveur.version ; 1,5 s au plus, sinon null) et, V2.3 étape theme-apk, la palette du thème affiché (null pour le Sombre d'origine) ; retour {peut} : la page sait traiter le bouton Retour ; video {joue, l, h} (étape apk-pip) : une caméra est en direct, dimensions de son image, envoyé quand cela change, de nouveau sur un canal neuf) ; une requête sans canal attend le canal, le dernier état de retour seul est gardé. Messages reçus de l'application : {evt: "bandeau"} (après le chemin A), texte fixe écrit ici ; {evt: "pip", actif} (étape apk-pip : image dans l'image, booléen strict -> APP.camPip) ; V2.3 révision 3 (maj-unique) : APP.apk.maj {capable (« maj » annoncé dans le User-Agent), version (version installée, d'après le User-Agent), etat(), verifier(demandee), telecharger(), surEtat(fn)} : requêtes majApk {demandee} et telechargerApk, réponse par {evt: "majApk", etat, etiquette, le, verifiee, installee} (champs revérifiés, noms de version écrits ici). Aucune adresse, aucun secret.
 (function () {
   "use strict";
   const present = !!(window.APP_VERSION && window.APP_VERSION.apk);
@@ -6,6 +6,8 @@
   const geo = present && /Domowa-APK\/\S+ \([^)]*\bgeo\b[^)]*\)/.test(navigator.userAgent || "");
   // V2.3 révision 3 (maj-unique) : « maj », l'APK se met à jour depuis la fenêtre « Mises à jour » (un ancien APK : depuis ses réglages seulement)
   const capable = present && /Domowa-APK\/\S+ \([^)]*\bmaj\b[^)]*\)/.test(navigator.userAgent || "");
+  // V2.3 révision 8 (apk-mail) : « mail », l'APK ouvre l'application mail pour un lien mailto: vers l'adresse de support (fenêtre « Signaler un problème ») ; un ancien APK, non
+  const mail = present && /Domowa-APK\/\S+ \([^)]*\bmail\b[^)]*\)/.test(navigator.userAgent || "");
   // Nom d'une étiquette vX.Y-N (« 2.3 », « 2.3 révision 2 »), comme Version.nom de l'APK ; version du User-Agent : « 2.3-2 » (nomApk) ou un nom d'essai
   const ETIQ = /^v([0-9]{1,2})\.([0-9]{1,2})-([0-9]{1,2})$/;
   // Noms affichés comme ceux du serveur (« V2.3 », « V2.3 révision 2 »)
@@ -17,7 +19,7 @@
     return /^[0-9][0-9A-Za-z.-]{0,24}$/.test(v) ? v : null;
   })();
   const majVide = { present: false, capable: false, version: null, etat() { return null; }, verifier() {}, telecharger() {}, surEtat() {} };
-  if (!present) { APP.apk = { present: false, geo: false, maj: majVide, reglages() {}, retour() {}, video() {} }; return; }
+  if (!present) { APP.apk = { present: false, geo: false, mail: false, maj: majVide, reglages() {}, retour() {}, video() {} }; return; }
   let majEtat = null, majAttente = false, majT = null; const majFns = [];
   const ETATS = ["a_jour", "disponible", "aucune", "injoignable"];
   function majRecu(r) {
@@ -80,6 +82,7 @@
   APP.apk = {
     present: true,
     geo,
+    mail,
     maj,
     reglages() {
       // Version du serveur pour les réglages de l'application (1,5 s au plus : sinon sans version)

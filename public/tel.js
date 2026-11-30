@@ -149,6 +149,7 @@
     if (APP.clients) L.push(ligne("Appareils autorisés", null, () => APP.clients.ouvrir()));
     if (adm && APP.stCompte) L.push(ligne("Compte SmartThings", null, () => APP.stCompte.ouvrir()));
     if (adm && APP.simulateur) L.push(ligne("Simulateur", null, () => APP.simulateur.ouvrir(), "tf-simu")); // V2.3 : source simulée
+    if (APP.signaler) L.push(ligne("Signaler un problème", null, () => APP.signaler.ouvrir(), "tf-signaler")); // étape signaler : bug ou évolution par mail, tout rôle
     return L;
   }
   function rendreReglages(box) {
