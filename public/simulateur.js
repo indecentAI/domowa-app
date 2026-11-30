@@ -63,8 +63,8 @@
     if (!body) return;
     body.replaceChildren();
     if (aide) {
+      body.appendChild(bouton("b-small hb-retour", "← Retour", () => { aide = false; rendre(); })); // étape retour-fenetres : retour en haut, comme les autres fenêtres
       for (const r of AIDE) { body.appendChild(el("div", "hb-sec", r[0])); body.appendChild(el("p", "hb-p", APP.lieu ? APP.lieu(r[1]) : r[1])); }
-      body.appendChild(bouton("b-light hb-retour", "Retour", () => { aide = false; rendre(); }));
       return;
     }
     if (erreur) body.appendChild(el("div", "hb-err", erreur));

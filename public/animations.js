@@ -143,7 +143,6 @@
       s.lignes.forEach((l) => b.appendChild(el("p", "hb-p", l)));
       f.body.appendChild(b);
     });
-    f.body.appendChild(bouton("b-main hb-large", "Fermer", f.fermer));
   }
 
   // --- Choix ordonne des lampes (ordre = ordre du decalage)

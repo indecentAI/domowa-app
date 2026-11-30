@@ -5,7 +5,7 @@
 // routes existantes de la vue Lumières) puis consommation et options, store = widget position (position visée locale, pas de 5 %, préréglages communs GET/POST /api/equipements/positions),
 // autres familles : cartes de equipements-cartes.js (APP.cartes, même widget du hub que la fenêtre « Hubs ») ; repli : valeurs, « Mesures » en grille. Ligne d'informations : la batterie seulement.
 // Étape ecriture-generique : autres commandes par APP.cartes.ecrire (POST /api/equipements/:id/capacite), équipement relu remplacé dans la liste ; non écrivable : inactif.
-// Filtres Tous / Nouveaux / Absents, Oublier (deux appuis), aide « ? ». GET /api/equipements toutes les 15 s, vue ouverte ; catégorie « Équipements », crochet APP.surVue (ordre 35).
+// Filtres Tous, par catégorie (V2.3 étape categories-vue : C.categorie, APP.equipements.ouvrirCategorie(cle)), Nouveaux, Absents ; Oublier (deux appuis), aide « ? ». GET /api/equipements toutes les 15 s, vue ouverte ; catégorie « Équipements », crochet APP.surVue (ordre 35).
 (function () {
   const $ = APP.$, el = APP.el, VUE = "equip";
   let liste = [], pannes = [], existe = false, distant = APP.distant, vue = false, timer = null, rev = 0, filtre = "tous", selId = null, aide = false;
@@ -19,38 +19,8 @@
   const caps = C.caps, de = C.de, num = C.num;
   // Appareil du format client (/api/devices) qui porte le ON/OFF d'une lampe ou d'une prise : état frais après une commande
   const appareil = (eq) => { const o = de(eq, "onoff"); return o && APP.find ? APP.find(APP.devices || [], o.element) : null; };
-  // Famille d'un équipement : d'après ses capacités (règle « Vue Équipements ») ; hub : famille posée par l'adaptateur pour l'équipement de son hub
-  function famille(eq) {
-    if (eq.absent) return "absent";
-    if (eq.famille === "hub") return "hub";
-    const o = de(eq, "onoff");
-    if (o && o.role === "eclairage") return "lampe";
-    if (o && o.role === "prise") return "prise";
-    // V2.2 ha-climat : chauffage (consigne de température, ou ON / OFF de rôle chauffage, absorbé ou non par le mode), avant purificateur et air
-    if (de(eq, "consigne_temperature") || de(eq, "consigne_plage") || (o && o.role === "chauffage") || caps(eq).some((c) => (c.absorbees || []).some((x) => x.cap === "onoff" && x.role === "chauffage"))) return "chauffage";
-    // Mode de commande : capacité propre aux boutons de commande (21/11 : un bouton genericSwitch réel déclare aussi isOpen par bouton, sans sens pour lui : jamais « Fermée »)
-    // V2.2 ha-localisation : personne, traceur (zone)
-    if (de(eq, "localisation")) return "presence";
-    // V2.2 ha-ouvrants : serrure, centrale d'alarme, sirène, vanne (ouverture marquée vanne), avant le store
-    if (de(eq, "verrou")) return "serrure";
-    if (de(eq, "alarme")) return "centrale";
-    if (de(eq, "sirene")) return "sirene";
-    if ((de(eq, "ouverture") || {}).vanne || (de(eq, "position") || {}).vanne) return "vanne";
-    // V2.2 ha-media-robots : aspirateur, tondeuse (avant purificateur : un aspirateur déclare aussi une vitesse prédéfinie)
-    if (de(eq, "robot")) return "robot";
-    if (de(eq, "mode_commande")) return "telecommande";
-    if (de(eq, "position") || de(eq, "ouverture")) return "store";
-    if (de(eq, "lecture")) return "enceinte";
-    if (de(eq, "vitesse_predefinie")) return "purificateur";
-    if (Object.keys(ALERTES).some((k) => de(eq, k))) return "alarme";
-    if (de(eq, "ouvert")) return "ouverture";
-    if (de(eq, "presence")) return "mouvement";
-    if (["temperature", "humidite", "pm25", "co2", "cov"].some((k) => de(eq, k))) return "air";
-    // Télécommande (corrigé le 21/11, une vraie télécommande tombait en repli) : batterie, aucune mesure, et rien d'écrivable hors identifier, mode de commande et groupe commandé
-    // (les états lus seulement, ON / niveau / volume reçus des appareils commandés, ne comptent pas)
-    if (de(eq, "batterie") && !caps(eq).some((c) => c.groupe === "mesures") && caps(eq).every((c) => !c.ecriture || ["identifier", "identifier_arret", "mode_commande", "groupe_onoff", "groupe_luminosite", "groupe_temperature", "lier"].indexOf(c.cap) >= 0)) return "telecommande";
-    return "repli";
-  }
+  // Famille d'un équipement (d'après ses capacités) et sa catégorie : equipements-cartes.js (fonctions pures, étape categories-vue)
+  const famille = C.famille, categorie = C.categorie;
   // Notification (règle générale) : mise à jour disponible, batterie sous 20 %, problème signalé par le hub, air mauvais ; raisons dites par la configuration (alarme : pastille aussi, raison à part)
   function raisons(eq) {
     if (eq.absent) return [];
@@ -533,6 +503,7 @@
   // ---------- aide ----------
   const AIDE = [
     ["Tuiles", "Une tuile par équipement de votre hub, de taille fixe : nom, valeur principale, précision. Le rond d'action commande directement (lampe, prise : ON / OFF) ; un appui ailleurs ouvre la configuration. Capteurs, télécommandes et hub : pas d'action rapide."],
+    ["Catégories", "En haut, une puce par catégorie avec son nombre d'équipements : Éclairage, Prises, Ouvrants (stores, portes et fenêtres, serrures, vannes), Climat (chauffage, capteurs d'air, purificateurs), Sécurité (alarmes, sirènes, mouvement, présence), Multimédia, Robots, Autres (télécommandes, hub, divers). Seules les catégories présentes s'affichent ; la ligne défile du doigt. « Tous » montre tout."],
     ["Pastille rouge", "Mise à jour disponible, batterie sous 20 %, problème signalé par le hub, filtre à changer, air mauvais ou alarme : la configuration dit pourquoi. Bordure rouge : alarme (fuite, fumée, CO). Bordure ambre : enceinte qui joue."],
     ["Qualité de l'air", "Mot précédé d'une pastille : vert « bon », blanc « moyen », orange « mauvais ». Seuils : PM2,5 35 et 85 µg/m³, COV 150 et 250, CO₂ 1 000 et 1 600 ppm. La tuile donne le mot de la mesure la moins bonne."],
     ["Configuration", "Lampe et prise : le panneau des lumières, avec seulement ce que l'appareil sait faire, puis la consommation (prise à mesure) et les options. Store : position visée (curseur, ▲ ▼ par 5 %, préréglages communs à tous les stores, gardés sur cet appareil ; « + » ajoute, appui long supprime). Autres équipements : seulement ce que le hub expose. En bas : la batterie."],
@@ -559,24 +530,48 @@
   }
 
   // ---------- vue ----------
+  // Filtres (V2.3 étape categories-vue) : Tous, une puce par catégorie non vide (nombre en clair), puis Nouveaux et Absents ; une seule ligne qui défile en elle-même.
+  // Catégorie choisie devenue vide : sa puce reste tant qu'elle est choisie (« Aucun équipement dans ce filtre. »)
+  const estCat = (f) => f.indexOf("cat:") === 0;
+  let defilFiltres = 0, montrerFiltre = false;
   function filtres(box) {
     const f = el("div", "eq-filtres"), n = liste.filter((e) => e.nouveau).length, a = liste.filter((e) => e.absent).length;
-    const bouton = (cle, lib, badge) => {
+    const bouton = (cle, lib, badge, nombre) => {
       const b = el("button", "eq-filtre" + (filtre === cle ? " on" : ""), lib);
+      b.setAttribute("data-filtre", cle);
+      if (typeof nombre === "number") b.appendChild(el("span", "eq-nb", String(nombre)));
       if (badge) b.appendChild(el("i", "", String(badge)));
       b.onclick = () => { filtre = cle; rendre(); };
       f.appendChild(b);
+      return b;
     };
-    bouton("tous", "Tous · " + liste.filter((e) => !e.absent).length);
+    bouton("tous", "Tous", 0, liste.filter((e) => !e.absent).length);
+    const cats = C.categories(liste);
+    if (estCat(filtre) && !cats.some((k) => "cat:" + k.cle === filtre)) {
+      const k = C.CATEGORIES.filter((x) => "cat:" + x.cle === filtre)[0];
+      if (k) cats.push({ cle: k.cle, libelle: k.libelle, nombre: 0 });
+    }
+    cats.forEach((k) => bouton("cat:" + k.cle, k.libelle, 0, k.nombre));
     if (n || filtre === "nouveaux") bouton("nouveaux", "Nouveaux", n);
     if (a || filtre === "absents") bouton("absents", "Absents", a);
     if (filtre === "nouveaux" && n) { const t = el("button", "eq-filtre eq-toutvu", "Tout marquer comme vu"); t.onclick = toutVu; f.appendChild(t); }
     box.appendChild(f);
+    f.scrollLeft = defilFiltres; // ligne reconstruite à chaque lecture : position gardée ; puce choisie amenée en vue à l'ouverture sur une catégorie
+    const on = f.querySelector(".eq-filtre.on");
+    if (montrerFiltre && on && on.scrollIntoView && f.scrollWidth > f.clientWidth) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+    montrerFiltre = false;
   }
   function visibles() {
     if (filtre === "nouveaux") return liste.filter((e) => e.nouveau);
     if (filtre === "absents") return liste.filter((e) => e.absent);
+    if (estCat(filtre)) return liste.filter((e) => "cat:" + categorie(e) === filtre);
     return liste.filter((e) => !e.absent).concat(liste.filter((e) => e.absent));
+  }
+  // Ouverture de la vue sur une catégorie (V2.3 étape categories-vue ; accueil et menu : étape suivante) : cle de CATEGORIES, « tous » ou rien = Tous
+  function ouvrirCategorie(cle) {
+    filtre = cle && C.CATEGORIES.some((k) => k.cle === cle) ? "cat:" + cle : "tous";
+    montrerFiltre = true; defilFiltres = 0;
+    if (vue) rendre(); else APP.nav.vue(VUE);
   }
   function squelette() {
     const box = $("viewEquip");
@@ -593,7 +588,8 @@
     const box = $("viewEquip");
     if (!box || !vue) return;
     squelette();
-    const g = $("eqGauche"), ancienne = g.querySelector(".eq-grille"), defil = ancienne ? ancienne.scrollTop : 0;
+    const g = $("eqGauche"), ancienne = g.querySelector(".eq-grille"), defil = ancienne ? ancienne.scrollTop : 0, fl = g.querySelector(".eq-filtres");
+    if (fl) defilFiltres = fl.scrollLeft;
     g.innerHTML = "";
     filtres(g);
     pannes.forEach((p) => g.appendChild(el("div", "eq-panne", p.libelle + " : " + APP.lieu(p.motif))));
@@ -618,11 +614,16 @@
       const eq = liste.filter((e) => e.id === selId)[0];
       if (eq) d.appendChild(APP.composer(eq));
     }
-    const fermer = el("button", "eq-fermer", "Fermer"); fermer.onclick = () => { selOuvert = false; aide = false; rendreDetail(); };
-    d.appendChild(fermer);
+    // Étape retour-fenetres : « × » en haut de la feuille, au bout de la tête de la configuration (masqué hors feuille) ; l'aide garde son « × » (retour à la configuration)
+    const tete = aide ? null : d.querySelector(".eq-tete");
+    if (tete) { const fermer = el("button", "eq-fermer", "×"); fermer.title = "Fermer"; fermer.setAttribute("aria-label", "Fermer"); fermer.onclick = fermerFeuille; tete.appendChild(fermer); }
     d.scrollTop = defil;
   }
   // Configuration en feuille (V2.3 étape equipements-etroit) : smartphone, ou version tablette sous 820 px de large ; jamais d'équipement ouvert d'office
+  function fermerFeuille() { selOuvert = false; aide = false; rendreDetail(); }
+  // Étape retour-fenetres : feuille ouverte = mode d'écran (APP.modesDessus de navigation.js) : Retour d'Android et Échap ferment l'aide, puis la feuille
+  const feuilleOuverte = () => !!(vue && selOuvert && $("viewEquip").classList.contains("eq-feuille"));
+  (APP.modesDessus = APP.modesDessus || []).push({ actif: feuilleOuverte, quitter: () => { if (aide) { aide = false; rendreDetail(); } else fermerFeuille(); } });
   const etroit = window.matchMedia ? window.matchMedia("(max-width: 819.98px)") : null;
   const feuille = () => document.documentElement.classList.contains("tel") || !!(etroit && etroit.matches);
   if (etroit && etroit.addEventListener) etroit.addEventListener("change", () => { if (vue) rendre(); });
@@ -675,7 +676,7 @@
   APP.nav.categorie({ key: VUE, label: "Équipements", count: () => null }); // toujours présente, sans nombre : les lumières et prises sont déjà comptées
   // tuile(eq, ouvrirFn) (V2.3 étape pieces-vues-affichage) : même tuile que la grille, pour les raccourcis d'une pièce ; un appui hors des actions appelle ouvrirFn(eq)
   function tuileHors(eq, fn) { ouvrirIci = typeof fn === "function" ? fn : null; try { return tuile(eq); } finally { ouvrirIci = null; } }
-  APP.equipements = { charger: charger, liste: () => liste, famille: famille, raisons: raisons, montrer: montrer, tuile: tuileHors };
+  APP.equipements = { charger: charger, liste: () => liste, famille: famille, categorie: categorie, ouvrirCategorie: ouvrirCategorie, raisons: raisons, montrer: montrer, tuile: tuileHors };
   // Écriture générique : équipement relu remplacé dans la liste (sans attendre la lecture suivante) ; échec : relecture
   C.surEquipement((e, id) => {
     if (!vue) return;

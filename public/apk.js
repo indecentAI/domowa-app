@@ -46,7 +46,7 @@
       // Seul message attendu : {evt: "bandeau"}, une fois après le chemin A ; le texte est écrit ici, jamais repris du message
       let r = null;
       try { r = JSON.parse(m.data); } catch (x) { return; }
-      if (r && r.evt === "bandeau") APP.banner("Réglages de l'application : onglet Plus", "ok"); // V2.3 étape onglets-tablette : onglet Plus dans les deux versions
+      if (r && r.evt === "bandeau") APP.banner("Réglages de l'application : onglet Plus › Réglages", "ok"); // V2.3 étape onglets-tablette : onglet Plus dans les deux versions
       else if (r && r.evt === "pip" && APP.camPip) APP.camPip(r.actif === true); // image dans l'image : rien d'autre n'est repris du message
       else if (r && r.evt === "majApk" && capable) majRecu(r); // V2.3 révision 3 (maj-unique) : état de la mise à jour de l'APK
     };

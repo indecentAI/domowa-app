@@ -99,6 +99,61 @@
   const caps = (eq) => (eq && eq.capacites) || [];
   const de = (eq, k) => caps(eq).filter((c) => c.cap === k)[0] || null;
   const num = (c) => (c && typeof c.valeur === "number" ? c.valeur : null);
+  // Famille d'un équipement : d'après ses capacités (règle « Vue Équipements ») ; hub : famille posée par l'adaptateur pour l'équipement de son hub
+  // (V2.3 étape categories-vue : déplacée de equipements.js, fonction pure ; essais unitaires)
+  function famille(eq) {
+    if (eq.absent) return "absent";
+    if (eq.famille === "hub") return "hub";
+    const o = de(eq, "onoff");
+    if (o && o.role === "eclairage") return "lampe";
+    if (o && o.role === "prise") return "prise";
+    // V2.2 ha-climat : chauffage (consigne de température, ou ON / OFF de rôle chauffage, absorbé ou non par le mode), avant purificateur et air
+    if (de(eq, "consigne_temperature") || de(eq, "consigne_plage") || (o && o.role === "chauffage") || caps(eq).some((c) => (c.absorbees || []).some((x) => x.cap === "onoff" && x.role === "chauffage"))) return "chauffage";
+    // Mode de commande : capacité propre aux boutons de commande (21/11 : un bouton genericSwitch réel déclare aussi isOpen par bouton, sans sens pour lui : jamais « Fermée »)
+    // V2.2 ha-localisation : personne, traceur (zone)
+    if (de(eq, "localisation")) return "presence";
+    // V2.2 ha-ouvrants : serrure, centrale d'alarme, sirène, vanne (ouverture marquée vanne), avant le store
+    if (de(eq, "verrou")) return "serrure";
+    if (de(eq, "alarme")) return "centrale";
+    if (de(eq, "sirene")) return "sirene";
+    if ((de(eq, "ouverture") || {}).vanne || (de(eq, "position") || {}).vanne) return "vanne";
+    // V2.2 ha-media-robots : aspirateur, tondeuse (avant purificateur : un aspirateur déclare aussi une vitesse prédéfinie)
+    if (de(eq, "robot")) return "robot";
+    if (de(eq, "mode_commande")) return "telecommande";
+    if (de(eq, "position") || de(eq, "ouverture")) return "store";
+    if (de(eq, "lecture")) return "enceinte";
+    if (de(eq, "vitesse_predefinie")) return "purificateur";
+    if (Object.keys(ALERTES).some((k) => de(eq, k))) return "alarme";
+    if (de(eq, "ouvert")) return "ouverture";
+    if (de(eq, "presence")) return "mouvement";
+    if (["temperature", "humidite", "pm25", "co2", "cov"].some((k) => de(eq, k))) return "air";
+    // Télécommande (corrigé le 21/11, une vraie télécommande tombait en repli) : batterie, aucune mesure, et rien d'écrivable hors identifier, mode de commande et groupe commandé
+    // (les états lus seulement, ON / niveau / volume reçus des appareils commandés, ne comptent pas)
+    if (de(eq, "batterie") && !caps(eq).some((c) => c.groupe === "mesures") && caps(eq).every((c) => !c.ecriture || ["identifier", "identifier_arret", "mode_commande", "groupe_onoff", "groupe_luminosite", "groupe_temperature", "lier"].indexOf(c.cap) >= 0)) return "telecommande";
+    return "repli";
+  }
+  // Catégories (V2.3 étape categories-vue, décision du 30/11) : regroupement des familles, dans l'ordre d'affichage ; famille inconnue : « Autres » ; absent : aucune catégorie
+  const CATEGORIES = [
+    { cle: "eclairage", libelle: "Éclairage", familles: ["lampe"] },
+    { cle: "prises", libelle: "Prises", familles: ["prise"] },
+    { cle: "ouvrants", libelle: "Ouvrants", familles: ["store", "ouverture", "serrure", "vanne"] },
+    { cle: "climat", libelle: "Climat", familles: ["chauffage", "air", "purificateur"] },
+    { cle: "securite", libelle: "Sécurité", familles: ["alarme", "centrale", "sirene", "mouvement", "presence"] },
+    { cle: "multimedia", libelle: "Multimédia", familles: ["enceinte"] },
+    { cle: "robots", libelle: "Robots", familles: ["robot"] },
+    { cle: "autres", libelle: "Autres", familles: ["telecommande", "hub", "repli"] },
+  ];
+  function categorie(eq) {
+    if (!eq || eq.absent) return null;
+    const f = famille(eq);
+    return (CATEGORIES.filter((k) => k.familles.indexOf(f) >= 0)[0] || CATEGORIES[CATEGORIES.length - 1]).cle;
+  }
+  // Nombre d'équipements présents par catégorie : [{cle, libelle, nombre}], catégories vides retirées, ordre de CATEGORIES
+  function categories(liste) {
+    const n = {};
+    (liste || []).forEach((e) => { const k = categorie(e); if (k) n[k] = (n[k] || 0) + 1; });
+    return CATEGORIES.filter((k) => n[k.cle]).map((k) => ({ cle: k.cle, libelle: k.libelle, nombre: n[k.cle] }));
+  }
   // Raison « air mauvais » (notification) : la mesure qui le fixe
   function raisonAir(eq) { const p = pire(caps(eq)); return p && p.mot === "mauvais" ? "Air mauvais : " + p.c.libelle + " " + texte(p.c) : null; }
   // Hub : état du logiciel (À jour, Mise à jour disponible, Installation N %) d'après logiciel (etat, etape, progression ; HA : maj, derniere)
@@ -1031,7 +1086,7 @@
   }
 
   APP.cartes = {
-    ALERTES, ecrire, surEquipement, peut, expose, lier, deuxAppuis, lecturePause, joue, SEUILS, MOT, nb, mille, unite, option, texte, date, heure, pluriel, depuis, vu, quand, dernier, caps, de, num, qualite, pire, raisonAir, logiciel,
+    ALERTES, famille, CATEGORIES, categorie, categories, ecrire, surEquipement, peut, expose, lier, deuxAppuis, lecturePause, joue, SEUILS, MOT, nb, mille, unite, option, texte, date, heure, pluriel, depuis, vu, quand, dernier, caps, de, num, qualite, pire, raisonAir, logiciel,
     inactif, carte, ligne, grand, piste, onoff, onoffCap, pisteCap, action, pastille, barre, options, infos, consommation, purificateur, enceinte, air, etat, mouvement, telecommande, lies,
     hub, tuileHub, boutonCode, effacerCode, codeAffiche: () => code || pos || (saisie ? { id: saisie.cle.split("|")[0] } : null), presence, ETATS, serrure, centrale, vanne, sirene, codeOuverture, deuxEtats, robot, codeLecture, lienGeo, reglage, regle, majInstaller, valeurChamp, chaud, chauffage, degres, plage, ACTIVITE, halo, echelle, teinte,
   };

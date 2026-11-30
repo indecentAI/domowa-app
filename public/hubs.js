@@ -42,7 +42,7 @@
     box.appendChild(r);
   }
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; b.disabled = occupe; return b; }
-  const TEXTE_ETAT = { connecte: ["Connecté", "ok"], deconnecte: ["Déconnecté", "ko"], erreur: ["Erreur", "ko"] };
+  const TEXTE_ETAT = { connecte: ["Connecté", "ok"], deconnecte: ["Déconnecté", "ko"], erreur: ["Erreur", "ko"], pause: ["En pause", ""] }; // pause : V2.3 étape simu-remplace (simulateur actif)
 
   // ---------- session d'appairage (GET /api/hubs/appairage toutes les secondes tant qu'elle dure) ----------
   function suivre() {
@@ -113,7 +113,7 @@
         if (h.adresse) ligne(b, "Adresse", h.adresse);
         if (h.motif) b.appendChild(el("div", "hb-motif", h.motif));
         const r = el("div", "hb-rang");
-        if (h.etat !== "connecte" && t.champs && !t.bloque) r.appendChild(bouton("b-main", "Reconnecter", () => reconnecter(t, h)));
+        if (h.etat !== "connecte" && h.etat !== "pause" && t.champs && !t.bloque) r.appendChild(bouton("b-main", "Reconnecter", () => reconnecter(t, h)));
         if (t.champs && !t.bloque) r.appendChild(bouton("b-small", "Changer de hub", () => ouvrirForm(t, h)));
         if (r.childNodes.length) b.appendChild(r);
         if (h.etat !== "deconnecte" && !h.simule) {

@@ -3,10 +3,12 @@
 // Les champs saisis (dont les secrets, type secret) ne sont jamais renvoyes, gardes ni journalises ; le jeton obtenu reste dans l'adaptateur.
 import { HttpError, describe } from '../core/http.mjs';
 import { log, borne } from '../core/outils.mjs';
-import { hubs, invalider, hubBloque } from '../core/appareils.mjs';
+import { hubs, invalider, hubBloque, pause } from '../core/appareils.mjs';
 import { privee, ADRESSE_REFUSEE } from '../core/reseau.mjs';
 
 const ETATS = ['connecte', 'deconnecte', 'erreur'];
+// V2.3 etape simu-remplace : vrai hub configure mis en pause par une source simulee active (core/appareils.mjs, pause) : etat « pause », motif fixe, ni Reconnecter ni widget.
+const PAUSE = 'En pause : le simulateur le remplace ; il reprend dès que le simulateur est arrêté (Plus › Simulateur).';
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const texte = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
 // Proprietaire d'un identifiant de hub : l'adaptateur dont « <id>- » est le plus long prefixe (identifiants uniques par construction).
@@ -17,8 +19,8 @@ async function lireUn(x) {
     const l = await borne(() => x.hub.etat(), 6000);
     const r = (Array.isArray(l) ? l : []).filter((h) => h && ID.test(String(h.id)) && (proprietaire(h.id) || {}).id === x.id);
     // V2.3 etape simu-connecte : hub d'un adaptateur simule (manifeste) marque simule, avec l'equipement de son widget (equipement « <adaptateur>:… »)
-    const sim = x.m.simule === true, eq = (h) => (sim && typeof h.equipement === 'string' && h.equipement.startsWith(x.id + ':') ? texte(h.equipement, 200) : null);
-    return { hubs: r.map((h) => ({ id: h.id, type: x.id, nom: texte(h.nom, 60) || texte(x.hub.nom, 60) || x.id, adresse: texte(h.adresse, 64), etat: ETATS.includes(h.etat) ? h.etat : 'erreur', motif: texte(h.motif, 120), ...(sim ? { simule: true, equipement: eq(h) } : {}) })), panne: null };
+    const enPause = pause(x.id), sim = x.m.simule === true, eq = (h) => (sim && typeof h.equipement === 'string' && h.equipement.startsWith(x.id + ':') ? texte(h.equipement, 200) : null);
+    return { hubs: r.map((h) => ({ id: h.id, type: x.id, nom: texte(h.nom, 60) || texte(x.hub.nom, 60) || x.id, adresse: texte(h.adresse, 64), ...(enPause ? { etat: 'pause', motif: PAUSE } : { etat: ETATS.includes(h.etat) ? h.etat : 'erreur', motif: texte(h.motif, 120) }), ...(sim ? { simule: true, equipement: eq(h) } : {}) })), panne: null };
   } catch (e) {
     return { hubs: [], panne: (e && e.code) === 'ETIMEDOUT' ? 'Délai dépassé.' : 'Lecture impossible.' };
   }

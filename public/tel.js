@@ -37,13 +37,14 @@
     return normaliser(o) || ORIGINE.slice();
   }
   let reglage = lireReglage();
+  const estPlus = (v) => v === "plus" || v === "reglages"; // étape retour-fenetres : sous-écran « Réglages » de l'écran Plus (même conteneur #viewPlus)
   function enregistrer(l) {
     reglage = l.slice(0, MAX);
     const defaut = reglage.join("|") === ORIGINE.join("|");
     try { if (defaut) window.localStorage.removeItem(LS); else window.localStorage.setItem(LS, JSON.stringify({ v: 1, liste: reglage })); }
     catch (e) { APP.banner("Réglage des onglets non gardé : stockage de cet appareil indisponible.", "warn"); }
     construire(); majOnglets();
-    if (APP.view === "plus") rendrePlus();
+    if (estPlus(APP.view)) rendrePlus();
   }
   // Cibles possibles, d'après le modèle de navigation (menu.js) : {cle: {cle, nom, ic, groupe, aller}}
   function candidats() {
@@ -71,6 +72,7 @@
     }
     if (v === "equip" && boutons.equip) return "equip";
     if (boutons["cat:" + v]) return "cat:" + v;
+    if (v === "reglages") return "plus";
     if (v === "home" || v === "scenes" || v === "animations" || v === "plus") return v;
     return "appareils";
   }
@@ -137,9 +139,31 @@
   }
 
   // Écran « Plus » : gestion et réglages (contenu de l'ancien menu « ⋯ », plus les fenêtres de gestion ; seul accès des deux versions depuis la V2.3 étape onglets-tablette)
+  // Étape retour-fenetres (demande de l'utilisateur) : réglages de l'application et du serveur regroupés dans le sous-écran « Réglages » (vue reglages, rendue dans
+  // #viewPlus) : Réglages de l'application (APK), Mises à jour, Appareils autorisés, Compte SmartThings, Simulateur ; « ← Plus » en haut (écran précédent, comme le Retour d'Android)
+  function lignesReglages(adm) {
+    const L = [];
+    if (APP.apk && APP.apk.present) L.push(ligne("Réglages de l'application", null, () => APP.apk.reglages(), "tf-apk")); // V1.9 : APK seulement
+    // V2.3 révision 3 (maj-unique) : « Mises à jour », serveur et application au même endroit ; appareil Usage : dans l'APK seulement (son application), serveur en lecture
+    if (APP.maj && (adm || (APP.apk && APP.apk.present))) L.push(ligne("Mises à jour", APP.maj.dispo() ? "●" : null, () => APP.maj.ouvrir(), "tf-maj"));
+    if (APP.clients) L.push(ligne("Appareils autorisés", null, () => APP.clients.ouvrir()));
+    if (adm && APP.stCompte) L.push(ligne("Compte SmartThings", null, () => APP.stCompte.ouvrir()));
+    if (adm && APP.simulateur) L.push(ligne("Simulateur", null, () => APP.simulateur.ouvrir(), "tf-simu")); // V2.3 : source simulée
+    return L;
+  }
+  function rendreReglages(box) {
+    const l = el("div", "tf-liste"), r = el("button", "b-small tf-retour", "← Plus");
+    r.setAttribute("aria-label", "Retour à l'écran Plus");
+    r.onclick = () => { if (!APP.vuePrecedente || !APP.vuePrecedente()) APP.nav.vue("plus"); };
+    l.appendChild(r);
+    l.appendChild(el("div", "tf-sec", "Réglages"));
+    lignesReglages(APP.admin()).forEach((x) => l.appendChild(x));
+    box.appendChild(l);
+  }
   function rendrePlus() {
     const box = $("viewPlus");
     box.replaceChildren();
+    if (APP.view === "reglages") { rendreReglages(box); return; }
     const l = el("div", "tf-liste");
     // V2.3 étape onglets : onglets d'origine retirés de la barre, en tête (réglage « Onglets »)
     const retires = ORIGINE.filter((k) => affiches.indexOf(k) < 0);
@@ -154,12 +178,9 @@
     if (adm && APP.pieces) l.appendChild(ligne("Nouvelle pièce", null, () => APP.pieces.ouvrir()));
     if (adm && APP.camerasOpen) l.appendChild(ligne("Caméras", null, () => APP.camerasOpen()));
     if (adm && APP.hubs) l.appendChild(ligne("Hubs", null, () => APP.hubs.ouvrir()));
-    if (adm && APP.stCompte) l.appendChild(ligne("Compte SmartThings", null, () => APP.stCompte.ouvrir()));
-    // V2.3 révision 3 (maj-unique) : « Mises à jour », serveur et application au même endroit ; appareil Usage : dans l'APK seulement (son application), serveur en lecture
-    if (APP.maj && (adm || (APP.apk && APP.apk.present))) l.appendChild(ligne("Mises à jour", APP.maj.dispo() ? "●" : null, () => APP.maj.ouvrir(), "tf-maj"));
-    if (APP.clients) l.appendChild(ligne("Appareils autorisés", null, () => APP.clients.ouvrir()));
-    if (adm && APP.simulateur) l.appendChild(ligne("Simulateur", null, () => APP.simulateur.ouvrir(), "tf-simu")); // V2.3 : source simulée
-    if (APP.apk && APP.apk.present) l.appendChild(ligne("Réglages de l'application", null, () => APP.apk.reglages(), "tf-apk")); // V1.9 : APK seulement
+    // Étape retour-fenetres : « Réglages » (sous-écran) ; point de mise à jour repris de sa ligne « Mises à jour »
+    const lr = lignesReglages(adm);
+    if (lr.length) l.appendChild(ligne("Réglages", lr.some((x) => x.classList.contains("tf-maj") && /●/.test(x.textContent)) ? "●" : null, () => APP.nav.vue("reglages"), "tf-reglages"));
     l.appendChild(el("div", "tf-sec", "Écran"));
     l.appendChild(ligne("Onglets", null, ouvrirReglage, "tf-onglets")); // V2.3 étape onglets : réglage propre à cet appareil, tout rôle
     if (adm && APP.accueilOrg) l.appendChild(ligne("Organiser l'accueil", null, () => APP.accueilOrg.ouvrir(), "tf-org")); // V1.9 révision 3
@@ -271,18 +292,18 @@
     fermerFeuille();
     if (name !== "lights") APP.telSel = false;
     $("viewAppareils").className = "view tf-vue" + (name === "appareils" ? "" : " hidden");
-    $("viewPlus").className = "view tf-vue" + (name === "plus" ? "" : " hidden");
-    if (name === "plus") rendrePlus();
+    $("viewPlus").className = "view tf-vue" + (estPlus(name) ? "" : " hidden");
+    if (estPlus(name)) rendrePlus();
     majOnglets();
   }, 5);
   APP.onRender(function () {
     construire(); // pièces et catégories lues : onglets épinglés posés, ou retirés quand leur cible manque
     if (fen) remplir();
     if (APP.view === "appareils") { rendreAppareils(); $("where").textContent = "Appareils"; }
-    else if (APP.view === "plus") { $("where").textContent = "Plus"; const s = $("tfStamp"); if (s) s.textContent = $("stamp").textContent || ""; }
+    else if (estPlus(APP.view)) { $("where").textContent = APP.view === "reglages" ? "Réglages" : "Plus"; const s = $("tfStamp"); if (s) s.textContent = $("stamp").textContent || ""; }
     majOnglets();
   }, 25);
-  APP.surRole(function () { if (APP.view === "plus") rendrePlus(); }, 25); // V2.3 étape droits : rôle lu ou changé, écran Plus refait
+  APP.surRole(function () { if (estPlus(APP.view)) rendrePlus(); }, 25); // V2.3 étape droits : rôle lu ou changé, écran Plus refait
   majOnglets();
 })();
 // FIN

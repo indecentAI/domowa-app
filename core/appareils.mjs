@@ -90,10 +90,17 @@ const avecUtilise = (x) => !!(x.a.hub && typeof x.a.hub === 'object' && typeof x
 const sur = (f, defaut) => { try { return f(); } catch (e) { return defaut; } };
 const utilise = (x) => avecUtilise(x) && sur(() => x.a.hub.utilise() === true, false);
 // V2.3 etape simu-connecte : un hub simule (manifeste simule) n'est jamais en retrait ni ne bloque un vrai hub ; utilise, il met en retrait les vrais hubs non configures
-// (sans vrai hub : ni « Aucun hub configuré. » ni « Hors ligne », comme un hub connecte), jamais un vrai hub utilise (injoignable : « Hors ligne », etape simu-hors-ligne).
+// (sans vrai hub : ni « Aucun hub configuré. » ni « Hors ligne », comme un hub connecte), jamais un vrai hub utilise.
+// Etape simu-remplace (decision du 30/11 : « le simulateur remplace le hub ») : une source simulee active met en retrait TOUS les vrais hubs, configures compris
+// (pause(id) : vrai hub configure mis en pause ; ni lu, ni panne, ni « Hors ligne », ni pieces, equipements ou scenes ; jeton garde, rien d'efface) ;
+// ils reprennent leur place des que plus aucune source simulee n'est active (remplace la coexistence du 27/11).
 const simuleX = (x) => x.m.simule === true;
+const simulActif = () => adaptateurs.some((y) => simuleX(y) && avecUtilise(y) && utilise(y));
+export const pause = (id) => { const x = adaptateurs.find((y) => y.id === id); return !!x && avecUtilise(x) && !simuleX(x) && utilise(x) && simulActif(); };
 function retrait(x) {
-  if (!avecUtilise(x) || simuleX(x) || utilise(x)) return false;
+  if (!avecUtilise(x) || simuleX(x)) return false;
+  if (simulActif()) return true;
+  if (utilise(x)) return false;
   const hs = adaptateurs.filter((y) => avecUtilise(y) && !simuleX(y));
   if (adaptateurs.some((y) => avecUtilise(y) && utilise(y))) return true;
   const garde = hs.find((y) => sur(() => (y.a.hub.adresses ? y.a.hub.adresses() : []).length > 0, false)) || hs[0];
@@ -181,7 +188,8 @@ export async function listerEtat(adapter) {
   let err = null;
   res.forEach((r, i) => {
     const e = r.status === 'rejected' ? (r.reason || new Error('lecture impossible')) : null;
-    noter(choisis[i], e);
+    const x = choisis[i];
+    noter(x, e);
     if (e) { if (!err) err = e; } else liste.push(...r.value);
   });
   const l = uniques(liste);
@@ -259,6 +267,8 @@ export async function animer(d, cible, ms) {
   await envoyer(deX(d), d.id, PRIORITE.animation, () => a.animer(d, cible, ms), DELAI_ANIMATION);
 }
 // Commande groupee native d'une piece (d0 = un appareil de la piece) ; leve une erreur si l'adaptateur ne sait pas faire.
+// V2.3 etape simu-remplace : appareil reel dont l'adaptateur a une commande de piece native (sinon : commande un par un, Home Assistant ; modules/pieces.mjs)
+export const pieceNative = (d) => { const x = adaptateurs.find((y) => y.id === (d && d.adapter)); return !!(x && typeof x.a.piece === 'function') && estReel(d); };
 export async function piece(d0, type, set, priorite = PRIORITE.manuel) {
   const x = deX(d0), a = x.a;
   if (!a.piece) throw new Error('commande de pièce non gérée');
@@ -270,7 +280,7 @@ export const gestionsPieces = () => adaptateurs.filter((x) => x.a.gestionPieces 
   .map((x) => ({ id: x.id, m: x.m, g: x.a.gestionPieces, a: x.a }));
 // Adaptateurs dont les appareils (hors modele ON/OFF : lave-linge, cameras, familles...) se rangent localement dans les pieces (V1.4) :
 // rangement = {nom (origine affichee), appareils() -> [{id, nom, genre}] (depuis son cache, jamais bloquant)}.
-export const rangeables = () => adaptateurs.filter((x) => x.a.rangement && typeof x.a.rangement.appareils === 'function').map((x) => ({ id: x.id, m: x.m, r: x.a.rangement }));
+export const rangeables = () => adaptateurs.filter((x) => x.a.rangement && typeof x.a.rangement.appareils === 'function' && !retrait(x)).map((x) => ({ id: x.id, m: x.m, r: x.a.rangement })); // V2.3 etape simu-remplace : adaptateur en retrait (Home Assistant) jamais interroge
 // Pieces de tous les adaptateurs : DELAI ms au plus chacun, comme lister() ; un adaptateur en echec est ignore (journal), l'erreur n'est levee
 // que si tous echouent.
 export async function pieces() {

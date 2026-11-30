@@ -8,7 +8,7 @@
   let root = null, body = null, vue = "form", etat = null, chargeErr = "", sel = null;
   let nom = "", icone = null, ajout = {}, locaux = null, arme = null, armeT = null, dest = null, envoi = false, erreur = "", info = "";
 
-  const cible = () => (etat && etat.cibles ? etat.cibles.find((c) => !c.panne) || etat.cibles[0] || null : null);
+  const cible = () => (etat && etat.cibles ? etat.cibles.find((c) => !c.panne) || etat.cibles[0] || P.locale() : null); // V2.3 étape simu-remplace : sans hub qui gère les pièces, pièces locales
   const independants = () => (etat && Array.isArray(etat.independants) ? etat.independants : []);
   // Toutes les pièces : {id, nom, icone, locale, total (appareils du hub), ind (indépendants), creeeIci}
   function pieces() {

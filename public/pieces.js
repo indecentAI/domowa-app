@@ -28,6 +28,8 @@
   const propre = (s) => String(s).normalize("NFC").replace(/\s+/g, " ").trim();
 
   let root = null, body = null, vue = "form", etat = null, chargeErr = "", cible = null;
+  // V2.3 étape simu-remplace : sans hub qui crée des pièces (Home Assistant, hub simulé), cible locale : pièce créée sur cet appareil (registre), appareils rangés localement
+  const localeCible = () => ({ adapter: null, nom: APP.lieu("cet appareil"), hub: null, max: 30, icones: Object.keys(ICONES), pieces: [], appareils: [], panne: null, locale: true });
   let nom = "", icone = null, coches = {}, cochesL = {}, arme = false, armeT = null, envoi = false, erreur = "", resultat = null;
 
   function charger() {
@@ -37,7 +39,7 @@
       if (err || !d || !Array.isArray(d.cibles)) { chargeErr = err || "Lecture impossible."; rendre(); return; }
       etat = d;
       const precedente = cible && d.cibles.find((c) => c.adapter === cible.adapter);
-      cible = precedente || d.cibles.find((c) => !c.panne) || d.cibles[0] || null;
+      cible = precedente || d.cibles.find((c) => !c.panne) || d.cibles[0] || localeCible();
       if (cible) {
         const ok = {};
         cible.appareils.forEach((a) => { if (coches[a.id]) ok[a.id] = true; });
@@ -131,11 +133,12 @@
     };
     if (sans.length) { liste.appendChild(el("div", "hb-sec np-sec", "Autres (sans pièce)")); sans.forEach(ligne); }
     if (autres.length) { liste.appendChild(el("div", "hb-sec np-sec", "Dans une autre pièce")); autres.forEach(ligne); }
-    if (!cible.appareils.length) liste.appendChild(el("div", "hb-note", "Aucun appareil ON/OFF dans ce hub."));
+    if (!cible.appareils.length && !cible.locale) liste.appendChild(el("div", "hb-note", "Aucun appareil ON/OFF dans ce hub."));
+    if (cible.locale && !independants().length) liste.appendChild(el("div", "hb-note", "Aucun appareil à ranger pour l'instant."));
     // Appareils indépendants (V1.4) : rangés sur la tablette seulement, sans effet sur le hub ; sans pièce en premier
     const ind = independants().slice().sort((a, b) => (a.piece ? 1 : 0) - (b.piece ? 1 : 0) || a.nom.localeCompare(b.nom));
     if (ind.length) {
-      liste.appendChild(el("div", "hb-sec np-sec", APP.lieu("Appareils indépendants (rangés sur cet appareil)")));
+      liste.appendChild(el("div", "hb-sec np-sec", APP.lieu(cible.locale ? "Appareils (rangés sur cet appareil)" : "Appareils indépendants (rangés sur cet appareil)")));
       ind.forEach((a) => {
         const on = !!cochesL[a.id], b = el("button", "np-app np-ind" + (on ? " sel" : ""));
         b.appendChild(el("span", "np-case", on ? "✓" : ""));
@@ -172,7 +175,7 @@
       return;
     }
     if (arme && v.ok) {
-      let t = loc ? "Créer « " + v.nom + APP.lieu(" » sur cet appareil (pièce locale) et y ranger ") + m + " appareil" + s(m) + " indépendant" + s(m)
+      let t = loc ? "Créer « " + v.nom + APP.lieu(" » sur cet appareil (pièce locale) et y ranger ") + m + " appareil" + s(m) + (cible.locale ? "" : " indépendant" + s(m))
         : "Créer « " + v.nom + " » dans le hub et y déplacer " + n + " appareil" + s(n) + (m ? ", et y ranger " + m + " appareil" + s(m) + " indépendant" + s(m) : "");
       if (q.length) t += " (" + (q.length === 1 ? "1 quitte " + q[0].piece.nom : q.length + " quittent leur pièce") + ")";
       pied.appendChild(el("div", "hb-note", t + " ?"));
@@ -180,7 +183,8 @@
       pied.appendChild(bouton("b-main np-go np-arme", "Confirmer la création", envoyer));
       return;
     }
-    let note = v.pied || (loc ? APP.lieu("Sans appareil du hub, la pièce reste sur cet appareil ; elle sera créée dans le hub dès qu'un appareil du hub y sera rangé.")
+    let note = v.pied || (cible.locale ? APP.lieu("La pièce est créée sur cet appareil : ses appareils y sont rangés sans changer le hub.")
+      : loc ? APP.lieu("Sans appareil du hub, la pièce reste sur cet appareil ; elle sera créée dans le hub dès qu'un appareil du hub y sera rangé.")
       : "La pièce est créée dans le hub (" + cible.nom + ") : elle apparaît aussi dans son application.");
     if (!v.pied && q.length) note += " Les appareils cochés quittent leur pièce actuelle.";
     pied.appendChild(el("div", "hb-note", note));
@@ -219,13 +223,12 @@
     const r = d.ranges || [];
     let t = "Pièce « " + d.piece.nom + " » créée " + (d.piece.locale ? APP.lieu("sur cet appareil (pièce locale)") : "dans le hub") + (d.confirmee ? "" : " (confirmée après vérification)") + ". ";
     if (!d.piece.locale) t += d.deplaces.length ? d.deplaces.length + " appareil" + s(d.deplaces.length) + " déplacé" + s(d.deplaces.length) + (d.echecs.length ? " : " + d.deplaces.map((a) => a.nom).join(", ") : "") + ". " : "Aucun appareil déplacé. ";
-    if (r.length) t += r.length + " appareil" + s(r.length) + " indépendant" + s(r.length) + " rangé" + s(r.length) + ".";
+    if (r.length) t += r.length + " appareil" + s(r.length) + (c.locale ? "" : " indépendant" + s(r.length)) + " rangé" + s(r.length) + ".";
     box.appendChild(el("div", "hb-ok", t));
     if (d.echecs.length) {
       box.appendChild(el("div", "hb-err", "Non déplacé" + s(d.echecs.length) + " : " + d.echecs.map((a) => a.nom + " (" + String(a.motif).replace(/\.$/, "") + ")").join(", ") +
         ". Rien n'a été annulé ni renvoyé ; vous pouvez le" + (d.echecs.length > 1 ? "s" : "") + " déplacer depuis l'application du hub (" + c.nom + "), ou avec la pastille de sa pièce (appareil sélectionné)."));
     }
-    box.appendChild(bouton("b-main hb-large", "Fermer", fermer));
     return box;
   }
 
@@ -239,6 +242,7 @@
     { titre: "Ce qu'il faut savoir", lignes: [
       APP.lieu("Avec au moins un appareil du hub, la pièce est créée dans le hub lui-même : elle apparaît aussi dans l'application du hub. Sans appareil du hub, elle reste sur cet appareil (pièce locale) et sera créée dans le hub dès qu'un appareil du hub y sera rangé."),
       "Pour renommer, changer l'icône, ranger des appareils ou supprimer une pièce : crayon de sa carte sur l'accueil (ou appui long sur la carte), ou onglet Plus › Pièces.",
+      APP.lieu("Hub sans gestion des pièces (Home Assistant, hub simulé) : la pièce est créée sur cet appareil et ses lumières et prises y sont rangées, sans rien changer dans le hub ; ON / OFF de la pièce les commande une par une."),
       "Si le hub ne répond pas, rien n'est créé et un message l'indique.",
       "Si la pièce est créée mais qu'un appareil n'a pas pu y être déplacé, la fenêtre le dit : rien n'est annulé ni renvoyé automatiquement. Rangez-le ensuite avec la pastille de sa pièce (appareil sélectionné).",
       "« Résultat inconnu » : le hub n'a pas répondu à temps. Rouvrez la fenêtre : si la pièce existe déjà, son nom est refusé ; sinon, vous pouvez réessayer.",
@@ -313,6 +317,6 @@
     r.appendChild(ed); r.appendChild(nv);
     return r;
   });
-  APP.pieces = { ouvrir: ouvrir, cadre: cadre, aide: aide, svg: svg, nomIcone: (k) => NOMS[k] || k, dessinees: (l) => (l || []).filter((k) => ICONES[k]), cle: cle, propre: propre };
+  APP.pieces = { ouvrir: ouvrir, locale: localeCible, cadre: cadre, aide: aide, svg: svg, nomIcone: (k) => NOMS[k] || k, dessinees: (l) => (l || []).filter((k) => ICONES[k]), cle: cle, propre: propre };
 })();
 // FIN

@@ -9,7 +9,7 @@
   function aideDe(statut, texte) {
     if (statut === 0) return "Cet appareil doit être sur le même Wi-Fi que le serveur (pas le réseau « invité » ni les données mobiles), et le serveur doit être démarré. Android 17 et plus : autorisez « Appareils à proximité » pour le navigateur (Paramètres > Applications > Chrome > Autorisations).";
     if (statut === 429) return "Après 5 codes faux, le code est annulé : attendez 5 minutes, puis demandez un nouveau code sur le serveur (« Appareils autorisés » > « Autoriser un appareil »).";
-    if (/Aucun code en cours/.test(texte)) return "Le code a expiré (5 minutes) ou a déjà servi. Sur le serveur : onglet Plus > « Appareils autorisés » > « Autoriser un appareil », puis tapez le nouveau code.";
+    if (/Aucun code en cours/.test(texte)) return "Le code a expiré (5 minutes) ou a déjà servi. Sur le serveur : onglet Plus > Réglages > « Appareils autorisés » > « Autoriser un appareil », puis tapez le nouveau code.";
     if (/Code refusé/.test(texte)) return "Recopiez les 8 chiffres affichés sur le serveur, fenêtre « Appareils autorisés ». Un code ne sert qu'une fois et dure 5 minutes.";
     if (/déjà autorisés/.test(texte)) return "Le serveur accepte 10 appareils : sur le serveur, révoquez-en un (« Appareils autorisés » > « Révoquer »), puis demandez un nouveau code.";
     if (statut === 400) return "Tapez les 8 chiffres du code et un nom pour cet appareil (30 caractères au plus).";

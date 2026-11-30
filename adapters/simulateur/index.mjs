@@ -39,12 +39,12 @@ const hubDe = (id) => { const s = Object.keys(MOTIF).find((k) => typeof id === '
 const absent = () => new HttpError(404, 'Appareil simulé absent (source désactivée).');
 
 // Pièce d'un appareil simulé (V2.3, demande du 27/11 : rangement dans les pièces) : registre local (donnees/pieces.json, comme un appareil indépendant ; jamais le hub).
-// Pièce locale : son nom du registre ; pièce du hub : nom lu par pieces() du cœur, gardé 30 s (hub injoignable : dernier nom connu, sinon « Autres »).
+// Pièce locale : son nom du registre ; pièce du hub : nom lu par pieces() du cœur, relu après 30 s, noms connus gardés (hub injoignable ou en pause : dernier nom connu, sinon « Autres »).
 let noms = { t: 0, m: new Map() };
 async function salles(ids) {
   const r = lireRegistre(), loc = new Map(r.locales.map((p) => [p.id, p.nom]));
   if (ids.some((id) => r.rangement[id] && !estLocale(r.rangement[id])) && Date.now() - noms.t > 30000) {
-    try { const l = await pieces(); noms = { t: Date.now(), m: new Map(l.filter((p) => p && typeof p.id === 'string').map((p) => [p.id, String(p.name || p.id)])) }; } catch (e) { noms.t = Date.now(); }
+    try { const l = await pieces(); noms = { t: Date.now(), m: new Map([...noms.m, ...l.filter((p) => p && typeof p.id === 'string').map((p) => [p.id, String(p.name || p.id)])]) }; } catch (e) { noms.t = Date.now(); } // noms gardés : hub en pause ou injoignable (étape simu-remplace)
   }
   return (id) => { const p = r.rangement[id], n = p && (loc.get(p) || noms.m.get(p)); return n ? { id: p, name: n } : null; };
 }
@@ -56,8 +56,8 @@ export async function lister() {
 }
 // Appareils rangeables (pieces-registre.mjs) : source désactivée, aucun (leur rangement est gardé pour la réactivation)
 // Hubs simulés (V2.3 étape simu-connecte, demande du 29/11 : « aucune différence avec le mode normal, sauf les éléments marqués simulés ») : contrat « Hubs » sans appairage.
-// utilise() vrai dès qu'un hub simulé est actif : sans vrai hub configuré, les vrais adaptateurs de hub passent en retrait (ni « Aucun hub configuré. », ni « Hors ligne ») ;
-// le cœur ne le compte jamais pour bloquer un vrai hub (hubBloque) ni pour le masquer quand il est configuré (retrait). etat() : un hub par source active, connecte ou erreur
+// utilise() vrai dès qu'un hub simulé est actif : les vrais adaptateurs de hub passent en retrait, configurés compris (étape simu-remplace : « le simulateur remplace le hub », en pause) ;
+// le cœur ne le compte jamais pour bloquer un vrai hub (hubBloque). etat() : un hub par source active, connecte ou erreur
 // (hub simulé « Hors ligne » du panneau), equipement = équipement de famille hub (widget de la fenêtre « Hubs »). Ni recherche, ni appairage, ni déconnexion (fenêtre « Simulateur »).
 const EQUIP_HUB = { dirigera: 'simulateur:simu-dg-hub' };
 export const hub = {
@@ -65,7 +65,7 @@ export const hub = {
   utilise: () => { const r = reglage().sources; return SOURCES.some((s) => r[s.id]); },
   adresses: () => [],
   etat: async () => actifs().map(([id, h]) => ({ id: 'simulateur-' + id, nom: SOURCES.find((s) => s.id === id).nom, etat: h.joignable() ? 'connecte' : 'erreur', motif: h.joignable() ? null : 'Hub simulé injoignable (fenêtre « Simulateur »).', equipement: EQUIP_HUB[id] || null })),
-  aide: [{ titre: 'Hubs simulés', lignes: ['Un hub simulé actif (Plus › Simulateur) apparaît ici comme un hub connecté, marqué « Simulé ». Il s\'active, se désactive et se met hors ligne dans la fenêtre « Simulateur » ; il ne bloque jamais la connexion d\'un vrai hub.'] }],
+  aide: [{ titre: 'Hubs simulés', lignes: ['Un hub simulé actif (Plus › Simulateur) apparaît ici comme un hub connecté, marqué « Simulé ». Il s\'active, se désactive et se met hors ligne dans la fenêtre « Simulateur » ; pendant la simulation, il remplace le vrai hub (« En pause », ses appareils masqués, de retour à l\'arrêt) et ne bloque jamais sa connexion.'] }],
 };
 export const rangement = { nom: 'Simulé', appareils: () => actifs().flatMap(([, h]) => h.rangeables()) };
 export async function relire(d) { const x = hubDe(d.id); if (!x) throw absent(); return x[1].relire(d.id, await salles([d.id])); }

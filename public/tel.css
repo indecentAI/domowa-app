@@ -21,6 +21,7 @@
 .tf-aff{display:flex;flex-wrap:wrap;gap:8px}
 .tf-affb{flex:1 1 30%;min-width:0;min-height:48px;padding:0 6px;border-radius:14px;font-size:14px;font-weight:500;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-84-b)}
 .tf-affb.sel{color:var(--neutre-100);border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
+.tf-retour{align-self:flex-start;min-height:44px;margin:0;padding:0 16px} /* étape retour-fenetres : « ← Plus » en haut du sous-écran Réglages */
 .tf-ong-plein{margin:8px 0 0}
 .tf-ong-defaut{display:block;margin:14px 0 0 auto;padding:0 18px}
 .tf-aide{margin:4px 6px 0;font-size:13px;color:var(--muted);line-height:1.35}

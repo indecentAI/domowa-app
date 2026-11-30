@@ -165,7 +165,7 @@
     var dev = S.dev, manual = S.manual, back, inNom, inUser, inPwd, inIp, inPath, inPort, err, go;
     body.innerHTML = "";
     back = el("div", "cj-back");
-    back.appendChild(el("button", "b-small", "Retour")); back.firstChild.onclick = backMain;
+    back.appendChild(el("button", "b-small cj-retour", "\u2190 Retour")); back.firstChild.onclick = backMain;
     back.appendChild(el("div", "cj-name", manual ? "Ajout manuel" : nomAppareil(dev)));
     body.appendChild(back);
     if (!manual) body.appendChild(el("div", "cj-sub", dev.ip));

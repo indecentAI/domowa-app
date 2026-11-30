@@ -199,6 +199,7 @@ async function supprimerLocale(c, x, id, dest, reg) {
   if (dest !== null) {
     destination = destinationLocale(reg.locales, dest);
     if (!destination) {
+      if (!x) throw new HttpError(400, 'Pièce de destination introuvable : la liste a changé, rouvrez la fenêtre.'); // V2.3 : aucun hub qui gère les pièces
       const h = await lireHub(x, 'supprimé');
       hubIds = h.pieces.map((q) => q.id);
       const q = h.pieces.find((y) => y.id === dest);

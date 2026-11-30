@@ -4,9 +4,11 @@
    Tablette : grille + configuration côte à côte, tout tient sans défilement de la page (1280x800 : 4 colonnes ; 1024x600 : 3). Cibles de 44 px, textes de 12 px au moins. */
 #viewEquip{gap:16px;align-items:stretch;padding:12px 16px}
 .eq-gauche{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
-.eq-filtres{display:flex;gap:8px;flex:none;flex-wrap:wrap}
-.eq-filtre{min-height:44px;border-radius:22px;padding:0 16px;background:var(--surface-14);border:1px solid var(--line);display:flex;align-items:center;font-size:15px;font-weight:500;color:var(--texte-84-c);gap:6px;white-space:nowrap}
+.eq-filtres{display:flex;gap:8px;flex:none;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.eq-filtre{min-height:44px;border-radius:22px;padding:0 16px;background:var(--surface-14);border:1px solid var(--line);display:flex;align-items:center;font-size:15px;font-weight:500;color:var(--texte-84-c);gap:6px;white-space:nowrap;flex:none}
 .eq-filtre.on{background:var(--accent-24);border-color:var(--accent);color:var(--texte-96-b)}
+.eq-filtre .eq-nb{font-size:13px;font-weight:400;color:var(--muted)}
+.eq-filtre.on .eq-nb{color:inherit}
 .eq-filtre i{font-style:normal;font-size:12px;background:var(--alerte-71);color:var(--alerte-6);border-radius:9px;padding:1px 7px;font-weight:600}
 .eq-toutvu{margin-left:auto}
 .eq-panne{font-size:14px;color:var(--alerte-77);background:var(--alerte-15);border-radius:12px;padding:8px 12px;flex:none}
@@ -231,5 +233,5 @@
 .tel .eq-tuile{width:auto}
 .eq-feuille .eq-detail{display:none}
 .eq-feuille .eq-detail.ouvert{display:flex;position:fixed;left:0;right:0;bottom:0;top:12%;width:auto;z-index:30;background:var(--fenetre-plein);border-radius:22px 22px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));gap:10px;box-shadow:var(--carte-ombre)}
-.eq-feuille .eq-detail.ouvert .eq-fermer{display:block;flex:none;min-height:48px;border-radius:14px;background:var(--surface-16-d);font-size:15px;font-weight:500}
+.eq-feuille .eq-detail.ouvert .eq-fermer{display:block;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface-16-d);color:inherit;font-size:22px;line-height:1;flex:none}
 /* FIN */
