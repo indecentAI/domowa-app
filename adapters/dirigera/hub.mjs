@@ -35,7 +35,7 @@ export const hub = {
       '1. Cet appareil et le hub doivent être sur le même réseau (le Wi-Fi de la box).',
       '2. Appuyez sur « Connecter un hub » (ou « Changer de hub »), puis sur « Rechercher sur le réseau » : le hub trouvé est choisi d\'office (touchez-en un autre s\'il y en a plusieurs). Sinon, tapez son adresse : la box l\'affiche dans la liste des appareils connectés (conseil : réservez-la dans la box).',
       '3. Appuyez sur Connecter. Quand le compte à rebours s\'affiche, appuyez une fois, brièvement, sur le bouton sous le hub (60 secondes au plus).',
-      '4. L\'état passe à « Connecté » : les lumières et les prises apparaissent, avec les équipements (vue Équipements).',
+      '4. L\'état passe à « Connecté » : les lumières et les prises apparaissent, avec les appareils (vue Appareils).',
     ] },
     { titre: 'Reconnecter', lignes: [
       'Quand l\'état indique « Déconnecté » ou « Jeton refusé par le hub » (hub réinitialisé, par exemple) : Reconnecter, puis le bouton sous le hub. L\'adresse est gardée.',

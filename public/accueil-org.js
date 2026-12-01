@@ -96,11 +96,16 @@
       if (d && d.accueil && !Object.keys(attente).length && !tEnvoi) adopter(d);
     });
   }
+  // V2.4 étape categories-accueil : clés des anciennes cartes de catégorie reprises (ordre et masques ; réécrites au prochain enregistrement, une version précédente les ignore)
+  const ALIAS = { light: "eclairage", outlet: "prises", equip: "tous" };
+  const reprendre = (l) => (Array.isArray(l) ? l : []).map((k) => ALIAS[k] || k).filter((k, i, t) => t.indexOf(k) === i);
   function adopter(d) {
     const a = d.accueil, avant = JSON.stringify([ordre, rubs, masques, lisible]), cam = masques.cameras;
     RUBS.forEach((k) => { ordre[k] = (a.ordre && a.ordre[k]) || []; });
+    ordre.categories = reprendre(ordre.categories);
     rubs = Array.isArray(a.rubriques) && a.rubriques.length === RUBS.length ? a.rubriques.slice() : RUBS.slice();
     masques = Object.assign(videM(), a.masques || {});
+    masques.categories = reprendre(masques.categories);
     lisible = d.lisible !== false;
     poser();
     if (masques.cameras && !cam && !actif && APP.camerasReload) APP.camerasReload(); // colonne masquée : aucun flux ne reste ouvert

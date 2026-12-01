@@ -9,6 +9,7 @@
 // capacités, sans secret, privé, action ponctuelle ni information technique ; MAX_BLOCS au plus), aide « ? », Terminer ; chaque changement : un POST /api/pieces-vues {piece, blocs}
 // (liste complète, blocs d'équipements absents gardés et montrés « Absent du hub » pour pouvoir les retirer) ; 403 et 409 signalés, vues relues. Quitté par Terminer, Retour, Échap
 // (APP.modesDessus) ou un changement de vue ou de pièce.
+// V2.4 étape pieces-appareils : zone #piecesApp, tous les autres équipements rangés dans la pièce, groupés par catégorie (rendreApp, APP.piecesAutresEquip).
 (function () {
   const el = APP.el;
   let vues = {}, lues = false, lisible = true, motif = "", max = 8, equip = [], equipLues = false, timer = null, rev = 0, signature = "";
@@ -111,7 +112,7 @@
   function blocAbsent(b) {
     const t = el("div", "pv-bloc pv-cap pv-absent");
     t.setAttribute("data-id", b.id); if (b.cap) t.setAttribute("data-cap", b.cap);
-    t.appendChild(el("div", "pv-lib", b.cap ? b.cap : "Équipement"));
+    t.appendChild(el("div", "pv-lib", b.cap ? b.cap : "Appareil"));
     const l2 = el("div", "pv-l2"); l2.appendChild(el("span", "pv-val eteint", "Absent du hub")); t.appendChild(l2);
     return t;
   }
@@ -205,17 +206,17 @@
     l.forEach((b) => { pris[cle(b)] = true; });
     const body = fen.body, defil = body.scrollTop;
     body.replaceChildren();
-    body.appendChild(el("p", "hb-note", plein ? max + " raccourcis au plus : retirez-en un pour en ajouter un autre." : "Touchez l'équipement entier (sa tuile) ou une seule de ses valeurs. " + l.length + "/" + max + "."));
+    body.appendChild(el("p", "hb-note", plein ? max + " raccourcis au plus : retirez-en un pour en ajouter un autre." : "Touchez l'appareil entier (sa tuile) ou une seule de ses valeurs. " + l.length + "/" + max + "."));
     const eqs = deLaPiece(org);
-    if (!equipLues) body.appendChild(el("p", "hb-note", "Lecture des équipements…"));
-    else if (!eqs.length) body.appendChild(el("p", "hb-note", "Aucun équipement dans cette pièce."));
+    if (!equipLues) body.appendChild(el("p", "hb-note", "Lecture des appareils…"));
+    else if (!eqs.length) body.appendChild(el("p", "hb-note", "Aucun appareil dans cette pièce."));
     eqs.forEach((e) => {
       const r = el("div", "pv-eqligne");
       r.appendChild(el("div", "pv-eqnom", e.nom));
       const ch = el("div", "pv-choix");
       const ajout = (b, lib, txt) => { const k = el("button", "pv-puce" + (pris[cle(b)] ? " pris" : ""), txt); k.type = "button"; k.setAttribute("aria-label", e.nom + " : " + lib);
         k.disabled = envoi || plein || !!pris[cle(b)] || !lisible; k.onclick = () => envoyer(org, listeDe(org).concat([b])); ch.appendChild(k); };
-      ajout({ id: e.id }, "équipement entier", "Équipement entier");
+      ajout({ id: e.id }, "appareil entier", "Appareil entier");
       (e.capacites || []).filter(montrable).forEach((c) => ajout({ id: e.id, element: c.element, cap: c.cap }, c.libelle || c.cap, c.libelle || c.cap));
       r.appendChild(ch); body.appendChild(r);
     });
@@ -224,13 +225,13 @@
   // Aide « ? » du mode (routes et étapes réelles)
   const AIDE = () => [
     { titre: "Raccourcis de la pièce", lignes: [
-      "Jusqu'à " + max + " raccourcis par pièce, sous le plan (tablette) ou en tête de la liste (smartphone) : un équipement entier (sa tuile, avec ses actions rapides) ou une seule de ses valeurs.",
-      "Une valeur ON / OFF se commande d'un appui ; une valeur réglable autrement ou sensible (serrure, porte de garage) ouvre la configuration de l'équipement dans la vue Équipements ; une valeur en lecture seule est seulement affichée.",
+      "Jusqu'à " + max + " raccourcis par pièce, sous le plan (tablette) ou en tête de la liste (smartphone) : un appareil entier (sa tuile, avec ses actions rapides) ou une seule de ses valeurs.",
+      "Une valeur ON / OFF se commande d'un appui ; une valeur réglable autrement ou sensible (serrure, porte de garage) ouvre la configuration de l'appareil dans la vue Appareils ; une valeur en lecture seule est seulement affichée.",
       "Les raccourcis sont communs à tous les appareils ; seul un appareil Admin peut les organiser." ] },
     { titre: "Organiser", lignes: [
       "Touchez un raccourci pour le choisir, puis ‹ ou › pour le placer avant ou après, ou Retirer. Vous pouvez aussi le faire glisser à sa place.",
-      "« + Ajouter » : équipements de la pièce ; touchez « Équipement entier » ou une de ses valeurs. Les codes d'appairage et les positions GPS ne peuvent jamais devenir des raccourcis.",
-      "Chaque changement est enregistré tout de suite sur " + APP.lieu("cet appareil") + ". Un équipement retiré du hub reste dans la liste, marqué « Absent du hub », pour que vous puissiez le retirer.",
+      "« + Ajouter » : appareils de la pièce ; touchez « Appareil entier » ou une de ses valeurs. Les codes d'appairage et les positions GPS ne peuvent jamais devenir des raccourcis.",
+      "Chaque changement est enregistré tout de suite sur " + APP.lieu("cet appareil") + ". Un appareil retiré du hub reste dans la liste, marqué « Absent du hub », pour que vous puissiez le retirer.",
       "Terminer, Retour ou Échap quittent le mode." ] },
     { titre: "Si ça ne marche pas", lignes: [
       "« Réservé à un appareil Admin » : cet appareil est en Usage (fenêtre « Appareils autorisés » du serveur).",
@@ -298,6 +299,53 @@
     box.appendChild(g);
   }
   APP.onRender(rendre, 33);
+  // ---------- appareils de la pièce (V2.4 étape pieces-appareils, demande du 30/11) ----------
+  // Zone #piecesApp : tous les équipements présents rangés dans la pièce (piece de GET /api/equipements ; « Autres » : sans pièce), hors lampes et prises (déjà sur le plan
+  // ou dans la liste), hub et équipements déjà en raccourci entier ; groupés par catégorie (APP.cartes.CATEGORIES), même bloc que les raccourcis (tuile de la vue Équipements ;
+  // appui = configuration). Tablette : une ligne qui défile en largeur, sous les raccourcis ; téléphone : après la liste de la pièce, en grille.
+  const dansPiece = (eq, piece) => !eq.absent && (eq.piece && eq.piece.id ? eq.piece.id === piece : piece === "none");
+  function autresDe(piece, liste) {
+    const c = C();
+    if (!c || !c.famille) return [];
+    return (liste || []).filter((eq) => dansPiece(eq, piece) && ["lampe", "prise", "hub"].indexOf(c.famille(eq)) < 0);
+  }
+  APP.piecesAutresEquip = autresDe; // nombre des cartes de pièce (menu.js)
+  let sigApp = "";
+  function rendreApp() {
+    const tiles = document.getElementById("tiles");
+    if (!tiles) return;
+    let box = document.getElementById("piecesApp");
+    if (!box) { box = el("section", "pa-zone hidden"); box.id = "piecesApp"; box.setAttribute("aria-label", "Autres appareils de la pièce"); }
+    const ref = APP.tel ? tiles : document.getElementById("piecesVue") || tiles;
+    if (box.parentNode !== ref.parentNode || box.previousSibling !== ref) ref.parentNode.insertBefore(box, ref.nextSibling);
+    const ouverte = pieceAffichee() && equipLues && !org;
+    const dejaLa = {};
+    if (ouverte) blocs(APP.room).forEach((x) => { if (!x.c) dejaLa[x.eq.id] = true; });
+    const l = ouverte ? autresDe(APP.room, equip).filter((eq) => !dejaLa[eq.id]) : [];
+    tiles.parentNode.classList.toggle("pa-avec", l.length > 0);
+    const s = APP.room + "|" + sig(l.map((eq) => ({ eq: eq })));
+    if (s === sigApp) return;
+    sigApp = s; box.replaceChildren();
+    box.className = "pa-zone" + (l.length ? "" : " hidden");
+    if (!l.length) return;
+    const t = el("div", "pv-tete");
+    t.appendChild(el("div", "pv-titre", "Dans la pièce"));
+    box.appendChild(t);
+    const ligne = el("div", "pa-ligne");
+    C().CATEGORIES.forEach((k) => {
+      const g = l.filter((eq) => C().categorie(eq) === k.cle);
+      if (!g.length) return;
+      const gr = el("div", "pa-groupe");
+      gr.setAttribute("data-categorie", k.cle);
+      gr.appendChild(el("div", "pa-cat", k.libelle));
+      const r = el("div", "pa-blocs");
+      g.forEach((eq) => r.appendChild(blocEq(eq)));
+      gr.appendChild(r);
+      ligne.appendChild(gr);
+    });
+    box.appendChild(ligne);
+  }
+  APP.onRender(rendreApp, 34);
   // Commande d'une capacité (APP.cartes.ecrire) : équipement relu remplacé dans la liste ; échec : relecture
   if (APP.cartes && APP.cartes.surEquipement) APP.cartes.surEquipement((e, id) => {
     if (!pieceAffichee()) return;

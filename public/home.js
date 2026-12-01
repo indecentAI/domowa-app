@@ -220,7 +220,7 @@
       APP.renderHome();
     });
   }
-  function mkCat(x) { return card(x.label, nbApp(x.count), function () { APP.nav.list("all", x.key); }); }
+  function mkCat(x) { return card(x.label, nbApp(x.count), function () { APP.nav.cat(x.key); }); } // V2.4 étape categories-accueil : vue Équipements sur la catégorie
   function mkExt(x) { return card(x.label, nbApp(x.count), function () { APP.nav.vue(x.key); }); }
 
   // Carte « + » au bout de la ligne des pièces (V1.4 ; fabrique de pieces.js : fn() -> élément .hwrap) ; APP.homeRafraichir : accueil reconstruit.
@@ -249,6 +249,8 @@
     for (i = 0; i < md.rooms.length; i++) rooms.push({ cle: md.rooms[i].key, nom: md.rooms[i].label, w: mkRoom(md.rooms[i]) });
     rooms = ranger("pieces", rooms);
     if (fabPieces) rooms.push(fabPieces()); // carte « + » : toujours au bout
+    // V2.4 étape categories-accueil : « Tous les appareils » (cle tous, ancienne carte « Équipements »), puis les catégories d'équipements, puis les catégories à vue propre
+    if (md.cats.length) cats.push({ cle: "tous", nom: "Tous les appareils", w: mkCat({ key: "tous", label: "Tous les appareils", count: md.total }) });
     for (i = 0; i < md.cats.length; i++) cats.push({ cle: md.cats[i].key, nom: md.cats[i].label, w: mkCat(md.cats[i]) });
     for (i = 0; i < md.ext.length; i++) cats.push({ cle: md.ext[i].key, nom: md.ext[i].label, w: mkExt(md.ext[i]) });
     cats = ranger("categories", cats);

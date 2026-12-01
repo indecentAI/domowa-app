@@ -4,7 +4,8 @@
   function openMenu() { $("menu").className = "menu open"; $("scrim").className = "scrim open"; }
   function closeMenu() { $("menu").className = "menu"; $("scrim").className = "scrim"; }
 
-  var KIND_NAMES = { light: "Lumières", outlet: "Prises" };
+  var KIND_NAMES = { light: "Éclairage", outlet: "Prises" };
+  var KIND_CAT = { light: "eclairage", outlet: "prises" }; // V2.4 étape categories-accueil : clé de la catégorie d'équipements correspondante
   var KIND_ORDER = ["light", "outlet"];
   // Categories exterieures (vue pleine page propre, ex. electromenager.js) : APP.nav.categorie({key, label, count}) ; count() -> undefined (masquee),
   // null (affichee sans nombre) ou nombre. Ouverture : APP.nav.vue(key) -> APP.view = key et APP.showTab(key) (le fichier de la vue y ajoute son crochet : APP.surVue(fn, ordre) d'app.js).
@@ -42,15 +43,27 @@
     }
     ajout.sort(function (a, b) { return a.label.localeCompare(b.label); });
     rooms = rooms.concat(ajout);
+    // V2.4 étape pieces-appareils : autres équipements rangés dans chaque pièce comptés (pieces-vues.js : APP.piecesAutresEquip, hors lampes, prises et hub)
+    var eqs = APP.equipements && APP.equipements.existe && APP.equipements.existe() ? APP.equipements.liste() : null, autresEq = APP.piecesAutresEquip;
+    if (eqs && autresEq) for (i = 0; i < rooms.length; i++) rooms[i].count += autresEq(rooms[i].key, eqs).length;
+    var noneEq = eqs && autresEq ? autresEq("none", eqs).length : 0;
     // « Autres » (V1.4) : pièce par défaut, en dernier : appareils ON/OFF sans pièce et appareils indépendants non rangés (pieces-liste.js : clé none)
-    if (hasNone || autresInd) rooms.push({ key: "none", label: "Autres", count: (rc.none || 0) + autresInd, onoff: rc.none || 0 });
-    order = KIND_ORDER.slice();
-    for (key in kc) if (kc.hasOwnProperty(key) && order.indexOf(key) < 0) order.push(key);
-    for (i = 0; i < order.length; i++) {
-      if (kc[order[i]]) cats.push({ key: order[i], label: KIND_NAMES[order[i]] || order[i], count: kc[order[i]] });
+    if (hasNone || autresInd || noneEq) rooms.push({ key: "none", label: "Autres", count: (rc.none || 0) + autresInd + noneEq, onoff: rc.none || 0 });
+    // V2.4 étape categories-accueil : catégories d'équipements (equipements-cartes.js : APP.cartes.categories), ouvertes dans la vue Équipements (APP.nav.cat) ;
+    // liste des équipements pas encore lue (ou route absente) : catégories tirées des lampes et prises seulement (eclairage, prises)
+    var total;
+    if (eqs && APP.cartes) {
+      var cs = APP.cartes.categories(eqs);
+      for (i = 0; i < cs.length; i++) cats.push({ key: cs[i].cle, label: cs[i].libelle, count: cs[i].nombre });
+      total = 0; for (i = 0; i < eqs.length; i++) if (!eqs[i].absent) total++;
+    } else {
+      order = KIND_ORDER.slice();
+      for (key in kc) if (kc.hasOwnProperty(key) && order.indexOf(key) < 0) order.push(key);
+      for (i = 0; i < order.length; i++) if (kc[order[i]]) cats.push({ key: KIND_CAT[order[i]] || order[i], label: KIND_NAMES[order[i]] || order[i], count: kc[order[i]] });
+      total = APP.devices.length;
     }
-    // Total « Tous les appareils » : appareils ON/OFF + nombre de chaque categorie exterieure (ex. appareils SmartThings).
-    var ext = extCats(), total = APP.devices.length;
+    // Total « Tous les appareils » : équipements présents (sinon appareils ON/OFF) + nombre de chaque categorie exterieure (ex. appareils SmartThings).
+    var ext = extCats();
     for (i = 0; i < ext.length; i++) if (typeof ext[i].count === "number") total += ext[i].count;
     return { total: total, rooms: rooms, cats: cats, ext: ext };
   }
@@ -60,7 +73,9 @@
   function goList(room, cat) { leave(); APP.room = room; APP.cat = cat; APP.view = "lights"; APP.showTab("lights"); APP.render(); }
   function goScenes() { leave(); APP.view = "scenes"; APP.showTab("scenes"); APP.render(); }
   function goView(key) { leave(); APP.view = key; APP.showTab(key); APP.render(); }
-  APP.nav = { model: navModel, home: goHome, list: goList, scenes: goScenes, vue: goView, categorie: function (c) { externes.push(c); },
+  // V2.4 étape categories-accueil : catégorie d'équipements (clé de APP.cartes.CATEGORIES, « tous » = Tous les appareils) ouverte dans la vue Équipements
+  function goCat(key) { leave(); if (APP.equipements && APP.equipements.ouvrirCategorie) APP.equipements.ouvrirCategorie(key); else goList("all", null); }
+  APP.nav = { model: navModel, home: goHome, list: goList, scenes: goScenes, vue: goView, cat: goCat, categorie: function (c) { externes.push(c); },
     piecesEnPlus: function (fn) { enPlus = fn; }, outilsPieces: function (fab) { outils = fab; }, action: function (a) { actions.push(a); } };
 
   function renderMenu() {
@@ -78,11 +93,11 @@
     }
     function section(t) { m.appendChild(el("div", "mlabel", t)); }
     function roomItem(x) { item(x.label, x.count, lists && !APP.cat && APP.room === x.key, function () { goList(x.key, null); }); }
-    function catItem(x) { item(x.label, x.count, lists && APP.room === "all" && APP.cat === x.key, function () { goList("all", x.key); }); }
+    function catItem(x) { item(x.label, x.count, false, function () { goCat(x.key); }); }
     function extItem(x) { item(x.label, x.count, view === x.key, function () { goView(x.key); }); }
 
     item("Accueil", null, view === "home", goHome);
-    item("Tous les appareils", md.total, lists && APP.room === "all" && !APP.cat, function () { goList("all", null); });
+    item("Tous les appareils", md.total, false, function () { goCat("tous"); });
     if (md.rooms.length || outils) section("Pièces");
     for (i = 0; i < md.rooms.length; i++) roomItem(md.rooms[i]);
     if (outils) m.appendChild(outils(closeMenu));
@@ -92,6 +107,11 @@
     if (md.cats.length || md.ext.length) section("Catégories");
     for (i = 0; i < md.cats.length; i++) catItem(md.cats[i]);
     for (i = 0; i < md.ext.length; i++) extItem(md.ext[i]);
+    // V2.4 étape vocabulaire : vue Équipements (#viewEquip) titrée « Tous les appareils » ou du nom de la catégorie choisie
+    if (view === "equip" && APP.equipements && APP.equipements.filtre) {
+      var f = APP.equipements.filtre(), k = APP.cartes && f.indexOf("cat:") === 0 ? APP.cartes.CATEGORIES.filter(function (c) { return "cat:" + c.cle === f; })[0] : null;
+      here = k ? k.libelle : f === "nouveaux" ? "Nouveaux appareils" : f === "absents" ? "Appareils absents" : "Tous les appareils";
+    }
     if ($("where")) $("where").textContent = here;
     if (APP.renderHome) APP.renderHome();
   }

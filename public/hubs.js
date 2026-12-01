@@ -238,7 +238,7 @@
       "La connexion d'un hub suit les étapes affichées (par exemple, appuyer sur un bouton du hub pendant un compte à rebours). Annuler est possible à tout moment.",
       "Un seul hub à la fois : tant qu'un hub est connecté (ou en erreur), aucun autre ne peut être connecté (seul le hub utilisé est montré). Déconnectez-le d'abord.",
       "« Connecter un hub » trouve seul le type du hub : la recherche choisit d'office le hub trouvé (le prioritaire s'il y en a plusieurs) ; une adresse tapée est reconnue à la connexion.",
-      "Hub connecté : son logiciel (à jour ou mise à jour disponible), le prochain coucher et lever du soleil, le fuseau, la localisation en texte (à l'écran seulement) et le code d'appairage (« Afficher », puis un second appui ; effacé après 30 secondes ou à la fermeture), comme dans la vue Équipements. Rechercher une mise à jour ; Installer en deux appuis (le hub redémarre : ne pas le débrancher) ; Identifier.",
+      "Hub connecté : son logiciel (à jour ou mise à jour disponible), le prochain coucher et lever du soleil, le fuseau, la localisation en texte (à l'écran seulement) et le code d'appairage (« Afficher », puis un second appui ; effacé après 30 secondes ou à la fermeture), comme dans la vue Appareils. Rechercher une mise à jour ; Installer en deux appuis (le hub redémarre : ne pas le débrancher) ; Identifier.",
     ] },
   ];
   function rendreAide() {

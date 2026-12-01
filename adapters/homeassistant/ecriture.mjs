@@ -36,7 +36,7 @@ function code(d, o, requis) {
   seules(o, ['code']);
   const c = o && typeof o.code === 'string' ? o.code : null;
   if (o && o.code !== undefined && c === null) throw new HttpError(400, 'Code invalide.');
-  if (!d.code_format) { if (c !== null) throw new HttpError(400, 'Cet équipement ne demande pas de code.'); return {}; }
+  if (!d.code_format) { if (c !== null) throw new HttpError(400, 'Aucun code demandé pour cette commande.'); return {}; }
   if (c === null) { if (requis) throw new HttpError(400, 'Code requis.'); return {}; }
   return { code: c };
 }

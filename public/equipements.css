@@ -11,6 +11,11 @@
 .eq-filtre.on .eq-nb{color:inherit}
 .eq-filtre i{font-style:normal;font-size:12px;background:var(--alerte-71);color:var(--alerte-6);border-radius:9px;padding:1px 7px;font-weight:600}
 .eq-toutvu{margin-left:auto}
+/* V2.4 étape categories-choix : catégorie de l'équipement (configuration) ; choix sur plusieurs lignes */
+.eq-catnom{flex:1;min-width:0;font-size:15px;font-weight:500}
+.eq-cats{display:flex;flex-wrap:wrap;gap:6px}
+.eq-cats .eq-choix{flex:none;padding:0 14px;border:1px solid var(--encre-a7)}
+.eq-categorie .eq-rangee > .eq-action{width:auto;flex:none;padding:0 18px}
 .eq-panne{font-size:14px;color:var(--alerte-77);background:var(--alerte-15);border-radius:12px;padding:8px 12px;flex:none}
 .eq-vide{grid-column:1/-1;font-size:15px;color:var(--muted);padding:16px 4px}
 /* grille : tuiles de taille fixe ; marge pour la pastille de notification qui déborde du coin */

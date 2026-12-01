@@ -112,9 +112,10 @@
 /* V2.3 étape pieces-vues-affichage : raccourcis de la vue d'une pièce (pieces-vues.js, #piecesVue, préfixe pv-) : blocs de taille fixe (72 px de haut), 4 colonnes sur 2 rangs
    au plus (8 blocs) sous le plan ; avec des raccourcis, la colonne passe en colonne flexible et le plan prend la hauteur qui reste (180 px au moins), sans défilement en 1280x800 et 1024x600.
    Bloc équipement : tuile de la vue Équipements (APP.equipements.tuile) resserrée en grille (nom en haut, valeur et actions rapides en bas, la valeur cède la place aux actions ; précision masquée). */
-.tab .left.pv-avec{display:flex;flex-direction:column;padding-top:24px;padding-bottom:20px}
-.tab .left.pv-avec .selbar,.tab .left.pv-avec .pl-ind{flex:none}
-.tab .left.pv-avec .tiles.abs{flex:1 1 0;height:auto;min-height:180px}
+.tab .left.pv-avec,.tab .left.pa-avec{display:flex;flex-direction:column;padding-top:24px;padding-bottom:20px}
+.tab .left.pv-avec .selbar,.tab .left.pv-avec .pl-ind,.tab .left.pa-avec .selbar,.tab .left.pa-avec .pl-ind{flex:none}
+.tab .left.pv-avec .tiles.abs,.tab .left.pa-avec .tiles.abs{flex:1 1 0;height:auto;min-height:150px}
+.tab .left.pv-avec.pa-avec .tiles.abs{min-height:110px} /* raccourcis et autres appareils (1024x600) : plan plus bas */
 .pv-zone{flex:none;margin:12px 0 0}
 .tel .pv-zone{margin:0 0 12px}
 .pv-titre{margin:0 4px 6px;text-transform:uppercase;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
@@ -122,6 +123,17 @@
 .tel .pv-grille{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (orientation:landscape){.tel .pv-grille{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .pv-bloc{position:relative;height:72px;min-width:0}
+/* V2.4 étape pieces-appareils : appareils de la pièce (#piecesApp, pieces-vues.js) : une ligne qui défile en largeur (tablette), groupes par catégorie ; téléphone : grille */
+.pa-zone{flex:none;margin:8px 0 0;min-width:0}
+.pa-ligne{display:flex;gap:14px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.pa-groupe{flex:none;display:flex;flex-direction:column;gap:4px}
+.pa-cat{font-size:12px;color:var(--muted);margin:0 4px}
+.pa-blocs{display:flex;gap:8px}
+.pa-blocs .pv-bloc{width:180px;flex:none}
+.tel .pa-ligne{flex-direction:column;overflow:visible;gap:10px}
+.tel .pa-blocs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tel .pa-blocs .pv-bloc{width:auto}
+@media (orientation:landscape){.tel .pa-blocs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .pv-bloc.pv-eq .eq-tuile{width:100%;height:72px;padding:4px 6px 4px 10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-rows:22px 44px;gap:0 6px;align-items:center;border-radius:16px;font-size:13px}
 .pv-bloc.pv-eq .eq-l1,.pv-bloc.pv-eq .eq-l2{display:contents}
 .pv-bloc.pv-eq .eq-ic{grid-column:1;grid-row:1}

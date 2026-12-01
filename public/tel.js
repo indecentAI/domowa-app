@@ -15,17 +15,18 @@
     cat: '<path d="M4 6h16M4 12h16M4 18h10"/>'
   };
   // V2.3 étape onglets : onglets personnalisables, réglage propre à cet appareil (localStorage « onglets » : {v: 1, liste: [clés]}, comme Affichage et Thème ; aucune route ni fichier dans donnees/).
-  // Clés : home, appareils, scenes, animations (onglets d'origine), equip (Équipements), cat:<clé> (catégorie de APP.nav : lumières, prises, catégories à vue propre), piece:<id> (pièce du hub ou locale, Autres).
+  // Clés : home, appareils, scenes, animations (onglets d'origine), equip (Tous les appareils, vue Équipements), cat:<clé> (catégorie de APP.nav : catégories d'équipements, V2.4 étape categories-accueil, ou catégories à vue propre), piece:<id> (pièce du hub ou locale, Autres).
   // « Plus » toujours en dernier et Tout OFF toujours là ; 4 onglets au plus avant Plus (5 en tout : cibles de 44 px en portrait sur 390 px et dans le rail en 1024x600).
   // Clé dont la cible manque (pièce supprimée ou hub injoignable, catégorie vide) : onglet absent, sans erreur, clé gardée dans le réglage (rien n'est réécrit) ; réglage illisible : ordre par défaut.
   // Onglets d'origine retirés : rubrique « Raccourcis » en tête de l'écran Plus.
   const ORIGINE = ["home", "appareils", "scenes", "animations"], NOMS = { home: "Accueil", appareils: "Appareils", scenes: "Scénarios", animations: "Animations" };
-  const MAX = 4, LS = "onglets";
+  const MAX = 4, LS = "onglets", ALIAS = { "cat:light": "cat:eclairage", "cat:outlet": "cat:prises" };
   const cleValide = (k) => typeof k === "string" && k.length <= 200 && (ORIGINE.indexOf(k) >= 0 || k === "equip" || /^(cat|piece):\S/.test(k));
   function normaliser(o) { // -> liste de clés ou null (illisible : ordre par défaut)
     if (!o || typeof o !== "object" || o.v !== 1 || !Array.isArray(o.liste)) return null;
     const l = [];
-    o.liste.forEach((k) => { if (cleValide(k) && l.indexOf(k) < 0 && l.length < MAX) l.push(k); });
+    // V2.4 étape categories-accueil : anciennes catégories Lumières et Prises reprises sous Éclairage et Prises (réécrites au prochain changement)
+    o.liste.forEach((k) => { k = ALIAS[k] || k; if (cleValide(k) && l.indexOf(k) < 0 && l.length < MAX) l.push(k); });
     return l;
   }
   function lireReglage() {
@@ -54,11 +55,10 @@
     pose("appareils", "Appareils", IC.appareils, "Écrans", () => APP.nav.vue("appareils"));
     pose("scenes", "Scénarios", IC.scenes, "Écrans", () => APP.nav.scenes());
     pose("animations", "Animations", IC.animations, "Écrans", () => APP.nav.vue("animations"));
-    md.ext.forEach((x) => {
-      if (x.key === "equip") pose("equip", x.label, IC.equip, "Écrans", () => APP.nav.vue("equip"));
-      else pose("cat:" + x.key, x.label, IC.cat, "Catégories", () => APP.nav.vue(x.key));
-    });
-    md.cats.forEach((x) => pose("cat:" + x.key, x.label, IC[x.key] || IC.cat, "Catégories", () => APP.nav.list("all", x.key)));
+    // V2.4 étape categories-accueil : « equip » = Tous les appareils (vue Équipements, filtre Tous) ; catégories d'équipements ouvertes dans la vue Équipements
+    pose("equip", "Tous", IC.equip, "Écrans", () => APP.nav.cat("tous"));
+    md.ext.forEach((x) => pose("cat:" + x.key, x.label, IC.cat, "Catégories", () => APP.nav.vue(x.key)));
+    md.cats.forEach((x) => pose("cat:" + x.key, x.label, IC[{ eclairage: "light", prises: "outlet" }[x.key]] || IC.cat, "Catégories", () => APP.nav.cat(x.key)));
     md.rooms.forEach((x) => pose("piece:" + x.key, x.label, IC.piece, "Pièces", () => APP.nav.list(x.key, null)));
     return c;
   }
@@ -70,7 +70,11 @@
       if (APP.room === "all" && APP.cat && boutons["cat:" + APP.cat]) return "cat:" + APP.cat;
       return APP.room !== "all" ? "home" : "appareils";
     }
-    if (v === "equip" && boutons.equip) return "equip";
+    if (v === "equip") { // V2.4 étape categories-accueil : catégorie épinglée d'abord, puis Tous les appareils
+      const f = APP.equipements && APP.equipements.filtre ? APP.equipements.filtre() : "tous";
+      if (boutons[f]) return f;
+      return f === "tous" && boutons.equip ? "equip" : "appareils";
+    }
     if (boutons["cat:" + v]) return "cat:" + v;
     if (v === "reglages") return "plus";
     if (v === "home" || v === "scenes" || v === "animations" || v === "plus") return v;
@@ -131,9 +135,9 @@
     const box = $("viewAppareils"), md = APP.nav.model();
     box.replaceChildren();
     const l = el("div", "tf-liste");
-    l.appendChild(ligne("Tous les appareils", md.total, () => APP.nav.list("all", null)));
+    l.appendChild(ligne("Tous les appareils", md.total, () => APP.nav.cat("tous")));
     if (md.cats.length || md.ext.length) l.appendChild(el("div", "tf-sec", "Catégories"));
-    md.cats.forEach((c) => l.appendChild(ligne(c.label, c.count, () => APP.nav.list("all", c.key))));
+    md.cats.forEach((c) => l.appendChild(ligne(c.label, c.count, () => APP.nav.cat(c.key))));
     md.ext.forEach((c) => l.appendChild(ligne(c.label, c.count, () => APP.nav.vue(c.key))));
     box.appendChild(l);
   }

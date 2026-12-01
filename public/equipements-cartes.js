@@ -143,10 +143,15 @@
     { cle: "robots", libelle: "Robots", familles: ["robot"] },
     { cle: "autres", libelle: "Autres", familles: ["telecommande", "hub", "repli"] },
   ];
-  function categorie(eq) {
+  // Catégorie déduite des capacités (automatique) ; categorie(eq) : celle choisie (champ categorie de GET /api/equipements, V2.4 étape categories-choix), sinon l'automatique
+  function categorieAuto(eq) {
     if (!eq || eq.absent) return null;
     const f = famille(eq);
     return (CATEGORIES.filter((k) => k.familles.indexOf(f) >= 0)[0] || CATEGORIES[CATEGORIES.length - 1]).cle;
+  }
+  function categorie(eq) {
+    if (!eq || eq.absent) return null;
+    return typeof eq.categorie === "string" && CATEGORIES.some((k) => k.cle === eq.categorie) ? eq.categorie : categorieAuto(eq);
   }
   // Nombre d'équipements présents par catégorie : [{cle, libelle, nombre}], catégories vides retirées, ordre de CATEGORIES
   function categories(liste) {
@@ -176,7 +181,7 @@
   function ecrire(eq, c, valeur, o) {
     o = o || {};
     if (!peut(c)) return;
-    if (occupes[eq.id]) { APP.banner("Une commande est déjà en cours pour cet équipement.", "warn"); return; }
+    if (occupes[eq.id]) { APP.banner("Une commande est déjà en cours pour " + eq.nom + ".", "warn"); return; }
     occupes[eq.id] = true;
     const corps = { element: c.element, cap: c.cap };
     if (valeur !== undefined && valeur !== null) corps.valeur = valeur;
@@ -1067,7 +1072,7 @@
     if (autres.length) {
       const k = carte("Réglages");
       autres.forEach((x) => k.appendChild(reglage(eq, x)));
-      if (autres.some((x) => x.ecriture && !regle(x))) k.appendChild(el("div", "eq-note", "Certains réglages de cet équipement n'ont pas encore de widget dans l'application."));
+      if (autres.some((x) => x.ecriture && !regle(x))) k.appendChild(el("div", "eq-note", "Certains réglages n'ont pas encore de widget dans l'application."));
       box.appendChild(k);
     }
   }
@@ -1086,7 +1091,7 @@
   }
 
   APP.cartes = {
-    ALERTES, famille, CATEGORIES, categorie, categories, ecrire, surEquipement, peut, expose, lier, deuxAppuis, lecturePause, joue, SEUILS, MOT, nb, mille, unite, option, texte, date, heure, pluriel, depuis, vu, quand, dernier, caps, de, num, qualite, pire, raisonAir, logiciel,
+    ALERTES, famille, CATEGORIES, categorie, categorieAuto, categories, ecrire, surEquipement, peut, expose, lier, deuxAppuis, lecturePause, joue, SEUILS, MOT, nb, mille, unite, option, texte, date, heure, pluriel, depuis, vu, quand, dernier, caps, de, num, qualite, pire, raisonAir, logiciel,
     inactif, carte, ligne, grand, piste, onoff, onoffCap, pisteCap, action, pastille, barre, options, infos, consommation, purificateur, enceinte, air, etat, mouvement, telecommande, lies,
     hub, tuileHub, boutonCode, effacerCode, codeAffiche: () => code || pos || (saisie ? { id: saisie.cle.split("|")[0] } : null), presence, ETATS, serrure, centrale, vanne, sirene, codeOuverture, deuxEtats, robot, codeLecture, lienGeo, reglage, regle, majInstaller, valeurChamp, chaud, chauffage, degres, plage, ACTIVITE, halo, echelle, teinte,
   };

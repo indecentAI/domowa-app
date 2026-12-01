@@ -1,5 +1,16 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
+## V2.4 - Catégories et appareils par pièce
+- Une seule liste d'appareils, rangés par catégorie : Éclairage, Prises, Ouvrants, Climat, Sécurité, Multimédia, Robots, Autres (seules celles qui ont un appareil), après « Tous les appareils ».
+- Accueil, écran Appareils et onglets montrent les catégories ; toucher une catégorie ouvre l'écran Appareils sur elle, les puces en haut en changent.
+- Les cartes « Lumières » et « Équipements » sont remplacées ; leur ordre, leurs masquages et les onglets sont repris.
+- Dans la pièce : la vue d'une pièce montre aussi ses autres appareils (stores, capteurs, chauffage…), groupés par catégorie ; la carte de la pièce les compte.
+- Le ON / OFF d'une pièce ne commande toujours que les lumières et les prises ; la vue des lumières (plan, sélection groupée) s'ouvre par les pièces.
+- Catégorie au choix : un appareil, carte « Catégorie », « Changer » (appareil Admin) ; « Automatique » revient à la catégorie déduite. Choix commun à tous les appareils.
+- Un seul mot, « Appareils », partout ; le titre de l'écran suit la catégorie ouverte.
+
+Détails : choix de catégorie dans donnees/categories.json (dans la sauvegarde ; ignoré par une version précédente), route POST /api/equipements/categorie réservée Admin, champ categorie sur GET /api/equipements ; les anciennes clés de l'accueil (accueil.json) et des onglets sont reprises à la lecture.
+
 ## V2.3 - Onglets, raccourcis des pièces et rôles
 - Navigation commune à la tablette et au smartphone : barre d'onglets Accueil, Appareils, Scénarios, Animations, Plus ; en paysage, rail à gauche avec l'état des hubs en haut et Tout OFF en bas.
 - Onglets personnalisés (Plus › Onglets) : retirer, ajouter un écran, une pièce ou une catégorie, changer l'ordre ; réglage propre à chaque appareil, Tout OFF toujours présent.

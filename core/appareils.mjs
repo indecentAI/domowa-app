@@ -418,16 +418,16 @@ export async function ecrireCapacite(id, element, cap, valeur, confirm, options,
   const o = optionsCommande(options);
   await charger();
   const x = proprietaire(id);
-  if (!x) throw new HttpError(404, 'Équipement inconnu.');
+  if (!x) throw new HttpError(404, 'Appareil inconnu.');
   if (typeof x.a.ecrire !== 'function') throw new HttpError(501, 'Commandes pas encore disponibles pour ce hub.');
   const e = (await equipUn(x, false)).find((y) => y.id === id);
-  if (!e) throw new HttpError(404, 'Équipement inconnu.');
+  if (!e) throw new HttpError(404, 'Appareil inconnu.');
   const c = (Array.isArray(e.capacites) ? e.capacites : []).find((k) => k && k.element === element && k.cap === cap && !(k.secret || secrete(k.cap)));
-  if (!c) throw new HttpError(404, 'Commande inconnue pour cet équipement.');
+  if (!c) throw new HttpError(404, 'Commande inconnue.');
   if (admin === false && reservee(c)) throw new HttpError(403, 'Réservé à un appareil Admin.');
   const v = valider(c, valeur);
   if (sensible(c) && confirm !== true) throw new HttpError(409, 'Confirmation requise.');
-  if (enCours.has(id)) throw new HttpError(409, 'Une commande est déjà en cours pour cet équipement.');
+  if (enCours.has(id)) throw new HttpError(409, 'Une commande est déjà en cours : attendez sa réponse.');
   enCours.add(id);
   try {
     await envoyer(x, id, PRIORITE.manuel, () => borne(() => x.a.ecrire(element, cap, v, c, o), DELAI)); // V2.3 file-commune : file du service

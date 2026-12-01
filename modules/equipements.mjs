@@ -4,6 +4,7 @@
 // Preréglages de position communs a tous les stores : GET /api/equipements/positions, POST /api/equipements/positions {position}, POST /api/equipements/positions/supprimer {position}
 // (donnees/stores-positions.json {v: 1, positions} ; analyserPositions, ajouterPosition, retirerPosition : purs).
 // Icones (V2.1 etape icones) : GET /api/equipements/icones -> {equipements, elements, pack, lisible}, POST /api/equipements/icone {id, icone|null} (donnees/icones.json).
+// Categories (V2.4 etape categories-choix) : champ categorie de GET /api/equipements, POST /api/equipements/categorie {id, categorie|null} (Admin ; donnees/categories.json).
 // Alarmes (V2.1 etape alarmes) : GET /api/equipements/alarmes -> {alarmes: [{id, nom, piece, cap, depuis}]}. Presence (V2.2 ha-localisation) : GET /api/equipements/presence ->
 // {presence: [{id, nom, zone, maison}]} (personnes, zone seulement).
 // Ecriture generique (V2.1 etape ecriture-generique) : POST /api/equipements/:id/capacite {element, cap, valeur?, confirm?, options?} -> {ok, equipement} (core/appareils.mjs ecrireCapacite).
@@ -131,13 +132,41 @@ export function analyserIcones(texte) {
 }
 // Icone posee (nom du pack) ou retiree (null : icone par defaut) ; rend une copie ; refus : HttpError 400
 export function poserIcone(icones, id, nomIcone) {
-  if (typeof id !== 'string' || !CLE_RE.test(id)) throw new HttpError(400, 'Équipement invalide.');
+  if (typeof id !== 'string' || !CLE_RE.test(id)) throw new HttpError(400, 'Appareil invalide.');
   if (nomIcone !== null && !ICONES_EQUIPEMENTS.includes(nomIcone)) throw new HttpError(400, 'Icône inconnue.');
   const n = { ...icones };
   if (nomIcone === null) delete n[id]; else { if (!n[id] && Object.keys(n).length >= MAX_CONNUS) throw new HttpError(409, 'Trop d\'icônes enregistrées.'); n[id] = nomIcone; }
   return n;
 }
 const lireIcones = () => lireDonnee(FICHIER_ICONES, analyserIcones, () => ({ icones: {} }));
+// Categories choisies (V2.4 etape categories-choix, decision du 30/11) : donnees/categories.json {v: 1, equipements: {id d'equipement: cle}} (meme forme et memes regles
+// que icones.json : fichier a part, absent = categories automatiques, illisible : jamais reecrit, ecritures refusees ; 2000 au plus ; dans sauvegarde.sh ; sans secret).
+// Cles : CATEGORIES_EQUIPEMENTS ici ET CATEGORIES de public/equipements-cartes.js (meme liste) ; une cle retiree d'une version suivante est ignoree a la lecture.
+const FICHIER_CATEGORIES = 'categories.json';
+export const CATEGORIES_EQUIPEMENTS = Object.freeze(['eclairage', 'prises', 'ouvrants', 'climat', 'securite', 'multimedia', 'robots', 'autres']);
+export function analyserCategories(texte) {
+  const a = analyserChoix(texte, CATEGORIES_EQUIPEMENTS);
+  return { categories: a.choix, lisible: a.lisible, absent: a.absent };
+}
+// Categorie posee (cle) ou retiree (null : categorie automatique) ; rend une copie ; refus : HttpError 400
+export function poserCategorie(categories, id, cle) {
+  if (typeof id !== 'string' || !CLE_RE.test(id)) throw new HttpError(400, 'Appareil invalide.');
+  if (cle !== null && !CATEGORIES_EQUIPEMENTS.includes(cle)) throw new HttpError(400, 'Catégorie inconnue.');
+  const n = { ...categories };
+  if (cle === null) delete n[id]; else { if (!n[id] && Object.keys(n).length >= MAX_CONNUS) throw new HttpError(409, 'Trop de catégories enregistrées.'); n[id] = cle; }
+  return n;
+}
+// Lecture commune d'un fichier {v: 1, equipements: {id: valeur d'une liste fermee}} (categories.json)
+function analyserChoix(texte, permis) {
+  if (texte === null || texte === undefined) return { choix: {}, lisible: true, absent: true };
+  let j;
+  try { j = JSON.parse(texte); } catch (e) { return { choix: {}, lisible: false, absent: false }; }
+  if (!j || typeof j !== 'object' || Array.isArray(j) || (j.equipements !== undefined && (!j.equipements || typeof j.equipements !== 'object' || Array.isArray(j.equipements)))) return { choix: {}, lisible: false, absent: false };
+  const choix = {};
+  for (const [k, v] of Object.entries(j.equipements || {})) if (CLE_RE.test(k) && permis.includes(v) && Object.keys(choix).length < MAX_CONNUS) choix[k] = v;
+  return { choix, lisible: true, absent: false };
+}
+const lireCategories = () => lireDonnee(FICHIER_CATEGORIES, analyserCategories, () => ({ categories: {} }));
 
 const lire = () => lireDonnee(FICHIER, analyser, () => ({ connus: {} }));
 // Piece affichee de chaque equipement (pieceDe : rangement local, pieces locales, pieces du hub vues dans la liste).
@@ -147,7 +176,7 @@ function avecPieces(liste) {
   return liste.map((e) => ({ ...e, piece: pieceDe(e, reg.rangement, reg.locales, piecesHub) }));
 }
 const ecrire = (connus) => ecrireJson(FICHIER, { v: 1, connus }, 1);
-const ILLISIBLE = 'Suivi des équipements illisible sur le serveur (equipements.json) : rien n\'a été enregistré.';
+const ILLISIBLE = 'Suivi des appareils illisible sur le serveur (equipements.json) : rien n\'a été enregistré.';
 
 // Piece d'un equipement : rangement local d'un de ses elements (pieces.json : piece locale, ou piece d'un hub connue par un equipement), sinon celle du hub, sinon « Autres ».
 export function pieceDe(e, rangement, locales, piecesHub) {
@@ -205,8 +234,8 @@ export const routes = [
     const s = suivre(f.connus, r.equipements, r.repondu, Date.now(), f.absent);
     let lisible = f.lisible;
     if (f.lisible && s.change && (!f.absent || r.repondu.length)) { try { ecrire(s.connus); } catch (e) { lisible = false; } }
-    const ic = lireIcones().icones;
-    const liste = avecPieces(r.equipements).map((e) => ({ ...e, nouveau: f.lisible && s.nouveaux.has(e.id), ...(ic[e.id] ? { icone: ic[e.id] } : {}) }));
+    const ic = lireIcones().icones, ca = lireCategories().categories;
+    const liste = avecPieces(r.equipements).map((e) => ({ ...e, nouveau: f.lisible && s.nouveaux.has(e.id), ...(ic[e.id] ? { icone: ic[e.id] } : {}), ...(ca[e.id] ? { categorie: ca[e.id] } : {}) }));
     for (const a of s.absents) {
       liste.push({ id: a.id, adapter: a.id.split(':')[0], nom: a.nom || '(sans nom)', absent: true, absent_depuis: a.absent_depuis, joignable: false, piece: { id: null, name: 'Autres' },
         elements: [], capacites: [], codes: [], inconnues: 0, nouveau: false });
@@ -244,10 +273,20 @@ export const routes = [
     ecrireJson(FICHIER_ICONES, { v: 1, equipements: n }, 1);
     return { ok: true, equipements: n, time: new Date().toISOString() };
   }, { droit: 'usage' }],
+  // V2.4 etape categories-choix : {id, categorie: cle de CATEGORIES_EQUIPEMENTS | null (categorie automatique)} ; Admin (rangement commun a tous les appareils)
+  ['POST', '/api/equipements/categorie', async (c) => {
+    const b = await c.corps();
+    if (!b || (b.categorie !== null && typeof b.categorie !== 'string')) throw new HttpError(400, 'Catégorie invalide.');
+    const f = lireCategories();
+    if (!f.lisible) throw new HttpError(409, 'Catégories illisibles sur le serveur (categories.json) : rien n\'a été enregistré.');
+    const n = poserCategorie(f.categories, b.id, b.categorie);
+    ecrireJson(FICHIER_CATEGORIES, { v: 1, equipements: n }, 1);
+    return { ok: true, equipements: n, time: new Date().toISOString() };
+  }, { droit: 'admin' }],
   // {ids: [identifiants d'equipements vus]} : « Nouveau » retire (equipements actuellement rendus par un hub seulement)
   ['POST', '/api/equipements/vus', async (c) => {
     const b = await c.corps();
-    if (!b || !Array.isArray(b.ids) || !b.ids.length || b.ids.length > 500 || !b.ids.every((i) => typeof i === 'string' && CLE_RE.test(i))) throw new HttpError(400, 'Liste d\'équipements invalide.');
+    if (!b || !Array.isArray(b.ids) || !b.ids.length || b.ids.length > 500 || !b.ids.every((i) => typeof i === 'string' && CLE_RE.test(i))) throw new HttpError(400, 'Liste d\'appareils invalide.');
     const f = lire();
     if (!f.lisible) throw new HttpError(409, ILLISIBLE);
     const r = await equipements(false), par = new Map(r.equipements.map((e) => [e.id, e]));
@@ -267,7 +306,7 @@ export const routes = [
     const f = lire();
     if (!f.lisible) throw new HttpError(409, ILLISIBLE);
     const e = f.connus[b.id];
-    if (!e || !e.absent_depuis) throw new HttpError(409, 'Équipement présent sur le hub : il ne peut pas être oublié.');
+    if (!e || !e.absent_depuis) throw new HttpError(409, 'Appareil présent sur le hub : il ne peut pas être oublié.');
     delete f.connus[b.id];
     ecrire(f.connus);
     return { ok: true, time: new Date().toISOString() };
@@ -278,7 +317,7 @@ export const routes = [
   // {element, cap, valeur?, confirm?, options?} (options, V2.2 ha-ouvrants : code d'alarme ou de serrure, ton, volume, duree ; jamais gardees ni journalisees) : une capacite ecrivable de l'equipement (validee par son descripteur ; une commande a la fois par equipement ; relu 1 s apres)
   ['POST', /^\/api\/equipements\/([^/]{1,220})\/capacite$/, async (c) => {
     let id;
-    try { id = decodeURIComponent(c.m[1]); } catch (e) { throw new HttpError(400, 'Équipement invalide.'); }
+    try { id = decodeURIComponent(c.m[1]); } catch (e) { throw new HttpError(400, 'Appareil invalide.'); }
     const b = await c.corps();
     if (!CLE_RE.test(id) || !b || !pour(b.element) || !b.element || !pour(b.cap) || !/^[a-z_]{1,40}$/.test(b.cap)) throw new HttpError(400, 'Commande invalide.');
     const e = await ecrireCapacite(id, b.element, b.cap, b.valeur === undefined ? null : b.valeur, b.confirm === true, b.options, roleDemande(c.req) === 'admin'); // V2.3 etape droits : sensible ou securite reservee a un appareil Admin (403 avant tout envoi)
