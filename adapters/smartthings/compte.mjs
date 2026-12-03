@@ -2,9 +2,11 @@
 // Exception de saisie (CLAUDE.md) : client_secret et code arrivent par un POST protege ; jamais renvoyes, stockes cote client ni journalises.
 // state : aleatoire, en memoire, 10 min, usage unique (consomme avant l'echange). Le client_id figure dans l'adresse d'autorisation (public au sens OAuth).
 // Une operation de compte a la fois ; les ecritures du fichier passent par le verrou du renouvellement (api.mjs).
+// V2.4 etape smartthings-desactiver : POST /api/smartthings/activation {actif} (Admin) ; desactivee, application, connexion et code refuses (409),
+// deconnexion permise (locale, aucun appel au cloud).
 import crypto from 'node:crypto';
 import { HttpError } from '../../core/http.mjs';
-import { ErreurST, etatCompte, etatCloud, adresseAutorisation, echangerCode, effacerJetons, enregistrerApplication, RETOUR, SCOPES } from './api.mjs';
+import { ErreurST, actif, activer, etatCompte, etatCloud, adresseAutorisation, echangerCode, effacerJetons, enregistrerApplication, RETOUR, SCOPES } from './api.mjs';
 
 const DUREE = 600000;
 const ID = /^[A-Za-z0-9-]{8,80}$/, SECRET = /^[\x21-\x7e]{8,200}$/, CODE = /^[A-Za-z0-9._~-]{4,512}$/;
@@ -21,6 +23,8 @@ const ERREURS = {
   ST_RESEAU: [502, 'Cloud SmartThings injoignable (Internet ?).'],
   ST_DELAI: [504, 'Le cloud SmartThings ne répond pas.'],
   ST_TLS: [502, 'Erreur de certificat TLS avec le cloud.'],
+  ST_REGLAGE: [409, 'Fichier donnees/smartthings-reglage.json illisible : rien n\'a été enregistré.'],
+  ST_ECRITURE_REGLAGE: [500, 'Enregistrement impossible dans donnees/smartthings-reglage.json : rien n\'a été enregistré.'],
 };
 async function traduire(p) {
   try { return await p; } catch (e) {
@@ -28,6 +32,8 @@ async function traduire(p) {
     throw e;
   }
 }
+const DESACTIVE = 'Fonction SmartThings désactivée : l\'activer d\'abord.';
+const siActif = () => { if (!actif()) throw new HttpError(409, DESACTIVE); };
 async function seul(f) {
   if (occupe) throw new HttpError(409, 'Une opération sur le compte est déjà en cours.');
   occupe = true;
@@ -45,7 +51,15 @@ function extraire(texte) {
 
 export const routes = [
   ['GET', '/api/smartthings/compte', async () => etat()],
+  ['POST', '/api/smartthings/activation', async (c) => seul(async () => {
+    const b = await c.corps();
+    if (typeof b.actif !== 'boolean') throw new HttpError(400, 'actif attendu (true ou false).');
+    await traduire(Promise.resolve().then(() => activer(b.actif)));
+    attente = null;
+    return etat();
+  }), { droit: 'admin' }],
   ['POST', '/api/smartthings/application', async (c) => seul(async () => {
+    siActif();
     const b = await c.corps();
     const id = typeof b.client_id === 'string' ? b.client_id.trim() : '', sec = typeof b.client_secret === 'string' ? b.client_secret.trim() : '';
     if (!ID.test(id)) throw new HttpError(400, 'client_id invalide (lettres, chiffres et tirets).');
@@ -55,6 +69,7 @@ export const routes = [
     return etat();
   }), { droit: 'admin' }],
   ['POST', '/api/smartthings/connexion', async (c) => seul(async () => {
+    siActif();
     const b = await c.corps();
     const scope = b.commande === false ? SCOPES.lecture : SCOPES.commande;
     const state = crypto.randomBytes(16).toString('hex');
@@ -63,6 +78,7 @@ export const routes = [
     return { url, scope, retour: RETOUR };
   }), { droit: 'admin' }],
   ['POST', '/api/smartthings/code', async (c) => seul(async () => {
+    siActif();
     const b = await c.corps();
     if (typeof b.texte !== 'string' || !b.texte.trim() || b.texte.length > 3500) throw new HttpError(400, 'Coller le code (ou la page httpbin entière).');
     const a = enAttente();

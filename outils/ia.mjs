@@ -24,7 +24,7 @@ const EXTRA = { 'adapters/cameras/cameras-marques.json': ['cameras-ajout', 'Base
 const MANIFESTE = /^adapters\/[^/]+\/manifest\.json$/; // manifeste d'adaptateur : zone appareils, role = champ nom
 const extra = (r) => EXTRA[r] || (MANIFESTE.test(r) ? ['appareils', null] : null);
 const COMPACT = new Set(['diagnostic']); // zones listees sur une seule ligne (noms et tailles)
-const ORDRE = ['socle', 'appareils', 'equipements', 'equipements-vue', 'hubs', 'fenetres', 'homeassistant', 'source-simulee', 'pieces', 'lumieres', 'plan', 'scenarios', 'animations', 'accueil', 'cameras', 'cameras-ajout', 'electromenager', 'telephone', 'distant', 'distribution', 'apk', 'themes', 'signaler', 'diagnostic', 'outils'];
+const ORDRE = ['socle', 'appareils', 'equipements', 'equipements-vue', 'hubs', 'fenetres', 'homeassistant', 'source-simulee', 'pieces', 'lumieres', 'plan', 'scenarios', 'animations', 'accueil', 'cameras', 'cameras-ajout', 'electromenager', 'telephone', 'distant', 'distribution', 'apk', 'themes', 'signaler', 'serveur', 'diagnostic', 'outils'];
 const BUDGET_CLAUDE = 30000; // octets : budget de CLAUDE.md a la racine (~9k tokens charges a chaque session) ; depasse : avertissement de check, jamais un echec
 const BUDGET_REGLE = 40000; // octets : budget d'un fichier de regles (.claude/rules, android/CLAUDE.md, banc/CLAUDE.md) ; meme principe
 const GROS = 20000; // octets : au-dela, l'index donne les reperes de fonctions (nom@ligne) du fichier

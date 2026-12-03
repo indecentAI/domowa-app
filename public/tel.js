@@ -144,10 +144,11 @@
 
   // Écran « Plus » : gestion et réglages (contenu de l'ancien menu « ⋯ », plus les fenêtres de gestion ; seul accès des deux versions depuis la V2.3 étape onglets-tablette)
   // Étape retour-fenetres (demande de l'utilisateur) : réglages de l'application et du serveur regroupés dans le sous-écran « Réglages » (vue reglages, rendue dans
-  // #viewPlus) : Réglages de l'application (APK), Mises à jour, Appareils autorisés, Compte SmartThings, Simulateur ; « ← Plus » en haut (écran précédent, comme le Retour d'Android)
+  // #viewPlus) : Réglages de l'application (APK), Serveur (V2.4, Admin), Mises à jour, Appareils autorisés, Compte SmartThings, Simulateur ; « ← Plus » en haut (écran précédent, comme le Retour d'Android)
   function lignesReglages(adm) {
     const L = [];
     if (APP.apk && APP.apk.present) L.push(ligne("Réglages de l'application", null, () => APP.apk.reglages(), "tf-apk")); // V1.9 : APK seulement
+    if (adm && APP.serveur) L.push(ligne("Serveur", null, () => APP.serveur.ouvrir(), "tf-serveur")); // V2.4 étape serveur-etat : état, redémarrage, raccourcis (Admin)
     // V2.3 révision 3 (maj-unique) : « Mises à jour », serveur et application au même endroit ; appareil Usage : dans l'APK seulement (son application), serveur en lecture
     if (APP.maj && (adm || (APP.apk && APP.apk.present))) L.push(ligne("Mises à jour", APP.maj.dispo() ? "●" : null, () => APP.maj.ouvrir(), "tf-maj"));
     if (APP.clients) L.push(ligne("Appareils autorisés", null, () => APP.clients.ouvrir()));

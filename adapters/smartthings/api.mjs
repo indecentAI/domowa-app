@@ -8,14 +8,18 @@
 // Qualite 2026-11-15 : etat (joignabilite, jeton refuse, verrou) dans creerClient(dependances) ; les exports nommes sont ceux de l'instance unique du serveur
 // (client). Dependances remplacables pour les essais (banc/unitaires/smartthings-client.test.mjs) : fichier, requete (https.request), connecter (tls.connect),
 // maintenant (Date.now), attendre / annuler (setTimeout / clearTimeout), journal (log). Comportement inchange.
+// V2.4 etape smartthings-desactiver : fonction SmartThings activable (donnees/smartthings-reglage.json {v: 1, actif, change_le}, sans secret ; absent = active,
+// comportement d'avant ; illisible = desactivee, jamais reecrit, 409). Desactivee : aucune requete (envoyer rend ST_CONFIG sans rien ouvrir), aucun renouvellement,
+// aucune sonde, compte vu comme non connecte (ST_CONFIG : ni panne ni bandeau) ; jetons et application gardes. Dependances lireReglage / ecrireReglage remplacables.
 import fs from 'node:fs';
 import path from 'node:path';
 import https from 'node:https';
 import tls from 'node:tls';
-import { DONNEES, log, ecrireAtomique } from '../../core/outils.mjs';
+import { DONNEES, log, ecrireAtomique, lireStrict, ecrireJson, signalerIllisible } from '../../core/outils.mjs';
 
 const HOTE = 'api.smartthings.com', PORT = 443; // liste fermee : seul hote contacte
 const FICHIER = path.join(DONNEES, 'smartthings.json');
+export const REGLAGE = 'smartthings-reglage.json'; // V2.4 : fonction activee ou non (sans secret)
 const DELAI = 10000, MAX = 1048576, MARGE = 300000;
 const CHEMINS = /^\/(v1\/devices(\/[A-Za-z0-9-]{1,80}\/(status|health|commands))?(\?[A-Za-z0-9=&_.%-]{0,200})?|v1\/oauth\/token|oauth\/token)$/;
 
@@ -43,9 +47,24 @@ const objet = (j) => ((j && typeof j === 'object') ? j : {});
 export function creerClient(d = {}) {
   const o = {
     fichier: FICHIER, requete: (opts, cb) => https.request(opts, cb), connecter: (opts) => tls.connect(opts), maintenant: () => Date.now(),
-    attendre: (f, ms) => setTimeout(f, ms), annuler: (t) => clearTimeout(t), journal: log, ...d,
+    attendre: (f, ms) => setTimeout(f, ms), annuler: (t) => clearTimeout(t), journal: log,
+    lireReglage: () => lireStrict(REGLAGE), ecrireReglage: (v) => ecrireJson(REGLAGE, v, 2), ...d,
   };
   const FIC = o.fichier;
+
+  // ---------- fonction activee ou non (V2.4) ----------
+  // -> {lisible, actif, change_le} : absent = active ; illisible ou mauvaise forme = desactivee (le choix de couper ne se perd pas), jamais reecrit.
+  function reglage() {
+    const r = o.lireReglage();
+    if (r.etat === 'absent') return { lisible: true, actif: true, change_le: null };
+    const v = r.valeur;
+    if (r.etat !== 'ok' || !v || typeof v !== 'object' || Array.isArray(v) || typeof v.actif !== 'boolean') {
+      if (r.etat === 'ok') signalerIllisible(REGLAGE);
+      return { lisible: false, actif: false, change_le: null };
+    }
+    return { lisible: true, actif: v.actif, change_le: typeof v.change_le === 'string' ? v.change_le : null };
+  }
+  const actif = () => reglage().actif;
 
   // ---------- joignabilite du cloud (V1.7) ----------
   let cloud = { etat: 'inconnu', depuis: 0 }, sondeT = null;
@@ -78,7 +97,7 @@ export function creerClient(d = {}) {
     sondeT = o.attendre(async () => {
       sondeT = null;
       if (cloud.etat !== 'injoignable') return;
-      if (!etatCompte().connecte) { noterCloud('inconnu'); return; } // compte deconnecte : plus rien a surveiller
+      if (!actif() || !etatCompte().connecte) { noterCloud('inconnu'); return; } // fonction desactivee ou compte deconnecte : plus rien a surveiller
       if (await poignee()) noterCloud('joignable'); else armerSonde();
     }, SONDE);
     if (sondeT && sondeT.unref) sondeT.unref();
@@ -86,6 +105,7 @@ export function creerClient(d = {}) {
 
   function envoyer(methode, chemin, entetes, corps) {
     if (typeof chemin !== 'string' || !CHEMINS.test(chemin)) return Promise.reject(new ErreurST('ST_CHEMIN'));
+    if (!actif()) return Promise.reject(new ErreurST('ST_CONFIG')); // V2.4 : fonction desactivee, rien n'est ouvert vers le cloud
     return envoyerBrut(methode, chemin, entetes, corps).then(
       (r) => { noterCloud('joignable'); return r; },
       (e) => { if (e && COUPURES.has(e.code)) noterCloud('injoignable'); throw e; });
@@ -117,6 +137,7 @@ export function creerClient(d = {}) {
 
   // ---------- fichier des secrets ----------
   function lireSecrets() {
+    if (!actif()) throw new ErreurST('ST_CONFIG'); // V2.4 : desactivee = compte vu comme non connecte (ni panne, ni bandeau)
     let c;
     try { c = JSON.parse(fs.readFileSync(FIC, 'utf8')); } catch (e) { throw new ErreurST(e && e.code === 'ENOENT' ? 'ST_CONFIG' : 'ST_SECRET'); }
     if (!c || typeof c.client_id !== 'string' || !c.client_id || typeof c.client_secret !== 'string' || !c.client_secret
@@ -128,7 +149,8 @@ export function creerClient(d = {}) {
     ecrireAtomique(FIC, JSON.stringify(c, null, 2), 0o600); // V2.3 etape donnees-durables : fsync du fichier puis du dossier
   }
   // Change quand le fichier est remplace (nouvelle autorisation, restauration) : sert a relancer tout de suite apres une panne de configuration.
-  function versionSecrets() { try { return fs.statSync(FIC).mtimeMs; } catch (e) { return 0; } }
+  // V2.4 : l'activation change aussi la version (relecture tout de suite a la reactivation, listes videes a la desactivation).
+  function versionSecrets() { let m = 0; try { m = fs.statSync(FIC).mtimeMs; } catch (e) { /* absent */ } return actif() ? m : -1 - m; }
   function lireBrut() {
     try { const c = JSON.parse(fs.readFileSync(FIC, 'utf8')); return c && typeof c === 'object' && !Array.isArray(c) ? c : {}; }
     catch (e) { if (e && e.code === 'ENOENT') return {}; throw new ErreurST('ST_SECRET'); }
@@ -257,10 +279,11 @@ export function creerClient(d = {}) {
   // Etat sans aucun secret.
   function etatCompte() {
     let c;
-    try { c = lireBrut(); } catch (e) { return { lisible: false, application: false, connecte: false, reautoriser: false, droits: null, commande: null, autorise_le: null, deconnecte_le: null }; }
+    try { c = lireBrut(); } catch (e) { const r = reglage(); return { actif: r.actif, reglage_lisible: r.lisible, active_change_le: r.change_le, lisible: false, application: false, connecte: false, reautoriser: false, droits: null, commande: null, autorise_le: null, deconnecte_le: null }; }
     const scope = typeof c.scope === 'string' ? c.scope : null;
-    const bloque = !!(refuse && c.refresh_token === refuse);
+    const bloque = !!(refuse && c.refresh_token === refuse), r = reglage();
     return {
+      actif: r.actif, reglage_lisible: r.lisible, active_change_le: r.change_le,
       lisible: true, application: rempli(c, 'client_id') && rempli(c, 'client_secret'), connecte: rempli(c, 'refresh_token') && !bloque, reautoriser: bloque,
       droits: scope, commande: scope ? /(^|\s)x:devices:/.test(scope) : null,
       autorise_le: rempli(c, 'autorise_le') ? c.autorise_le : null, deconnecte_le: rempli(c, 'deconnecte_le') ? c.deconnecte_le : null,
@@ -318,8 +341,18 @@ export function creerClient(d = {}) {
     });
   }
 
+  // Activation (V2.4, route POST /api/smartthings/activation) : fichier illisible jamais reecrit (ST_REGLAGE) ; desactivee : sonde arretee, joignabilite sans objet.
+  function activer(on) {
+    const r = reglage();
+    if (!r.lisible) throw new ErreurST('ST_REGLAGE');
+    if (r.actif === on) return;
+    try { o.ecrireReglage({ v: 1, actif: on, change_le: new Date(o.maintenant()).toISOString() }); } catch (e) { throw new ErreurST('ST_ECRITURE_REGLAGE'); }
+    if (!on) { if (sondeT) { o.annuler(sondeT); sondeT = null; } noterCloud('inconnu'); }
+    o.journal('smartthings : fonction', on ? 'activée' : 'désactivée (aucun appel au cloud)');
+  }
+
   return {
-    cloudInjoignable, etatCloud, surRetourCloud, versionSecrets, commande, choisirProgramme, reglerOption, droitCommande, appareils, statut, sante,
+    actif, activer, cloudInjoignable, etatCloud, surRetourCloud, versionSecrets, commande, choisirProgramme, reglerOption, droitCommande, appareils, statut, sante,
     etatCompte, adresseAutorisation, echangerCode, effacerJetons, enregistrerApplication,
   };
 }
@@ -327,7 +360,7 @@ export function creerClient(d = {}) {
 // Instance unique du serveur (donnees/smartthings.json) : ses fonctions sont les exports nommes lus par index.mjs, familles.mjs et compte.mjs.
 export const client = creerClient();
 export const {
-  cloudInjoignable, etatCloud, surRetourCloud, versionSecrets, commande, choisirProgramme, reglerOption, droitCommande, appareils, statut, sante,
+  actif, activer, cloudInjoignable, etatCloud, surRetourCloud, versionSecrets, commande, choisirProgramme, reglerOption, droitCommande, appareils, statut, sante,
   etatCompte, adresseAutorisation, echangerCode, effacerJetons, enregistrerApplication,
 } = client;
 // FIN

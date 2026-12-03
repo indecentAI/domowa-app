@@ -32,6 +32,7 @@ import { appairageEnCours } from './hubs.mjs';
 /**
  * @typedef {object} Maj
  * @property {() => Promise<EtatMaj>} etat
+ * @property {() => boolean} enCours mise a jour lancee depuis l'application, pas encore finie
  * @property {() => Promise<EtatMaj>} verifier lecture du depot au plus une fois par minute
  * @property {(b: any) => Promise<EtatMaj>} appliquer {confirm: true, cle}
  * @property {(b: any) => Promise<EtatMaj>} retour {confirm: true}
@@ -198,6 +199,7 @@ export function creerMaj(d = {}) {
 
   return {
     etat,
+    enCours: () => !!enCours(), // etape serveur-etat : lu par modules/serveur.mjs (pas de redemarrage pendant une mise a jour)
     // POST /api/maj/verifier : lecture du depot au plus une fois par minute
     async verifier() {
       if (par() === 'application' && (derniereDemande === null || horloge() - derniereDemande >= MINUTE)) { derniereDemande = horloge(); await lireReseau(); }
@@ -228,6 +230,7 @@ export function creerMaj(d = {}) {
 }
 
 const maj = creerMaj();
+export const majEnCours = () => maj.enCours();
 export const routes = [
   ['GET', '/api/maj', async () => maj.etat()],
   ['POST', '/api/maj/verifier', async () => maj.verifier(), { droit: 'admin' }],

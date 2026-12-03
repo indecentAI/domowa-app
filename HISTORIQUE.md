@@ -1,6 +1,8 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V2.4 - Catégories et appareils par pièce
+- Après publication (étape serveur-etat) : panneau « Serveur » (Plus › Réglages, appareil Admin) : version, temps de marche, mode, mémoire, espace libre, état des hubs ; « Redémarrer le serveur » en deux appuis ; raccourcis vers les autres réglages.
+- Après publication (étape smartthings-desactiver) : interrupteur « Fonction SmartThings » (Plus › Réglages › Compte SmartThings) ; sur OFF, plus aucun appel au cloud Samsung, ni reconnexion, ni alerte ; choix gardé au redémarrage, connexion gardée.
 - Une seule liste d'appareils, rangés par catégorie : Éclairage, Prises, Ouvrants, Climat, Sécurité, Multimédia, Robots, Autres (seules celles qui ont un appareil), après « Tous les appareils ».
 - Accueil, écran Appareils et onglets montrent les catégories ; toucher une catégorie ouvre l'écran Appareils sur elle, les puces en haut en changent.
 - Les cartes « Lumières » et « Équipements » sont remplacées ; leur ordre, leurs masquages et les onglets sont repris.

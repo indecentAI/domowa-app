@@ -103,7 +103,7 @@
     const g = APP.stCompte.groupe(null);
     box.appendChild(g.carte);
     if (panne) g.corps.appendChild(el("div", "e-panne", f.libelle + " indisponible : " + panne));
-    if (!tuiles(f.cle, g.corps)) g.corps.appendChild(el("div", "e-vide", APP.stCompte.etat() && !APP.stCompte.etat().connecte ? "Compte SmartThings déconnecté : appuyez sur l'icône compte ci-dessus." : APP.stCompte.horsLigne() ? APP.stCompte.masques : "Aucun appareil."));
+    if (!tuiles(f.cle, g.corps)) g.corps.appendChild(el("div", "e-vide", APP.stCompte.vide(APP.stCompte.etat() && !APP.stCompte.etat().connecte ? "Compte SmartThings déconnecté : appuyez sur l'icône compte ci-dessus." : APP.stCompte.horsLigne() ? APP.stCompte.masques : "Aucun appareil."))); // V2.4 : vide() si fonction OFF
   }
   function apresLecture(avant) {
     APP.stCompte.majTous();

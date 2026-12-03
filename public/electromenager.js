@@ -419,7 +419,7 @@
     if (g) { box.appendChild(g.carte); box = g.corps; } // appareils SmartThings : dans la carte du compte
     if (panne) box.appendChild(el("div", "e-panne", "Électroménager indisponible : " + panne));
     var nAj = APP.stCompte ? APP.stCompte.nbDans(VUE) : 0; // autres appareils a cycle (st-familles.js)
-    if (!washers.length && !nAj) box.appendChild(el("div", "e-vide", APP.stCompte && APP.stCompte.horsLigne() ? APP.stCompte.masques : panne ? "Aucun état connu." : (APP.stCompte && APP.stCompte.etat() && !APP.stCompte.etat().connecte ? "Compte SmartThings déconnecté : appuyez sur l'icône compte ci-dessus." : "Aucun lave-linge trouvé.")));
+    if (!washers.length && !nAj) box.appendChild(el("div", "e-vide", APP.stCompte ? APP.stCompte.vide(APP.stCompte.horsLigne() ? APP.stCompte.masques : panne ? "Aucun état connu." : (APP.stCompte.etat() && !APP.stCompte.etat().connecte ? "Compte SmartThings déconnecté : appuyez sur l'icône compte ci-dessus." : "Aucun lave-linge trouvé.")) : (panne ? "Aucun état connu." : "Aucun lave-linge trouvé."))); // V2.4 : vide() si fonction OFF
     for (i = 0; i < washers.length; i++) box.appendChild(tuileDe(washers[i]));
     if (nAj) APP.stCompte.dans(VUE, box);
     majDetail();
@@ -487,7 +487,7 @@
     $("viewElectro").className = "view" + (name === VUE ? "" : " hidden");
     if (name === VUE) ouvrir(); else fermer();
   }, 30);
-  APP.nav.categorie({ key: VUE, label: "Électroménager", count: function () { var n = washers.length + (APP.stCompte ? APP.stCompte.nbDans(VUE) : 0); if (!n && APP.stCompte && APP.stCompte.horsLigne()) return undefined; return existe || n ? (n || null) : undefined; } }); // V1.7 : cloud injoignable, aucun appareil : catégorie masquée
+  APP.nav.categorie({ key: VUE, label: "Électroménager", count: function () { var n = washers.length + (APP.stCompte ? APP.stCompte.nbDans(VUE) : 0); if (!n && APP.stCompte && (APP.stCompte.horsLigne() || APP.stCompte.desactive())) return undefined; return existe || n ? (n || null) : undefined; } }); // V1.7 : cloud injoignable (V2.4 : ou fonction OFF), aucun appareil : catégorie masquée
   APP.prevoir(/^\/api\/washers\/([A-Za-z0-9_-]+)\/commande$/, function (m) { envoi = m[1]; afficher(); return null; });
   APP.prevoir(/^\/api\/washers\/([A-Za-z0-9_-]+)\/reglages$/, function (m) { envoi = m[1]; afficher(); return null; });
   // Resume d'un lave-linge (tuile ici et dans « Tous les appareils ») : nom, etat ; en cycle (en cours ou en pause) :

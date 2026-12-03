@@ -1,4 +1,6 @@
-// @zone electromenager | Compte SmartThings (fenetre, prefixe sc-) et carte de groupe SmartThings (en-tete : etat du compte + icone compte), aussi dans « Tous les appareils » (#stTous). APP.stCompte {ouvrir, etat, charger, groupe, tuile, fenetre, famille, majTous, surChangement, hote, majDans, dans, nbDans}.
+// @zone electromenager | Compte SmartThings (fenetre, prefixe sc-) et carte de groupe SmartThings (en-tete : etat du compte + icone compte), aussi dans « Tous les appareils » (#stTous). APP.stCompte {ouvrir, etat, charger, groupe, tuile, fenetre, famille, majTous, surChangement, hote, majDans, dans, nbDans, vide}.
+// V2.4 étape smartthings-desactiver : interrupteur « Fonction SmartThings » en tête de la fenêtre (POST /api/smartthings/activation) ; OFF : pastille grise « Désactivé »,
+// seul l'interrupteur reste, aucune alerte (le serveur ne contacte plus le cloud). APP.stCompte.vide(defaut) : message d'une carte SmartThings sans appareil.
 // Exception de saisie (CLAUDE.md) : client_secret et code en champs masques, envoyes une fois par POST, vides aussitot, jamais gardes ni affiches. Routes : /api/smartthings/* (adapters/smartthings/compte.mjs).
 (function () {
   const el = APP.el;
@@ -30,6 +32,7 @@
   }
   function texteEtat(e) {
     if (!e) return ["…", ""];
+    if (e.actif === false) return ["Désactivé", ""]; // V2.4 : fonction coupée, pastille grise, jamais d'alerte
     if (!e.lisible) return ["Fichier illisible", "ko"];
     if (e.reautoriser) return ["Reconnexion nécessaire", "ko"];
     if (e.connecte && horsLigne(e)) return ["Hors ligne", "hors"]; // V1.7 : compte autorisé, cloud injoignable (Internet ?)
@@ -45,9 +48,10 @@
   APP.surActualisation(() => {
     APP.api("GET", "/api/smartthings/compte", null, (err, d) => {
       if (err || !d) return;
-      const avant = horsLigne(etat);
+      const avant = horsLigne(etat), off = !!(etat && etat.actif === false);
       etat = d;
       majEntetes();
+      if (off !== (d.actif === false)) { majTous(); APP.render(); } // V2.4 : fonction ON / OFF changée (autre appareil, démarrage) : catégories suivent
       if (horsLigne(etat) === avant) return;
       if (root && vue === "main") rendre();
       familles.forEach((f) => { try { f.charger(); } catch (e) { /* vue fermee */ } });
@@ -149,8 +153,37 @@
     }));
     box.appendChild(f);
   }
+  // V2.4 : interrupteur de la fonction (Admin : la fenêtre ne s'ouvre que sur un appareil Admin)
+  function sectionActivation(box) {
+    const on = !(etat && etat.actif === false);
+    const f = el("div", "sc-bloc sc-act");
+    const txt = el("div", "sc-acttxt");
+    txt.appendChild(el("div", "sc-actnom", "Fonction SmartThings"));
+    txt.appendChild(el("div", "sc-actetat" + (on ? " on" : ""), on ? "ON" : "OFF"));
+    txt.appendChild(el("div", "sc-note", on ? "Sur OFF : plus aucun appel au cloud Samsung, ni reconnexion, ni alerte. La connexion est gardée." : "Aucun appel au cloud Samsung, aucune alerte. Sur ON : reprise avec la connexion gardée."));
+    f.appendChild(txt);
+    const b = el("button", "tl-inter" + (on ? " on" : ""), ""); // interrupteur commun (plan.css, liste des appareils)
+    b.innerHTML = '<span class="tl-bille"></span>';
+    b.setAttribute("role", "switch"); b.setAttribute("aria-checked", on ? "true" : "false");
+    b.setAttribute("aria-label", "Fonction SmartThings : " + (on ? "ON" : "OFF"));
+    b.disabled = occupe || !(etat && etat.reglage_lisible !== false);
+    b.onclick = () => {
+      poster("/api/smartthings/activation", { actif: !on }, (d) => {
+        etat = d; lien = null; form = false; armeDeco = false;
+        APP.banner(on ? "Fonction SmartThings OFF : plus aucun appel au cloud." : "Fonction SmartThings ON.", "ok");
+        prevenir(true);
+        familles.forEach((x) => { try { x.charger(); } catch (er) { /* vue fermee */ } });
+        majTous(); APP.render(); // catégorie Électroménager masquée ou rendue
+      });
+    };
+    f.appendChild(b);
+    box.appendChild(f);
+    if (etat && etat.reglage_lisible === false) box.appendChild(el("div", "sc-err", "Le fichier donnees/smartthings-reglage.json est illisible : fonction gardée OFF. Voir l'aide « ? »."));
+  }
   function rendreMain() {
     const e = etat, box = el("div", "");
+    if (e) sectionActivation(box);
+    if (e && e.actif === false) return box; // V2.4 : coupée, rien d'autre à régler
     const s = el("div", "sc-bloc"), t = texteEtat(e);
     ligne(s, "Compte", t[0], t[1]);
     if (e && e.lisible) {
@@ -203,6 +236,12 @@
       APP.lieu("Le compte est toujours autorisé, mais le cloud SmartThings ne répond pas : Internet coupé sur cet appareil, box en panne, ou panne chez Samsung."),
       "Les appareils SmartThings sont masqués partout (pièces, catégories, compteurs) et aucune commande n'est envoyée ; leur rangement dans les pièces est gardé. Un bandeau le signale.",
       "Rien à faire : l'état repasse « Connecté » et les appareils réapparaissent d'eux-mêmes dès que le cloud répond (vérification toutes les 30 s, sans jeton). Une coupure n'efface pas la connexion.",
+    ]],
+    ["Désactiver la fonction (ON / OFF)", [
+      "L'interrupteur « Fonction SmartThings », en haut de cette fenêtre, coupe tout : sur OFF, plus aucun appel au cloud Samsung, plus de tentative de reconnexion, plus d'alerte ni de bandeau. Les appareils SmartThings ne sont plus affichés.",
+      "Utile si vous ne voulez plus vous servir de SmartThings (ou plus vous reconnecter) sans tout effacer : l'application OAuth et la connexion sont gardées.",
+      "Le choix est gardé au redémarrage (donnees/smartthings-reglage.json, sans secret). ON : tout reprend comme avant.",
+      "Fichier illisible : la fonction reste OFF ; restaurez-le depuis une sauvegarde, ou supprimez-le (retour à ON).",
     ]],
     ["Déconnecter", [
       APP.lieu("Efface de cet appareil les jetons d'accès (confirmation demandée). L'application OAuth est gardée."),
@@ -266,7 +305,7 @@
   const entetes = []; // en-tetes affiches, mis a jour sans reconstruire les vues
   let actualisation = false, actuDebut = 0;
   function remplirEntete(t) {
-    const x = texteEtat(etat), on = !!(etat && etat.connecte), hl = on && horsLigne(etat);
+    const x = texteEtat(etat), on = !!(etat && etat.connecte && etat.actif !== false), hl = on && horsLigne(etat);
     t.pastille.className = "sc-pastille " + (x[1] || "");
     t.texte.textContent = x[0];
     t.note.textContent = hl ? "Cloud injoignable depuis " + (heureCourte(etat.cloud.depuis) || "–") + " (Internet ?) : appareils masqués jusqu'à son retour." : "";
@@ -353,7 +392,7 @@
     // tete(element) : à côté du titre (pastille de la pièce de l'appareil, V1.4)
     return { corps: c, titre: (x) => { t.textContent = x; }, tete: (x) => { te.innerHTML = ""; if (x) te.appendChild(x); }, fermer: fin };
   }
-  const visibleTous = () => APP.view === "lights" && APP.room === "all" && !APP.cat && familles.some((f) => f.existe());
+  const visibleTous = () => APP.view === "lights" && APP.room === "all" && !APP.cat && familles.some((f) => f.existe()) && !(etat && etat.actif === false); // V2.4 : fonction OFF, carte masquée
   function majTous() {
     const box = APP.$("stTous");
     if (!box) return;
@@ -394,6 +433,8 @@
   function dans(v, box) { let n = 0; familles.forEach((f) => { if (f.dans === v && f.existe() && f.tuiles) n += f.tuiles(box); }); return n; }
   function nbDans(v) { let n = 0; familles.forEach((f) => { if (f.dans === v && f.existe()) n += f.appareils().length; }); return n; }
 
-  APP.stCompte = { ouvrir: ouvrir, etat: () => etat, charger: charger, groupe: groupe, tuile: tuile, fenetre: fenetre, famille: (f) => { familles.push(f); }, majTous: majTous, surChangement: (f) => { auditeurs.push(f); }, hote: hote, majDans: majDans, dans: dans, nbDans: nbDans, majCloud: majCloud, horsLigne: () => horsLigne(etat), masques: MASQUES };
+  APP.stCompte = { ouvrir: ouvrir, etat: () => etat, charger: charger, groupe: groupe, tuile: tuile, fenetre: fenetre, famille: (f) => { familles.push(f); }, majTous: majTous, surChangement: (f) => { auditeurs.push(f); }, hote: hote, majDans: majDans, dans: dans, nbDans: nbDans, majCloud: majCloud, horsLigne: () => horsLigne(etat), masques: MASQUES,
+    desactive: () => !!(etat && etat.actif === false),
+    vide: (defaut) => (etat && etat.actif === false ? "Fonction SmartThings désactivée (Réglages, Compte SmartThings)." : defaut) };
 })();
 // FIN
