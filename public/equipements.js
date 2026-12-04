@@ -726,7 +726,42 @@
   APP.surActualisation(() => { if (!vue && !document.hidden && Date.now() - luLe > 60000) charger(); }, 55);
   // tuile(eq, ouvrirFn) (V2.3 étape pieces-vues-affichage) : même tuile que la grille, pour les raccourcis d'une pièce ; un appui hors des actions appelle ouvrirFn(eq)
   function tuileHors(eq, fn) { ouvrirIci = typeof fn === "function" ? fn : null; try { return tuile(eq); } finally { ouvrirIci = null; } }
-  APP.equipements = { charger: charger, liste: () => liste, existe: () => existe, filtre: () => filtre, famille: famille, categorie: categorie, ouvrirCategorie: ouvrirCategorie, raisons: raisons, montrer: montrer, tuile: tuileHors };
+  // V2.4 étape piece-plan (demandes du 04/12 : le panneau d'une pièce ne montre que les paramètres configurables de la sélection ; un équipement sans réglage
+  // y montre ses données, mêmes cartes que sa configuration) : commandes(eq, rendre) -> élément, ou null (absent, hub, lampe et prise : réglages communs du panneau
+  // des lumières, panel.js). Équipement réglable : ses seules commandes (cartes de sa famille, sans en-tête, raisons, mesures, options, informations ni catégorie) ;
+  // famille en lecture (capteurs, ouvertures, télécommandes, présence, repli sans commande) : sa carte de données (ou ses mesures). rendre : après un choix local.
+  const HORS = ["hub", "lampe", "prise", "absent"];
+  const reglable = (x) => C.expose(x) && x.groupe !== "mesures" && x.groupe !== "informations" && x.widget !== "puce" && x.cap !== "maj_installer" && !x.secret && !x.prive;
+  function configurable(eq) { return !!eq && !eq.absent && HORS.indexOf(famille(eq)) < 0; }
+  function commandes(eq, rendreFn) {
+    if (!configurable(eq)) return null;
+    const f = famille(eq), hs = eq.joignable === false, box = el("div", "eq-config eq-commandes"), fin = el("div", "eq-cartes" + (hs ? " eq-hs" : "")), re = typeof rendreFn === "function" ? rendreFn : () => {};
+    box.setAttribute("data-famille", f); box.setAttribute("data-id", eq.id);
+    if (f === "store") configStore(eq, box, hs);
+    else if (f === "chauffage") C.chauffage(eq, fin);
+    else if (f === "serrure") C.serrure(eq, fin);
+    else if (f === "centrale") C.centrale(eq, fin);
+    else if (f === "vanne") C.vanne(eq, fin);
+    else if (f === "sirene") C.sirene(eq, fin, re);
+    else if (f === "robot") C.robot(eq, fin);
+    else if (f === "purificateur") C.purificateur(eq, fin);
+    else if (f === "enceinte") C.enceinte(eq, fin);
+    else if (f === "presence") C.presence(eq, fin, re);
+    else if (f === "air") C.air(eq, fin);
+    else if (f === "ouverture") C.etat(eq, fin, de(eq, "ouvert"), "orange");
+    else if (f === "alarme") C.etat(eq, fin, caps(eq).filter((x) => ALERTES[x.cap])[0], "rouge");
+    else if (f === "mouvement") C.mouvement(eq, fin);
+    else if (f === "telecommande") C.telecommande(eq, fin, { basculer: (d) => APP.applyLights([d.id], { on: d.isOn !== true }, d.isOn === true ? "OFF." : "ON."), ouvrirElement: () => {}, rendre: re });
+    else {
+      const c = el("div", "eq-carte"); caps(eq).filter(reglable).forEach((x) => c.appendChild(C.reglage(eq, x)));
+      if (c.firstChild) fin.appendChild(c); else { const m = mesures(eq); if (m) fin.appendChild(m); }
+    }
+    if (hs) { fin.setAttribute("inert", ""); box.insertBefore(el("div", "eq-note", "Injoignable : dernières valeurs connues, aucune commande."), box.firstChild); }
+    if (fin.childNodes.length) box.appendChild(fin);
+    return box.childNodes.length ? box : null;
+  }
+  APP.equipements = { charger: charger, liste: () => liste, existe: () => existe, filtre: () => filtre, famille: famille, categorie: categorie, ouvrirCategorie: ouvrirCategorie, raisons: raisons, montrer: montrer, tuile: tuileHors,
+    commandes: commandes, configurable: configurable, aReglage: (eq) => configurable(eq) && caps(eq).some(reglable), dessin: (eq) => dessin(eq, famille(eq)) };
   // Écriture générique : équipement relu remplacé dans la liste (sans attendre la lecture suivante) ; échec : relecture
   C.surEquipement((e, id) => {
     if (!vue) return;

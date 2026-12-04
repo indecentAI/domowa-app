@@ -81,7 +81,8 @@ let liste = []; // [{ deviceId, nom, famille, ids }]
 const GENRES = { capteurs: 'Capteur', interrupteurs: 'Interrupteur', audio: 'Audio', cycle: 'Électroménager', autre: 'Autre appareil' };
 export async function connus() {
   if (!decouvert) { try { await withTimeout(decouvrir(), 6000); } catch (e) { /* compte non connecte ou cloud injoignable : liste connue (vide) */ } }
-  return liste.map((x) => ({ id: 'st-' + x.deviceId, nom: x.nom, genre: x.famille === 'autre' && [...x.ids].some((c) => /^tag\./.test(c)) ? 'Traceur' : GENRES[x.famille] || 'Autre appareil', vue: x.famille === 'cycle' ? 'electro' : 'st-' + x.famille }));
+  // V2.4 etape piece-plan (decision du 04/12) : un traceur (SmartTag) est mobile : fixe, toujours dans « Autres » (pieces-registre.mjs)
+  return liste.map((x) => ({ id: 'st-' + x.deviceId, nom: x.nom, ...(x.famille === 'autre' && [...x.ids].some((c) => /^tag\./.test(c)) ? { fixe: true } : {}), genre: x.famille === 'autre' && [...x.ids].some((c) => /^tag\./.test(c)) ? 'Traceur' : GENRES[x.famille] || 'Autre appareil', vue: x.famille === 'cycle' ? 'electro' : 'st-' + x.famille }));
 }
 let etats = new Map(); // deviceId -> { connexion, valeurs, perime, maj }
 let decouvert = 0, versionDecouverte = -1, versionLue = -1, dernier = 0, essai = 0, echecs = 0, vol = null, erreurDerniere = null;

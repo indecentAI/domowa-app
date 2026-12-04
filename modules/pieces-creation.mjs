@@ -133,6 +133,8 @@ export async function verifierIndependants(ids, garder) {
   const { appareils } = await independants();
   const r = lireRegistre(), par = new Map(appareils.map((d) => [d.id, d]));
   for (const i of ids) if (!par.has(i) && !(garder && r.rangement[i] === garder)) throw new HttpError(400, 'Appareil inconnu : la liste a changé, rouvrez la fenêtre.');
+  // V2.4 etape piece-plan : un appareil fixe (traceur, personne) reste dans « Autres »
+  for (const i of ids) if (par.has(i) && par.get(i).fixe) throw new HttpError(400, '« ' + par.get(i).nom + ' » reste dans « Autres » (appareil mobile) : rien n\'a été rangé.');
   return par;
 }
 // Range les appareils independants ids dans la piece (registre local, aucun effet sur le hub) -> {ranges: [{id, nom}], echecs: [{id, nom, motif}]}
@@ -222,7 +224,7 @@ async function liste() {
   const reg = lireRegistre(), ind = await independants(), par = {}, autres = [];
   const connues = new Set(hub.map((p) => p.id).concat(reg.locales.map((p) => p.id)));
   for (const d of ind.appareils) {
-    const p = reg.rangement[d.id], a = { id: d.id, nom: d.nom, genre: d.genre, origine: d.origine, vue: d.vue };
+    const p = d.fixe ? null : reg.rangement[d.id], a = { id: d.id, nom: d.nom, genre: d.genre, origine: d.origine, vue: d.vue, ...(d.fixe ? { fixe: true } : {}) }; // fixe : « Autres », rangement ancien ignoré
     if (p && connues.has(p)) (par[p] = par[p] || []).push(a);
     else if (!p || estLocale(p) || (x && !panne)) autres.push(a); // sans pièce, ou pièce disparue : « Autres » (hub injoignable : pièce inconnue, non listé)
   }
@@ -240,12 +242,12 @@ async function vue() {
   for (const p of reg.locales) noms.set(p.id, p.nom);
   const hubInconnu = cibles.some((x) => x.panne);
   const appareils = ind.appareils.map((d) => {
-    const pid = reg.rangement[d.id];
+    const pid = d.fixe ? null : reg.rangement[d.id];
     let piece = null;
     if (pid && noms.has(pid)) piece = { id: pid, nom: noms.get(pid) };
     else if (pid && !estLocale(pid) && hubInconnu) piece = { id: pid, nom: null }; // piece du hub, hub injoignable : nom inconnu
     if (piece) nb[pid] = (nb[pid] || 0) + 1;
-    return { id: d.id, nom: d.nom, genre: d.genre, origine: d.origine, piece };
+    return { id: d.id, nom: d.nom, genre: d.genre, origine: d.origine, piece, ...(d.fixe ? { fixe: true } : {}) };
   });
   for (const x of cibles) for (const p of x.pieces) p.independants = nb[p.id] || 0;
   return {

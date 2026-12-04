@@ -14,11 +14,16 @@
 .sv-rang{margin-top:10px;grid-template-columns:repeat(3,1fr)}
 .sv-attente{margin:10px 0 14px}
 /* V2.4 étape serveur-sauvegardes : vue « Sauvegardes » (liste qui défile dans son cadre, la fenêtre jamais) */
-.sv-stete{display:flex;align-items:center;gap:14px;margin:6px 0 4px}
-.sv-snote{flex:1;min-width:0;margin:0}
+.sv-stete{display:flex;align-items:center;gap:14px;margin:8px 0 4px}
+.sv-snote{margin:6px 2px 0}
+/* V2.4 étape sauvegardes-noms : nom de la sauvegarde manuelle, croix dans le champ à droite ; corbeille de chaque ligne */
+.sv-nomz{position:relative;flex:1;min-width:0}
+.sv-nom{padding-right:48px}
+.sv-efface{position:absolute;top:0;right:0;width:46px;height:48px;border:0;border-radius:0 12px 12px 0;background:none;color:var(--muted);font-size:24px;line-height:1;cursor:pointer}
+.sv-suppr{flex:none;width:auto;min-width:44px;min-height:44px;margin-top:0;padding:0 11px;display:inline-flex;align-items:center;justify-content:center}
 .sv-sauver{flex:none;min-height:48px;padding:0 20px}
 .sv-msg{margin:8px 0 0}
-.sv-liste{margin-top:10px;padding:2px 12px;border-radius:16px;background:var(--carte-fond-2);border:1px solid var(--carte-bord);max-height:min(300px,calc(100vh - 330px));overflow-y:auto}
+.sv-liste{margin-top:10px;padding:2px 12px;border-radius:16px;background:var(--carte-fond-2);border:1px solid var(--carte-bord);max-height:min(300px,calc(100vh - 360px));overflow-y:auto}
 .sv-sauv{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--trait-18)}
 .sv-sauv:first-child{border-top:0}
 .sv-sinfo{flex:1;min-width:0}

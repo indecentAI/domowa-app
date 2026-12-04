@@ -1,7 +1,17 @@
 /* @zone lumieres */
 /* panneau.css : colonne droite (panneau de réglage, préfixe q-). Construit par panel.js. */
 #panel{display:block}
-.right{width:360px;flex:none;border-radius:20px;top:8px;position:static;align-self:stretch;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;background:transparent;border:0;padding:0 4px 0 0;font-family:var(--police),Roboto,Arial,sans-serif}
+/* V2.4 étape piece-plan : panneau caché sans sélection ; il glisse de la droite (paysage) ou monte du bas (portrait) quand #viewLights porte q-ouvert (panel.js) ;
+   le plan prend la place libérée (marge négative animée). Contenu : en-tête (nombre, croix), réglages des lampes et prises, commandes des autres équipements (.q-equip). */
+.right{width:360px;flex:none;border-radius:20px;top:8px;position:static;align-self:stretch;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;background:transparent;border:0;padding:0 4px 0 0;font-family:var(--police),Roboto,Arial,sans-serif;display:flex;flex-direction:column;margin-right:-374px;transform:translateX(100%);visibility:hidden;transition:margin .28s ease,transform .28s ease,visibility 0s linear .28s}
+#viewLights.q-ouvert .right{margin-right:0;transform:none;visibility:visible;transition:margin .28s ease,transform .28s ease}
+@media (prefers-reduced-motion:reduce){.right,#viewLights.q-ouvert .right{transition:none}}
+.q-tete{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:0 0 6px}
+.q-ttl{font-size:15px;font-weight:500;color:var(--text);padding-left:6px}
+.q-fermer{flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--card2);color:var(--text);border:1px solid var(--line)}
+.q-equip{flex:none;display:flex;flex-direction:column;gap:10px}
+.q-eq{display:flex;flex-direction:column;gap:6px}
+.q-eqnom{font-size:13px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding-left:6px}
 .q-root.q-off .q-card{opacity:.4;pointer-events:none}
 .q-card>*{position:relative;z-index:1}
 .q-c1::before{content:"";position:absolute;left:0;right:0;top:0;height:60%;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0,rgba(255,232,180,var(--ga,0)) 0,rgba(255,232,180,0) 70%)}
@@ -39,7 +49,7 @@
 .q-c1.q-dim .q-dialbox{opacity:.45}
 .q-c1.q-dim .q-title{color:var(--texte-34)}
 .q-c1.q-dim .q-seg{color:var(--muted)}
-.q-c1.q-dim .q-seg.sel{color:var(--texte-71)}
+.q-c1.q-dim .q-seg.sel{color:var(--text)}
 .q-step{width:54px;height:54px;min-height:0;padding:0;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:var(--texte-84-d);background:linear-gradient(180deg,var(--surface-18-b),var(--surface-10-b));border:1px solid var(--encre-a10);box-shadow:var(--relief-ombre),inset 0 1px 0 var(--reflet-a9),inset 0 -2px 4px var(--ombre-a35)}
 .q-mode.sel{color:var(--neutre-100);border-color:var(--sel);background:var(--sel-a10);box-shadow:0 0 0 1px var(--sel),var(--sel-lueur),var(--relief-ombre)}
 .q-pcard.sel{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel),var(--sel-lueur),var(--relief-ombre)}
@@ -94,13 +104,16 @@
 .q-add:disabled{opacity:.25}
 .q-x{position:absolute;right:-4px;top:-6px;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;background:var(--danger-59);color:var(--neutre-100);border:2px solid var(--trait-8-b);display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1;z-index:3;box-shadow:var(--relief-ombre-petit)}
 .q-x::after{content:"";position:absolute;inset:-9px;border-radius:50%}
-.q-root{display:flex;flex-direction:column;min-height:100%}
+.q-root{display:flex;flex-direction:column;flex:1 0 auto}
 .q-c1{flex:none}
 .q-card:not(.q-c1){flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-evenly}
 .q-modes{display:flex;background:var(--surface-7-c);border:1px solid var(--encre-a7);border-radius:30px;margin-bottom:8px;padding:3px;flex:none}
 .q-sect{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-evenly}
-@media (max-width:820px){
- .right{position:static;width:100%;flex:none;align-self:auto;max-height:48%;margin-top:8px}
+/* Portrait : feuille en bas, qui monte (46 % de la hauteur, le plan garde le reste) */
+@media (orientation:portrait){
+ .right{position:static;width:auto;flex:none;align-self:stretch;height:46%;max-height:none;margin:0 0 -46vh;padding:10px 12px 12px;border-radius:22px 22px 0 0;background:var(--carte-fond);border-top:1px solid var(--carte-bord);box-shadow:0 -8px 24px var(--ombre-a50);transform:translateY(100%);transition:margin .28s ease,transform .28s ease,visibility 0s linear .28s}
+ #viewLights.q-ouvert .right{margin:8px 0 0}
+ .right .q-card{background:var(--carte-fond-2);box-shadow:none}
 }
 /* V1.4 : ligne de l'appareil (type, nom, pièce ; pieces-choix.js) en paysage peu haut (1024x600) : cadran et marges réduits pour tout garder sans défilement */
 @media (min-width:821px) and (max-height:680px){
@@ -111,12 +124,7 @@
 }
 /* V1.5 : bouton « Luminosité inchangée » des réglages partagés (reglages.js, éditeur d'animation) */
 .q-garde{width:100%;margin-top:6px}
-/* V1.6 : smartphone (classe tel) : en portrait, le panneau est une feuille qui monte du bas (tel.js, APP.telFeuille ; poignée .tf-poignee en tête) ;
-   en paysage, colonne de droite à côté de la liste. */
-.tel .right{position:fixed;left:0;right:0;top:auto;bottom:0;z-index:46;width:auto;max-height:85%;margin:0;padding:0 calc(12px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));border-radius:22px 22px 0 0;background:var(--carte-fond);border-top:1px solid var(--carte-bord);box-shadow:0 -8px 24px var(--ombre-a50);transform:translateY(105%);transition:transform .22s ease;overflow-y:auto}
-.tel .right.tf-ouverte{transform:none}
-/* Interface étape 2 : la feuille porte la surface des cartes (--carte-fond) ; ses cartes y sont plates (carte dans une carte). */
-@media (orientation:portrait){.tel .right .q-card{background:var(--carte-fond-2);box-shadow:none}}
+/* V1.6 : smartphone (classe tel) : en paysage, colonne de droite (46 %) à côté du plan ; en portrait, la feuille commune ci-dessus (poignée .tf-poignee de tel.js en tête). */
 @media (orientation:landscape){
- .tel .right{position:static;z-index:auto;width:46%;max-width:420px;max-height:none;padding:8px calc(8px + env(safe-area-inset-right)) 12px 0;border:0;border-radius:0;background:transparent;box-shadow:none;transform:none;transition:none}
+ .tel .right{width:46%;max-width:420px;padding:8px calc(8px + env(safe-area-inset-right)) 12px 0;margin-right:-46%}
 }

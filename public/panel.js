@@ -3,6 +3,10 @@
 // V2.1 : sections construites selon les capacites de la selection (union : luminosite si une lampe varie, blanc si une gere la temperature, couleur si une gere la couleur ; prises seules :
 // ON/OFF ; aucune selection : panneau complet, inactif) ; reconstruit quand cette liste change (APP.panneauCaps(ids) la calcule), par le crochet de rendu 44 : avant la ligne
 // de l'appareil (pieces-choix.js, 45, posee dans la carte du cadran) et l'etat (90) ; jamais pendant un geste ou un envoi differe.
+// V2.4 etape piece-plan (demande du 04/12) : panneau cache sans selection ; il glisse de la droite (paysage) ou monte du bas (portrait) des qu'une forme du plan est choisie
+// (classe q-ouvert de #viewLights, panneau.css) et ne montre que les parametres configurables de la selection : reglages communs des lampes et prises choisies (sans aucune :
+// section absente), puis les commandes de chaque autre equipement choisi (APP.equipements.commandes : memes cartes et memes routes que sa configuration ; zone .q-equip,
+// refaite seulement si ce qu'elle montre change, jamais pendant un geste). En-tete : nombre choisi et croix de 44 px (selection quittee) ; Retour et Echap de meme (APP.modesDessus).
 (function () {
   var R = null, P = null, N = null, st = { n: 0, on: 0 };
 
@@ -31,21 +35,56 @@
     return c;
   };
   var cle = "-";
+  var tete = null, titre = null, zoneEq = null, sigEq = "", geste = false, retard = null;
+  function eqIds() { return APP.selEqIds ? APP.selEqIds() : []; }
+  function nombre() { return ids().length + eqIds().length; }
+  function fermer() { if (APP.selVider) APP.selVider(); else APP.sel = {}; APP.render(); }
+  function cadre(right) {
+    if (tete) return;
+    tete = document.createElement("div"); tete.className = "q-tete";
+    titre = document.createElement("div"); titre.className = "q-ttl";
+    var x = document.createElement("button"); x.type = "button"; x.className = "q-fermer"; x.setAttribute("aria-label", "Fermer les réglages (sélection quittée)");
+    x.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    x.onclick = fermer;
+    tete.appendChild(titre); tete.appendChild(x);
+    zoneEq = document.createElement("div"); zoneEq.className = "q-equip";
+    zoneEq.addEventListener("pointerdown", function () { geste = true; });
+    document.addEventListener("pointerup", function () { geste = false; });
+    document.addEventListener("pointercancel", function () { geste = false; });
+    right.appendChild(tete); right.appendChild(zoneEq);
+    (APP.modesDessus = APP.modesDessus || []).push({ actif: function () { return APP.view === "lights" && nombre() > 0; }, quitter: fermer });
+  }
+  // Commandes des equipements choisis (hors lampes et prises) : refaites si la selection ou leurs valeurs changent
+  function equipements() {
+    if (!zoneEq || !APP.selEquipements) return;
+    var l = APP.selEquipements(), s = JSON.stringify(l.map(function (e) { return [e.id, e.joignable, e.capacites]; }));
+    if (s === sigEq) return;
+    if (geste) { clearTimeout(retard); retard = setTimeout(equipements, 700); return; }
+    sigEq = s; zoneEq.replaceChildren();
+    l.forEach(function (eq) {
+      var c = APP.equipements.commandes(eq, equipements);
+      if (!c) return;
+      var b = document.createElement("section"); b.className = "q-eq";
+      var h = document.createElement("div"); h.className = "q-eqnom"; h.textContent = eq.nom;
+      b.appendChild(h); b.appendChild(c); zoneEq.appendChild(b);
+    });
+  }
   function build(caps) {
     var right = document.querySelector(".right"), old, i;
     if (!right) return;
+    cadre(right);
     old = right.querySelectorAll(".q-root");
     for (i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
     if (R) APP.reglagesRetirer(R);
     cle = caps ? caps.join() : "";
     R = APP.reglages({
-      caps: caps, onoff: true, differe: true, actif: function () { return ids().length > 0; },
+      caps: caps, onoff: true, differe: true, titre: false, actif: function () { return ids().length > 0; },
       niveau: applyLevel, blanc: applyWhite, couleur: applyColor,
       on: function (v) { APP.applyLights(ids(), { on: v }, v ? "ON." : "OFF."); }
     });
     P = R.P; N = R.N;
     N.lit = function () { return st.on > 0; };
-    right.appendChild(R.root);
+    right.insertBefore(R.root, zoneEq);
   }
 
   function structure() {
@@ -54,6 +93,10 @@
   }
   function update() {
     if (!R) return;
+    var vue = document.getElementById("viewLights"), tot = nombre();
+    if (vue) vue.classList.toggle("q-ouvert", APP.view === "lights" && tot > 0);
+    titre.textContent = tot ? tot + " appareil" + (tot > 1 ? "s" : "") + " sélectionné" + (tot > 1 ? "s" : "") : "";
+    equipements();
     var sel = ids(), n = sel.length, lights = [], onCnt = 0, lOn = 0, i, d, mixed = false;
     for (i = 0; i < n; i++) {
       d = APP.find(APP.devices, sel[i]);
@@ -64,8 +107,7 @@
     var hasL = lights.length > 0;
     st.n = n; st.on = lOn;
     N.root.className = "q-root" + (n ? "" : " q-off");
-    N.title.textContent = n ? (n + " appareil" + (n > 1 ? "s" : "") + " sélectionné" + (n > 1 ? "s" : "")) : "Aucun appareil sélectionné";
-    N.hint.textContent = n ? (hasL ? "" : "Prise : ON / OFF uniquement.") : "Touchez des bulles pour les sélectionner.";
+    N.root.style.display = n ? "" : "none"; // aucune lampe ni prise choisie : réglages des lumières absents
     if (N.bOn) {
       N.bOn.className = "q-seg" + (n && onCnt === n ? " sel on" : "");
       N.bOff.className = "q-seg" + (n && onCnt === 0 ? " sel off" : "");

@@ -53,7 +53,7 @@
     });
   }
   const iconesDe = (c) => (c.icones || []).filter((k) => ICONES[k]);
-  const independants = () => (etat && Array.isArray(etat.independants) ? etat.independants : []);
+  const independants = () => (etat && Array.isArray(etat.independants) ? etat.independants.filter((a) => !a.fixe) : []); // V2.4 étape piece-plan : appareil mobile (fixe) jamais rangé
   const locales = () => (etat && Array.isArray(etat.locales) ? etat.locales : []);
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; return b; }
   function desarmer() { arme = false; clearTimeout(armeT); }

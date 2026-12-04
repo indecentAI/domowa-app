@@ -52,9 +52,7 @@
  .view{padding-right:calc(12px + env(safe-area-inset-right))}
 }
 /* Feuille de réglages (tel.js) : voile et poignée (glisser vers le bas ou toucher : fermer) */
-.tf-voile{position:fixed;left:0;top:0;right:0;bottom:0;z-index:45;background:var(--voile-a60)}
-.tf-voile.hidden{display:none}
 .tf-poignee{display:none}
-.tel .tf-poignee{display:block;position:sticky;top:0;z-index:3;width:100%;min-height:44px;margin:0 0 4px;padding:0;border:0;border-radius:0;background:linear-gradient(180deg,var(--carte-haut) 70%,transparent);box-shadow:none}
+.tel .tf-poignee{display:block;position:sticky;top:-10px;z-index:3;width:100%;min-height:54px;margin:-10px 0 4px;padding:10px 0 0;border:0;border-radius:0;background:linear-gradient(180deg,var(--carte-haut) 75%,transparent);box-shadow:none}
 .tel .tf-poignee::before{content:"";display:block;width:44px;height:5px;margin:0 auto;border-radius:3px;background:var(--surface-27)}
-@media (orientation:landscape){.tel .tf-poignee,.tel .tf-voile{display:none}}
+@media (orientation:landscape){.tel .tf-poignee{display:none}}

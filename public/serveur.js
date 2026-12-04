@@ -5,6 +5,8 @@
 // V2.4 étape serveur-sauvegardes : vue « Sauvegardes » (bouton de la colonne Actions) : GET /api/serveur/sauvegardes (10 dernières, dernière restauration), « Sauvegarder maintenant »
 // (POST /api/serveur/sauvegardes), « Télécharger » (lien vers GET /api/serveur/sauvegardes/<nom> ; navigateur seulement : l'application Android ne télécharge pas), « Restaurer » en deux appuis
 // (POST /api/serveur/sauvegardes/restaurer : sauvegarde « avant restauration » faite par le serveur, redémarrage suivi comme ci-dessus, puis page rechargée et bandeau « Sauvegarde restaurée. »).
+// V2.4 étape sauvegardes-noms : nom de la sauvegarde manuelle (champ prérempli « Manuelle - N », croix qui l'efface), nom affiché par ligne (date et heure dessous), corbeille en deux appuis
+// (POST /api/serveur/sauvegardes/supprimer).
 // V2.4 étape serveur-journaux : bouton « Journaux » -> vue : GET /api/serveur/journaux (lignes déjà masquées par le serveur), interrupteur commun .tl-inter « Journal détaillé »
 // (POST /api/serveur/journaux/niveau), « Actualiser », « Copier » (navigator.clipboard, repli execCommand), liste qui défile dans son cadre, en bas d'office.
 // V2.4 étape serveur-sources : bouton « Sources » -> vue : vrais hubs (GET /api/serveur/sources : configuré, coupé, cadence et bornes ; délai de lecture), interrupteur commun
@@ -21,7 +23,9 @@
     ["Redémarrer le serveur", "Arrête puis relance le serveur (une sauvegarde des réglages est faite au passage). Les animations en cours s'arrêtent. Comptez une quinzaine de secondes ; la fenêtre suit le redémarrage. Impossible pendant une mise à jour, un appairage de hub ou une opération sur les pièces."],
     ["« Serveur lancé à la main »", "Le serveur a été lancé par node server.mjs dans un terminal : seul ce terminal peut le relancer. Arrêtez-le, puis lancez ./start.sh."],
     ["Le serveur ne revient pas", "Relancez-le sur sa machine (raccourci Maison ou ./start.sh), puis rechargez la page."],
-    ["Sauvegardes", "Les réglages de l'application (scènes, animations, pièces, plan, accueil, thèmes, caméras sans leurs mots de passe…) sont sauvegardés à chaque démarrage et à la demande ; les 10 dernières sauvegardes sont gardées sur cet appareil. Jamais les jetons ni les mots de passe : un hub ou un compte n'a pas à être reconnecté après une restauration."],
+    ["Sauvegardes", "Les réglages de l'application (scènes, animations, pièces, plan, accueil, thèmes, caméras sans leurs mots de passe…) sont sauvegardés d'office (« Auto - redémarrage serveur », « Auto - mise à jour », « Auto - restauration », « Auto - réinitialisation usine ») et à la demande. Les 10 dernières automatiques sont gardées sur cet appareil, les plus anciennes s'effacent seules ; les manuelles restent jusqu'à leur suppression (50 au plus). Jamais les jetons ni les mots de passe : un hub ou un compte n'a pas à être reconnecté après une restauration."],
+    ["Sauvegarder maintenant", "Nom proposé : « Manuelle - 1 », « Manuelle - 2 »… dans la journée ; il se remplace en tapant, la croix l'efface d'un appui. La date et l'heure restent affichées sous le nom."],
+    ["Supprimer une sauvegarde", "Corbeille, puis « Supprimer » dans les 8 secondes pour confirmer. Le fichier est effacé de cet appareil, sans retour possible."],
     ["Restaurer une sauvegarde", "Remet les réglages tels qu'ils étaient à cette date, puis redémarre le serveur. Avant, l'état actuel est sauvegardé (« avant restauration ») : pour annuler, restaurez celle-ci. Les réglages créés après la date choisie disparaissent."],
     ["Télécharger une sauvegarde", "Depuis un navigateur seulement (l'application Android ne télécharge pas de fichier) : le fichier .tgz se range dans les téléchargements, pour le garder ailleurs."],
     ["Réglages d'usine", "Efface les réglages de l'application (scènes, animations, pièces locales et rangements, plan, couleurs, accueil, thèmes, caméras, catégories et icônes choisies, raccourcis des pièces, simulateur) et les connexions aux hubs DIRIGERA et Home Assistant, avec les mots de passe des caméras. Gardés : le compte SmartThings et son interrupteur, les appareils autorisés et le mode du serveur, les pièces du hub. Avant, l'état actuel est sauvegardé (« avant réinitialisation ») : la restaurer dans Sauvegardes remet les réglages ; les connexions, jamais sauvegardées, sont à refaire (appairage du hub, mots de passe des caméras). Les réglages propres à chaque appareil (thème choisi, onglets, affichage) ne changent pas."],
@@ -192,13 +196,23 @@
     APP.api("GET", "/api/serveur/sauvegardes", null, (err, r) => { if (!err && r && Array.isArray(r.sauvegardes)) { sv = r; svErreur = ""; } else svErreur = String(err || "Lecture impossible."); rendre(); });
   }
   function quand(iso) { const t = new Date(iso); return isNaN(t) ? "date inconnue" : t.toLocaleDateString("fr-FR") + " à " + t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); }
-  const MOTIFS = { "avant-restauration": "avant restauration", "avant-reinitialisation": "avant réinitialisation" };
+  // V2.4 étape sauvegardes-noms : nom de la sauvegarde manuelle (svNom ; null : nom par défaut du serveur, « Manuelle - N »), corbeille en deux appuis
+  let svNom = null;
+  const CORBEILLE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
   function sauvegarder() {
     occupe = true; svErreur = ""; svOk = ""; rendre();
-    APP.api("POST", "/api/serveur/sauvegardes", {}, (err, r) => {
+    APP.api("POST", "/api/serveur/sauvegardes", { etiquette: svNom === null ? "" : svNom }, (err, r) => {
       occupe = false;
-      if (err) svErreur = String(err); else { sv = r; svOk = "Sauvegarde faite."; }
+      if (err) svErreur = String(err); else { sv = r; svNom = null; svOk = "Sauvegarde faite."; }
       rendre();
+    });
+  }
+  function supprimer(nom) {
+    occupe = true; svErreur = ""; svOk = ""; rendre();
+    APP.api("POST", "/api/serveur/sauvegardes/supprimer", { nom: nom, confirm: true }, (err, r) => {
+      occupe = false;
+      if (err) { svErreur = String(err); lireSauv(); return; }
+      sv = r; svOk = "Sauvegarde supprimée."; rendre();
     });
   }
   function restaurer(nom) {
@@ -213,8 +227,16 @@
   }
   function rendreSauv() {
     body.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = "main"; arme = false; rendre(); }));
-    const tete = el("div", "sv-stete");
-    tete.appendChild(el("div", "hb-note sv-snote", APP.lieu("Réglages seulement, jamais les jetons ni les mots de passe. Les 10 dernières sont gardées sur cet appareil.")));
+    body.appendChild(el("div", "hb-note sv-snote", APP.lieu("Réglages seulement, jamais les jetons ni les mots de passe. Les 10 dernières automatiques sont gardées sur cet appareil ; les manuelles, jusqu'à leur suppression.")));
+    const tete = el("div", "sv-stete"), zone = el("div", "sv-nomz"), inp = el("input", "hb-in sv-nom"), x = el("button", "sv-efface", "×");
+    const defaut = (sv && sv.etiquette_defaut) || "Manuelle";
+    inp.id = "svNom"; inp.maxLength = 40; inp.autocomplete = "off"; inp.placeholder = defaut; inp.value = svNom === null ? defaut : svNom;
+    inp.setAttribute("aria-label", "Nom de la sauvegarde");
+    inp.oninput = () => { svNom = inp.value; };
+    inp.onkeydown = (e) => { if (e.key === "Enter" && !occupe) sauvegarder(); };
+    x.type = "button"; x.title = "Effacer le nom"; x.setAttribute("aria-label", "Effacer le nom");
+    x.onclick = () => { svNom = ""; inp.value = ""; inp.focus(); };
+    zone.appendChild(inp); zone.appendChild(x); tete.appendChild(zone);
     const go = bouton("b-main sv-sauver", occupe ? "Sauvegarde…" : "Sauvegarder maintenant", sauvegarder);
     go.disabled = occupe; tete.appendChild(go);
     body.appendChild(tete);
@@ -230,8 +252,8 @@
     if (!sv.sauvegardes.length) l.appendChild(el("div", "hb-p sv-vide", "Aucune sauvegarde pour l'instant."));
     sv.sauvegardes.forEach((x) => {
       const li = el("div", "sv-sauv"), info = el("div", "sv-sinfo");
-      info.appendChild(el("div", "sv-sdate", quand(x.le)));
-      info.appendChild(el("div", "sv-sdet", (x.motif ? (MOTIFS[x.motif] || x.motif.replace(/-/g, " ")) + " · " : "") + Math.max(1, Math.round(x.taille / 1024)) + " Ko"));
+      info.appendChild(el("div", "sv-sdate", x.etiquette || "Sauvegarde"));
+      info.appendChild(el("div", "sv-sdet", quand(x.le) + " · " + Math.max(1, Math.round(x.taille / 1024)) + " Ko"));
       li.appendChild(info);
       if (!apk) { const a = el("a", "b-small sv-telecharger", "Télécharger"); a.href = "/api/serveur/sauvegardes/" + encodeURIComponent(x.nom); a.setAttribute("download", "domowa-" + x.nom); li.appendChild(a); }
       const arm = arme === x.nom;
@@ -239,6 +261,13 @@
       b.disabled = !possible || occupe;
       if (arm) b.setAttribute("aria-label", "Confirmer la restauration du " + quand(x.le));
       li.appendChild(b);
+      const armS = arme === "suppr:" + x.nom, c = el("button", "hb-deco sv-suppr" + (armS ? " arme" : ""));
+      if (armS) c.textContent = "Supprimer"; else c.innerHTML = CORBEILLE;
+      c.title = armS ? "Confirmer la suppression" : "Supprimer";
+      c.setAttribute("aria-label", (armS ? "Confirmer la suppression de " : "Supprimer ") + (x.etiquette || "la sauvegarde") + " du " + quand(x.le));
+      c.onclick = () => { if (!armS) { armer("suppr:" + x.nom); return; } clearTimeout(armeT); arme = false; supprimer(x.nom); };
+      c.disabled = occupe;
+      li.appendChild(c);
       l.appendChild(li);
     });
     body.appendChild(l);

@@ -32,7 +32,7 @@ export const depart = () => [
   F('lock.simu_porte', 'locked', { friendly_name: 'Serrure', supported_features: 0, code_format: '^\\d{4}$' }),
   F('alarm_control_panel.simu_alarme', 'disarmed', { friendly_name: 'Alarme', supported_features: 1 | 2 | 4, code_format: 'number', code_arm_required: true }),
   F('siren.simu_sirene', 'off', { friendly_name: 'Sirène', supported_features: 1 | 2 | 4 | 8 | 16, available_tones: ['bip', 'alarme'] }),
-  F('media_player.simu_tele', 'paused', { friendly_name: 'Télé', supported_features: 1 | 4 | 8 | 16 | 32 | 128 | 256 | 2048 | 4096 | 16384 | 32768 | 262144, volume_level: 0.25, is_volume_muted: false,
+  F('media_player.simu_tele', 'paused', { friendly_name: 'Télé', device_class: 'tv', supported_features: 1 | 4 | 8 | 16 | 32 | 128 | 256 | 2048 | 4096 | 16384 | 32768 | 262144, volume_level: 0.25, is_volume_muted: false,
     source: 'HDMI 1', source_list: ['HDMI 1', 'HDMI 2'], media_title: 'Titre simulé', media_artist: 'Artiste simulé', repeat: 'off', shuffle: false }),
   F('remote.simu_telecommande', 'on', { friendly_name: 'Télécommande HA', supported_features: 4, current_activity: 'Film', activity_list: ['Film', 'Musique'] }),
   F('vacuum.simu_robot', 'docked', { friendly_name: 'Aspirateur', supported_features: 4 | 8 | 16 | 32 | 512 | 1024 | 8192, fan_speed: 'max', fan_speed_list: ['eco', 'max'], battery_level: 90 }),
@@ -317,7 +317,8 @@ export function creerHa(horloge = () => Date.now()) {
     equipements: async () => equipementsBruts(),
     rangeables: () => masquer(versEquipements(copie(etats), reg, {})).map((e) => {
       const st = etats.find((x) => x.entity_id === entiteDe(e.elements[0])), d = st ? dom(st.entity_id) : '';
-      return { id: e.elements[0], nom: e.nom, genre: d === 'light' ? 'lumiere' : d === 'switch' && st.attributes.device_class === 'outlet' ? 'prise' : 'capteur' };
+      // V2.4 etape piece-plan : personne et traceur (presence) fixes, toujours dans « Autres »
+      return { id: e.elements[0], nom: e.nom, genre: d === 'light' ? 'lumiere' : d === 'switch' && st.attributes.device_class === 'outlet' ? 'prise' : d === 'person' || d === 'device_tracker' ? 'traceur' : 'capteur', ...(d === 'person' || d === 'device_tracker' ? { fixe: true } : {}) };
     }),
     ids: () => depuisEtats(copie(etats)).map((d) => d.id),
   };

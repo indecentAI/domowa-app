@@ -43,7 +43,7 @@
     }
     ajout.sort(function (a, b) { return a.label.localeCompare(b.label); });
     rooms = rooms.concat(ajout);
-    // V2.4 étape pieces-appareils : autres équipements rangés dans chaque pièce comptés (pieces-vues.js : APP.piecesAutresEquip, hors lampes, prises et hub)
+    // V2.4 étape pieces-appareils : autres équipements rangés dans chaque pièce comptés (plan.js : APP.piecesAutresEquip, hors lampes, prises et hub)
     var eqs = APP.equipements && APP.equipements.existe && APP.equipements.existe() ? APP.equipements.liste() : null, autresEq = APP.piecesAutresEquip;
     if (eqs && autresEq) for (i = 0; i < rooms.length; i++) rooms[i].count += autresEq(rooms[i].key, eqs).length;
     var noneEq = eqs && autresEq ? autresEq("none", eqs).length : 0;

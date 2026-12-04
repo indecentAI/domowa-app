@@ -1,4 +1,4 @@
-// @zone telephone | Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette, à la place du menu latéral et du menu « ⋯ ») : #onglets (portrait : en bas ; paysage : rail à gauche avec l'état des hubs #status en haut et Tout OFF en bas), écran « Appareils » (#viewAppareils : Tous les appareils et catégories), écran « Pièces » (étape barre-onglets : clé pieces, rendu dans #viewAppareils : liste des pièces), onglets personnalisables (V2.3 étape onglets : réglage propre à cet appareil, localStorage « onglets » ; étape barre-onglets : fenêtre « Barre d'onglets » de l'écran Plus, 4 emplacements (crayon, corbeille, « + ») et fenêtre de choix (rubriques principales Accueil, Appareils, Caméras, Pièces, Scénario (écran : Scènes, Animations), puis Scénario (Scènes, Animations), Pièces, Catégories) ; 4 onglets au plus puis Plus ; pièce ou catégorie épinglée ; APP.onglets {ouvrir, liste, affiches, normaliser}), écran « Plus » (#viewPlus : Raccourcis (onglets d'origine retirés), Pièces, Nouvelle pièce, caméras, hubs, Réglages, Barre d'onglets, Organiser l'accueil, actualiser, plein écran, affichage) ; feuille de réglages (smartphone seulement : APP.telFeuille : #panel monté du bas en portrait, voile .tf-voile) ; crochet APP.surVue 5 (vues appareils, pieces et plus, onglet actif) ; crochet de rendu 25 (onglets refaits si leurs cibles changent, liste des catégories, titre).
+// @zone telephone | Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette, à la place du menu latéral et du menu « ⋯ ») : #onglets (portrait : en bas ; paysage : rail à gauche avec l'état des hubs #status en haut et Tout OFF en bas), écran « Appareils » (#viewAppareils : Tous les appareils et catégories), écran « Pièces » (étape barre-onglets : clé pieces, rendu dans #viewAppareils : liste des pièces), onglets personnalisables (V2.3 étape onglets : réglage propre à cet appareil, localStorage « onglets » ; étape barre-onglets : fenêtre « Barre d'onglets » de l'écran Plus, 4 emplacements (crayon, corbeille, « + ») et fenêtre de choix (rubriques principales Accueil, Appareils, Caméras, Pièces, Scénario (écran : Scènes, Animations), puis Scénario (Scènes, Animations), Pièces, Catégories) ; 4 onglets au plus puis Plus ; pièce ou catégorie épinglée ; APP.onglets {ouvrir, liste, affiches, normaliser}), écran « Plus » (#viewPlus : Raccourcis (onglets d'origine retirés), Pièces, Nouvelle pièce, caméras, hubs, Réglages, Barre d'onglets, Organiser l'accueil, actualiser, plein écran, affichage) ; feuille de réglages (smartphone : poignée de #panel en portrait, panneau ouvert par la sélection : panel.js) ; crochet APP.surVue 5 (vues appareils, pieces et plus, onglet actif) ; crochet de rendu 25 (onglets refaits si leurs cibles changent, liste des catégories, titre).
 (function () {
   const $ = APP.$, el = APP.el;
   const SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
@@ -337,15 +337,13 @@
   }
   APP.onglets = { ouvrir: ouvrirReglage, liste: () => reglage.slice(), affiches: () => affiches.slice(), normaliser };
 
-  // Feuille de réglages (V1.6, étape 4) : en portrait, le panneau des commandes (#panel, panel.js) monte du bas sur un voile .tf-voile (fermée par le voile,
-  // la poignée, un glisser vers le bas, Retour ou Échap : APP.fermerDessus) ; en paysage, il reste en colonne de droite (rien à ouvrir).
-  const panel = $("panel"), voile = el("div", "tf-voile hidden"), poignee = el("button", "tf-poignee", "");
-  const paysage = () => window.matchMedia("(orientation: landscape)").matches;
-  function fermerFeuille() { panel.classList.remove("tf-ouverte"); voile.classList.add("hidden"); }
-  function ouvrirFeuille() { if (paysage()) return; panel.classList.add("tf-ouverte"); voile.classList.remove("hidden"); panel.scrollTop = 0; }
-  voile.onclick = (e) => { if (e.target === voile) fermerFeuille(); };
-  if (APP.tel) { // smartphone seulement : sur la tablette, le panneau reste une colonne (portrait compris)
-    document.body.appendChild(voile);
+  // Feuille de réglages (V1.6, étape 4 ; V2.4 étape piece-plan) : le panneau des commandes (#panel, panel.js) suit la sélection (ouvert dès qu'une forme est choisie,
+  // classe q-ouvert de #viewLights) ; en portrait, il monte du bas sous le plan, poignée en tête : un appui ou un glisser vers le bas la ferme en quittant la sélection
+  // (Retour et Échap de même, APP.modesDessus de panel.js) ; en paysage, colonne de droite.
+  const panel = $("panel"), poignee = el("button", "tf-poignee", "");
+  function fermerFeuille() { if (APP.view === "lights" && APP.selVider && (APP.selIds().length || APP.selEqIds().length)) { APP.selVider(); APP.render(); } }
+  function ouvrirFeuille() { /* ouverte par la sélection elle-même */ }
+  if (APP.tel) { // smartphone seulement : la tablette n'a pas de poignée (croix de l'en-tête du panneau)
     poignee.setAttribute("aria-label", "Fermer les réglages"); poignee.type = "button";
     poignee.onclick = fermerFeuille;
     let y0 = null;
@@ -357,7 +355,6 @@
 
   // Crochet de vue (ordre 5, avant les autres vues) : feuille fermée et sélection quittée d'abord, puis vues Appareils et Plus, onglet actif
   APP.surVue(function (name) {
-    fermerFeuille();
     if (name !== "lights") APP.telSel = false;
     $("viewAppareils").className = "view tf-vue" + (estApp(name) ? "" : " hidden");
     if (name === "pieces") rendrePieces();

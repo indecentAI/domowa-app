@@ -164,7 +164,7 @@ public) # bascule d'un clone prive vers le depot public (une fois ; reversible p
   echo "Bascule vers le depot public : $(lisible "$T")"; echo "Version installee : $(court HEAD)"
   [ -n "${ADOPTEE:-}" ] && echo "Cle de signature : adoptee a cette premiere installation (elle verifiera les versions suivantes)."
   oui "Basculer ?" || { git remote remove public; echo "Rien n'a ete change."; exit 0; }
-  [ -f sauvegarde.sh ] && bash sauvegarde.sh > /dev/null 2>&1
+  [ -f sauvegarde.sh ] && bash sauvegarde.sh mise-a-jour > /dev/null 2>&1
   echo "$A $(date +%Y-%m-%dT%H:%M)" >> "$J"
   aller "$N" "$A" || { sed -i '$d' "$J"; git remote remove public; exit 1; }
   resultat "$A" "$N" ok
@@ -194,7 +194,7 @@ else
   echo "Etape(s) a appliquer ($(git rev-list --count "$A..$N")) :"; git log --reverse --format='  %h %s' "$A..$N"
 fi
 oui "Appliquer ?" || { echo "Rien n'a ete change."; exit 0; }
-[ -f sauvegarde.sh ] && bash sauvegarde.sh > /dev/null 2>&1 # donnees .json sans secret
+[ -f sauvegarde.sh ] && bash sauvegarde.sh mise-a-jour > /dev/null 2>&1 # donnees .json sans secret
 echo "$A $(date +%Y-%m-%dT%H:%M)" >> "$J"
 aller "$N" "$A" || { sed -i '$d' "$J"; exit 1; }
 resultat "$A" "$N" ok

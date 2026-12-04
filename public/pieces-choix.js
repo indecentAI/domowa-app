@@ -55,6 +55,12 @@
     b.querySelector(".pc-pasnom").textContent = meme ? ps[0].nom : "Pièces différentes";
     b.title = "Ranger dans une pièce"; b.setAttribute("aria-label", "Pièce : " + (meme ? ps[0].nom : "différentes") + ". Ranger dans une pièce");
     b.onclick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); if (APP.admin()) ouvrir(l, nom); }; // V2.3 étape droits : ranger, réservé à un appareil Admin (la pastille reste lisible)
+    // V2.4 étape piece-plan (décision du 04/12) : appareil mobile (traceur, personne : fixe) toujours dans « Autres », pastille sans fenêtre « Ranger »
+    if (l.some((id) => (APP.piecesAutres || []).some((a) => a.id === id && a.fixe))) {
+      b.classList.add("pc-fixe"); b.setAttribute("aria-disabled", "true"); b.title = "Appareil mobile : toujours dans « Autres »";
+      b.setAttribute("aria-label", "Pièce : Autres (appareil mobile, ne se range pas)"); b.onclick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); };
+      const c = b.querySelector(".pc-chev"); if (c) c.remove();
+    }
     return b;
   }
 
@@ -184,7 +190,7 @@
     APP.banner((aps.length === 1 ? aps[0].nom + " rangé" : aps.length + " appareils rangés") + " dans « " + nomC + " ».", "ok");
   }
 
-  APP.piecesChoix = { pieceDe: pieceDe, genreDe: genreDe, etiquette: etiquette, pastille: pastille, ouvrir: ouvrir, type: (g) => typeDe(g)[0] };
+  APP.piecesChoix = { pieceDe: pieceDe, genreDe: genreDe, etiquette: etiquette, pastille: pastille, ouvrir: ouvrir, type: (g) => typeDe(g)[0], cleGenre: cleGenre }; // V2.4 étape piece-plan : cleGenre(genre libre de l'adaptateur) -> clé de TYPES (formes du plan)
 
   // Panneau des commandes (lumières, prises) : type et nom si un seul appareil, pièce à toucher (ranger)
   function panneau() {

@@ -11,7 +11,7 @@ import { toutArreter } from './animations-moteur.mjs';
 import { verrou } from './pieces-creation.mjs';
 import { appairageEnCours } from './hubs.mjs';
 import { majEnCours } from './maj.mjs';
-import { lister as listerSauv, chemin as cheminSauv, controler as controlerSauv, restaurer as restaurerSauv, reinitialiser as reinitialiserSauv, resteAEffacer, COPIE, LISTE } from '../scripts/sauvegardes.mjs';
+import { lister as listerSauv, chemin as cheminSauv, controler as controlerSauv, restaurer as restaurerSauv, reinitialiser as reinitialiserSauv, resteAEffacer, COPIE, LISTE, MANUELLE, MAX_AUTO, MAX_MANUELLES, normEtiquette, etiquetteParDefaut, jourLocal, noterEtiquette, supprimer as supprimerSauv } from '../scripts/sauvegardes.mjs';
 
 /**
  * Dependances remplacables (essais : banc/unitaires/serveur.test.mjs) ; absentes : celles du serveur.
@@ -104,7 +104,7 @@ export function creerServeur(d = {}) {
     plusTard(() => relancer(p), 400); // la reponse part d'abord
     return { ok: true, ...etat() };
   }
-  // Sauvegardes (V2.4 etape serveur-sauvegardes) : sauvegardes/ de sauvegarde.sh (10 dernieres), jamais un secret (liste fermee LISTE de scripts/sauvegardes.mjs)
+  // Sauvegardes (V2.4 etape serveur-sauvegardes) : sauvegardes/ de sauvegarde.sh (10 dernieres automatiques ; manuelles gardees), jamais un secret (liste fermee LISTE de scripts/sauvegardes.mjs)
   let sauvEnCours = false;
   function resultatRestauration(nom, r) { return r.ok ? 'sauvegardes : restauration de ' + nom + ' faite (' + r.ecrits.length + ' fichier(s) remis, ' + r.retires.length + ' retiré(s))' : 'sauvegardes : restauration refusée : ' + r.motif; }
   function derniere() {
@@ -113,16 +113,33 @@ export function creerServeur(d = {}) {
       return r && typeof r === 'object' ? { quoi: r.quoi === 'reinitialisation' ? 'reinitialisation' : 'restauration', nom: typeof r.nom === 'string' ? r.nom : null, ok: r.ok === true, motif: typeof r.motif === 'string' ? r.motif.slice(0, 200) : null, le: typeof r.le === 'string' ? r.le : null } : null;
     } catch { return null; }
   }
-  const sauvegardes = () => ({ sauvegardes: listerSauv(dir), max: 10, derniere_restauration: derniere(), redemarrage: etat().redemarrage, time: new Date(horloge()).toISOString() });
-  async function sauvegarderMaintenant() {
+  // V2.4 etape sauvegardes-noms : sauvegarde manuelle (motif MANUELLE, nom choisi, jamais retiree par la rotation, MAX_MANUELLES au plus), suppression a la main
+  const sauvegardes = () => {
+    const l = listerSauv(dir);
+    return { sauvegardes: l, max: MAX_AUTO, max_auto: MAX_AUTO, max_manuelles: MAX_MANUELLES, etiquette_defaut: etiquetteParDefaut(l, jourLocal(new Date(horloge()))), derniere_restauration: derniere(), redemarrage: etat().redemarrage, time: new Date(horloge()).toISOString() };
+  };
+  async function sauvegarderMaintenant(b) {
     if (sauvEnCours || enCours) throw new HttpError(409, 'Une sauvegarde ou un redémarrage est déjà en cours.');
+    const avant = listerSauv(dir);
+    if (avant.filter((x) => x.manuelle).length >= MAX_MANUELLES) throw new HttpError(409, MAX_MANUELLES + ' sauvegardes manuelles au plus : en supprimer une d\'abord.');
+    const etiquette = normEtiquette(b && b.etiquette) || etiquetteParDefaut(avant, jourLocal(new Date(horloge())));
     sauvEnCours = true;
     try {
-      const nom = await sauvegarder();
+      const nom = await sauvegarder(MANUELLE);
       if (!nom) throw new HttpError(409, 'Rien à sauvegarder : aucun réglage enregistré pour l\'instant.');
-      journal('sauvegardes : sauvegarde faite depuis l\'application');
+      try { noterEtiquette(nom, etiquette, dir); } catch { journal('sauvegardes : nom de la sauvegarde non enregistré'); }
+      journal('sauvegardes : sauvegarde manuelle faite depuis l\'application');
       return { ok: true, nom, ...sauvegardes() };
     } finally { sauvEnCours = false; }
+  }
+  function supprimer(b) {
+    if (!b || b.confirm !== true) throw new HttpError(400, 'Confirmation requise.');
+    const f = cheminSauv(b.nom, dir);
+    if (!f || !fs.existsSync(f)) throw new HttpError(404, 'Sauvegarde introuvable.');
+    if (enCours || sauvEnCours) throw new HttpError(409, 'Une sauvegarde ou un redémarrage est déjà en cours.');
+    if (!supprimerSauv(b.nom, dir)) throw new HttpError(404, 'Sauvegarde introuvable.');
+    journal('sauvegardes : ' + b.nom + ' supprimée depuis l\'application');
+    return { ok: true, ...sauvegardes() };
   }
   // Restauration : archive controlee d'abord (rien n'est fait si elle est refusee), copie mise a l'abri de la rotation, sauvegarde « avant-restauration » de l'etat actuel,
   // puis redemarrage avec la restauration entre l'arret et le demarrage. Memes refus que le redemarrage.
@@ -171,7 +188,7 @@ export function creerServeur(d = {}) {
     plusTard(() => relancer(p, USINE), 400);
     return { ok: true, ...sauvegardes() };
   }
-  return { etat, redemarrer, par, sauvegardes, sauvegarderMaintenant, restaurer, reinitialiser };
+  return { etat, redemarrer, par, sauvegardes, sauvegarderMaintenant, supprimer, restaurer, reinitialiser };
 }
 
 const serveur = creerServeur();
@@ -180,7 +197,9 @@ export const routes = [
   ['POST', '/api/serveur/redemarrer', async (c) => { c.envoyer(202, serveur.redemarrer(await c.corps())); }, { droit: 'admin' }],
   // V2.4 etape serveur-sauvegardes
   ['GET', '/api/serveur/sauvegardes', async () => serveur.sauvegardes(), { droit: 'admin' }],
-  ['POST', '/api/serveur/sauvegardes', async () => serveur.sauvegarderMaintenant(), { droit: 'admin' }],
+  ['POST', '/api/serveur/sauvegardes', async (c) => serveur.sauvegarderMaintenant(await c.corps()), { droit: 'admin' }],
+  // V2.4 etape sauvegardes-noms : {nom, confirm: true}
+  ['POST', '/api/serveur/sauvegardes/supprimer', async (c) => serveur.supprimer(await c.corps()), { droit: 'admin' }],
   ['POST', '/api/serveur/sauvegardes/restaurer', async (c) => { c.envoyer(202, await serveur.restaurer(await c.corps())); }, { droit: 'admin' }],
   // V2.4 etape serveur-reinitialiser : {confirm: true, texte: 'RÉINITIALISER'} -> 202
   ['POST', '/api/serveur/reinitialiser', async (c) => { c.envoyer(202, await serveur.reinitialiser(await c.corps())); }, { droit: 'admin' }],

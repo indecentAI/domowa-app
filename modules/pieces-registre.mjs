@@ -45,7 +45,8 @@ export function majRegistre(fn, piecesHub) {
   return res;
 }
 
-// Appareils independants connus (depuis les caches des adaptateurs, 6 s au plus chacun) : {appareils: [{id, nom, genre, adapter, origine, vue (cle de la vue du client ou null)}], pannes: [origine]}
+// Appareils independants connus (depuis les caches des adaptateurs, 6 s au plus chacun) : {appareils: [{id, nom, genre, adapter, origine, vue (cle de la vue du client ou null), fixe?}], pannes: [origine]}
+// V2.4 etape piece-plan (decision du 04/12) : fixe (declare par l'adaptateur : appareil mobile, traceur ou personne) = toujours dans « Autres », jamais range (pieces-creation.mjs).
 export async function independants() {
   await charger();
   const pannes = [], vus = new Set(), appareils = [];
@@ -55,7 +56,7 @@ export async function independants() {
       for (const d of Array.isArray(l) ? l : []) {
         if (!d || typeof d.id !== 'string' || !ID_RE.test(d.id) || vus.has(d.id)) continue;
         vus.add(d.id);
-        appareils.push({ id: d.id, nom: String(d.nom || d.id).slice(0, 60), genre: String(d.genre || '').slice(0, 30), adapter: x.id, origine: String(x.r.nom || x.id).slice(0, 30), vue: typeof d.vue === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(d.vue) ? d.vue : null });
+        appareils.push({ id: d.id, nom: String(d.nom || d.id).slice(0, 60), genre: String(d.genre || '').slice(0, 30), adapter: x.id, origine: String(x.r.nom || x.id).slice(0, 30), vue: typeof d.vue === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(d.vue) ? d.vue : null, ...(d.fixe === true ? { fixe: true } : {}) });
       }
     } catch (e) { pannes.push(String(x.r.nom || x.id).slice(0, 30)); }
   }));

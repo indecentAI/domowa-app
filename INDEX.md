@@ -2,7 +2,7 @@
 Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe, L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).
 Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones demandees.
 
-## socle (~51.4k tok)
+## socle (~51.5k tok)
 - config.mjs 84 : Constantes LOCAL_HOST, LOCAL_PORT. L'adresse du hub DIRIGERA (ancienne constante HUB_IP) est dans donnees/d... E: LOCAL_HOST LOCAL_PORT
 - core/file.mjs 2.0k : File d'ecritures commune (qualite 2026-11-12, socle de la proposition P2) : plafond d'ecritures par seconde... E: creerFile
 - core/http.mjs 982 : Outils HTTP : HOSTS/ORIGINS autorises, HttpError, send (JSON no-store), readBody (JSON, 4 Ko max par defaut... E: ORIGINS reglerReseau hoteValide HttpError send CORPS_MAX readBody checkWrite ajouterTraducteur describe I: ../config.mjs
@@ -22,7 +22,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/prevision.js 1.3k : Mise a jour immediate (crochet APP.surRequete 10 d'app.js) : un POST connu est applique a l'affichage avant... E: APP.prevoir
 - public/themes.css 11.8k : themes.css (V2.2 étape 6, thème clair) : toutes les variables de l'interface. Chargée juste après base.css ...
 - public/version.js 2.9k : Choix de la version (V1.6) : classe « tel » (smartphone) ou « tab » (tablette) posée sur <html> avant le pr...
-- sauvegarde.sh 498 : Sauvegarde des fichiers .json de donnees/ sans secret (liste fermee : jamais dirigera-token.txt, camera-sec...
+- sauvegarde.sh 632 : Sauvegarde des fichiers .json de donnees/ sans secret (liste fermee : jamais dirigera-token.txt, camera-sec...
 - server.mjs 1.1k : Point d'entree : ecoute locale HTTP 127.0.0.1:8080 (controle Host, sans appairage) et, en mode distant (V1.... I: config.mjs core/http.mjs core/outils.mjs core/routeur.mjs core/serveur.mjs core/acces.mjs core/portier.mjs core/annonce.mjs
 - start.sh 643 : Demarre le serveur (sauvegarde des donnees, nohup, attente) et ouvre Chrome. V2.3 etape relance : par surve...
 - stop.sh 286 : Arrete le serveur (surveillant.pid puis server.pid, V2.3 etape relance) et libere le verrou de veille. V1.8...
@@ -44,12 +44,12 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - modules/pieces.mjs 874 : Route ON/OFF d'une piece {on, kind: light|outlet} : commande de piece native (V2.3 : appareils simules, et ... R: POST /rooms/:id/power E: routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs ../core/confirmation.mjs animations-moteur.mjs
 - modules/tout-off.mjs 1.1k : Route Tout OFF {confirm: true} : une commande de piece par piece pour les lumieres, puis appareil par appar... R: POST /actions/all-off E: routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs ../core/confirmation.mjs animations-moteur.mjs
 
-## equipements (~56.1k tok)
+## equipements (~56.2k tok)
 - adapters/dirigera/ecriture.mjs (voir appareils)
 - adapters/dirigera/evenements.mjs (voir appareils)
 - adapters/dirigera/modele.mjs (voir appareils)
 - adapters/dirigera/traductions.mjs (voir appareils)
-- adapters/homeassistant/domaines.mjs 8.3k : Home Assistant, description par domaine integre (fonctions pures, sans reseau ni fichier) : table DESCRIPTI... E: objet horodatage DESCRIPTIONS inconnu I: ../../core/capacites.mjs L: objet@11 liste@12 a_@13 de@24 options@25 parDrapeaux@27 bit@28 horodatage@40 nombre@41 clavierCode@43 connu@44 coordonnees@45 niveau@269 choix@277 texte@279 traceur@286 inconnu@296
+- adapters/homeassistant/domaines.mjs 8.4k : Home Assistant, description par domaine integre (fonctions pures, sans reseau ni fichier) : table DESCRIPTI... E: objet horodatage DESCRIPTIONS inconnu I: ../../core/capacites.mjs L: objet@11 liste@12 a_@13 de@24 options@25 parDrapeaux@27 bit@28 horodatage@40 nombre@41 clavierCode@43 connu@44 coordonnees@45 niveau@272 choix@280 texte@282 traceur@289 inconnu@299
 - adapters/homeassistant/ecriture.mjs 5.1k : Ecriture generique Home Assistant (V2.2 etape ha-ecriture ; contrat « Capacités ») : ecrire(element, cap, v... E: COMMANDES ecrivable actionDe ecrire masquer I: ../../core/http.mjs ../../core/capacites.mjs connexion.mjs modele.mjs
 - adapters/homeassistant/modele.mjs 4.9k : Home Assistant, fonctions pures (sans reseau ni fichier) : identifiant d'appareil <-> entite (domaines inte... E: DOMAINES MAX_APPAREILS idDe EXCLUS idLecture entiteDe retenue decrire versModele actionLumiere depuisEtats versEquipements I: ../../core/modele.mjs ../../core/capacites.mjs domaines.mjs
 - core/appareils.mjs (voir appareils)
@@ -58,11 +58,11 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/icones.js 2.7k : Icônes des équipements (V2.1 étape icones ; cartes du 21/11, section 4) : pack Équipements (32 icônes en tr... E: APP.icones
 - scripts/equipements-diagnostic.mjs 622 : Diagnostic des équipements (V2.1, 21/11) : node scripts/equipements-diagnostic.mjs, serveur démarré. Lit GE...
 
-## equipements-vue (~52.9k tok)
+## equipements-vue (~53.8k tok)
 - public/alarmes.js 1.0k : Bandeau d'alarme (V2.1 étape alarmes ; cartes du 21/11, section 3) : tant qu'une alarme dure (fuite, fumée,... E: APP.alarmes
 - public/equipements-cartes.js 25.7k : Cartes de la vue Équipements (V2.1 étape cartes-lecture ; décisions : claude/cartes-v2.1.md du projet) : te... E: APP.cartes L: nb@13 mille@15 unite@16 option@28 qualite@34 pire@40 texte@53 deux@70 date@71 heure@72 pluriel@73 depuis@75 quand@84 dernier@90 vu@92 caps@99 de@100 num@101 famille@104 categorieAuto@147 categorie@152 categories@157 raisonAir@163 logiciel@165 peut@177 expose@180 ecrire@181 surEquipement@199 inactif@203 lier@205 deuxAppuis@208 carte@220 ligne@221 grand@222 piste@224 pisteCap@234 onoff@236 onoffCap@245 rangee@246 action@248 rond@249 pas@251 curseur@258 pastille@264 barre@265 identifier@269 options@292 infos@305 consommation@315 purificateur@335 joue@380 codeLecture@383 lecturePause@384 enceinte@389 air@419 etat@440 versTexte@448 decaler@449 condition@450 mouvement@463 lies@489 ajouter@510 telecommande@551 effacerCode@579 lienGeo@581 boutonPosition@588 presence@615 boutonCode@622 hub@650 tuileHub@691 regle@705 bloc@706 reglage@707 reglageNombre@730 valeurChamp@753 reglageTexte@759 oublierSaisie@780 champCode@781 deuxEtats@793 avecCode@806
 - public/equipements.css 6.6k : vue Équipements (#viewEquip, préfixe eq-, V2.1) : filtres, grille de tuiles de taille fixe (200 x 124 ; tél...
-- public/equipements.js 18.8k : Vue Équipements (#viewEquip, préfixe eq-, V2.1 étape equipements-vue) : tuiles de taille fixe par famille (... E: APP.composer APP.equipements L: appareil@21 raisons@25 alarme@35 joue@36 mouvement@38 S@47 apres@76 commander@77 bascule@78 rond@85 ouvreur@89 inactif@90 rapide@94 precision@95 tuile@96 pastille@248 dessin@252 entete@253 ligne@276 mesures@277 carteCategorie@337 poserCategorie@362 configLumiere@377 configStore@405 inclinaison@483 modeSupprimer@491 lirePositions@492 ajouterPosition@495 retirerPosition@498 configSimple@503 oublier@514 ouvrir@521 ouvrirElement@526 vu@528 toutVu@540 rendreAide@565 estCat@579 filtres@581 visibles@608 ouvrirCategorie@615 squelette@620 lever@628 rendreGrille@631 rendreDetail@647 fermerFeuille@667 feuilleOuverte@669 feuille@672 rendre@674 montrer@685 charger@690 demarrer@709 arreter@710 tuileHors@728
+- public/equipements.js 19.7k : Vue Équipements (#viewEquip, préfixe eq-, V2.1 étape equipements-vue) : tuiles de taille fixe par famille (... E: APP.composer APP.equipements L: appareil@21 raisons@25 alarme@35 joue@36 mouvement@38 S@47 apres@76 commander@77 bascule@78 rond@85 ouvreur@89 inactif@90 rapide@94 precision@95 tuile@96 pastille@248 dessin@252 entete@253 ligne@276 mesures@277 carteCategorie@337 poserCategorie@362 configLumiere@377 configStore@405 inclinaison@483 modeSupprimer@491 lirePositions@492 ajouterPosition@495 retirerPosition@498 configSimple@503 oublier@514 ouvrir@521 ouvrirElement@526 vu@528 toutVu@540 rendreAide@565 estCat@579 filtres@581 visibles@608 ouvrirCategorie@615 squelette@620 lever@628 rendreGrille@631 rendreDetail@647 fermerFeuille@667 feuilleOuverte@669 feuille@672 rendre@674 montrer@685 charger@690 demarrer@709 arreter@710 tuileHors@728 reglable@734 configurable@735 commandes@736
 - public/presence.js 771 : Carte « Présence » de l'accueil (V2.2 ha-localisation, décision du 24/11) : dans la ligne Actions (APP.home... E: APP.presence
 
 ## hubs (~20.8k tok)
@@ -77,7 +77,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 ## fenetres (~1.5k tok)
 - public/hubs.css 1.5k : cadre commun des fenêtres hb- (zone fenetres depuis la V2.3 : Hubs, pièces, animations, appareils autorisés...
 
-## homeassistant (~27.1k tok)
+## homeassistant (~27.2k tok)
 - adapters/homeassistant/connexion.mjs 3.9k : Connexion a Home Assistant : adresse et port (donnees/homeassistant.json, sans secret), jeton d'acces longu... E: PORT_DEFAUT portValide jetonValide erreurCode lire jetonPresent etatLocal cible ACTIONS obtenir envoyer modifiable enregistrer deconnecter erreur I: ../../core/http.mjs ../../core/outils.mjs ../../core/reseau.mjs
 - adapters/homeassistant/domaines.mjs (voir equipements)
 - adapters/homeassistant/ecriture.mjs (voir equipements)
@@ -86,39 +86,38 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - adapters/homeassistant/modele.mjs (voir equipements)
 - adapters/homeassistant/registre.mjs 1.4k : Registre de Home Assistant par l'API WebSocket (V2.1), lecture seule : entites (config/entity_registry/list... E: dialoguer lireRegistre I: connexion.mjs ../../core/reseau.mjs
 
-## source-simulee (~25.3k tok)
+## source-simulee (~25.4k tok)
 - adapters/simulateur/dirigera.mjs 8.2k : Hub DIRIGERA simulé (V2.3 étape simu-dirigera, demande du 29/11 : un appareil de chaque type connectable au... E: inventaire ACTIONS creerHub I: ../../core/http.mjs ../dirigera/modele.mjs ../dirigera/traductions.mjs L: ident@13 brut@15 inventaire@24 g@25 statutInitial@58 copie@72 nombre@73 creerHub@76 iso@81 avancer@83 trouver@97 noter@98 bouger@104 poser@113 membres@137 set@138 joint@185 versSimu@188 cle@189 etatDe@192 pile@209 panneau@210 basculer@228 store@229 agir@230
-- adapters/simulateur/homeassistant.mjs 10.4k : Home Assistant simulé (V2.3 étape simu-ha, demande du 29/11 : une entité de chaque domaine géré par l'adapt... E: CODE_ALARME depart SERVICES ACTIONS creerHa I: ../../core/http.mjs ../homeassistant/modele.mjs ../homeassistant/ecriture.mjs L: F@12 depart@14 registre@67 champs@83 pct@84 drap@85 pose@86 ouvr@87 liste@88 nombre@89 option@90 texte@91 serrure@92 alarme@98 lumiere@105 virgule@214 dom@215 creerHa@217 iso@220 trouver@221 accessible@222 copie@223 changer@224 service@226 lire@234 versSimu@235 equipementsBruts@236 etatDe@238 panneau@253 agir@267
+- adapters/simulateur/homeassistant.mjs 10.5k : Home Assistant simulé (V2.3 étape simu-ha, demande du 29/11 : une entité de chaque domaine géré par l'adapt... E: CODE_ALARME depart SERVICES ACTIONS creerHa I: ../../core/http.mjs ../homeassistant/modele.mjs ../homeassistant/ecriture.mjs L: F@12 depart@14 registre@67 champs@83 pct@84 drap@85 pose@86 ouvr@87 liste@88 nombre@89 option@90 texte@91 serrure@92 alarme@98 lumiere@105 virgule@214 dom@215 creerHa@217 iso@220 trouver@221 accessible@222 copie@223 changer@224 service@226 lire@234 versSimu@235 equipementsBruts@236 etatDe@238 panneau@253 agir@267
 - adapters/simulateur/index.mjs 2.6k : Source simulée (V2.3, demande du 27/11 : équipements fictifs dans le vrai serveur, à côté des vrais apparei... R: GET /simulateur ; POST /simulateur /simulateur/action E: reglage erreur lister hub rangement relire appliquer ecrire equipements routes I: ../../core/outils.mjs ../../core/http.mjs ../../core/appareils.mjs ../../modules/pieces-registre.mjs modele.mjs dirigera.mjs homeassistant.mjs
 - adapters/simulateur/manifest.json 175 : Manifeste : Source simulée (V2.3) : hubs simulés marqués « Simulé » (étape simu-dirigera : hub DIRIGERA simulé, un appareil de chaque type, vrai code de l'adaptateur DIRIGERA), désactivés par défaut (donnees/simulateur.json), pilotés par la fenêtre « Simulateur » ; rangés dans les pièces localement, commandés un par un par Tout OFF et le ON/OFF de pièce (simule du manifeste)
 - adapters/simulateur/modele.mjs 524 : Source simulée (V2.3), fonctions pures : réglage par hub simulé (donnees/simulateur.json). V2.3 étape simu-... E: SOURCES lireReglage ecrireReglage
 - public/simulateur.css 476 : Fenêtre « Simulateur » (V2.3, préfixe si-, cadre hb- de hubs.css) : réglage OFF / ON de chaque hub simulé, ...
 - public/simulateur.js 3.0k : Fenêtre « Simulateur » (V2.3, préfixe si-, cadre hb- de hubs.css, simulateur.css) : un réglage OFF / ON par... E: APP.simulateur
 
-## pieces (~47.7k tok)
+## pieces (~38.7k tok)
 - adapters/dirigera/pieces.mjs 1.5k : DIRIGERA, pieces (contrat gestionPieces, contrat « Pièces » de .claude/rules/pieces.md) : icones generiques... E: iconeGenerique gestionPieces I: ../../core/http.mjs connexion.mjs
-- modules/pieces-creation.mjs 5.5k : Creation de pieces (contrat gestionPieces, contrat « Pièces » de .claude/rules/pieces.md ; aucun nom de mar... R: GET /pieces /pieces/liste ; POST /pieces E: MAX_NOM MAX_APP CORPS_PIECES texte cle nomValide iconesDe piecesValides lire peut contenu majNotes noter raison verrou avecVerrou relirePieces deplacer appareilsOnOff listeIds doublon verifierIndependants creerAuService lireCreation routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs pieces-registre.mjs
+- modules/pieces-creation.mjs 5.6k : Creation de pieces (contrat gestionPieces, contrat « Pièces » de .claude/rules/pieces.md ; aucun nom de mar... R: GET /pieces /pieces/liste ; POST /pieces E: MAX_NOM MAX_APP CORPS_PIECES texte cle nomValide iconesDe piecesValides lire peut contenu majNotes noter raison verrou avecVerrou relirePieces deplacer appareilsOnOff listeIds doublon verifierIndependants creerAuService lireCreation routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs pieces-registre.mjs
 - modules/pieces-gestion.mjs 5.9k : Modification et suppression des pieces (contrat gestionPieces : modifier, supprimer, contenu ; registre loc... R: POST /pieces/:id/modifier /pieces/:id/supprimer E: rangementComplet pieceDe changeDe aRangerDe nomsRanges destinationLocale destinationHub resteMessage routes I: ../core/http.mjs pieces-vues.mjs ../core/outils.mjs ../core/appareils.mjs pieces-creation.mjs pieces-registre.mjs ../core/modele.mjs
-- modules/pieces-registre.mjs 1.3k : Registre local des pieces (V1.4, contrat « Pièces » de .claude/rules/pieces.md ; aucun nom de marque) : don... E: MAX_LOCALES MAX_RANGES estLocale nouvelleLocale lireRegistre majRegistre independants I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs
+- modules/pieces-registre.mjs 1.4k : Registre local des pieces (V1.4, contrat « Pièces » de .claude/rules/pieces.md ; aucun nom de marque) : don... E: MAX_LOCALES MAX_RANGES estLocale nouvelleLocale lireRegistre majRegistre independants I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs
 - modules/pieces-vues.mjs 2.2k : Vue personnalisée des pièces (V2.3 étape pieces-vues-donnees) : donnees/pieces-vues.json {v: 1, pieces: {pi... R: GET /pieces-vues ; POST /pieces-vues E: MAX_BLOCS CORPS_VUES EQ_RE vide ILLISIBLE analyser valider oublierVue deplacerVue routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs ../core/capacites.mjs
-- public/pieces-choix.js 4.4k : Pièce d'un appareil (V1.4) : pastille (icône et nom de sa pièce, « Autres » par défaut) et fenêtre « Ranger... E: APP.piecesChoix
-- public/pieces-gestion.js 7.2k : Fenêtre « Pièces » (V1.4, préfixe pg-, cadre et classes hb- et np- des fenêtres Hubs et Nouvelle pièce) : l... E: APP.piecesGestion L: s@7 cible@11 independants@12 pieces@14 piece@20 bouton@21 desarmer@22 initForm@24 charger@29 choisir@41 hubDans@44 indDans@45 locauxVoulus@46 changements@47 verdict@56 rendreListe@67 ligne@86 rendreAppareils@97 rendreForm@133 majNom@192 majPied@199 armer@200 destinations@203 rendreSuppression@207 remplirSuppression@225 remplirPied@233 compteRendu@263 enregistrer@269 supprimer@286 rendreAide@331 rendre@332 fermer@339 ouvrir@345
-- public/pieces-liste.js 875 : Pièces dans l'accueil, le menu et la vue d'une pièce (V1.4) : GET /api/pieces/liste relu avec chaque actual...
-- public/pieces-vues.js 7.0k : Raccourcis de la vue d'une pièce (V2.3 étape pieces-vues-affichage, préfixe pv-, pieces.css ; contrat « Vue... E: APP.piecesAutresEquip APP.piecesVues L: lireVues@18 lireEquip@24 pieceAffichee@33 suivre@35 C@40 appareil@41 montrer@42 blocs@44 etatOnOff@57 rapide@61 blocCap@62 blocEq@94 sig@102 cle@109 listeDe@110 blocAbsent@112 envoyer@120 deplacer@131 retirer@137 entrer@141 quitter@142 tenir@146 bouge@156 lache@166 bouton@180 barre@182 montrable@195 deLaPiece@196 fermerFen@197 ouvrirFen@198 rendreFen@203 AIDE@226 fermerAide@240 ouvrirAide@241 rendre@249 dansPiece@306 autresDe@307 rendreApp@314
-- public/pieces.css 4.7k : fenêtres de pièces (cadre commun APP.pieces.cadre de pieces.js ; classes hb- de hubs.css) : « Nouvelle pièc...
+- public/pieces-choix.js 4.6k : Pièce d'un appareil (V1.4) : pastille (icône et nom de sa pièce, « Autres » par défaut) et fenêtre « Ranger... E: APP.piecesChoix
+- public/pieces-gestion.js 7.3k : Fenêtre « Pièces » (V1.4, préfixe pg-, cadre et classes hb- et np- des fenêtres Hubs et Nouvelle pièce) : l... E: APP.piecesGestion L: s@7 cible@11 independants@12 pieces@14 piece@20 bouton@21 desarmer@22 initForm@24 charger@29 choisir@41 hubDans@44 indDans@45 locauxVoulus@46 changements@47 verdict@56 rendreListe@67 ligne@86 rendreAppareils@97 rendreForm@133 majNom@192 majPied@199 armer@200 destinations@203 rendreSuppression@207 remplirSuppression@225 remplirPied@233 compteRendu@263 enregistrer@269 supprimer@286 rendreAide@331 rendre@332 fermer@339 ouvrir@345
+- public/pieces-liste.js 445 : Pièces dans l'accueil, le menu et la vue d'une pièce (V1.4) : GET /api/pieces/liste relu avec chaque actual...
+- public/pieces.css 2.7k : fenêtres de pièces (cadre commun APP.pieces.cadre de pieces.js ; classes hb- de hubs.css) : « Nouvelle pièc...
 - public/pieces.js 7.3k : Fenêtre « Nouvelle pièce » (préfixe np-, allure et classes hb- de la fenêtre Hubs) : carte « + » au bout de... E: APP.pieces L: svg@25 cle@27 propre@28 localeCible@32 charger@35 iconesDe@55 independants@56 locales@57 bouton@58 desarmer@59 verdict@62 choisis@74 choisisL@75 quittent@76 locale@77 rendreForm@79 majNom@161 majPied@168 remplirPied@169 envoyer@199 rendreResultat@217 aide@252 rendreAide@263 cadre@266 rendre@280 fermer@287 ouvrir@293
 
-## lumieres (~14.1k tok)
+## lumieres (~15.3k tok)
 - modules/couleurs.mjs 747 : Couleurs personnalisees (colors.json [{id, hue 0-359, sat 0-100}], 7 max) : GET et POST /api/colors, POST /... R: GET /colors ; POST /colors /colors/:id/delete E: routes I: ../core/http.mjs ../core/outils.mjs
 - modules/lots.mjs 1.3k : Commande groupee POST /api/lights/apply {ids, settings} et executer(items) : envois par la file de chaque s... R: POST /lights/apply E: verifierIds executer repondre routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs ../core/confirmation.mjs plan.mjs animations-moteur.mjs
-- public/panel.js 1.4k : Panneau de reglage (colonne droite, prefixe q-) : selection, envoi aux lampes, affichage de l'etat, section... E: APP.panneauCaps
-- public/panneau.css 3.2k : colonne droite (panneau de réglage, préfixe q-). Construit par panel.js.
+- public/panel.js 2.4k : Panneau de reglage (colonne droite, prefixe q-) : selection, envoi aux lampes, affichage de l'etat, section... E: APP.panneauCaps
+- public/panneau.css 3.5k : colonne droite (panneau de réglage, préfixe q-). Construit par panel.js.
 - public/reglages.js 7.4k : Reglages d'une lumiere (prefixe q-, panneau.css), composant partage (V1.5) : APP.reglages(opts) -> {root, c... E: APP.reglages APP.reglagesRetirer L: clamp@25 svgEl@26 stepBtn@31 renderAll@40 exitDel@41 addCustom@42 delCustom@48 loadCustom@56
 
-## plan (~6.8k tok)
-- modules/plan.mjs 775 : Plan des pieces (layout.json {piece: {appareil: {x, y}}}, positions 0-100 %) : GET et POST /api/layout ; ex... R: GET /layout ; POST /layout E: lireLayout routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs
-- public/plan.css 1.9k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
-- public/plan.js 4.2k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), plan par piece (layout, glisser en mode Orga...
+## plan (~10.9k tok)
+- modules/plan.mjs 1.1k : Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %) : GET et POST /api/layout ... R: GET /layout ; POST /layout E: EQ_RE MAX_POSITIONS CORPS_LAYOUT nettoyer lireLayout routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs
+- public/plan.css 2.3k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
+- public/plan.js 7.6k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), plan par piece (layout, glisser en mode Orga... E: APP.piecesAutresEquip APP.selEqIds APP.selEquipements APP.selVider L: visible@4 renderRooms@10 lireEquip@33 pieceAffichee@40 suivre@42 famille@51 dansPiece@53 autresDe@55 independantsDe@60 elements@75 plat@83 cleGenre@88 nomDe@89 etatEq@91 tile@97 tileEq@127 tileInd@148 loadLayout@166 mesurer@179 autoPos@189 posList@193 saveRoom@207 pivoter@212 attachDrag@220 renderTiles@253 etatTel@302 ligneTel@307 listeTel@345 majBarreTel@350
 
 ## scenarios (~9.3k tok)
 - modules/scenarios.mjs 1.5k : Scenarios (scenarios.json, 30 max) : GET et POST /api/scenarios (capture l'etat des lumieres choisies), POS... R: GET /scenarios ; POST /scenarios /scenarios/:id/apply|rename|delete|icon|fav E: SCENE_ICONS routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs lots.mjs
@@ -173,9 +172,9 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/st-familles.js 3.5k : Familles SmartThings generiques, LECTURE SEULE : capteurs, interrupteurs, audio, autres appareils (vue #vie...
 - scripts/smartthings.mjs 4.2k : configuration (config, autoriser) et diagnostic (liste, machine, lecture seule) du cloud SmartThings, sans ...
 
-## telephone (~11.0k tok)
-- public/tel.css 2.2k : barre d'onglets et écrans « Appareils » et « Plus » (tel.js), communs aux deux versions depuis la V2.3 étap...
-- public/tel.js 8.8k : Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette... E: APP.onglets APP.telFeuille L: cleValide@28 sansFin@29 normaliser@30 lireReglage@42 estPlus@51 enregistrer@52 candidats@66 actif@84 bouton@104 construire@118 placerStatut@136 majOnglets@142 ligne@148 rendreAppareils@154 estApp@165 rendrePieces@166 rendreScenario@176 lignesReglages@188 rendreReglages@200 rendrePlus@209 SV@252 icone@256 petit@257 poser@262 remplir@268 ouvrirChoix@304 ouvrirReglage@332 paysage@343 fermerFeuille@344 ouvrirFeuille@345
+## telephone (~10.9k tok)
+- public/tel.css 2.1k : barre d'onglets et écrans « Appareils » et « Plus » (tel.js), communs aux deux versions depuis la V2.3 étap...
+- public/tel.js 8.8k : Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette... E: APP.onglets APP.telFeuille L: cleValide@28 sansFin@29 normaliser@30 lireReglage@42 estPlus@51 enregistrer@52 candidats@66 actif@84 bouton@104 construire@118 placerStatut@136 majOnglets@142 ligne@148 rendreAppareils@154 estApp@165 rendrePieces@166 rendreScenario@176 lignesReglages@188 rendreReglages@200 rendrePlus@209 SV@252 icone@256 petit@257 poser@262 remplir@268 ouvrirChoix@304 ouvrirReglage@332 fermerFeuille@344 ouvrirFeuille@345
 
 ## distant (~29.1k tok)
 - core/acces.mjs 3.7k : Appareils autorises a joindre l'ecoute reseau (V1.8, mode distant) : code d'appairage (8 chiffres, usage un... E: COOKIE MAX_CLIENTS ROLES roleDe nomValide jetonDe cookie cookieEfface creerAcces acces I: outils.mjs http.mjs
@@ -191,7 +190,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - scripts/appairage.mjs 907 : Code d'appairage en terminal (V1.8, machine sans ecran), serveur demarre en mode distant : node scripts/app... I: ../config.mjs
 - scripts/serveur.mjs 1.3k : Mode du serveur (V1.8), serveur arrete : node scripts/serveur.mjs (etat) | distant [adresse] [port] (ouvre ... I: ../config.mjs ../core/serveur.mjs
 
-## distribution (~22.1k tok)
+## distribution (~22.2k tok)
 - distribution/installer.sh 5.2k : Installation en une commande (Termux ou Linux) depuis le depot public : paquets manquants, Node 20 au moins...
 - maj.sh (voir socle)
 - modules/maj.mjs 4.5k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible, dernier resu... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/retour E: estBanc gerePar lisible lireEtiquette lireInfo lireNotes creerMaj majEnCours routes I: ../core/http.mjs ../core/outils.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs
@@ -211,14 +210,14 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/signaler.css 889 : Fenêtre « Signaler un problème » (étape signaler, préfixe sg-, cadre hb- de hubs.css) : deux grands choix, ...
 - public/signaler.js 4.5k : Fenêtre « Signaler un problème » (étape signaler, préfixe sg-, cadre hb- de hubs.css, signaler.css) : bug (... E: APP.signaler
 
-## serveur (~23.3k tok)
+## serveur (~25.9k tok)
 - modules/serveur-demarrage.mjs 876 : Demarrage automatique du panneau « Serveur » (V2.4 etape serveur-demarrage, Admin) : GET /api/serveur/demar... R: GET /serveur/demarrage ; POST /serveur/demarrage E: MARQUE script estTermux creerDemarrage routes I: ../core/http.mjs ../core/outils.mjs
 - modules/serveur-journaux.mjs 1.6k : Journaux du panneau « Serveur » (V2.4 etape serveur-journaux, Admin) : GET /api/serveur/journaux (dernieres... R: GET /serveur/journaux ; POST /serveur/journaux/niveau E: FICHIER NIVEAUX MAX_LIGNES masquer lireNiveau creerJournaux routes I: ../core/http.mjs ../core/outils.mjs
 - modules/serveur-sources.mjs 1.5k : Sources du panneau « Serveur » (V2.4 etape serveur-sources, Admin) : GET /api/serveur/sources (vrais hubs :... R: GET /serveur/sources ; POST /serveur/sources E: FICHIER lireSources creerSources routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs
-- modules/serveur.mjs 4.7k : Panneau « Serveur » (V2.4 etape serveur-etat, Admin) : GET /api/serveur/etat (version, demarre_le, memoire ... R: GET /serveur/etat /serveur/sauvegardes /serveur/sauvegardes/donnees-[0-9a-z-]{15,46}.tgz ; POST /serveur/redemarrer /serveur/sauvegardes /serveur/sauvegardes/restaurer /serveur/reinitialiser E: USINE MOT_USINE creerServeur routes I: ../core/http.mjs ../core/outils.mjs ../core/serveur.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs maj.mjs ../scripts/sauvegardes.mjs
-- public/serveur.css 1.2k : fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, construite par serveur.js ; cadre et éléments co...
-- public/serveur.js 10.8k : Fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, cadre hb- de hubs.css, serveur.css ; Admin seule... E: APP.serveur L: fermer@40 armer@41 ouvrir@42 lire@58 virg@66 taille@67 duree@72 ligne@79 bouton@80 colEtat@82 colActions@104 redemarrer@135 suivre@143 rendre@165 lireSauv@191 quand@194 sauvegarder@196 restaurer@204 rendreSauv@214 reinitialiser@250 rendreUsine@260 lireJourn@287 copier@290 rendreJourn@299 lireSources@341 regler@344 pas@352 rendreSources@360 ecranVoulu@400 garderEcran@401 lacherEcran@405 lireDem@410 inter@413 blocInter@420 rendreDem@426
-- scripts/sauvegardes.mjs 2.7k : Sauvegardes des donnees (V2.4 etape serveur-sauvegardes) : liste des archives de sauvegardes/ (donnees-AAAA... E: LISTE NOM_RE lister chemin controler COPIE restaurer GARDES CONNEXIONS DOSSIERS A_EFFACER resteAEffacer reinitialiser I: ../core/outils.mjs
+- modules/serveur.mjs 5.2k : Panneau « Serveur » (V2.4 etape serveur-etat, Admin) : GET /api/serveur/etat (version, demarre_le, memoire ... R: GET /serveur/etat /serveur/sauvegardes /serveur/sauvegardes/donnees-[0-9a-z-]{15,46}.tgz ; POST /serveur/redemarrer /serveur/sauvegardes /serveur/sauvegardes/supprimer /serveur/sauvegardes/restaurer /serveur/reinitialiser E: USINE MOT_USINE creerServeur routes I: ../core/http.mjs ../core/outils.mjs ../core/serveur.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs maj.mjs ../scripts/sauvegardes.mjs
+- public/serveur.css 1.3k : fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, construite par serveur.js ; cadre et éléments co...
+- public/serveur.js 11.7k : Fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, cadre hb- de hubs.css, serveur.css ; Admin seule... E: APP.serveur L: fermer@44 armer@45 ouvrir@46 lire@62 virg@70 taille@71 duree@76 ligne@83 bouton@84 colEtat@86 colActions@108 redemarrer@139 suivre@147 rendre@169 lireSauv@195 quand@198 sauvegarder@202 supprimer@210 restaurer@218 rendreSauv@228 reinitialiser@279 rendreUsine@289 lireJourn@316 copier@319 rendreJourn@328 lireSources@370 regler@373 pas@381 rendreSources@389 ecranVoulu@429 garderEcran@430 lacherEcran@434 lireDem@439 inter@442 blocInter@449 rendreDem@455
+- scripts/sauvegardes.mjs 3.6k : Sauvegardes des donnees (V2.4 etape serveur-sauvegardes) : liste des archives de sauvegardes/ (donnees-AAAA... E: LISTE NOM_RE lister MANUELLE LIBELLES etiquetteDe lireEtiquettes normEtiquette etiquetteParDefaut jourLocal noterEtiquette supprimer chemin controler COPIE restaurer GARDES CONNEXIONS DOSSIERS A_EFFACER resteAEffacer reinitialiser I: ../core/outils.mjs
 
 ## diagnostic (~3.4k tok)
 scripts/camera-evenements.mjs 2.0k, scripts/camera-test.mjs 1.1k, scripts/decouverte-test.mjs 391

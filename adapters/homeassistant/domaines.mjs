@@ -178,9 +178,12 @@ const D = {
   media_player(x) {
     const { a, f, s } = x;
     x.pris('volume_level', 'is_volume_muted', 'source', 'source_list', 'sound_mode', 'sound_mode_list', 'media_title', 'media_artist', 'repeat', 'shuffle');
-    if (bit(f, 128) || bit(f, 256)) x.aj('onoff', s === 'off' || s === 'standby' ? false : connu(s) ? true : null, { ecriture: bit(f, 128) && bit(f, 256), role: 'appareil' });
+    // V2.4 etape piece-plan : classe declaree du lecteur (MediaPlayerDeviceClass de HA : tv, speaker, receiver, projector ; developers.home-assistant.io, lu le 04/12/2026),
+    // champ propre classe de onoff et lecture, telle quelle (le plan d'une piece dessine une tele en rectangle) ; absente : rien
+    const cl = ['tv', 'speaker', 'receiver', 'projector'].includes(a.device_class) ? { classe: a.device_class } : {};
+    if (bit(f, 128) || bit(f, 256)) x.aj('onoff', s === 'off' || s === 'standby' ? false : connu(s) ? true : null, { ecriture: bit(f, 128) && bit(f, 256), role: 'appareil', ...cl });
     const o = parDrapeaux(f, [[16384, 'play', 'Lecture'], [1, 'pause', 'Pause'], [4096, 'stop', 'Arrêt'], [16, 'previous', 'Précédent'], [32, 'next', 'Suivant']]);
-    if (o.length || ['playing', 'paused', 'idle', 'buffering'].includes(s)) x.aj('lecture', connu(s), { ecriture: o.length > 0, options: o });
+    if (o.length || ['playing', 'paused', 'idle', 'buffering'].includes(s)) x.aj('lecture', connu(s), { ecriture: o.length > 0, options: o, ...cl });
     if (bit(f, 4) || a_(a, 'volume_level')) x.aj('volume', nb(a.volume_level) === null ? null : Math.round(a.volume_level * 100), { ecriture: bit(f, 4), ...PCT, pas_a_pas: bit(f, 1024) });
     if (bit(f, 8) || a_(a, 'is_volume_muted')) x.aj('muet', bo(a.is_volume_muted), { ecriture: bit(f, 8) });
     if (bit(f, 2048) || a_(a, 'source')) x.aj('source', tx(a.source), { ecriture: bit(f, 2048) && liste(a.source_list).length > 0, options: options(a.source_list) });

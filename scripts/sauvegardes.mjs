@@ -25,10 +25,56 @@ export function lister(dir = DIR) {
     try { st = fs.lstatSync(path.join(sauv, nom)); } catch { continue; }
     if (!st.isFile()) continue;
     const le = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
-    out.push({ nom, le: isNaN(le) ? null : le.toISOString(), motif: m[7] || null, taille: st.size, t: st.mtimeMs });
+    out.push({ nom, le: isNaN(le) ? null : le.toISOString(), motif: m[7] || null, taille: st.size, t: st.mtimeMs, manuelle: m[7] === MANUELLE });
   }
   out.sort((a, b) => (b.nom.slice(8, 23) > a.nom.slice(8, 23) ? 1 : b.nom.slice(8, 23) < a.nom.slice(8, 23) ? -1 : b.t - a.t));
-  return out.map(({ t, ...x }) => x);
+  const et = lireEtiquettes(dir);
+  return out.map(({ t, ...x }) => ({ ...x, etiquette: etiquetteDe(x, et) }));
+}
+// V2.4 etape sauvegardes-noms (demande de l'utilisateur) : sauvegarde manuelle = motif MANUELLE (« Sauvegarder maintenant »), jamais retiree par la rotation de sauvegarde.sh
+// (10 dernieres automatiques seulement), supprimee a la main (supprimer) ; MAX_MANUELLES au plus. Nom affiche (etiquette) : manuelle, celui choisi par l'utilisateur
+// (sauvegardes/etiquettes.json {v: 1, etiquettes: {archive: nom}}, sans secret ; defaut « Manuelle - N », N : rang du jour) ; automatique, « Auto - <motif> » (LIBELLES).
+export const MANUELLE = 'manuelle', MAX_AUTO = 10, MAX_MANUELLES = 50, ETIQUETTES = 'etiquettes.json', ETIQUETTE_MAX = 40;
+export const LIBELLES = { '': 'redémarrage serveur', 'avant-restauration': 'restauration', 'avant-reinitialisation': 'réinitialisation usine', 'mise-a-jour': 'mise à jour' };
+export function etiquetteDe(x, et = {}) {
+  if (x.motif === MANUELLE) return typeof et[x.nom] === 'string' && et[x.nom] ? et[x.nom] : 'Manuelle';
+  return 'Auto - ' + (LIBELLES[x.motif || ''] || String(x.motif).replace(/-/g, ' '));
+}
+export function lireEtiquettes(dir = DIR) {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(dir, 'sauvegardes', ETIQUETTES), 'utf8'));
+    return j && j.v === 1 && j.etiquettes && typeof j.etiquettes === 'object' && !Array.isArray(j.etiquettes) ? j.etiquettes : {};
+  } catch { return {}; }
+}
+// Nom saisi : espaces resserres, sans caractere de controle, ETIQUETTE_MAX caracteres ; vide -> ''
+export const normEtiquette = (t) => (typeof t === 'string' ? t.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, ETIQUETTE_MAX) : '');
+// « Manuelle - N » : premier N libre parmi les noms des sauvegardes manuelles du jour (date locale AAAAMMJJ)
+export function etiquetteParDefaut(liste, jour) {
+  const pris = new Set(liste.filter((x) => x.manuelle && x.nom.slice(8, 16) === jour).map((x) => x.etiquette));
+  let n = liste.filter((x) => x.manuelle && x.nom.slice(8, 16) === jour).length + 1;
+  while (pris.has('Manuelle - ' + n)) n++;
+  return 'Manuelle - ' + n;
+}
+export const jourLocal = (d = new Date()) => String(d.getFullYear()) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+function ecrireEtiquettes(et, dir) {
+  ecrireAtomique(path.join(dir, 'sauvegardes', ETIQUETTES), JSON.stringify({ v: 1, etiquettes: et }));
+}
+export function noterEtiquette(nom, texte, dir = DIR) {
+  const et = lireEtiquettes(dir), garde = {};
+  for (const x of lister(dir)) if (x.manuelle && et[x.nom]) garde[x.nom] = et[x.nom]; // archives disparues oubliees
+  garde[nom] = texte;
+  ecrireEtiquettes(garde, dir);
+}
+// Suppression a la main d'une archive (manuelle ou automatique) : nom controle (NOM_RE), fichier ordinaire, son nom oublie. Rend vrai si retiree.
+export function supprimer(nom, dir = DIR) {
+  const f = chemin(nom, dir);
+  if (!f) return false;
+  let st; try { st = fs.lstatSync(f); } catch { return false; }
+  if (!st.isFile()) return false;
+  fs.unlinkSync(f);
+  const et = lireEtiquettes(dir);
+  if (et[nom] !== undefined) { delete et[nom]; try { ecrireEtiquettes(et, dir); } catch { /* sans gravite : nom orphelin ignore */ } }
+  return true;
 }
 export const chemin = (nom, dir = DIR) => {
   if (typeof nom !== 'string' || !NOM_RE.test(nom)) return null;
