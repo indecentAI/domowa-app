@@ -11,6 +11,45 @@
 .sv-note{margin:6px 2px 0}
 .sv-liens{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sv-lien{margin:0;padding:0 10px;white-space:normal;line-height:1.2}
-.sv-actualiser{margin-top:10px}
+.sv-rang{margin-top:10px;grid-template-columns:repeat(3,1fr)}
 .sv-attente{margin:10px 0 14px}
-@media (max-width:760px){.sv-duo{grid-template-columns:minmax(0,1fr);gap:4px}}
+/* V2.4 étape serveur-sauvegardes : vue « Sauvegardes » (liste qui défile dans son cadre, la fenêtre jamais) */
+.sv-stete{display:flex;align-items:center;gap:14px;margin:6px 0 4px}
+.sv-snote{flex:1;min-width:0;margin:0}
+.sv-sauver{flex:none;min-height:48px;padding:0 20px}
+.sv-msg{margin:8px 0 0}
+.sv-liste{margin-top:10px;padding:2px 12px;border-radius:16px;background:var(--carte-fond-2);border:1px solid var(--carte-bord);max-height:min(300px,calc(100vh - 330px));overflow-y:auto}
+.sv-sauv{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--trait-18)}
+.sv-sauv:first-child{border-top:0}
+.sv-sinfo{flex:1;min-width:0}
+.sv-sdate{font-size:15px}
+.sv-sdet{margin-top:2px;font-size:13px;color:var(--muted)}
+.sv-telecharger{display:inline-flex;align-items:center;justify-content:center;flex:none;margin:0;padding:0 14px;text-decoration:none}
+.sv-restaurer{flex:none;width:auto;min-height:44px;margin-top:0;padding:0 16px}
+.sv-vide{color:var(--muted)}
+/* V2.4 étape serveur-reinitialiser : vue « Réglages d'usine » */
+.sv-usine{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sv-ubloc{margin:0}
+.sv-utitre{font-size:14px;font-weight:600}
+.sv-up{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.sv-urang{display:flex;gap:12px;align-items:center}
+.sv-umot{flex:1;min-width:0;text-transform:uppercase}
+.sv-reinitialiser{flex:none;width:auto;min-height:48px;margin-top:0;padding:0 22px}
+.sv-jtete{gap:12px}
+.sv-jniv{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+.sv-jtxt{flex:1;min-width:0}
+.sv-jnom{font-weight:600}
+.sv-jinter{margin-right:-14px}
+.sv-jact{display:flex;gap:8px}
+.sv-journal{margin-top:10px;padding:10px 12px;border-radius:16px;background:var(--carte-fond-2);border:1px solid var(--carte-bord);font-family:ui-monospace,monospace;font-size:12px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;max-height:min(420px,calc(100vh - 300px));min-height:120px;overflow-y:auto}
+.sv-copie{position:fixed;left:-9999px;top:0}
+.sv-sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:6px}
+.sv-source{margin:0}
+.sv-shaut{margin:0 0 6px}
+.sv-sinter,.sv-dinter,.sv-einter{margin-right:-14px}
+.sv-cad{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sv-clib{flex:1;min-width:0;font-size:13px;color:var(--muted)}
+.sv-pas{display:flex;align-items:center;gap:6px}
+.sv-pas .b-small{margin:0;min-width:44px;padding:0;font-size:18px}
+.sv-pval{min-width:32px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+@media (max-width:760px){.sv-duo{grid-template-columns:minmax(0,1fr);gap:4px}.sv-stete{flex-direction:column;align-items:stretch}.sv-sauv{flex-wrap:wrap}.sv-sinfo{flex-basis:100%}.sv-usine{grid-template-columns:minmax(0,1fr)}.sv-urang{flex-direction:column;align-items:stretch}}

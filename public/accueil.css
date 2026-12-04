@@ -35,7 +35,7 @@
 .hscn.off{color:var(--texte-33);border:2px solid var(--trait-18);box-shadow:none}
 /* V2.2 ha-localisation : carte « Présence » (presence.js) : initiale d'une personne à la maison, contour et lettre verts (sans halo : ce n'est pas une commande) */
 .hscn.off.maison{color:var(--succes-59);border-color:var(--succes-59)}
-/* Carte « Scénarios » (V1.5) : nom et nombre à gauche, un bouton-icône par favori à droite (.hscnb, posé sur la place .hscnplace) ; la carte s'élargit avec le nombre de favoris (--n) */
+/* Carte « Scènes » (V1.5) : nom et nombre à gauche, un bouton-icône par favori à droite (.hscnb, posé sur la place .hscnplace) ; la carte s'élargit avec le nombre de favoris (--n) */
 .hscen{flex-direction:row;align-items:center;justify-content:flex-start;width:auto;min-width:190px}
 .htexte{display:flex;flex-direction:column;align-items:flex-start;flex:none;width:150px;min-width:0}
 .hscnplace{flex:none;width:calc(var(--n, 0) * 52px - 8px);margin-left:8px}
@@ -71,7 +71,10 @@
 .horg-bascule.horg-off{color:var(--muted);border-style:dashed}
 #viewHome.horg .horg-w>.hcard,#viewHome.horg .hplusw{pointer-events:none}
 #viewHome.horg .hplusw{opacity:.35}
-#viewHome.horg .hbtns,#viewHome.horg .hedit,#viewHome.horg .hscnb,#viewHome.horg .horg-w>.hcard>*{visibility:hidden}
+#viewHome.horg .hbtns,#viewHome.horg .hedit,#viewHome.horg .horg-w>.hcard>*{visibility:hidden}
+/* V2.4 étape accueil-org-cartes : favoris des cartes Scènes et Animations retirés du mode Organiser (ni ligne d'icônes sous le nom en portrait, ni place réservée en largeur) : toutes les cartes à favoris gardent la taille d'une carte sans favori */
+#viewHome.horg .hscnb,#viewHome.horg .hscnplace{display:none}
+#viewHome.horg .hwrap:has(.hscnb){padding-bottom:0;border-width:0}
 .horg-ov{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:space-between;padding:6px 10px 6px 12px;border-radius:22px;border:1px dashed var(--ligne-a45)}
 .horg-tete{display:flex;align-items:center;gap:6px;min-width:0}
 .horg-nom{min-width:0;font-size:15px;font-weight:500;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -83,7 +86,7 @@
 .horg-poig.horg-inactif{opacity:.35;cursor:default}
 .hwrap.horg-tenue{z-index:3}
 .horg-tenue .horg-ov{border:2px solid var(--sel);box-shadow:var(--sel-lueur)}
-/* V2.3 étape onglets-tablette : carte tenue, aimantation de la ligne suspendue (sinon le défilement au bord, 12 px par image, est ramené au point d'arrêt le plus proche quand une carte large, « Scénarios » avec ses favoris, sépare deux arrêts) */
+/* V2.3 étape onglets-tablette : carte tenue, aimantation de la ligne suspendue (sinon le défilement au bord, 12 px par image, est ramené au point d'arrêt le plus proche quand une carte large, « Scènes » avec ses favoris, sépare deux arrêts) */
 .hline:has(.horg-tenue){scroll-snap-type:none}
 /* Écran bas (paysage de 680 px de haut ou moins) : cartes compactes, 4 rubriques et caméras sans défilement vertical */
 @media (max-height:680px) and (min-width:821px){
@@ -98,7 +101,7 @@
 }
 @media (max-width:820px){#viewHome{flex-direction:column;overflow-y:auto}.hmain{flex:none;overflow:visible}}
 /* V1.6 : version smartphone (classe tel, version.js) : accueil en défilement vertical ; rubriques en grilles (pièces sur 2 colonnes en portrait), plus de lignes
-   horizontales ni de flèches ; Catégories dans l'onglet Appareils ; carte « Scénarios » et « Animations » pleine largeur, favoris en icônes de 48 px sous le nom. */
+   horizontales ni de flèches ; Catégories dans l'onglet Appareils ; carte « Scènes » et « Animations » pleine largeur, favoris en icônes de 48 px sous le nom. */
 .tel #viewHome{flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:env(safe-area-inset-right)}
 .tel .hmain{flex:none;overflow:visible;padding:12px 0 0}
 .tel .hrow[data-cle="categories"]{display:none}

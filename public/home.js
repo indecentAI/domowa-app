@@ -13,6 +13,14 @@
       majDefils();
       return;
     }
+    // Étape barre-onglets : vue « cameras » (rubrique principale Caméras de la barre d'onglets) : l'accueil sans ses rubriques, la colonne des caméras seule en grille
+    // (cameras.js : mêmes cartes, flux non coupé entre l'accueil et cette vue ; cameras.css : #viewHome.hcam-seules) ; caméras masquées de l'accueil : montrées ici quand même
+    if (name === "cameras") {
+      $("viewLights").className = "view hidden";
+      $("viewScenes").className = "view hidden";
+      h.className = "view hcam-seules";
+      return;
+    }
     h.className = "view hidden";
   }, 50);
 
@@ -208,7 +216,7 @@
   function mkScenes() {
     var n = APP.scenes ? APP.scenes.length : null, f = favs(), fav = [], j, r;
     for (j = 0; j < f.length; j++) fav.push({ icone: f[j].icon && APP.sceneIcon(f[j].icon, 20), titre: f[j].name, clic: appliquer(f[j]) });
-    r = carteFavoris({ nom: "Scénarios", compte: n === null ? "" : n ? n + (n > 1 ? " scénarios" : " scénario") : "Aucun scénario", ouvrir: APP.nav.scenes, favoris: fav });
+    r = carteFavoris({ nom: "Scènes", compte: n === null ? "" : n ? n + (n > 1 ? " scènes" : " scène") : "Aucune scène", ouvrir: APP.nav.scenes, favoris: fav });
     for (j = 0; j < f.length; j++) sb.push({ b: r.boutons[j], s: f[j] });
     return r.w;
   }
@@ -254,7 +262,7 @@
     for (i = 0; i < md.cats.length; i++) cats.push({ cle: md.cats[i].key, nom: md.cats[i].label, w: mkCat(md.cats[i]) });
     for (i = 0; i < md.ext.length; i++) cats.push({ cle: md.ext[i].key, nom: md.ext[i].label, w: mkExt(md.ext[i]) });
     cats = ranger("categories", cats);
-    act = [{ cle: "scenarios", nom: "Scénarios", w: mkScenes() }];
+    act = [{ cle: "scenarios", nom: "Scènes", w: mkScenes() }]; // étape barre-onglets : libellé « Scènes » (clé gardée)
     for (i = 0; i < fabActions.length; i++) act.push({ cle: fabActions[i].cle, nom: "", w: fabActions[i].fab() });
     for (i = 1; i < act.length; i++) act[i].nom = (act[i].w.querySelector(".hname") || {}).textContent || act[i].cle;
     act = ranger("actions", act);

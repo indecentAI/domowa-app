@@ -1,8 +1,6 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V2.4 - Catégories et appareils par pièce
-- Après publication (étape serveur-etat) : panneau « Serveur » (Plus › Réglages, appareil Admin) : version, temps de marche, mode, mémoire, espace libre, état des hubs ; « Redémarrer le serveur » en deux appuis ; raccourcis vers les autres réglages.
-- Après publication (étape smartthings-desactiver) : interrupteur « Fonction SmartThings » (Plus › Réglages › Compte SmartThings) ; sur OFF, plus aucun appel au cloud Samsung, ni reconnexion, ni alerte ; choix gardé au redémarrage, connexion gardée.
 - Une seule liste d'appareils, rangés par catégorie : Éclairage, Prises, Ouvrants, Climat, Sécurité, Multimédia, Robots, Autres (seules celles qui ont un appareil), après « Tous les appareils ».
 - Accueil, écran Appareils et onglets montrent les catégories ; toucher une catégorie ouvre l'écran Appareils sur elle, les puces en haut en changent.
 - Les cartes « Lumières » et « Équipements » sont remplacées ; leur ordre, leurs masquages et les onglets sont repris.
@@ -10,8 +8,11 @@
 - Le ON / OFF d'une pièce ne commande toujours que les lumières et les prises ; la vue des lumières (plan, sélection groupée) s'ouvre par les pièces.
 - Catégorie au choix : un appareil, carte « Catégorie », « Changer » (appareil Admin) ; « Automatique » revient à la catégorie déduite. Choix commun à tous les appareils.
 - Un seul mot, « Appareils », partout ; le titre de l'écran suit la catégorie ouverte.
+- Révision 2 (03/12/2026) : interrupteur « Fonction SmartThings » (Plus › Réglages › Compte SmartThings) : sur OFF, plus aucun appel au cloud Samsung, choix gardé au redémarrage. Panneau « Serveur » (Plus › Réglages, appareil Admin) : version, temps de marche, mémoire, espace libre, état des hubs, redémarrage en deux appuis.
+- Révision 3 (03/12/2026) : Serveur › Sauvegardes (sauvegarder maintenant, 10 dernières, télécharger, restaurer en deux appuis) et Réglages d'usine (taper RÉINITIALISER ; SmartThings et appareils autorisés gardés). Barre d'onglets simplifiée (crayon, corbeille, +), onglets Caméras, Pièces et Scénario ; les Scénarios deviennent les Scènes.
+- Révision 3, panneau Serveur : Journaux (300 dernières lignes, adresses et jetons masqués, Copier, journal détaillé), Sources (couper un hub, cadence, délai de lecture), Démarrage (avec l'appareil par Termux:Boot, écran gardé allumé) ; réglages d'usine : connexions aux hubs effacées aussi.
 
-Détails : choix de catégorie dans donnees/categories.json (dans la sauvegarde ; ignoré par une version précédente), route POST /api/equipements/categorie réservée Admin, champ categorie sur GET /api/equipements ; les anciennes clés de l'accueil (accueil.json) et des onglets sont reprises à la lecture.
+Détails : choix de catégorie dans donnees/categories.json (dans la sauvegarde ; ignoré par une version précédente), route POST /api/equipements/categorie réservée Admin, champ categorie sur GET /api/equipements ; les anciennes clés de l'accueil (accueil.json) et des onglets sont reprises à la lecture. Révision 2 : donnees/smartthings-reglage.json (absent = ON), routes GET /api/serveur/etat et POST /api/serveur/redemarrer (Admin), zone et chaîne serveur. Révision 3 : sauvegardes et réglages d'usine (modules/serveur.mjs, scripts/sauvegardes.mjs lancé détaché entre stop.sh et start.sh, sauvegarde « avant restauration » ou « avant réinitialisation », connexions aux hubs et mots de passe des caméras effacés par la remise), barre d'onglets de tel.js (emplacements, fenêtre de choix, rubrique Scénario).
 
 ## V2.3 - Onglets, raccourcis des pièces et rôles
 - Navigation commune à la tablette et au smartphone : barre d'onglets Accueil, Appareils, Scénarios, Animations, Plus ; en paysage, rail à gauche avec l'état des hubs en haut et Tout OFF en bas.

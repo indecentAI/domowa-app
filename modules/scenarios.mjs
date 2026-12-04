@@ -10,7 +10,7 @@ export const SCENE_ICONS = ['sun', 'moon', 'meal', 'tv', 'film', 'book', 'music'
 
 // V2.3 etape donnees-durables : scenarios.json illisible (vide, JSON invalide, autre chose qu'une liste) = liste vide affichee (lisible false, motif),
 // jamais reecrit, toute ecriture refusee (409 ILLISIBLE) ; absent = aucun scenario. Appliquer un scenario n'ecrit rien.
-const ILLISIBLE = 'Scénarios illisibles sur le serveur (scenarios.json) : rien n\'a été enregistré.';
+const ILLISIBLE = 'Scènes illisibles sur le serveur (scenarios.json) : rien n\'a été enregistré.';
 function lireFichier() {
   const r = lireStrict('scenarios.json');
   if (r.etat === 'absent') return { liste: [], lisible: true };
@@ -50,7 +50,7 @@ export const routes = [
     const name = cleanName(body.name);
     verifierIds(body.ids);
     const scenes = modifiables();
-    if (scenes.length >= 30) throw new HttpError(400, 'Maximum 30 scénarios.');
+    if (scenes.length >= 30) throw new HttpError(400, 'Maximum 30 scènes.');
     const lights = pourClient(await lister());
     const chosen = body.ids.map((id) => lights.find((l) => l.id === id));
     if (chosen.some((x) => !x)) throw new HttpError(404, 'Lumière inconnue.');
@@ -63,7 +63,7 @@ export const routes = [
     const action = c.m[2];
     const scenes = action === 'apply' ? lire() : modifiables();
     const idx = scenes.findIndex((s) => s.id === c.m[1]);
-    if (idx < 0) throw new HttpError(404, 'Scénario inconnu.');
+    if (idx < 0) throw new HttpError(404, 'Scène inconnue.');
     if (action === 'apply') {
       const items = scenes[idx].lights.map((l) => ({
         id: l.id, name: l.name,

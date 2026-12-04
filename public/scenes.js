@@ -9,7 +9,7 @@
     var box = $("sceneList"); box.replaceChildren();
     var i;
     if (motif) box.appendChild(el("p", "", motif)); // V2.3 étape donnees-durables : scenarios.json illisible sur le serveur
-    if (!APP.scenes.length && !scenesHub.length) { if (!motif) box.appendChild(el("p", "", "Aucun scénario enregistré.")); return; }
+    if (!APP.scenes.length && !scenesHub.length) { if (!motif) box.appendChild(el("p", "", "Aucune scène enregistrée.")); return; }
     for (i = 0; i < APP.scenes.length; i++) box.appendChild(card(APP.scenes[i]));
     for (i = 0; i < scenesHub.length; i++) box.appendChild(carteHub(scenesHub[i]));
   };
@@ -18,7 +18,7 @@
     APP.api("GET", "/api/scenarios", null, function (err, d) {
       if (err || !d) { APP.banner(err || "Réponse inattendue.", "err"); return; }
       APP.scenes = d.scenarios || [];
-      motif = d.lisible === false ? String(d.motif || "Scénarios illisibles sur le serveur.") : null;
+      motif = d.lisible === false ? String(d.motif || "Scènes illisibles sur le serveur.") : null;
       APP.renderScenes();
     });
     chargerHub();
@@ -240,7 +240,7 @@
         }
         items.push({ id: l.id, name: l.name, st: st });
       }
-      APP.report(r, items, "Scénario « " + s.name + " » appliqué.");
+      APP.report(r, items, "Scène « " + s.name + " » appliquée.");
       APP.render();
     });
   }
@@ -257,7 +257,7 @@
   }
 
   function deleteScene(s) {
-    if (!confirm("Supprimer le scénario « " + s.name + " » ?")) return;
+    if (!confirm("Supprimer la scène « " + s.name + " » ?")) return;
     APP.api("POST", "/api/scenarios/" + s.id + "/delete", null, function (err, r) {
       if (err) { APP.banner(err, "err"); return; }
       APP.scenes = r.scenarios; APP.renderScenes();
@@ -272,14 +272,14 @@
       if (!ids.length) { APP.banner("Aucune lumière disponible.", "warn"); return; }
       if (!confirm("Aucun appareil sélectionné : enregistrer les " + ids.length + " appareils ?")) return;
     }
-    var name = window.prompt("Nom du scénario :", "");
+    var name = window.prompt("Nom de la scène :", "");
     if (name === null) return;
     name = name.replace(/^\s+|\s+$/g, "");
     if (!name) { APP.banner("Le nom ne peut pas être vide.", "warn"); return; }
     APP.api("POST", "/api/scenarios", { name: name, ids: ids }, function (err, r) {
       if (err) { APP.banner(err, "err"); return; }
       APP.scenes = r.scenarios; APP.renderScenes();
-      APP.banner("Scénario « " + name + " » enregistré.", "ok");
+      APP.banner("Scène « " + name + " » enregistrée.", "ok");
     });
   };
 })();

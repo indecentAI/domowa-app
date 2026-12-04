@@ -478,7 +478,7 @@
   // Etape cam-vignette : hors de l'accueil, les flux en cours passent en vignette (plus d'arret) ; retour a l'accueil : remis dans la colonne
   APP.surVue(function (name) {
     var i;
-    visible = name === "home";
+    visible = name === "home" || name === "cameras"; // étape barre-onglets : vue Caméras (home.js), mêmes cartes
     for (i = 0; i < cards.length; i++) { if (!visible && cards[i].live) flotter(cards[i]); else if (visible && !cards[i].force) rentrer(cards[i]); } // mise en vignette demandee : gardee a l'accueil
     if (!visible) return;
     if (loaded) relire(); else load();

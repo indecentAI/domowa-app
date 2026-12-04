@@ -4,7 +4,6 @@
 // node outils/ia.mjs pack z1 [z2] -> ~/dirigera-ia-z1-z2.tgz = CLAUDE.md + regles de zone + INDEX.md + fichiers des zones ("tout" = tout le code)
 // node outils/ia.mjs check        -> syntaxe, en-tetes @zone, droits des .sh, demarrage a blanc, index a jour, aucun secret ; avertissements (budget de CLAUDE.md, motifs de regles, // FIN absent) jamais bloquants
 // node outils/ia.mjs publier <dossier> -> arbre du depot public (V1.8) : code livre + node_modules, apres le controle de publication (aucune donnee personnelle)
-// node outils/ia.mjs release      -> ~/dirigera-tablette-v<VERSION>.tgz : code, docs, polices, package-lock (sans donnees, secrets ni node_modules)
 // Convention : chaque fichier de code a, sur sa 1re ligne (2e apres #! ou doctype), "@zone z1 [z2] | role" (role facultatif
 // si la ligne de commentaire suivante le donne). Les secrets (jeton, mots de passe) ne sont jamais lus pour etre affiches.
 import fs from 'node:fs';
@@ -15,7 +14,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SORTIE = process.env.DT_SORTIE || os.homedir(); // paquets crees dans le dossier personnel Termux, hors du projet
+const SORTIE = process.env.DT_SORTIE || os.homedir(); // paquets IA (pack) crees dans le dossier personnel Termux, hors du projet
 const SKIP = new Set(['node_modules', 'sauvegardes', 'donnees', 'camera-secrets', 'fonts', '.git', 'build', '.gradle']); // build, .gradle : sorties de construction de l'APK (V1.9)
 const ENV_DON = String(process.env.DOMOWA_DONNEES || '').trim(); // V1.8 : meme regle que core/outils.mjs (choisirDonnees)
 const DON = ENV_DON && path.isAbsolute(ENV_DON) ? path.resolve(ENV_DON) : path.join(DIR, 'donnees'); // donnees et secrets : jamais indexes ni empaquetes
@@ -327,10 +326,11 @@ function arbreTout(rel) {
   return out;
 }
 
-// Paquet de version : tout le code + documentation + public/ complet (polices) ; jamais les donnees, secrets, journaux, sauvegardes.
+// Fichiers livres d'une version (depot public) : tout le code + documentation + public/ complet (polices) ; jamais les donnees, secrets, journaux, sauvegardes.
+// V2.4 revision 3 : plus de paquet .tgz de version (commande release retiree) : publier = depot public GitHub.
 const RACINE_VERSION = ['CLAUDE.md', 'INDEX.md', 'README.md', 'HISTORIQUE.md', 'VERSION', 'package.json', 'package-lock.json', 'scripts/homeassistant-diagnostic.txt', 'LICENCES-POLICES.txt']; // V2.0 : modele de diagnostic a coller dans Home Assistant (pas du code, livre tel quel) ; V2.3 etape themes-police : licences des polices de public/fonts/ (SIL OFL : livrees avec les polices)
 const PUBLIC_OK = new Set(['.html', '.css', '.js', '.woff2', '.png', '.svg', '.ico', '.webmanifest']);
-// Fichiers d'une version (paquet et depot public) : code indexe, documentation, public/ complet (polices)
+// Fichiers d'une version (depot public) : code indexe, documentation, public/ complet (polices)
 function nomsVersion(liste) {
   const pub = arbreTout('public').concat(fs.existsSync(path.join(DIR, 'public', 'fonts')) ? fs.readdirSync(path.join(DIR, 'public', 'fonts')).map((n) => 'public/fonts/' + n) : [])
     .filter((r) => PUBLIC_OK.has(path.extname(r)) && !/\.(bak|tmp|avant)/.test(r));
@@ -409,30 +409,13 @@ function publier(liste, dest) {
   console.log('Arbre public V' + version + ' : ' + dest + ' (' + noms.length + ' fichiers, ' + n + ' fichiers de dependances). Controle de publication : rien a signaler.');
 }
 
-function release(liste) {
-  check(liste);
-  if (process.exitCode) fin('Paquet de version refuse : corriger d\'abord les problemes ci-dessus.');
-  const version = fs.readFileSync(path.join(DIR, 'VERSION'), 'utf8').trim();
-  if (!/^\d+\.\d+$/.test(version)) fin('VERSION invalide : ' + version + ' (deux chiffres, ex. 1.0)');
-  const noms = nomsVersion(liste).concat(decoupe() ? fs.readdirSync(path.join(DIR, 'index')).filter((n) => n !== 'apk.md').map((n) => 'index/' + n) : []); // index/ du depot de travail (sans la zone apk, non livree)
-  const s = secrets();
-  for (const r of noms) if (!r.endsWith('.woff2') && fuite(fs.readFileSync(path.join(DIR, r), 'utf8'), s)) fin('REFUS : ' + r + ' contient un secret. Aucun paquet cree.');
-  const out = path.join(SORTIE, 'dirigera-tablette-v' + version + '.tgz');
-  const r = spawnSync('tar', ['czf', out, '-C', path.dirname(DIR)].concat(noms.map((n) => path.basename(DIR) + '/' + n)), { encoding: 'utf8' });
-  if (r.status !== 0) fin('tar a echoue : ' + (r.stderr || r.error));
-  console.log('Paquet de version : ' + out + ' (' + noms.length + ' fichiers, ' + Math.round(fs.statSync(out).size / 1024) + ' Ko)');
-  const dl = path.join(os.homedir(), 'storage', 'downloads');
-  if (fs.existsSync(dl)) { fs.copyFileSync(out, path.join(dl, path.basename(out))); console.log('Copie : ' + path.join(dl, path.basename(out))); }
-}
-
 const [cmd, ...args] = process.argv.slice(2);
 const destPublier = cmd === 'publier' ? prealablePublier(args[0]) : null;
 const liste = arbre('').map(lire);
 if (cmd === 'check') check(liste);
 else if (cmd === 'pack') { ecrireIndex(liste); pack(args, liste); }
-else if (cmd === 'release') { ecrireIndex(liste); release(liste); }
 else if (cmd === 'publier') publier(liste, destPublier);
 else if (cmd === 'couts') couts(liste);
 else if (!cmd) { ecrireIndex(liste); console.log('Index a jour (' + liste.length + ' fichiers' + (decoupe() ? ' : INDEX.md et index/' : '') + ').'); }
-else fin('Usage : node outils/ia.mjs [couts | pack zone... | check | release | publier <dossier>]');
+else fin('Usage : node outils/ia.mjs [couts | pack zone... | check | publier <dossier>]');
 // FIN

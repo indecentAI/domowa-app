@@ -9,12 +9,12 @@
   const ADRESSE = "domowa.support@gmail.com";
   const MAX = 1500;
   // Arbre des bugs : thème -> précisions (toujours « Autre » en dernier) ; « Autre » sans précision
-  const SUJETS = ["Accueil", "Lumières et prises", "Pièces et plan", "Scénarios", "Animations", "Équipements", "Caméras", "Électroménager", "Hubs et connexion",
+  const SUJETS = ["Accueil", "Lumières et prises", "Pièces et plan", "Scènes", "Animations", "Équipements", "Caméras", "Électroménager", "Hubs et connexion",
     "Téléphone et application Android", "Accès depuis un autre appareil", "Mises à jour", "Thèmes et affichage", "Mode démonstration"];
   const ARBRE = [
     ["Général", ["L'application ne s'ouvre pas ou reste blanche", "Lenteur", "« Hors ligne » alors que tout marche", "Mise à jour impossible"]],
     ["Affichage", ["Texte coupé ou illisible", "Bouton difficile à toucher", "Mauvaise disposition (paysage, portrait, téléphone)", "Couleurs ou thème"]],
-    ["Fonctions", ["Accueil", "Lumières et prises", "Pièces et plan", "Scénarios", "Animations", "Équipements", "Caméras", "Électroménager", "Mode démonstration"]],
+    ["Fonctions", ["Accueil", "Lumières et prises", "Pièces et plan", "Scènes", "Animations", "Équipements", "Caméras", "Électroménager", "Mode démonstration"]],
     ["Connexion", ["Hub DIRIGERA", "Home Assistant", "Compte SmartThings", "Accès depuis un autre appareil"]],
     ["Autre", null]
   ];

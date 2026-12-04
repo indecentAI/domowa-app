@@ -131,7 +131,7 @@
       APP.distant ? "Après un redémarrage du serveur, aucune animation ne reprend." : "Après un redémarrage du serveur (ou de cet appareil), aucune animation ne reprend.",
     ] },
     { titre: "Favorites et accueil", lignes: [
-      "Touchez l'étoile d'une animation pour en faire une favorite : son icône apparaît dans la carte « Animations » de l'accueil, comme les scénarios favoris dans la carte « Scénarios ».",
+      "Touchez l'étoile d'une animation pour en faire une favorite : son icône apparaît dans la carte « Animations » de l'accueil, comme les scènes favorites dans la carte « Scènes ».",
       "Sur l'accueil, toucher l'icône lance l'animation ; elle s'entoure de blanc tant que l'animation tourne, et la toucher à nouveau l'arrête. Toucher le reste de la carte ouvre l'onglet Animations.",
     ] },
   ];

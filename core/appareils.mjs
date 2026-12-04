@@ -96,9 +96,14 @@ const utilise = (x) => avecUtilise(x) && sur(() => x.a.hub.utilise() === true, f
 // ils reprennent leur place des que plus aucune source simulee n'est active (remplace la coexistence du 27/11).
 const simuleX = (x) => x.m.simule === true;
 const simulActif = () => adaptateurs.some((y) => simuleX(y) && avecUtilise(y) && utilise(y));
-export const pause = (id) => { const x = adaptateurs.find((y) => y.id === id); return !!x && avecUtilise(x) && !simuleX(x) && utilise(x) && simulActif(); };
+export const pause = (id) => { const x = adaptateurs.find((y) => y.id === id); return !!x && avecUtilise(x) && !simuleX(x) && utilise(x) && (simulActif() || coupes.has(id)); };
+// V2.4 etape serveur-sources : vrai hub coupe depuis le panneau Serveur › Sources (reglerSources) : en retrait comme une pause (ni lu, ni panne, ni « Hors ligne »,
+// ni pieces, equipements ou scenes ; jeton garde, rien d'efface ; hubBloque inchange : toujours un hub a la fois) jusqu'a ce qu'il soit retabli.
+const coupes = new Set();
+export const coupe = (id) => { const x = adaptateurs.find((y) => y.id === id); return !!x && avecUtilise(x) && !simuleX(x) && coupes.has(id); };
 function retrait(x) {
   if (!avecUtilise(x) || simuleX(x)) return false;
+  if (coupes.has(x.id)) return true;
   if (simulActif()) return true;
   if (utilise(x)) return false;
   const hs = adaptateurs.filter((y) => avecUtilise(y) && !simuleX(y));
@@ -118,7 +123,9 @@ export function hubBloque(id) {
 // Isolation des pannes : chaque adaptateur a DELAI ms au plus ; lister() rend la liste des adaptateurs qui ont repondu, pannes() dit lesquels manquent
 // [{adapter, libelle, motif}] (motif = traduction de l'adaptateur, jamais e.message). S'il ne reste alors aucun appareil ON/OFF reel
 // (ex. hub injoignable, tous en echec) : « Hors ligne » (listerEtat, horsLigne), erreur levee par lister() seulement sans aucun simule ON/OFF. lister(id) : un seul adaptateur (erreur s'il echoue).
-const DELAI = 10000;
+// V2.4 etape serveur-sources : delai de lecture reglable (reglerSources, panneau Serveur › Sources ; 5 a 30 s, 10 par defaut)
+export const DELAI_DEFAUT = 10000, DELAI_MIN = 5000, DELAI_MAX = 30000;
+let DELAI = DELAI_DEFAUT;
 let gen = 0;
 // Appareil rendu par un adaptateur : caps et state toujours des objets (un adaptateur qui les omet ne fait pas tomber les routes communes).
 const objet = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -223,12 +230,25 @@ export const FILE_OCCUPEE = 'Commande non envoyée : file occupée.';
 /** @type {Map<string, import('./file.mjs').File<EntreeService>>} */
 const files = new Map(); // id d'adaptateur -> file
 export const cadenceDe = (m) => (m && Number.isInteger(m.cadence) && m.cadence >= 1 && m.cadence <= 100 ? m.cadence : CADENCE_DEFAUT);
+// V2.4 etape serveur-sources : cadence choisie (reglerSources) toujours entre CADENCE_MIN (4 : un appliquer reserve jusqu'a 4 ecritures) et celle du manifeste, jamais au-dessus ;
+// relue a chaque envoi (plafond fonction de creerFile)
+export const CADENCE_MIN = 4;
+const cadencesChoisies = new Map();
+export const cadenceEffective = (x) => { const max = cadenceDe(x.m), c = cadencesChoisies.get(x.id); return Number.isInteger(c) ? Math.max(Math.min(CADENCE_MIN, max), Math.min(c, max)) : max; };
+// Reglages des sources (modules/serveur-sources.mjs, donnees/sources.json) : {coupes: [id], cadences: {id: n}, delai: ms} ; valeurs hors bornes ignorees
+export function reglerSources(r = {}) {
+  coupes.clear(); for (const id of Array.isArray(r.coupes) ? r.coupes : []) if (typeof id === 'string') coupes.add(id);
+  cadencesChoisies.clear(); for (const [id, n] of Object.entries(r.cadences && typeof r.cadences === 'object' ? r.cadences : {})) if (Number.isInteger(n)) cadencesChoisies.set(id, n);
+  DELAI = Number.isInteger(r.delai) && r.delai >= DELAI_MIN && r.delai <= DELAI_MAX ? r.delai : DELAI_DEFAUT;
+  invalider(); cachesEq.forEach((c) => { c.t = 0; });
+}
+export const delaiLecture = () => DELAI;
 ajouterTraducteur((e) => (e && e.code === 'FILE_OCCUPEE' ? [503, FILE_OCCUPEE] : null));
 function fileDe(x) {
   let f = files.get(x.id);
   if (!f) {
     f = creerFile(/** @type {import('./file.mjs').OptionsFile<EntreeService>} */ ({
-      plafond: cadenceDe(x.m), ecart: 0, jusquaReponse: true, cleDe: (c) => c.cle, ecritures: (c) => c.n || 1,
+      plafond: () => cadenceEffective(x), ecart: 0, jusquaReponse: true, cleDe: (c) => c.cle, ecritures: (c) => c.n || 1,
       envoyer: (c) => { let p; try { p = Promise.resolve(c.fn()); } catch (e) { p = Promise.reject(e); } p.then(c.ok, c.ko); return p; },
       abandon: (c) => c.ko(Object.assign(new Error('file occupee'), { code: 'FILE_OCCUPEE' })),
     }));

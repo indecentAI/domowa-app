@@ -18,7 +18,7 @@
 /**
  * @template {EntreeFile} E
  * @typedef {object} OptionsFile
- * @property {number} plafond ecritures par seconde au plus (fenetre glissante d'1 s)
+ * @property {number | (() => number)} plafond ecritures par seconde au plus (fenetre glissante d'1 s) ; V2.4 etape serveur-sources : une fonction est relue a chaque envoi
  * @property {number | ((entree: E) => number)} ecart ecart minimal (ms) entre deux envois a une meme cible
  * @property {(entree: E) => string} cleDe cible de l'entree
  * @property {(entree: E) => number} ecritures nombre d'ecritures de l'envoi, reservees ensemble
@@ -63,7 +63,7 @@ export function creerFile({ plafond, ecart, cleDe, ecritures, envoyer, abandon =
     for (const c of file.slice()) {
       if (c.due > now) { attente = Math.min(attente, c.due - now); continue; } // une entree plus prioritaire pas encore due ne bloque pas les autres
       const n = ecritures(c), k = cleDe(c);
-      if (fenetre.length + n > plafond) { const libres = fenetre.filter((x) => !x.vol); if (libres.length) attente = Math.min(attente, Math.min(...libres.map((x) => x.t)) + 1000 - now); break; }
+      if (fenetre.length + n > (typeof plafond === 'function' ? plafond() : plafond)) { const libres = fenetre.filter((x) => !x.vol); if (libres.length) attente = Math.min(attente, Math.min(...libres.map((x) => x.t)) + 1000 - now); break; }
       if (vol.has(k)) continue; // la fin de l'envoi relance la pompe
       const d = dernier.get(k), e = typeof ecart === 'function' ? ecart(c) : ecart;
       if (d !== undefined && now - d < e) { attente = Math.min(attente, d + e - now); continue; }

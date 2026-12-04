@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DIR, log } from './outils.mjs';
+import { DIR, log, detail, journalDetaille } from './outils.mjs';
 import { HttpError, send, readBody, checkWrite, CORPS_MAX } from './http.mjs';
 import { charger as chargerAdaptateurs, extensions } from './appareils.mjs';
 
@@ -96,6 +96,8 @@ export function droitPour(methode, p) {
 }
 
 // Premiere route dont la methode et le chemin correspondent ; 404 sinon.
+// V2.4 etape serveur-journaux : chemin pour le journal detaille, chaque segment qui n'est pas un mot simple (identifiant, nom d'archive...) remplace par :id
+export const cheminJournal = (p) => String(p).split('?')[0].split('/').map((x) => (!x || /^[a-z][a-z-]{0,23}$/.test(x) ? x : ':id')).join('/').slice(0, 120);
 export async function repondre(req, res, p) {
   for (const r of routes) {
     if (r.methode !== req.method) continue;
@@ -103,8 +105,11 @@ export async function repondre(req, res, p) {
     if (!m) continue;
     if (req.method === 'POST') checkWrite(req);
     if (droitExige(r, m) === 'admin' && roleDemande(req) !== 'admin') { noterRefus(req, p); throw new HttpError(403, REFUS_DROIT); }
-    const out = await r.h({ req, res, m, corps: () => readBody(req, r.corps), envoyer: (s, o) => send(res, s, o) });
-    if (out !== undefined && !res.headersSent) send(res, 200, out);
+    const t0 = Date.now(); let echec = null;
+    try {
+      const out = await r.h({ req, res, m, corps: () => readBody(req, r.corps), envoyer: (s, o) => send(res, s, o) });
+      if (out !== undefined && !res.headersSent) send(res, 200, out);
+    } catch (e) { echec = (e && e.status) || 500; throw e; } finally { if (journalDetaille()) detail('requête', req.method, cheminJournal(p), '->', echec || res.statusCode, '(' + (Date.now() - t0) + ' ms, ' + roleDemande(req) + ')'); }
     return;
   }
   throw new HttpError(404, 'Route inconnue.');

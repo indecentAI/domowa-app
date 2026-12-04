@@ -102,7 +102,7 @@
     for (i = 0; i < md.rooms.length; i++) roomItem(md.rooms[i]);
     if (outils) m.appendChild(outils(closeMenu));
     section("Actions");
-    item("Scénarios", null, view === "scenes", goScenes);
+    item("Scènes", null, view === "scenes", goScenes);
     for (i = 0; i < actions.length; i++) (function (a) { item(a.label, null, view === a.key, function () { goView(a.key); }); })(actions[i]);
     if (md.cats.length || md.ext.length) section("Catégories");
     for (i = 0; i < md.cats.length; i++) catItem(md.cats[i]);

@@ -12,6 +12,10 @@ export function choisirDonnees(env, dir) {
 }
 export const DONNEES = choisirDonnees(process.env, DIR); // donnees et secrets : jamais servis ni empaquetes
 export const log = (...a) => console.log(new Date().toISOString(), ...a);
+// V2.4 etape serveur-journaux : journal detaille (niveau choisi dans le panneau Serveur, donnees/journal.json, modules/serveur-journaux.mjs) ; detail() n'ecrit qu'en niveau detaille
+let detaille = false;
+export const journalDetaille = (v) => { if (v !== undefined) detaille = v === true; return detaille; };
+export const detail = (...a) => { if (detaille) log('[détail]', ...a); };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Version installee (fichier VERSION, 20 caracteres au plus) ou null s'il manque ; lue au demarrage par les modules qui la donnent au client.
 export function versionInstallee() {

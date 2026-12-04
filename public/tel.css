@@ -22,7 +22,21 @@
 .tf-affb{flex:1 1 30%;min-width:0;min-height:48px;padding:0 6px;border-radius:14px;font-size:14px;font-weight:500;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-84-b)}
 .tf-affb.sel{color:var(--neutre-100);border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
 .tf-retour{align-self:flex-start;min-height:44px;margin:0;padding:0 16px} /* étape retour-fenetres : « ← Plus » en haut du sous-écran Réglages */
-.tf-ong-plein{margin:8px 0 0}
+/* Étape barre-onglets : fenêtre « Barre d'onglets » (tel.js) : emplacements seulement, rempli (icône, nom, crayon, corbeille) ou vide (pointillés, « + ») ; fenêtre de choix en grille */
+.tf-slots{display:flex;flex-direction:column;gap:8px;margin:12px 0 0}
+.tf-slot{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:0 8px 0 14px;box-sizing:border-box;border-radius:16px;background:linear-gradient(180deg,var(--surface-10),var(--surface-8));border:1px solid var(--ligne-a16);color:var(--text);font-weight:500}
+.tf-slot-ic{flex:none;display:inline-flex;color:var(--texte-84-b)}
+.tf-slot-nom{flex:1;min-width:0;display:flex;flex-direction:column;font-size:16px}
+.tf-slot-nom>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-slot-b{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--text)}
+.tf-slot-ret{color:var(--alerte-74)}
+.tf-slot-vide{justify-content:center;gap:8px;padding:0 14px;background:transparent;border:2px dashed var(--muted);color:var(--muted);font-size:16px}
+.tf-slot-vide:active{border-color:var(--sel);color:var(--text)}
+.tf-choix-fen .sc-sec:first-child{margin-top:4px}
+.tf-choix{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.tf-choix-b{display:flex;align-items:center;gap:10px;min-width:0;min-height:52px;padding:0 14px;border-radius:14px;background:linear-gradient(180deg,var(--surface-10),var(--surface-8));border:1px solid var(--ligne-a16);font-size:16px;font-weight:500;text-align:left}
+.tf-choix-b .tf-nom{flex:1}
+.tf-choix-b.sel{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
 .tf-ong-defaut{display:block;margin:14px 0 0 auto;padding:0 18px}
 .tf-aide{margin:4px 6px 0;font-size:13px;color:var(--muted);line-height:1.35}
 /* Paysage : rail vertical à gauche (onglets puis Tout OFF), en-tête masqué : toute la hauteur au contenu */
