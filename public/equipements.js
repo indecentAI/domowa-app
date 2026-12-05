@@ -85,165 +85,178 @@
   function rond(cls, html, lib) { const b = el("button", "eq-rond" + (cls ? " " + cls : ""), ""); b.innerHTML = html; b.setAttribute("aria-label", lib); return b; }
   // Bouton d'une commande indisponible (lecture seule, injoignable) : état montré, inactif ; un appui ouvre la configuration
   // V2.3 étape pieces-vues-affichage : tuile construite hors de la vue (raccourcis d'une pièce, APP.equipements.tuile) : ouverture fournie par l'appelant, lue à la construction
-  let ouvrirIci = null;
+  let ouvrirIci = null, neufOuvert = null;
   const ouvreur = () => ouvrirIci || ouvrir;
   function inactif(b, eq) { const f = ouvreur(); b.classList.add("eq-inactif"); b.setAttribute("aria-disabled", "true"); b.title = "Commande indisponible."; b.onclick = (e) => { if (e) e.stopPropagation(); f(eq); }; return b; }
   // Action rapide d'une capacité : envoi par APP.cartes.ecrire si elle est écrivable, sinon inactive
   // Commande non exposée par le hub : aucun bouton (un élément vide garde la place) ; exposée mais injoignable : inactive
   // V2.2 ha-ouvrants : valeur absente des options (sens non déclaré) : aucun bouton ; capacité sensible : confirm (le sens risqué passe par ouvrirSeul)
   function rapide(b, eq, c, valeur) { if (!C.expose(c) || valeur === null) return el("span", "eq-sansaction", ""); if (!C.peut(c)) return inactif(b, eq); b.onclick = (e) => { if (e) e.stopPropagation(); C.ecrire(eq, c, valeur, c.sensible ? { confirm: true } : undefined); }; return b; }
-  function precision(t, txt, cls) { const p = el("div", "eq-prec" + (cls ? " " + cls : "")); if (txt) p.appendChild(el("span", "", txt)); t.appendChild(p); return p; }
+  // Batterie d'une tuile (étape tuiles-compactes, demande du 05/12) : petite pile remplie au niveau, chiffre discret à côté ; sous 20 % : orange (pastille de notification aussi)
+  function pile(p, b) {
+    if (b === null) return;
+    const s = el("span", "eq-bat" + (b < 20 ? " faible" : "")), w = Math.round(Math.max(0, Math.min(100, b)) * 0.14);
+    s.setAttribute("role", "img"); s.setAttribute("aria-label", (b < 20 ? "Batterie faible : " : "Batterie ") + nb(b, 0) + " %");
+    s.innerHTML = '<svg viewBox="0 0 20 10" width="20" height="10" aria-hidden="true"><rect x=".5" y=".5" width="17" height="9" rx="2" fill="none" stroke="currentColor"/>'
+      + '<rect x="18" y="3" width="1.5" height="4" rx=".5" fill="currentColor"/><rect x="2" y="2" width="' + w + '" height="6" rx="1" fill="currentColor"/></svg>';
+    s.appendChild(el("span", "eq-batn", nb(b, 0) + " %"));
+    p.appendChild(s);
+  }
+  // Tuile (étape tuiles-regles, demande du 05/12) : trois parties, hauteur selon le contenu (grille en maçonnerie, placer()) :
+  // titre (icône et nom, jamais coupé : les colonnes suivent la plus large, placer()) ; actions sur leur propre ligne, centrées (aucune : pas de ligne,
+  // tuile basse) ; pied : états et valeurs (« ON · 80 % », pile de batterie…), jamais coupés : retour à la ligne. « Nouveau » : bulle jaune .eq-nouv en haut à droite.
   function tuile(eq) {
     const f = famille(eq), hs = !eq.absent && eq.joignable === false, n = raisons(eq), al = alarme(eq), jo = joue(eq);
     const t = el("div", "eq-tuile eq-f-" + f + (eq.id === selId ? " sel" : "") + (eq.absent || hs ? " hs" : "") + (al ? " alarme" : "") + (jo ? " joue" : ""));
-    t.setAttribute("data-id", eq.id); t.setAttribute("data-famille", f);
+    t.setAttribute("data-id", eq.id); t.setAttribute("data-famille", f); t.setAttribute("data-categorie", categorie(eq) || "");
     // Appui ailleurs que sur l'action : ouvre la configuration (bouton couvrant la tuile, sous les actions)
     const o = el("button", "eq-ouvrir", ""), fo = ouvreur(); o.setAttribute("aria-label", eq.nom + " : configuration"); o.onclick = () => fo(eq);
     t.appendChild(o);
-    if (n.length || al) { const p = el("span", "eq-notif", ""); p.setAttribute("role", "img"); p.setAttribute("aria-label", "Notification : " + (al ? ["Alarme"] : []).concat(n).join(", ")); t.appendChild(p); }
+    const bulles = el("span", "eq-bulles", "");
+    if (eq.nouveau) { const b = el("span", "eq-nouv", ""); b.setAttribute("role", "img"); b.setAttribute("aria-label", "Nouveau"); bulles.appendChild(b); }
+    if (n.length || al) { const b = el("span", "eq-notif", ""); b.setAttribute("role", "img"); b.setAttribute("aria-label", "Notification : " + (al ? ["Alarme"] : []).concat(n).join(", ")); bulles.appendChild(b); }
+    if (bulles.firstChild) t.appendChild(bulles);
     const l1 = el("div", "eq-l1"), ic = el("span", "eq-ic", "");
-    ic.innerHTML = dessin(eq, f); l1.appendChild(ic); l1.appendChild(el("span", "eq-tnom", eq.nom));
+    const tn = el("span", "eq-tnom"); tn.appendChild(el("span", "eq-tnomt", eq.nom)); // texte dans sa propre boîte : défilement d'un titre coupé (placer())
+    ic.innerHTML = dessin(eq, f); l1.appendChild(ic); l1.appendChild(tn);
     t.appendChild(l1);
-    const neuf = () => (eq.nouveau ? el("span", "eq-puce eq-neuf", "Nouveau") : null);
-    const val = (txt, cls) => { const v = el("div", "eq-v2" + (cls ? " " + cls : ""), txt); t.appendChild(v); return v; };
-    const fin = (p) => { const x = neuf(); if (x) p.insertBefore(x, p.firstChild); if (eq.simule) p.insertBefore(el("span", "eq-puce eq-simu", "Simulé"), p.firstChild); }; // V2.3 : source simulée
-    if (eq.absent) { val("—"); fin(precision(t, "Absent depuis le " + date(eq.absent_depuis, true))); return t; }
-    if (hs) { val("—"); fin(precision(t, "Injoignable")); return t; }
+    const act = el("div", "eq-act"), pied = el("div", "eq-prec");
+    contenu(eq, f, hs, jo, act, pied, t);
+    // « — » seul : rien à dire (sauf absent, injoignable)
+    if (!eq.absent && !hs) [].forEach.call(pied.querySelectorAll(".eq-v2"), (v) => { if (v.textContent === "—") pied.removeChild(v); });
+    if (eq.simule) pied.appendChild(el("span", "eq-puce eq-simu", "Simulé")); // V2.3 : source simulée
+    if (act.firstChild) t.appendChild(act); else t.classList.add("eq-basse");
+    t.appendChild(pied);
+    return t;
+  }
+  // Actions (act) et pied (états) d'une tuile, par famille ; val : valeur principale (en tête du pied, couleur d'état) ; dit : précision
+  // Bouton ⏻ et son état en toutes lettres à côté (demande du 05/12) : « ON » ou « OFF » ; le pied ne le répète pas
+  function allume(act, b, on) {
+    if (b.tagName !== "BUTTON") return false;
+    act.appendChild(b); act.appendChild(el("span", "eq-etat" + (on ? " on" : ""), on ? "ON" : "OFF"));
+    return true;
+  }
+  function contenu(eq, f, hs, jo, act, pied, t) {
+    const val = (txt, cls) => { if (txt !== null && txt !== undefined && txt !== "") pied.appendChild(el("span", "eq-v2" + (cls ? " " + cls : ""), txt)); };
+    const dit = (txt, cls) => { if (txt) pied.appendChild(el("span", cls || "", txt)); };
+    if (eq.absent) { val("—"); dit("Absent depuis le " + date(eq.absent_depuis, true)); return; }
+    if (hs) { val("—"); dit("Injoignable"); return; }
     if (f === "lampe" || f === "prise") {
       const d = appareil(eq), oc = de(eq, "onoff"), on = d ? d.isOn === true : oc && oc.valeur === true;
       const b = rond("eq-power" + (on ? " on" : ""), POWER, on ? "OFF" : "ON");
       if (d && d.reachable !== false) b.onclick = (e) => { e.stopPropagation(); bascule(eq); };
       else inactif(b, eq);
-      l1.appendChild(b);
+      allume(act, b, on);
       const lum = num(de(eq, "luminosite")), niveau = d && typeof d.level === "number" ? d.level : lum;
-      val(!on ? "OFF" : f === "lampe" && niveau !== null && de(eq, "luminosite") ? Math.round(niveau) + " %" : "ON", on ? "" : "eteint");
-      const p = precision(t, "");
+      if (on && f === "lampe" && niveau !== null && de(eq, "luminosite")) val(Math.round(niveau) + " %");
       if (f === "lampe" && on) {
         const k = de(eq, "temperature_couleur"), c = de(eq, "couleur");
         const mode = d && d.colorMode ? d.colorMode : k && num(k) !== null ? "temperature" : c ? "color" : null;
-        if (mode === "color" && c) { const h = d && typeof d.hue === "number" ? d.hue : (c.valeur && c.valeur.hue) || 0, s = d && typeof d.sat === "number" ? d.sat : (c.valeur && c.valeur.sat) || 1; pastille(p, "hsl(" + Math.round(h) + "," + Math.round(s * 100) + "%,60%)"); p.appendChild(el("span", "", "Couleur")); }
-        else if (mode === "temperature" && k) { const kv = d && typeof d.temp === "number" ? d.temp : num(k); if (kv !== null) { pastille(p, APP.colorOf ? APP.colorOf(true, "temperature", null, null, kv) : "#ffd9a8"); p.appendChild(el("span", "", Math.round(kv) + " K")); } }
+        const tein = (couleur, txt) => { const x = el("span", "eq-et"); pastille(x, couleur); x.appendChild(el("span", "", txt)); pied.appendChild(x); };
+        if (mode === "color" && c) { const h = d && typeof d.hue === "number" ? d.hue : (c.valeur && c.valeur.hue) || 0, s = d && typeof d.sat === "number" ? d.sat : (c.valeur && c.valeur.sat) || 1; tein("hsl(" + Math.round(h) + "," + Math.round(s * 100) + "%,60%)", "Couleur"); }
+        else if (mode === "temperature" && k) { const kv = d && typeof d.temp === "number" ? d.temp : num(k); if (kv !== null) tein(APP.colorOf ? APP.colorOf(true, "temperature", null, null, kv) : "#ffd9a8", Math.round(kv) + " K"); }
       }
       const pw = de(eq, "puissance");
-      if (f === "prise" && on && pw && num(pw) !== null) p.appendChild(el("span", "", texte(pw)));
-      fin(p);
-      return t;
+      if (f === "prise" && on && pw && num(pw) !== null) dit(texte(pw));
+      return;
     }
     if (f === "store") {
-      t.classList.add("eq-trois");
-      const pos = num(de(eq, "position")), m = mouvement(eq), l2 = el("div", "eq-l2");
-      // V2.2 ha-ouvrants : sans position (porte de garage), l'état lu (Ouverte, Fermée…)
-      const ov1 = de(eq, "ouverture");
-      l2.appendChild(el("span", "eq-v2", pos !== null ? nb(pos, 0) + " %" : ov1 && C.ETATS.ouverture[ov1.valeur] ? C.ETATS.ouverture[ov1.valeur] : "—"));
+      const pos = num(de(eq, "position")), m = mouvement(eq), ov1 = de(eq, "ouverture");
       // ▲ ▼ directs (ouverture up / down) ; le sens en cours devient ■ (stopped)
       // V2.2 ha-ouvrants : code de l'option selon le hub (up / open, down / close, stopped / stop) ; ouvrant sensible (porte de garage, portail ; demande du 25/11) : un seul bouton,
-      // ▼ (fermer, un appui) ou ■ pendant un mouvement ; l'ouverture passe par la configuration (deux appuis), le texte de l'état garde la place
+      // ▼ (fermer, un appui) ou ■ pendant un mouvement ; l'ouverture passe par la configuration (deux appuis)
       const ov = de(eq, "ouverture"), sens = (x) => C.codeOuverture(ov, x), stopR = () => rapide(rond("eq-stop", "■", "Stop"), eq, ov, sens("stop"));
-      if (ov && ov.sensible) l2.appendChild(m ? stopR() : rapide(rond("", "▼", "Fermer"), eq, ov, sens("descend")));
+      const mettre = (b) => { if (b.tagName === "BUTTON") act.appendChild(b); };
+      if (ov && ov.sensible) mettre(m ? stopR() : rapide(rond("", "▼", "Fermer"), eq, ov, sens("descend")));
       else {
-        l2.appendChild(m === "monte" ? stopR() : rapide(rond("", "▲", "Monter"), eq, ov, sens("monte")));
-        l2.appendChild(m === "descend" ? stopR() : rapide(rond("", "▼", "Descendre"), eq, ov, sens("descend")));
+        mettre(m === "monte" ? stopR() : rapide(rond("", "▲", "Monter"), eq, ov, sens("monte")));
+        mettre(m === "descend" ? stopR() : rapide(rond("", "▼", "Descendre"), eq, ov, sens("descend")));
       }
-      t.appendChild(l2);
-      const p = el("div", "eq-prec eq-barre"), barre = el("div", "eq-pbar"), r = el("i", "");
-      r.style.width = (pos === null ? 0 : Math.max(0, Math.min(100, pos))) + "%"; barre.appendChild(r); p.appendChild(barre);
-      const b = num(de(eq, "batterie"));
-      p.appendChild(el("span", "", m === "monte" ? "monte…" : m === "descend" ? "descend…" : b !== null && b < 20 ? "Batterie faible" : ""));
-      fin(p); t.appendChild(p);
-      return t;
+      // V2.2 ha-ouvrants : sans position (porte de garage), l'état lu (Ouverte, Fermée…) ; position : barre sur toute la largeur du pied
+      val(pos !== null ? nb(pos, 0) + " %" : ov1 && C.ETATS.ouverture[ov1.valeur] ? C.ETATS.ouverture[ov1.valeur] : "—");
+      dit(m === "monte" ? "monte…" : m === "descend" ? "descend…" : "");
+      if (pos !== null) { const barre = el("div", "eq-pbar"), r = el("i", ""); r.style.width = Math.max(0, Math.min(100, pos)) + "%"; barre.appendChild(r); pied.appendChild(barre); }
+      pile(pied, num(de(eq, "batterie")));
+      return;
     }
     if (f === "enceinte") {
-      if (C.expose(de(eq, "lecture"))) { const b = C.lecturePause(eq, "eq-lect"); if (!C.peut(de(eq, "lecture"))) inactif(b, eq); l1.appendChild(b); }
+      if (C.expose(de(eq, "lecture"))) { const b = C.lecturePause(eq, "eq-lect"); if (!C.peut(de(eq, "lecture"))) inactif(b, eq); act.appendChild(b); }
       // V2.2 ha-media-robots : lecteur OFF (Home Assistant) : « OFF »
-      const on0 = de(eq, "onoff");
+      const on0 = de(eq, "onoff"), vol = de(eq, "volume");
       val(on0 && on0.valeur === false ? "OFF" : jo ? "Lecture" : "En pause", on0 && on0.valeur === false ? "eteint" : "");
-      const vol = de(eq, "volume"), p = precision(t, "", "eq-vol");
       if (vol) {
-        const r = document.createElement("input"); r.type = "range"; r.min = 0; r.max = 100; r.value = num(vol) || 0; r.className = "eq-rng";
-        r.setAttribute("aria-label", "Volume");
-        if (C.peut(vol)) { r.onchange = () => C.ecrire(eq, vol, +r.value); r.onclick = (e) => e.stopPropagation(); } else r.disabled = true;
-        if (C.expose(vol)) p.appendChild(r);
-        p.appendChild(el("span", "", (num(vol) === null ? "—" : nb(num(vol), 0)) + " %"));
+        if (C.expose(vol)) {
+          const r = document.createElement("input"); r.type = "range"; r.min = 0; r.max = 100; r.value = num(vol) || 0; r.className = "eq-rng";
+          r.setAttribute("aria-label", "Volume");
+          if (C.peut(vol)) { r.onchange = () => C.ecrire(eq, vol, +r.value); r.onclick = (e) => e.stopPropagation(); } else r.disabled = true;
+          act.appendChild(r);
+        }
+        dit("Volume " + (num(vol) === null ? "—" : nb(num(vol), 0)) + " %");
       }
-      fin(p);
-      return t;
+      return;
     }
     if (f === "purificateur") {
       const oc = de(eq, "onoff"), v = de(eq, "vitesse_predefinie"), on = oc ? oc.valeur === true : v && v.valeur && v.valeur !== "off";
-      l1.appendChild(rapide(rond("eq-power" + (on ? " on" : ""), POWER, on ? "OFF" : "ON"), eq, oc, !on));
+      const rd = allume(act, rapide(rond("eq-power" + (on ? " on" : ""), POWER, on ? "OFF" : "ON"), eq, oc, !on), on);
       const n2 = de(eq, "niveau"), manuel = v && v.valeur === "on" && num(n2) !== null;
-      val(!on ? "OFF" : manuel ? "Vitesse " + nb(num(n2), 0) : v && v.valeur ? option(v, v.valeur) : "ON", on ? "" : "eteint");
+      if (!on && !rd) val("OFF", "eteint");
+      else if (on) val(manuel ? "Vitesse " + nb(num(n2), 0) : v && v.valeur ? option(v, v.valeur) : "ON", on ? "" : "eteint");
       const pm = de(eq, "pm25"), filtre = caps(eq).some((x) => x.cap === "probleme" && x.valeur === true && /filtre/i.test(x.libelle || ""));
-      const p = precision(t, filtre ? "Filtre à changer" : "", filtre ? "orange" : "");
-      if (!filtre && pm && num(pm) !== null) { const q = C.qualite("pm25", num(pm)); if (q) C.pastille(p, q); p.appendChild(el("span", "", "PM2,5 " + texte(pm))); }
-      fin(p);
-      return t;
+      if (filtre) dit("Filtre à changer", "orange");
+      else if (pm && num(pm) !== null) { const x = el("span", "eq-et"), q = C.qualite("pm25", num(pm)); if (q) C.pastille(x, q); x.appendChild(el("span", "", "PM2,5 " + texte(pm))); pied.appendChild(x); }
+      return;
     }
     if (f === "presence") {
-      const z = de(eq, "localisation"), b = num(de(eq, "batterie"));
+      const z = de(eq, "localisation");
       val(z && z.valeur ? String(z.valeur) : "—", z && z.maison ? "vert" : "");
-      fin(precision(t, b !== null ? "Batterie " + nb(b, 0) + " %" : ""));
-      return t;
+      pile(pied, num(de(eq, "batterie")));
+      return;
     }
     if (f === "chauffage") {
       // ON / OFF sans option off dans les modes : rond ⏻ comme les lumières (un appui) ; sinon aucune action rapide (OFF en deux appuis dans la configuration)
       const h = C.chaud(eq);
-      if (h.o) l1.appendChild(rapide(rond("eq-power" + (h.off ? "" : " on"), POWER, h.off ? "ON" : "OFF"), eq, h.o, h.off));
-      val(h.off ? "OFF" : h.cs ? C.degres(h.cs) : C.plage(de(eq, "consigne_plage")), h.off ? "eteint" : "");
+      const rd = h.o ? allume(act, rapide(rond("eq-power" + (h.off ? "" : " on"), POWER, h.off ? "ON" : "OFF"), eq, h.o, h.off), !h.off) : false;
+      if (!(h.off && rd)) val(h.off ? "OFF" : h.cs ? C.degres(h.cs) : C.plage(de(eq, "consigne_plage")), h.off ? "eteint" : "");
       // Halo rouge (chauffe) ou bleu (refroidit), intensité selon l'écart (V2.2 ha-thermostat)
       C.halo(t, h, true);
-      const p = precision(t, ""), actif = h.chauffe || h.refroidit;
-      if (actif) { C.pastille(p, h.chauffe ? "chauffe" : "froid"); p.appendChild(el("span", "", h.estime ? (h.chauffe ? "Mode chauffe" : "Mode clim") : h.chauffe ? "Chauffe" : "Refroidit")); }
-      // Avec une activité : « Chauffe · 19,5 °C » (la tuile de 200 px ne tient pas « mesurés » après « Mode chauffe ») ; sans : « 19,5 °C mesurés »
-      if (h.mesure && typeof h.mesure.valeur === "number") p.appendChild(el("span", "", actif ? " · " + C.degres(h.mesure) : C.degres(h.mesure) + " mesurés"));
-      fin(p);
-      return t;
+      const actif = h.chauffe || h.refroidit;
+      if (actif) { const x = el("span", "eq-et"); C.pastille(x, h.chauffe ? "chauffe" : "froid"); x.appendChild(el("span", "", h.estime ? (h.chauffe ? "Mode chauffe" : "Mode clim") : h.chauffe ? "Chauffe" : "Refroidit")); pied.appendChild(x); }
+      if (h.mesure && typeof h.mesure.valeur === "number") dit(C.degres(h.mesure) + " mesurés");
+      return;
     }
-    if (f === "hub") {
-      const h = C.tuileHub(eq);
-      val(h.v, h.cls || "");
-      fin(precision(t, h.p));
-      return t;
-    }
-    if (f === "telecommande") {
-      const b = num(de(eq, "batterie")), faible = b !== null && b < 20;
-      val("Batterie " + (b === null ? "—" : nb(b, 0) + " %"), faible ? "orange" : "");
-      fin(precision(t, faible ? "Batterie faible" : ""));
-      return t;
-    }
+    if (f === "hub") { const h = C.tuileHub(eq); val(h.v, h.cls || ""); dit(h.p); return; }
+    if (f === "telecommande") { pile(pied, num(de(eq, "batterie"))); return; }
     if (f === "air") {
       const v = ["temperature", "humidite", "co2"].map((k) => de(eq, k)).filter((c) => c && num(c) !== null).slice(0, 2).map(texte);
       val(v.length ? v.join(" · ") : "—");
-      // Précision : pastille, mot de qualité et la mesure qui le fixe ; sans mesure de qualité : « Température et humidité »
-      const q = C.pire(caps(eq)), p = precision(t, "");
-      if (q) { C.pastille(p, q.mot); p.appendChild(el("span", "", C.MOT[q.mot] + " · " + q.c.libelle + " " + C.mille(q.valeur, 0))); }
-      else p.appendChild(el("span", "", "Température et humidité"));
-      fin(p);
-      return t;
+      // Pastille, mot de qualité et la mesure qui le fixe
+      const q = C.pire(caps(eq));
+      if (q) { const x = el("span", "eq-et"); C.pastille(x, q.mot); x.appendChild(el("span", "", C.MOT[q.mot] + " · " + q.c.libelle + " " + C.mille(q.valeur, 0))); pied.appendChild(x); }
+      return;
     }
     // « depuis… » : heure retenue par le serveur à partir des événements du hub (étape evenements), sinon rien
-    if (f === "ouverture") { const c = de(eq, "ouvert"); val(texte(c), c.valeur === true ? "orange" : ""); fin(precision(t, C.depuis(c.depuis))); return t; }
+    if (f === "ouverture") { const c = de(eq, "ouvert"); val(texte(c), c.valeur === true ? "orange" : ""); dit(C.depuis(c.depuis)); pile(pied, num(de(eq, "batterie"))); return; }
     if (f === "alarme") {
-      const c = caps(eq).filter((x) => ALERTES[x.cap])[0], b = num(de(eq, "batterie"));
+      const c = caps(eq).filter((x) => ALERTES[x.cap])[0];
       val(texte(c), c.valeur === true ? "rouge" : "");
-      fin(precision(t, c.valeur === true ? C.depuis(c.depuis) : b !== null ? "Batterie " + nb(b, 0) + " %" : "", c.valeur !== true && b !== null && b < 20 ? "orange" : ""));
-      return t;
+      if (c.valeur === true) dit(C.depuis(c.depuis));
+      pile(pied, num(de(eq, "batterie")));
+      return;
     }
     // V2.2 ha-ouvrants : état seul sur la tuile (commandes sensibles : configuration, deux appuis pour le sens risqué)
-    if (f === "serrure") { const c = de(eq, "verrou"), b = num(de(eq, "batterie")); val(texte(c), c.valeur === "unlocked" || c.valeur === "open" || c.valeur === "jammed" ? "orange" : ""); fin(precision(t, b !== null ? "Batterie " + nb(b, 0) + " %" : "", b !== null && b < 20 ? "orange" : "")); return t; }
-    if (f === "centrale") { const c = de(eq, "alarme"); val(texte(c), c.valeur === "triggered" ? "rouge" : ""); fin(precision(t, c.valeur && c.valeur !== "disarmed" && c.valeur !== "triggered" ? "Surveillance active" : "")); return t; }
-    if (f === "sirene") { const c = de(eq, "sirene"); val(c.valeur === true ? "ON" : c.valeur === false ? "OFF" : "—", c.valeur === true ? "rouge" : "eteint"); fin(precision(t, "")); return t; }
-    if (f === "robot") { const c = de(eq, "robot"), b = num(de(eq, "batterie")); val(texte(c), c.valeur === "error" ? "rouge" : ""); fin(precision(t, b !== null ? "Batterie " + nb(b, 0) + " %" : "", b !== null && b < 20 ? "orange" : "")); return t; }
-    if (f === "vanne") { const c = de(eq, "ouverture"), p = num(de(eq, "position")); val(c ? texte(c) : "—", ""); fin(precision(t, p !== null ? nb(p, 0) + " %" : "")); return t; }
-    if (f === "mouvement") { const c = de(eq, "presence"); val(texte(c), c.valeur === true ? "bleu" : ""); fin(precision(t, c.valeur === true ? "à l'instant" : C.vu(c.derniere))); return t; }
+    if (f === "serrure") { const c = de(eq, "verrou"); val(texte(c), c.valeur === "unlocked" || c.valeur === "open" || c.valeur === "jammed" ? "orange" : ""); pile(pied, num(de(eq, "batterie"))); return; }
+    if (f === "centrale") { const c = de(eq, "alarme"); val(texte(c), c.valeur === "triggered" ? "rouge" : ""); dit(c.valeur && c.valeur !== "disarmed" && c.valeur !== "triggered" ? "Surveillance active" : ""); return; }
+    if (f === "sirene") { const c = de(eq, "sirene"); val(c.valeur === true ? "ON" : c.valeur === false ? "OFF" : "—", c.valeur === true ? "rouge" : "eteint"); return; }
+    if (f === "robot") { const c = de(eq, "robot"); val(texte(c), c.valeur === "error" ? "rouge" : ""); pile(pied, num(de(eq, "batterie"))); return; }
+    if (f === "vanne") { const c = de(eq, "ouverture"), p = num(de(eq, "position")); val(c ? texte(c) : "—"); dit(p !== null ? nb(p, 0) + " %" : ""); return; }
+    if (f === "mouvement") { const c = de(eq, "presence"); val(texte(c), c.valeur === true ? "bleu" : ""); dit(c.valeur === true ? "à l'instant" : C.vu(c.derniere)); pile(pied, num(de(eq, "batterie"))); return; }
     // Repli : première valeur, aucune action
     const c = caps(eq).filter((x) => !x.prive && x.valeur !== null && x.valeur !== undefined && x.groupe !== "informations")[0];
     // V2.2 ha-depuis : bouton, scène, script sans valeur : heure du dernier appui, de la dernière activation ou du dernier lancement
     const h = c ? null : caps(eq).filter((x) => C.dernier(x))[0];
-    if (h) { val(C.quand(h.depuis)); fin(precision(t, C.dernier(h))); return t; }
+    if (h) { val(C.quand(h.depuis)); dit(C.dernier(h)); return; }
     val(c ? texte(c) : "—");
-    fin(precision(t, c ? c.libelle : ""));
-    return t;
+    dit(c ? c.libelle : "");
   }
   function pastille(p, couleur) { const s = el("i", "eq-teinte"); s.style.background = couleur; p.appendChild(s); }
 
@@ -265,6 +278,7 @@
     h.appendChild(el("span", "pc-unnom", eq.nom));
     const d = appareil(eq);
     // Lampe et prise : pastille de pièce du panneau des lumières (fenêtre « Ranger ») ; autres : pièce en texte
+    if (eq.nouveau || neufOuvert === eq.id) h.appendChild(el("span", "eq-puce eq-neuf", "Nouveau")); // étape tuiles-regles : vignette ici seulement (tuile : bulle jaune)
     if (eq.simule) h.appendChild(el("span", "eq-puce eq-simu", "Simulé")); // V2.3 : source simulée ; rangé comme un appareil indépendant (registre local)
     if (eq.simule && APP.piecesChoix && eq.elements && eq.elements[0]) h.appendChild(APP.piecesChoix.pastille([eq.elements[0]], eq.nom));
     else if ((f === "lampe" || f === "prise") && d && APP.piecesChoix) h.appendChild(APP.piecesChoix.pastille([d.id], eq.nom));
@@ -520,6 +534,7 @@
   // ---------- sélection et « Nouveau » ----------
   function ouvrir(eq) {
     if (selId !== eq.id) { supprimer = false; const k = C.codeAffiche(); if (k && k.id !== eq.id) C.effacerCode(); }
+    if (selId !== eq.id) neufOuvert = null;
     selId = eq.id; aide = false; selOuvert = true; vu(eq); rendre();
   }
   // Lampe liée (télécommande) : sa configuration, si elle est un équipement de la liste
@@ -529,7 +544,7 @@
     if (!eq || !eq.nouveau || vusEnvoyes[eq.id]) return;
     // Retirée tout de suite : la réponse peut tarder (hub injoignable) et une relecture entre-temps ne la remet pas (charger)
     const id = eq.id;
-    vusEnvoyes[id] = true; eq.nouveau = false;
+    vusEnvoyes[id] = true; eq.nouveau = false; neufOuvert = id; // vignette « Nouveau » gardée tant qu'il reste sélectionné
     APP.api("POST", "/api/equipements/vus", { ids: [id] }, (err) => {
       if (!err) return;
       delete vusEnvoyes[id];
@@ -545,7 +560,7 @@
 
   // ---------- aide ----------
   const AIDE = [
-    ["Tuiles", "Une tuile par appareil de votre hub, de taille fixe : nom, valeur principale, précision. Le rond d'action commande directement (lampe, prise : ON / OFF) ; un appui ailleurs ouvre la configuration. Capteurs, télécommandes et hub : pas d'action rapide."],
+    ["Tuiles", "Une tuile par appareil de votre hub : en haut le nom, jamais coupé (le nombre de colonnes suit le nom le plus long ; plus large que l'écran, il défile doucement) ; au milieu, sur leur ligne, les boutons d'action (lampe, prise : ⏻ suivi de son état, ON ou OFF ; store ▲ ▼ ; enceinte ⏯ et volume) ; en bas les états et valeurs (« ON · 80 % », pile de batterie et son niveau, « À jour » en vert…), sur deux lignes s'il le faut. Dans « Tous », les tuiles sont groupées par catégorie, colonne après colonne. Un appui ailleurs que sur un bouton ouvre la configuration. Capteurs, télécommandes et hub : pas de bouton, tuile basse."],
     ["Catégories", "En haut, une puce par catégorie avec son nombre d'appareils : Éclairage, Prises, Ouvrants (stores, portes et fenêtres, serrures, vannes), Climat (chauffage, capteurs d'air, purificateurs), Sécurité (alarmes, sirènes, mouvement, présence), Multimédia, Robots, Autres (télécommandes, hub, divers). Seules les catégories présentes s'affichent ; la ligne défile du doigt. « Tous » montre tout."],
     ["Pastille rouge", "Mise à jour disponible, batterie sous 20 %, problème signalé par le hub, filtre à changer, air mauvais ou alarme : la configuration dit pourquoi. Bordure rouge : alarme (fuite, fumée, CO). Bordure ambre : enceinte qui joue."],
     ["Qualité de l'air", "Mot précédé d'une pastille : vert « bon », blanc « moyen », orange « mauvais ». Seuils : PM2,5 35 et 85 µg/m³, COV 150 et 250, CO₂ 1 000 et 1 600 ppm. La tuile donne le mot de la mesure la moins bonne."],
@@ -558,7 +573,7 @@
     ["Depuis…", "Ouverture, fuite : « depuis 12 min » ou « depuis 08:15 » ; mouvement : « vu à 08:15 ». Hub IKEA : ces heures viennent des événements du hub, retenues par le serveur ; elles sont perdues à son redémarrage (valeur affichée sans heure jusqu'au changement suivant). Home Assistant : heure du dernier changement tenue par Home Assistant (remise à l'heure de son redémarrage quand il redémarre) ; boutons, scènes et scripts : heure du dernier appui, de la dernière activation ou du dernier lancement."],
     ["Télécommande et capteur de mouvement", "Les lampes liées sont listées : ⏻ commande la lampe, › ouvre sa configuration. Télécommande à plusieurs modes : une carte par mode. Si les lampes d'un mode sont rangées dans un même groupe du hub : ON / OFF, luminosité et blanc du groupe. « Ajouter des lampes… » : cochez des lumières ou des prises, puis « Ajouter » (quelques secondes par lampe ; une lampe rangée dans un groupe du hub y reste). Retirer une lampe d'un mode : application IKEA."],
     ["Catégorie", "La carte « Catégorie » de la configuration dit dans quelle catégorie l'appareil est rangé : automatique (d'après ce qu'il sait faire) ou choisie. « Changer » (appareil Admin) : choisissez une autre catégorie, ou « Automatique ». Le choix vaut pour tous les appareils."],
-    ["Nouveau et absent", "« Nouveau » reste jusqu'à ce que vous ouvriez l'appareil (filtre « Nouveaux », « Tout marquer comme vu »). Retiré du hub : grisé « Absent depuis … », oublié après 30 jours ou par « Oublier maintenant » (deux appuis) ; son rangement est gardé."],
+    ["Nouveau et absent", "Nouvel appareil : bulle jaune en haut à droite de sa tuile, et sur les catégories qui le contiennent ; rubrique « Nouveaux » de l'écran Appareils, filtre « Nouveaux » ici (« Tout marquer comme vu »). La bulle disparaît quand vous ouvrez l'appareil ; sa configuration affiche alors « Nouveau » tant qu'il reste sélectionné. Retiré du hub : grisé « Absent depuis … », dans la rubrique « Absents » de l'écran Appareils, oublié après 30 jours ou par « Oublier maintenant » (deux appuis) ; son rangement est gardé."],
     ["Hub", "Logiciel, soleil et heure, localisation (position sur demande : deux appuis, jamais enregistrée). Code d'appairage : « Afficher », puis un second appui, sur cet appareil seulement, effacé après 30 secondes. Les mêmes informations s'affichent dans la fenêtre « Hubs » (toucher l'état en haut de l'écran)."],
     ["En cas de panne", "Hub injoignable : signalé en tête de la vue. Appareil injoignable : grisé, dernières valeurs, aucune commande. Lecture GET /api/equipements toutes les 15 secondes, vue ouverte ; commandes des lampes et prises par POST /api/lights/apply."],
   ];
@@ -579,9 +594,10 @@
   const estCat = (f) => f.indexOf("cat:") === 0;
   let defilFiltres = 0, montrerFiltre = false;
   function filtres(box) {
-    const f = el("div", "eq-filtres"), n = liste.filter((e) => e.nouveau).length, a = liste.filter((e) => e.absent).length;
-    const bouton = (cle, lib, badge, nombre) => {
+    const f = el("div", "eq-filtres fondu-x"), n = liste.filter((e) => e.nouveau).length, a = liste.filter((e) => e.absent).length;
+    const bouton = (cle, lib, badge, nombre, neuf) => {
       const b = el("button", "eq-filtre" + (filtre === cle ? " on" : ""), lib);
+      if (neuf) { const x = el("span", "eq-nouv eq-fnouv", ""); x.setAttribute("role", "img"); x.setAttribute("aria-label", "Contient des nouveaux"); b.appendChild(x); }
       b.setAttribute("data-filtre", cle);
       if (typeof nombre === "number") b.appendChild(el("span", "eq-nb", String(nombre)));
       if (badge) b.appendChild(el("i", "", String(badge)));
@@ -589,13 +605,13 @@
       f.appendChild(b);
       return b;
     };
-    bouton("tous", "Tous", 0, liste.filter((e) => !e.absent).length);
+    bouton("tous", "Tous", 0, liste.filter((e) => !e.absent).length, n > 0);
     const cats = C.categories(liste);
     if (estCat(filtre) && !cats.some((k) => "cat:" + k.cle === filtre)) {
       const k = C.CATEGORIES.filter((x) => "cat:" + x.cle === filtre)[0];
       if (k) cats.push({ cle: k.cle, libelle: k.libelle, nombre: 0 });
     }
-    cats.forEach((k) => bouton("cat:" + k.cle, k.libelle, 0, k.nombre));
+    cats.forEach((k) => bouton("cat:" + k.cle, k.libelle, 0, k.nombre, k.nouveaux > 0));
     if (n || filtre === "nouveaux") bouton("nouveaux", "Nouveaux", n);
     if (a || filtre === "absents") bouton("absents", "Absents", a);
     if (filtre === "nouveaux" && n) { const t = el("button", "eq-filtre eq-toutvu", "Tout marquer comme vu"); t.onclick = toutVu; f.appendChild(t); }
@@ -609,11 +625,13 @@
     if (filtre === "nouveaux") return liste.filter((e) => e.nouveau);
     if (filtre === "absents") return liste.filter((e) => e.absent);
     if (estCat(filtre)) return liste.filter((e) => "cat:" + categorie(e) === filtre);
-    return liste.filter((e) => !e.absent).concat(liste.filter((e) => e.absent));
+    // « Tous » : groupées par catégorie, dans l'ordre des catégories (ordre de la liste gardé dans chacune), absents à la fin
+    const rang = (e) => { const k = C.CATEGORIES.map((x) => x.cle).indexOf(categorie(e)); return k < 0 ? C.CATEGORIES.length : k; };
+    return liste.filter((e) => !e.absent).map((e, i) => [rang(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]).concat(liste.filter((e) => e.absent));
   }
   // Ouverture de la vue sur une catégorie (V2.3 étape categories-vue ; accueil et menu : étape suivante) : cle de CATEGORIES, « tous » ou rien = Tous
   function ouvrirCategorie(cle) {
-    filtre = cle && C.CATEGORIES.some((k) => k.cle === cle) ? "cat:" + cle : "tous"; // « tous » : Tous les appareils
+    filtre = cle === "nouveaux" || cle === "absents" ? cle : cle && C.CATEGORIES.some((k) => k.cle === cle) ? "cat:" + cle : "tous"; // « tous » : Tous les appareils ; « nouveaux », « absents » : rubriques de l'écran Appareils (étape tuiles-regles)
     montrerFiltre = true; defilFiltres = 0;
     if (vue) { rendre(); if (APP.render) APP.render(); } else APP.nav.vue(VUE);
   }
@@ -637,11 +655,44 @@
     g.innerHTML = "";
     filtres(g);
     pannes.forEach((p) => g.appendChild(el("div", "eq-panne", p.libelle + " : " + APP.lieu(p.motif))));
-    const v = visibles(), grille = el("section", "eq-grille");
+    const v = visibles(), grille = el("section", "eq-grille" + (filtre === "tous" ? " eq-parcol" : ""));
     if (!v.length) grille.appendChild(el("div", "eq-vide", existe ? (filtre === "tous" ? "Aucun appareil : connectez un hub (touchez l'état en haut de l'écran)." : "Aucun appareil dans ce filtre.") : "Lecture des appareils…"));
     v.forEach((e) => grille.appendChild(tuile(e)));
     g.appendChild(grille);
+    placer(grille);
     grille.scrollTop = defil;
+    if (window.ResizeObserver) { if (!suivi) suivi = new ResizeObserver(() => { const x = $("eqGauche") && $("eqGauche").querySelector(".eq-grille"); if (x && vue) placer(x); }); suivi.disconnect(); suivi.observe(grille); }
+  }
+  // Placement (étape tuiles-regles, demande du 05/12) : titre jamais coupé (sauf plus large que la grille) : largeur de colonne = titre le plus large
+  // (mesuré à sa largeur naturelle, classe eq-mesure), 150 px au moins ; colonnes de même largeur qui se partagent la grille. Hauteur selon le contenu :
+  // rangées de 2 px, chaque tuile couvre sa hauteur et l'écart (maçonnerie, grid-auto-flow dense : une tuile basse comble un trou)
+  let suivi = null;
+  function placer(grille) {
+    const ts = [].slice.call(grille.querySelectorAll(".eq-tuile"));
+    if (!ts.length || !grille.clientWidth) return;
+    const cs = getComputedStyle(grille), ecart = parseFloat(cs.columnGap) || 0, utile = grille.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    grille.classList.add("eq-mesure");
+    let w = 150;
+    ts.forEach((t) => {
+      const n = t.querySelector(".eq-tnom"), r = t.getBoundingClientRect(), q = n.getBoundingClientRect(), st = getComputedStyle(t);
+      w = Math.max(w, Math.ceil(q.right - r.left + parseFloat(st.paddingRight) + parseFloat(st.borderRightWidth) + 1));
+    });
+    grille.classList.remove("eq-mesure");
+    const nb = Math.max(1, Math.floor((utile + ecart) / (w + ecart)));
+    grille.style.gridTemplateColumns = "repeat(" + nb + ", minmax(0, 1fr))";
+    // Titre plus large que la grille, donc coupé (demande du 05/12) : défilement doux, aller puis retour (classe eq-defile ; --defil : largeur cachée, durée selon elle ;
+    // mouvement seulement sans « réduire les animations », sinon points de suspension)
+    ts.forEach((t) => { const n = t.querySelector(".eq-tnom"); n.classList.remove("eq-defile"); const d = n.scrollWidth - n.clientWidth;
+      if (d > 1) { n.classList.add("eq-defile"); n.style.setProperty("--defil", d + "px"); n.style.setProperty("--duree", (3 + d / 25).toFixed(1) + "s"); } });
+    const h = ts.map((t) => Math.max(1, Math.ceil((t.getBoundingClientRect().height + ecart) / 2)));
+    if (!grille.classList.contains("eq-parcol") || nb < 2) { ts.forEach((t, i) => { t.style.gridColumn = ""; t.style.gridRowStart = ""; t.style.gridRowEnd = "span " + h[i]; }); return; }
+    // « Tous » (demande du 05/12) : tuiles triées par catégorie (visibles()), colonne après colonne, de haut en bas ; découpage dans l'ordre qui rend
+    // la plus haute colonne la plus basse possible (recherche de la capacité, remplissage glouton)
+    const cols = (cap) => { let c = 0, y = 0; h.forEach((x) => { if (y && y + x > cap) { c++; y = 0; } y += x; }); return c + 1; };
+    let bas = Math.max.apply(null, h), haut = h.reduce((a, x) => a + x, 0);
+    while (bas < haut) { const m = Math.floor((bas + haut) / 2); if (cols(m) <= nb) haut = m; else bas = m + 1; }
+    let c = 0, y = 0;
+    ts.forEach((t, i) => { if (y && y + h[i] > bas) { c++; y = 0; } t.style.gridColumn = String(c + 1); t.style.gridRowStart = String(y + 1); t.style.gridRowEnd = "span " + h[i]; y += h[i]; });
   }
   // Configuration reconstruite ; relecture (auto) : jamais pendant un geste (doigt posé dans la configuration : curseur, appui long) ni un envoi différé des réglages (reprise ensuite)
   function rendreDetail(auto) {

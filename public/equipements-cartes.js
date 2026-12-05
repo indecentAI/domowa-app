@@ -155,9 +155,9 @@
   }
   // Nombre d'équipements présents par catégorie : [{cle, libelle, nombre}], catégories vides retirées, ordre de CATEGORIES
   function categories(liste) {
-    const n = {};
-    (liste || []).forEach((e) => { const k = categorie(e); if (k) n[k] = (n[k] || 0) + 1; });
-    return CATEGORIES.filter((k) => n[k.cle]).map((k) => ({ cle: k.cle, libelle: k.libelle, nombre: n[k.cle] }));
+    const n = {}, nv = {};
+    (liste || []).forEach((e) => { const k = categorie(e); if (k) { n[k] = (n[k] || 0) + 1; if (e.nouveau) nv[k] = (nv[k] || 0) + 1; } });
+    return CATEGORIES.filter((k) => n[k.cle]).map((k) => ({ cle: k.cle, libelle: k.libelle, nombre: n[k.cle], nouveaux: nv[k.cle] || 0 })); // nouveaux : étape tuiles-regles (bulle jaune)
   }
   // Raison « air mauvais » (notification) : la mesure qui le fixe
   function raisonAir(eq) { const p = pire(caps(eq)); return p && p.mot === "mauvais" ? "Air mauvais : " + p.c.libelle + " " + texte(p.c) : null; }
@@ -687,13 +687,13 @@
     const o = options(eq);
     if (o) box.appendChild(o);
   }
-  // Tuile du hub : « À jour » ; « Mise à jour » (orange) ; « Installation » « 45 % »
+  // Tuile du hub : « À jour » (vert ; tuile basse : en petit) ; « Mise à jour » (orange) ; « Installation » « 45 % »
   function tuileHub(eq) {
     const lg = logiciel(eq);
     if (!lg) return { v: "Hub", p: "" };
     if (lg.etat === "installation") return { v: "Installation", cls: "orange", p: lg.progression !== null ? nb(lg.progression, 0) + " %" : "" };
     if (lg.etat === "maj") return { v: "Mise à jour", cls: "orange", p: (lg.l.derniere ? lg.l.derniere + " " : "") + "disponible" };
-    return { v: "À jour", p: "" };
+    return { v: "À jour", cls: "vert", p: "" };
   }
 
   // ---------- repli par type (V2.2 ha-ecriture ; conception §5) : commande d'une capacité sans widget propre, d'après son type ----------

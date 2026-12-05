@@ -271,7 +271,17 @@
 
   // Sélection quittée en changeant de pièce, de catégorie ou de vue (le panneau suit la sélection)
   var lieu = "";
+  // V2.4 étape plan-defilement (demande du 05/12) : le plan est reconstruit à chaque rendu (appui sur une forme, relecture) : la position de défilement du cadre
+  // (pièce à dimensions) et de la colonne est relevée avant et rendue après, dans la même pièce ; changer de pièce, de catégorie ou de vue repart du haut
+  var defile = { ici: "", cx: 0, cy: 0, col: 0 };
   function renderTiles() {
+    var cadre = $("plCadre"), col = cadre.parentNode, ici0 = APP.view + "|" + APP.room + "|" + (APP.cat || "");
+    var garde = defile.ici === ici0 ? { cx: cadre.scrollLeft, cy: cadre.scrollTop, col: col.scrollTop } : null;
+    renderTiles0();
+    defile.ici = ici0;
+    if (garde) { cadre.scrollLeft = garde.cx; cadre.scrollTop = garde.cy; col.scrollTop = garde.col; }
+  }
+  function renderTiles0() {
     var box = $("tiles"); box.replaceChildren(); box.style.height = ""; box.style.minHeight = ""; box.style.flexShrink = ""; box.style.width = ""; box.style.flex = ""; $("plCadre").style.height = ""; $("plCadre").style.flexShrink = ""; $("plCadre").classList.remove("pl-ratio");
     var ici = APP.view + "|" + APP.room + "|" + (APP.cat || "");
     if (ici !== lieu) { if (lieu) APP.selVider(); lieu = ici; }

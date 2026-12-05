@@ -1,4 +1,4 @@
-// @zone telephone | Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette, à la place du menu latéral et du menu « ⋯ ») : #onglets (portrait : en bas ; paysage : rail à gauche avec l'état des hubs #status en haut et Tout OFF en bas), écran « Appareils » (#viewAppareils : Tous les appareils et catégories), écran « Pièces » (étape barre-onglets : clé pieces, rendu dans #viewAppareils : liste des pièces), onglets personnalisables (V2.3 étape onglets : réglage propre à cet appareil, localStorage « onglets » ; étape barre-onglets : fenêtre « Barre d'onglets » de l'écran Plus, 4 emplacements (crayon, corbeille, « + ») et fenêtre de choix (rubriques principales Accueil, Appareils, Caméras, Pièces, Scénario (écran : Scènes, Animations), puis Scénario (Scènes, Animations), Pièces, Catégories) ; 4 onglets au plus puis Plus ; pièce ou catégorie épinglée ; APP.onglets {ouvrir, liste, affiches, normaliser}), écran « Plus » (#viewPlus : Raccourcis (onglets d'origine retirés), Pièces, Nouvelle pièce, caméras, hubs, Réglages, Barre d'onglets, Organiser l'accueil, actualiser, plein écran, affichage) ; feuille de réglages (smartphone : poignée de #panel en portrait, panneau ouvert par la sélection : panel.js) ; crochet APP.surVue 5 (vues appareils, pieces et plus, onglet actif) ; crochet de rendu 25 (onglets refaits si leurs cibles changent, liste des catégories, titre).
+// @zone telephone | Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette, à la place du menu latéral et du menu « ⋯ ») : #onglets (portrait : en bas ; paysage : rail à gauche avec l'état des hubs #status en haut et Tout OFF en bas), écran « Appareils » (#viewAppareils : Tous les appareils et catégories), écran « Pièces » (étape barre-onglets : clé pieces, rendu dans #viewAppareils : liste des pièces), onglets personnalisables (V2.3 étape onglets : réglage propre à cet appareil, localStorage « onglets » ; étape barre-onglets : fenêtre « Barre d'onglets » de l'écran Plus, 4 emplacements (crayon, corbeille, « + ») et fenêtre de choix (rubriques principales Accueil, Appareils, Caméras, Pièces, Scénario (écran : Scènes, Animations), puis Scénario (Scènes, Animations), Pièces, Catégories) ; 4 onglets au plus puis Plus ; pièce ou catégorie épinglée ; APP.onglets {ouvrir, liste, affiches, normaliser}), écran « Plus » (#viewPlus : raccourcis sans titre (étape plus-raccourcis : rubriques principales absentes de la barre), Pièces, caméras, hubs, Réglages, Barre d'onglets, Organiser l'accueil, actualiser, plein écran, affichage) ; feuille de réglages (smartphone : poignée de #panel en portrait, panneau ouvert par la sélection : panel.js) ; crochet APP.surVue 5 (vues appareils, pieces et plus, onglet actif) ; crochet de rendu 25 (onglets refaits si leurs cibles changent, liste des catégories, titre).
 (function () {
   const $ = APP.$, el = APP.el;
   const SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
@@ -22,8 +22,8 @@
   // « Plus » toujours en dernier et Tout OFF toujours là ; 4 emplacements au plus avant Plus (5 en tout : cibles de 44 px en portrait sur 390 px et dans le rail en 1024x600).
   // Étape barre-onglets : un emplacement vidé (corbeille) reste à sa place : null dans la liste (une version précédente l'ignore, comme une clé inconnue) ; null en fin de liste retiré.
   // Clé dont la cible manque (pièce supprimée ou hub injoignable, catégorie vide) : onglet absent, sans erreur, clé gardée dans le réglage (rien n'est réécrit) ; réglage illisible : ordre par défaut.
-  // Onglets d'origine retirés : rubrique « Raccourcis » en tête de l'écran Plus.
-  const ORIGINE = ["home", "appareils", "scenes", "animations"], NOMS = { home: "Accueil", appareils: "Appareils", scenes: "Scènes", animations: "Animations" };
+  // Rubriques principales absentes de la barre : raccourcis sans titre en tête de l'écran Plus (étape plus-raccourcis, manquants()).
+  const ORIGINE = ["home", "appareils", "scenes", "animations"];
   const MAX = 4, LS = "onglets", ALIAS = { "cat:light": "cat:eclairage", "cat:outlet": "cat:prises" };
   const cleValide = (k) => typeof k === "string" && k.length <= 200 && (ORIGINE.indexOf(k) >= 0 || k === "equip" || k === "cameras" || k === "pieces" || k === "scenario" || /^(cat|piece):\S/.test(k));
   const sansFin = (l) => { while (l.length && l[l.length - 1] === null) l.pop(); return l; };
@@ -145,9 +145,11 @@
   }
 
   // Écran « Appareils » : tous les appareils, puis les catégories (lumières, prises, puis catégories à vue propre : électroménager, familles SmartThings)
-  const ligne = (texte, nb, fn, cls) => {
-    const b = el("button", "tf-ligne" + (cls ? " " + cls : ""), "");
-    b.appendChild(el("span", "tf-nom", texte));
+  // neuf (étape tuiles-regles) : bulle jaune après le nom, rubrique qui contient des appareils « Nouveau »
+  const ligne = (texte, nb, fn, cls, neuf) => {
+    const b = el("button", "tf-ligne" + (cls ? " " + cls : ""), ""), nom = el("span", "tf-nom", texte);
+    if (neuf) { const x = el("span", "eq-nouv tf-nouv", ""); x.setAttribute("role", "img"); x.setAttribute("aria-label", "Contient des nouveaux"); nom.appendChild(x); }
+    b.appendChild(nom);
     if (nb !== null && nb !== undefined) b.appendChild(el("span", "tf-nb", String(nb)));
     b.onclick = fn; return b;
   };
@@ -155,9 +157,12 @@
     const box = $("viewAppareils"), md = APP.nav.model();
     box.replaceChildren();
     const l = el("div", "tf-liste");
-    l.appendChild(ligne("Tous les appareils", md.total, () => APP.nav.cat("tous")));
+    l.appendChild(ligne("Tous les appareils", md.total, () => APP.nav.cat("tous"), "", md.nouveaux > 0));
+    // Étape tuiles-regles (demande du 05/12) : rubrique « Nouveaux » sous « Tous les appareils », tant qu'il y a des appareils « Nouveau »
+    if (md.nouveaux) l.appendChild(ligne("Nouveaux", md.nouveaux, () => APP.nav.cat("nouveaux"), "tf-nouveaux", true));
+    if (md.absents) l.appendChild(ligne("Absents", md.absents, () => APP.nav.cat("absents"), "tf-absents")); // à la suite, tant qu'un appareil est absent du hub
     if (md.cats.length || md.ext.length) l.appendChild(el("div", "tf-sec", "Catégories"));
-    md.cats.forEach((c) => l.appendChild(ligne(c.label, c.count, () => APP.nav.cat(c.key))));
+    md.cats.forEach((c) => l.appendChild(ligne(c.label, c.count, () => APP.nav.cat(c.key), "", c.nouveaux > 0)));
     md.ext.forEach((c) => l.appendChild(ligne(c.label, c.count, () => APP.nav.vue(c.key))));
     box.appendChild(l);
   }
@@ -206,22 +211,26 @@
     lignesReglages(APP.admin()).forEach((x) => l.appendChild(x));
     box.appendChild(l);
   }
+  // Étape plus-raccourcis (demande de l'utilisateur) : rubriques principales sans onglet, dans l'ordre Accueil, Pièces, Appareils, Scénario, Caméras ; Scénario présent si son onglet
+  // l'est ou si Scènes et Animations ont chacune le leur ; Caméras seulement quand elle est le seul accès aux caméras (Accueil absent de la barre ou caméras masquées de l'accueil)
+  function manquants() {
+    const a = (k) => affiches.indexOf(k) >= 0, vh = $("viewHome");
+    const l = ["home", "pieces", "appareils"].filter((k) => !a(k));
+    if (!a("scenario") && !(a("scenes") && a("animations"))) l.push("scenario");
+    if (!a("cameras") && (!a("home") || (vh && vh.classList.contains("hcam-masq")))) l.push("cameras");
+    return l;
+  }
   function rendrePlus() {
     const box = $("viewPlus");
     box.replaceChildren();
     if (APP.view === "reglages") { rendreReglages(box); return; }
     const l = el("div", "tf-liste");
-    // V2.3 étape onglets : onglets d'origine retirés de la barre, en tête (réglage « Onglets »)
-    const retires = ORIGINE.filter((k) => affiches.indexOf(k) < 0);
-    if (retires.length) {
-      l.appendChild(el("div", "tf-sec", "Raccourcis"));
-      const c = candidats();
-      retires.forEach((k) => l.appendChild(ligne(NOMS[k], null, c[k].aller, "tf-racc")));
-    }
+    // Étape plus-raccourcis (demande de l'utilisateur) : en tête, sans titre, les rubriques principales absentes de la barre (manquants())
+    const c = candidats();
+    manquants().forEach((k) => { const b = ligne(c[k].nom, null, c[k].aller, "tf-racc"); b.insertBefore(icone(c[k].ic), b.firstChild); l.appendChild(b); }); // icône de l'onglet : distinct de la ligne « Pièces » de Gestion
     l.appendChild(el("div", "tf-sec", "Gestion"));
     const adm = APP.admin(); // V2.3 étape droits : appareil Usage, gestion et réglages communs masqués (Appareils autorisés en lecture seule)
     if (adm && APP.piecesGestion) l.appendChild(ligne("Pièces", null, () => APP.piecesGestion.ouvrir()));
-    if (adm && APP.pieces) l.appendChild(ligne("Nouvelle pièce", null, () => APP.pieces.ouvrir()));
     if (adm && APP.camerasOpen) l.appendChild(ligne("Caméras", null, () => APP.camerasOpen()));
     if (adm && APP.hubs) l.appendChild(ligne("Hubs", null, () => APP.hubs.ouvrir()));
     // Étape retour-fenetres : « Réglages » (sous-écran) ; point de mise à jour repris de sa ligne « Mises à jour »
@@ -270,7 +279,7 @@
     const corps = fen.corps, haut = corps.scrollTop, ae = document.activeElement, fc = ae && corps.contains(ae) ? ae.getAttribute("data-cle") : null;
     const c = candidats(), g = el("div", "tf-slots");
     corps.innerHTML = "";
-    corps.appendChild(el("p", "horg-aidel", MAX + " emplacements, puis « Plus », toujours en dernier ; Tout OFF reste toujours là. Crayon : changer l'onglet ; corbeille : le retirer ; « + » : en ajouter un. Un onglet d'origine retiré se retrouve dans l'écran Plus, rubrique Raccourcis. Réglage propre à cet appareil."));
+    corps.appendChild(el("p", "horg-aidel", MAX + " emplacements, puis « Plus », toujours en dernier ; Tout OFF reste toujours là. Crayon : changer l'onglet ; corbeille : le retirer ; « + » : en ajouter un. Une rubrique principale (Accueil, Pièces, Appareils, Scénario) sans onglet se retrouve en tête de l'écran Plus. Réglage propre à cet appareil."));
     for (let i = 0; i < MAX; i++) {
       const k = reglage[i] || null, n = i + 1;
       if (!k) {

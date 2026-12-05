@@ -111,8 +111,10 @@
 .q-sect{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-evenly}
 /* Portrait : feuille en bas, qui monte (46 % de la hauteur, le plan garde le reste) */
 @media (orientation:portrait){
- .right{position:static;width:auto;flex:none;align-self:stretch;height:46%;max-height:none;margin:0 0 -46vh;padding:10px 12px 12px;border-radius:22px 22px 0 0;background:var(--carte-fond);border-top:1px solid var(--carte-bord);box-shadow:0 -8px 24px var(--ombre-a50);transform:translateY(100%);transition:margin .28s ease,transform .28s ease,visibility 0s linear .28s}
+ .right{position:static;width:auto;flex:none;align-self:stretch;height:46%;max-height:none;margin:0 0 -46vh;padding:10px 12px 12px;border-radius:22px 22px 0 0;background:var(--carte-fond);border-top:1px solid var(--carte-bord);box-shadow:0 -8px 24px var(--ombre-a50);transform:translateY(100%);transition:margin .28s ease,transform .28s ease,height .28s ease,visibility 0s linear .28s}
  #viewLights.q-ouvert .right{margin:8px 0 0}
+ /* V2.4 étape plan-defilement : feuille défilée vers le bas -> tout l'écran (classe q-plein, panel.js) ; tirée vers le bas en haut de son contenu -> moitié */
+ #viewLights.q-ouvert.q-plein .right{height:100%;margin:0;border-radius:0}
  .right .q-card{background:var(--carte-fond-2);box-shadow:none}
 }
 /* V1.4 : ligne de l'appareil (type, nom, pièce ; pieces-choix.js) en paysage peu haut (1024x600) : cadran et marges réduits pour tout garder sans défilement */

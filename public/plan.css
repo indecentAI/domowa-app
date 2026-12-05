@@ -87,3 +87,5 @@ body.busy .tiles{pointer-events:none}
 .pl-cadre.pl-ratio{display:block;flex:1 1 auto;min-height:240px;overflow:auto;-webkit-overflow-scrolling:touch}
 .pl-ratio .tiles.abs{flex:none}
 .pl-tete.pl-org{height:auto;min-height:44px;flex-wrap:wrap;row-gap:6px}
+/* V2.4 étape plan-defilement : feuille du bas sur tout l'écran (portrait, q-plein de panel.js) : la colonne du plan se réduit à rien, sa position de défilement gardée */
+@media (orientation:portrait){#viewLights.q-plein .left{padding-top:0;padding-bottom:0}}

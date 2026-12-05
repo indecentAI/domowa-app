@@ -234,7 +234,7 @@
 
   const AIDE = [
     { titre: "Créer une pièce", lignes: [
-      "1. Touchez « + » au bout de la ligne des pièces de l'accueil (ou onglet Plus › Nouvelle pièce).",
+      "1. Touchez « + » au bout de la ligne des pièces de l'accueil (ou onglet Plus › Pièces › « + Nouvelle pièce »).",
       "2. Tapez le nom (1 à 30 caractères ; un nom déjà pris, même avec d'autres majuscules ou accents, est refusé, comme « Autres », réservé à la pièce par défaut) et touchez une icône.",
       APP.lieu("3. Cochez au moins un appareil : ceux qui n'ont pas de pièce sont en haut. Un appareil déjà rangé quitte sa pièce actuelle (« quittera … »). Les appareils indépendants (lave-linge, appareils SmartThings, caméras) sont en bas : ils sont rangés sur cet appareil, sans effet sur le hub."),
       "4. Touchez « Créer », relisez le résumé, puis « Confirmer la création ». La pièce apparaît sur l'accueil.",

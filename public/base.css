@@ -57,6 +57,13 @@ body{margin:0;font-size:18px;overflow:hidden;display:flex;flex-direction:column;
 .b-main:disabled .b-ico{background:var(--surface-34);color:var(--texte-17)}
 .b-anneau{flex:none;width:18px;height:18px;border-radius:50%;border:2.5px solid var(--sel-a22);border-top-color:var(--accent-81);animation:b-tourne .8s linear infinite}
 @keyframes b-tourne{to{transform:rotate(360deg)}}
+/* Fondu des éléments qui défilent en largeur (demandes du 05/12, toute l'application, tablette et téléphone) : classe fondu-x ; fondu de 56 px sur chaque côté
+   qui cache encore du contenu, d'après la frise de défilement de l'élément (animation-timeline, Chrome 115) : inactive sans débordement, donc aucun fondu
+   quand tout tient. Lignes de l'accueil (.hline) : fondu propre (classes fg / fd de home.js). */
+@property --fx-g{syntax:"<length>";inherits:false;initial-value:0px}
+@property --fx-d{syntax:"<length>";inherits:false;initial-value:0px}
+@keyframes fondu-x{from{--fx-g:0px;--fx-d:56px}8%{--fx-g:56px}92%{--fx-d:56px}to{--fx-g:56px;--fx-d:0px}}
+.fondu-x{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--fx-g),#000 calc(100% - var(--fx-d)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--fx-g),#000 calc(100% - var(--fx-d)),transparent);animation:fondu-x linear both;animation-timeline:scroll(self inline)}
 @media (prefers-reduced-motion:reduce){.b-anneau{animation-duration:2.4s}}
 button:active{filter:brightness(1.15)}
 .banner{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));width:max-content;max-width:min(560px,calc(100vw - 24px));margin:0;padding:12px 18px;border-radius:14px;border:1px solid var(--encre-a12);font-size:15px;line-height:1.35;z-index:1000;box-shadow:var(--flottant-ombre);cursor:pointer;padding-right:44px;opacity:0;transform:translate(-50%,24px);transition:opacity .25s ease,transform .25s ease}

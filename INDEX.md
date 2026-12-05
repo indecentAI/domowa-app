@@ -2,7 +2,7 @@
 Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe, L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).
 Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones demandees.
 
-## socle (~51.8k tok)
+## socle (~52.2k tok)
 - config.mjs 84 : Constantes LOCAL_HOST, LOCAL_PORT. L'adresse du hub DIRIGERA (ancienne constante HUB_IP) est dans donnees/d... E: LOCAL_HOST LOCAL_PORT
 - core/file.mjs 2.0k : File d'ecritures commune (qualite 2026-11-12, socle de la proposition P2) : plafond d'ecritures par seconde... E: creerFile
 - core/http.mjs 982 : Outils HTTP : HOSTS/ORIGINS autorises, HttpError, send (JSON no-store), readBody (JSON, 4 Ko max par defaut... E: ORIGINS reglerReseau hoteValide HttpError send CORPS_MAX readBody checkWrite ajouterTraducteur describe I: ../config.mjs
@@ -13,11 +13,11 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - core/routeur.mjs 2.4k : Registre de routes : charge modules/*.mjs puis les routes apportees par les adaptateurs. Un module exporte ... E: REFUS_DROIT droitDeclare roleDemande tailleCorps defaut enregistrer preparer inventaire droits droitPour cheminJournal repondre api I: outils.mjs http.mjs appareils.mjs
 - maj.sh 4.2k : Mise a jour depuis le depot : etapes ou version affichees puis confirmees, avance seule (jamais de fusion),...
 - public/app.js 4.1k : Objet global APP : $, el, api (XHR ; crochets APP.surRequete), bandeau, statut, setBusy, distant et lieu (V... E: APP.el APP.lieu APP.admin APP.lireRole APP.api APP.banner APP.setBusy APP.colorOf APP.find APP.lights APP.selIds APP.roomKey APP.refresh APP.render APP.showTab
-- public/base.css 2.6k : variables, polices, page figée, boutons génériques, bandeau, vues. Charger en premier.
+- public/base.css 2.9k : variables, polices, page figée, boutons génériques, bandeau, vues. Charger en premier.
 - public/commandes.js 824 : Verification apres commande et compte rendu : APP.verify(devices, items) -> noms en ecart, APP.report(repon... E: APP.verify APP.report APP.applyLights
 - public/entete.css 1.4k : en-tête (portrait ; règles du téléphone, communes depuis la V2.3 étape onglets-tablette), boutons ronds, st...
 - public/index.html 2.6k : Structure de la page (header (portrait seulement depuis la V2.3 étape onglets-tablette), barre d'onglets #o...
-- public/menu.js 3.0k : Menu lateral et navigation : navModel (pieces, dont celles sans appareil ON/OFF, categories, categories ext... E: APP.nav
+- public/menu.js 3.1k : Menu lateral et navigation : navModel (pieces, dont celles sans appareil ON/OFF, categories, categories ext... E: APP.nav
 - public/navigation.js 2.8k : Navigation commune aux deux versions (V1.6) : menu « ⋯ » de l'en-tête (masqué dans les deux versions depuis... E: APP.affichage APP.theme APP.fermerDessus APP.vuePrecedente
 - public/prevision.js 1.3k : Mise a jour immediate (crochet APP.surRequete 10 d'app.js) : un POST connu est applique a l'affichage avant... E: APP.prevoir
 - public/themes.css 11.8k : themes.css (V2.2 étape 6, thème clair) : toutes les variables de l'interface. Chargée juste après base.css ...
@@ -58,11 +58,11 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/icones.js 2.7k : Icônes des équipements (V2.1 étape icones ; cartes du 21/11, section 4) : pack Équipements (32 icônes en tr... E: APP.icones
 - scripts/equipements-diagnostic.mjs 622 : Diagnostic des équipements (V2.1, 21/11) : node scripts/equipements-diagnostic.mjs, serveur démarré. Lit GE...
 
-## equipements-vue (~53.8k tok)
+## equipements-vue (~56.2k tok)
 - public/alarmes.js 1.0k : Bandeau d'alarme (V2.1 étape alarmes ; cartes du 21/11, section 3) : tant qu'une alarme dure (fuite, fumée,... E: APP.alarmes
-- public/equipements-cartes.js 25.7k : Cartes de la vue Équipements (V2.1 étape cartes-lecture ; décisions : claude/cartes-v2.1.md du projet) : te... E: APP.cartes L: nb@13 mille@15 unite@16 option@28 qualite@34 pire@40 texte@53 deux@70 date@71 heure@72 pluriel@73 depuis@75 quand@84 dernier@90 vu@92 caps@99 de@100 num@101 famille@104 categorieAuto@147 categorie@152 categories@157 raisonAir@163 logiciel@165 peut@177 expose@180 ecrire@181 surEquipement@199 inactif@203 lier@205 deuxAppuis@208 carte@220 ligne@221 grand@222 piste@224 pisteCap@234 onoff@236 onoffCap@245 rangee@246 action@248 rond@249 pas@251 curseur@258 pastille@264 barre@265 identifier@269 options@292 infos@305 consommation@315 purificateur@335 joue@380 codeLecture@383 lecturePause@384 enceinte@389 air@419 etat@440 versTexte@448 decaler@449 condition@450 mouvement@463 lies@489 ajouter@510 telecommande@551 effacerCode@579 lienGeo@581 boutonPosition@588 presence@615 boutonCode@622 hub@650 tuileHub@691 regle@705 bloc@706 reglage@707 reglageNombre@730 valeurChamp@753 reglageTexte@759 oublierSaisie@780 champCode@781 deuxEtats@793 avecCode@806
-- public/equipements.css 6.6k : vue Équipements (#viewEquip, préfixe eq-, V2.1) : filtres, grille de tuiles de taille fixe (200 x 124 ; tél...
-- public/equipements.js 19.7k : Vue Équipements (#viewEquip, préfixe eq-, V2.1 étape equipements-vue) : tuiles de taille fixe par famille (... E: APP.composer APP.equipements L: appareil@21 raisons@25 alarme@35 joue@36 mouvement@38 S@47 apres@76 commander@77 bascule@78 rond@85 ouvreur@89 inactif@90 rapide@94 precision@95 tuile@96 pastille@248 dessin@252 entete@253 ligne@276 mesures@277 carteCategorie@337 poserCategorie@362 configLumiere@377 configStore@405 inclinaison@483 modeSupprimer@491 lirePositions@492 ajouterPosition@495 retirerPosition@498 configSimple@503 oublier@514 ouvrir@521 ouvrirElement@526 vu@528 toutVu@540 rendreAide@565 estCat@579 filtres@581 visibles@608 ouvrirCategorie@615 squelette@620 lever@628 rendreGrille@631 rendreDetail@647 fermerFeuille@667 feuilleOuverte@669 feuille@672 rendre@674 montrer@685 charger@690 demarrer@709 arreter@710 tuileHors@728 reglable@734 configurable@735 commandes@736
+- public/equipements-cartes.js 25.8k : Cartes de la vue Équipements (V2.1 étape cartes-lecture ; décisions : claude/cartes-v2.1.md du projet) : te... E: APP.cartes L: nb@13 mille@15 unite@16 option@28 qualite@34 pire@40 texte@53 deux@70 date@71 heure@72 pluriel@73 depuis@75 quand@84 dernier@90 vu@92 caps@99 de@100 num@101 famille@104 categorieAuto@147 categorie@152 categories@157 raisonAir@163 logiciel@165 peut@177 expose@180 ecrire@181 surEquipement@199 inactif@203 lier@205 deuxAppuis@208 carte@220 ligne@221 grand@222 piste@224 pisteCap@234 onoff@236 onoffCap@245 rangee@246 action@248 rond@249 pas@251 curseur@258 pastille@264 barre@265 identifier@269 options@292 infos@305 consommation@315 purificateur@335 joue@380 codeLecture@383 lecturePause@384 enceinte@389 air@419 etat@440 versTexte@448 decaler@449 condition@450 mouvement@463 lies@489 ajouter@510 telecommande@551 effacerCode@579 lienGeo@581 boutonPosition@588 presence@615 boutonCode@622 hub@650 tuileHub@691 regle@705 bloc@706 reglage@707 reglageNombre@730 valeurChamp@753 reglageTexte@759 oublierSaisie@780 champCode@781 deuxEtats@793 avecCode@806
+- public/equipements.css 7.1k : vue Équipements (#viewEquip, préfixe eq-, V2.1) : filtres, grille de tuiles (titre, actions, pied ; colonne...
+- public/equipements.js 21.6k : Vue Équipements (#viewEquip, préfixe eq-, V2.1 étape equipements-vue) : tuiles de taille fixe par famille (... E: APP.composer APP.equipements L: appareil@21 raisons@25 alarme@35 joue@36 mouvement@38 S@47 apres@76 commander@77 bascule@78 rond@85 ouvreur@89 inactif@90 rapide@94 pile@96 tuile@108 allume@134 contenu@139 pastille@261 dessin@265 entete@266 ligne@290 mesures@291 carteCategorie@351 poserCategorie@376 configLumiere@391 configStore@419 inclinaison@497 modeSupprimer@505 lirePositions@506 ajouterPosition@509 retirerPosition@512 configSimple@517 oublier@528 ouvrir@535 ouvrirElement@541 vu@543 toutVu@555 rendreAide@580 estCat@594 filtres@596 visibles@624 ouvrirCategorie@633 squelette@638 lever@646 rendreGrille@649 placer@670 rendreDetail@698 fermerFeuille@718 feuilleOuverte@720 feuille@723 rendre@725 montrer@736 charger@741 demarrer@760 arreter@761 tuileHors@779 reglable@785 configurable@786 commandes@787
 - public/presence.js 771 : Carte « Présence » de l'accueil (V2.2 ha-localisation, décision du 24/11) : dans la ligne Actions (APP.home... E: APP.presence
 
 ## hubs (~20.8k tok)
@@ -107,17 +107,17 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/pieces.css 2.7k : fenêtres de pièces (cadre commun APP.pieces.cadre de pieces.js ; classes hb- de hubs.css) : « Nouvelle pièc...
 - public/pieces.js 7.3k : Fenêtre « Nouvelle pièce » (préfixe np-, allure et classes hb- de la fenêtre Hubs) : carte « + » au bout de... E: APP.pieces L: svg@25 cle@27 propre@28 localeCible@32 charger@35 iconesDe@55 independants@56 locales@57 bouton@58 desarmer@59 verdict@62 choisis@74 choisisL@75 quittent@76 locale@77 rendreForm@79 majNom@161 majPied@168 remplirPied@169 envoyer@199 rendreResultat@217 aide@252 rendreAide@263 cadre@266 rendre@280 fermer@287 ouvrir@293
 
-## lumieres (~15.3k tok)
+## lumieres (~15.9k tok)
 - modules/couleurs.mjs 747 : Couleurs personnalisees (colors.json [{id, hue 0-359, sat 0-100}], 7 max) : GET et POST /api/colors, POST /... R: GET /colors ; POST /colors /colors/:id/delete E: routes I: ../core/http.mjs ../core/outils.mjs
 - modules/lots.mjs 1.3k : Commande groupee POST /api/lights/apply {ids, settings} et executer(items) : envois par la file de chaque s... R: POST /lights/apply E: verifierIds executer repondre routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs ../core/confirmation.mjs plan.mjs animations-moteur.mjs
-- public/panel.js 2.4k : Panneau de reglage (colonne droite, prefixe q-) : selection, envoi aux lampes, affichage de l'etat, section... E: APP.panneauCaps
-- public/panneau.css 3.5k : colonne droite (panneau de réglage, préfixe q-). Construit par panel.js.
+- public/panel.js 2.9k : Panneau de reglage (colonne droite, prefixe q-) : selection, envoi aux lampes, affichage de l'etat, section... E: APP.panneauCaps
+- public/panneau.css 3.6k : colonne droite (panneau de réglage, préfixe q-). Construit par panel.js.
 - public/reglages.js 7.4k : Reglages d'une lumiere (prefixe q-, panneau.css), composant partage (V1.5) : APP.reglages(opts) -> {root, c... E: APP.reglages APP.reglagesRetirer L: clamp@25 svgEl@26 stepBtn@31 renderAll@40 exitDel@41 addCustom@42 delCustom@48 loadCustom@56
 
-## plan (~14.7k tok)
+## plan (~15.0k tok)
 - modules/plan.mjs 2.0k : Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %) : GET et POST /api/layout ... R: GET /layout /plans ; POST /layout /plans E: EQ_RE MAX_POSITIONS CORPS_LAYOUT nettoyer lireLayout RATIO_MIN ratioDe lirePlans routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs
-- public/plan.css 2.7k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
-- public/plan.js 10.0k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), plan par piece (layout, glisser en mode Orga... E: APP.piecesAutresEquip APP.selEqIds APP.selEquipements APP.selVider APP.planRatio L: visible@4 renderRooms@10 lireEquip@33 pieceAffichee@40 suivre@42 famille@51 dansPiece@53 autresDe@55 independantsDe@60 elements@75 plat@83 cleGenre@88 nomDe@89 etatEq@91 tile@97 tileEq@127 tileInd@148 loadLayout@166 ratioPiece@183 mesurer@185 autoPos@210 posList@214 saveRoom@228 pivoter@233 attachDrag@241 renderTiles@274 etatTel@334 ligneTel@339 ligneEq@379 ligneInd@410 listeTel@422 majBarreTel@427 nb@449 lireNb@450 remplirDims@451 envoyerDims@452
+- public/plan.css 2.8k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
+- public/plan.js 10.2k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), plan par piece (layout, glisser en mode Orga... E: APP.piecesAutresEquip APP.selEqIds APP.selEquipements APP.selVider APP.planRatio L: visible@4 renderRooms@10 lireEquip@33 pieceAffichee@40 suivre@42 famille@51 dansPiece@53 autresDe@55 independantsDe@60 elements@75 plat@83 cleGenre@88 nomDe@89 etatEq@91 tile@97 tileEq@127 tileInd@148 loadLayout@166 ratioPiece@183 mesurer@185 autoPos@210 posList@214 saveRoom@228 pivoter@233 attachDrag@241 renderTiles@277 renderTiles0@284 etatTel@344 ligneTel@349 ligneEq@389 ligneInd@420 listeTel@432 majBarreTel@437 nb@459 lireNb@460 remplirDims@461 envoyerDims@462
 
 ## scenarios (~9.3k tok)
 - modules/scenarios.mjs 1.5k : Scenarios (scenarios.json, 30 max) : GET et POST /api/scenarios (capture l'etat des lumieres choisies), POS... R: GET /scenarios ; POST /scenarios /scenarios/:id/apply|rename|delete|icon|fav E: SCENE_ICONS routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs lots.mjs
@@ -133,11 +133,11 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/animations.css 3.2k : onglet Animations (#viewAnim, préfixe an-, construit par animations.js) : liste (cartes .scard de scenarios...
 - public/animations.js 14.2k : Onglet Animations (V1.5, #viewAnim, prefixe an-) : liste (lancer, arreter, modifier, dupliquer, supprimer ;... L: virgule@13 duree@14 plur@19 lim@21 dixieme@22 horaire@24 nomLampe@33 couleurCible@34 resumeEtape@41 enCoursDe@57 majEtat@60 charger@68 planifier@71 poster@77 fenetre@90 bouton@101 aide@138 choisirLampes@149 choisirIcone@184 et@187 coul@188 assistants@234 genererModele@245 rendre@258 icBouton@299 carteAnim@300 nouvelleEtape@331 ouvrirEditeur@332 quitterEditeur@339 change@343 majPartielle@345 construireEditeur@348 montrerVolet@395 bascule@402 majBoutonsEditeur@408 verifier@415 enregistrer@431 dessinerFrise@442 listeEtapes@467 pas@492 regle@493 segments@507 formEtape@517 favorites@581 sigFav@582 basculer@583 majCarte@587
 
-## accueil (~19.2k tok)
+## accueil (~19.3k tok)
 - modules/accueil.mjs 2.0k : Accueil personnalisable (V1.9 révision 3) : ordre des cartes de chaque rubrique, ordre des rubriques, carte... R: GET /accueil ; POST /accueil /accueil/defaut E: RUBRIQUES MAX_CLES CORPS_ACCUEIL vide analyser valider routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs
 - public/accueil-org.js 6.8k : Accueil personnalisable (V1.9 révision 3) : ordre des cartes de chaque rubrique, ordre des rubriques, carte... E: APP.accueilOrg L: videM@5 SV@10 trier@18 rubriques@30 sansPanne@33 fusion@34 planifier@48 changer@54 masquer@58 deplacerRubrique@74 envoyer@80 reprendre@101 adopter@102 lire@117 poser@125 vide@131 pas@134 bouton@143 decorer@149 mobiles@171 defileur@172 placer@179 boucle@190 tenir@199 bouge@211 lache@212 barre@226 focus@255 bascule@259 ligneF@268 remplir@276 affichage@298 aide@312 ouvrir@321 quitter@329
 - public/accueil.css 4.0k : page d'accueil (V1.5) : rubriques Pièces / Actions / Catégories (4 au plus), une ligne de cartes chacune, d...
-- public/home.js 5.7k : Accueil : rubriques Pieces / Actions / Categories (4 au plus), une ligne de cartes chacune a defilement hor... E: APP.homeFavoris APP.homePieces APP.homeRafraichir APP.homeActions APP.renderHome
+- public/home.js 5.8k : Accueil : rubriques Pieces / Actions / Categories (4 au plus), une ligne de cartes chacune a defilement hor... E: APP.homeFavoris APP.homePieces APP.homeRafraichir APP.homeActions APP.renderHome
 - public/presence.js (voir equipements-vue)
 
 ## cameras (~29.3k tok)
@@ -172,9 +172,9 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/st-familles.js 3.5k : Familles SmartThings generiques, LECTURE SEULE : capteurs, interrupteurs, audio, autres appareils (vue #vie...
 - scripts/smartthings.mjs 4.2k : configuration (config, autoriser) et diagnostic (liste, machine, lecture seule) du cloud SmartThings, sans ...
 
-## telephone (~10.9k tok)
-- public/tel.css 2.1k : barre d'onglets et écrans « Appareils » et « Plus » (tel.js), communs aux deux versions depuis la V2.3 étap...
-- public/tel.js 8.8k : Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette... E: APP.onglets APP.telFeuille L: cleValide@28 sansFin@29 normaliser@30 lireReglage@42 estPlus@51 enregistrer@52 candidats@66 actif@84 bouton@104 construire@118 placerStatut@136 majOnglets@142 ligne@148 rendreAppareils@154 estApp@165 rendrePieces@166 rendreScenario@176 lignesReglages@188 rendreReglages@200 rendrePlus@209 SV@252 icone@256 petit@257 poser@262 remplir@268 ouvrirChoix@304 ouvrirReglage@332 fermerFeuille@344 ouvrirFeuille@345
+## telephone (~11.4k tok)
+- public/tel.css 2.2k : barre d'onglets et écrans « Appareils » et « Plus » (tel.js), communs aux deux versions depuis la V2.3 étap...
+- public/tel.js 9.2k : Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette... E: APP.onglets APP.telFeuille L: cleValide@28 sansFin@29 normaliser@30 lireReglage@42 estPlus@51 enregistrer@52 candidats@66 actif@84 bouton@104 construire@118 placerStatut@136 majOnglets@142 ligne@149 rendreAppareils@156 estApp@170 rendrePieces@171 rendreScenario@181 lignesReglages@193 rendreReglages@205 manquants@216 rendrePlus@223 SV@261 icone@265 petit@266 poser@271 remplir@277 ouvrirChoix@313 ouvrirReglage@341 fermerFeuille@353 ouvrirFeuille@354
 
 ## distant (~29.1k tok)
 - core/acces.mjs 3.7k : Appareils autorises a joindre l'ecoute reseau (V1.8, mode distant) : code d'appairage (8 chiffres, usage un... E: COOKIE MAX_CLIENTS ROLES roleDe nomValide jetonDe cookie cookieEfface creerAcces acces I: outils.mjs http.mjs

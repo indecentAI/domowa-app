@@ -51,11 +51,11 @@
     if (hasNone || autresInd || noneEq) rooms.push({ key: "none", label: "Autres", count: (rc.none || 0) + autresInd + noneEq, onoff: rc.none || 0 });
     // V2.4 étape categories-accueil : catégories d'équipements (equipements-cartes.js : APP.cartes.categories), ouvertes dans la vue Équipements (APP.nav.cat) ;
     // liste des équipements pas encore lue (ou route absente) : catégories tirées des lampes et prises seulement (eclairage, prises)
-    var total;
+    var total, nouveaux = 0, absents = 0; // absents : équipements « Absent du hub » (rubrique « Absents ») ; nouveaux : équipements « Nouveau » (étape tuiles-regles : rubrique « Nouveaux », bulles jaunes)
     if (eqs && APP.cartes) {
       var cs = APP.cartes.categories(eqs);
-      for (i = 0; i < cs.length; i++) cats.push({ key: cs[i].cle, label: cs[i].libelle, count: cs[i].nombre });
-      total = 0; for (i = 0; i < eqs.length; i++) if (!eqs[i].absent) total++;
+      for (i = 0; i < cs.length; i++) cats.push({ key: cs[i].cle, label: cs[i].libelle, count: cs[i].nombre, nouveaux: cs[i].nouveaux || 0 });
+      total = 0; for (i = 0; i < eqs.length; i++) if (!eqs[i].absent) { total++; if (eqs[i].nouveau) nouveaux++; } else absents++;
     } else {
       order = KIND_ORDER.slice();
       for (key in kc) if (kc.hasOwnProperty(key) && order.indexOf(key) < 0) order.push(key);
@@ -65,7 +65,7 @@
     // Total « Tous les appareils » : équipements présents (sinon appareils ON/OFF) + nombre de chaque categorie exterieure (ex. appareils SmartThings).
     var ext = extCats();
     for (i = 0; i < ext.length; i++) if (typeof ext[i].count === "number") total += ext[i].count;
-    return { total: total, rooms: rooms, cats: cats, ext: ext };
+    return { total: total, rooms: rooms, cats: cats, ext: ext, nouveaux: nouveaux, absents: absents };
   }
 
   function leave() { if (APP.organize) APP.banner("", ""); APP.organize = false; }

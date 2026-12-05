@@ -95,6 +95,7 @@
     if (!R) return;
     var vue = document.getElementById("viewLights"), tot = nombre();
     if (vue) vue.classList.toggle("q-ouvert", APP.view === "lights" && tot > 0);
+    if (vue && !(APP.view === "lights" && tot > 0)) vue.classList.remove("q-plein"); // feuille refermée : reviendra à mi-hauteur
     titre.textContent = tot ? tot + " appareil" + (tot > 1 ? "s" : "") + " sélectionné" + (tot > 1 ? "s" : "") : "";
     equipements();
     var sel = ids(), n = sel.length, lights = [], onCnt = 0, lOn = 0, i, d, mixed = false;
@@ -133,5 +134,18 @@
   APP.onRender(structure, 44);
   APP.onRender(update, 90);
   update();
+  // V2.4 étape plan-defilement (demande du 05/12) : en portrait, la feuille du bas (46 %) passe sur tout l'écran dès que l'on fait défiler son contenu vers le bas ;
+  // elle revient à mi-hauteur quand on la tire vers le bas alors que son contenu est en haut (doigt ou molette) ; jamais en paysage (colonne de droite)
+  (function () {
+    var p = document.getElementById("panel"), vue = document.getElementById("viewLights"), y0 = null;
+    if (!p || !vue) return;
+    var portrait = function () { return window.matchMedia && window.matchMedia("(orientation: portrait)").matches; };
+    var plein = function (v) { if (vue.classList.contains("q-plein") !== v) vue.classList.toggle("q-plein", v); };
+    p.addEventListener("scroll", function () { if (portrait() && vue.classList.contains("q-ouvert") && p.scrollTop > 16) plein(true); }, { passive: true });
+    p.addEventListener("touchstart", function (e) { y0 = p.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+    p.addEventListener("touchmove", function (e) { if (y0 !== null && e.touches[0].clientY - y0 > 40 && p.scrollTop <= 0) { y0 = null; plein(false); } }, { passive: true });
+    p.addEventListener("wheel", function (e) { if (portrait() && e.deltaY < 0 && p.scrollTop <= 0) plein(false); }, { passive: true });
+    window.addEventListener("resize", function () { if (!portrait()) plein(false); });
+  })();
 })();
 // FIN

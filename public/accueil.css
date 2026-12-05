@@ -20,7 +20,7 @@
 .hline.fg.fd{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 56px,#000 calc(100% - 56px),transparent 100%)}
 .hempty{color:var(--muted);font-size:16px;padding:8px 4px}
 .hwrap{position:relative;flex:none;margin:0 12px 0 0;scroll-snap-align:start}
-.hcard{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;width:190px;height:92px;min-height:0;padding:12px 16px;margin:0;text-align:left;background:var(--carte-fond);border:1px solid var(--carte-bord);border-radius:22px;box-shadow:var(--carte-ombre);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hcard{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;width:190px;height:92px;min-height:0;padding:12px 16px;margin:0;text-align:left;background:var(--carte-fond);border:1px solid var(--carte-bord);border-radius:22px;box-shadow:var(--carte-ombre);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .hcard:active{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel),var(--sel-lueur)}
 .hname{display:block;max-width:100%;font-size:19px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hcount{font-weight:400;color:var(--muted);margin-top:4px;font-size:13px}
@@ -60,6 +60,7 @@
 .horg-aidel{margin:0 0 8px;font-size:15px;line-height:1.45}
 .horg-affb{margin:0;padding:0 16px}
 .horg-etat{flex:none;font-size:12px;font-weight:500;line-height:16px;padding:1px 7px;border-radius:8px;border:1px solid var(--trait-27);color:var(--texte-85);text-transform:none;letter-spacing:0}
+.hcard > .hnouv{position:absolute;top:8px;right:8px;width:10px;height:10px;border:0}
 .horg-masquee>.hcard,.horg-rmasq .hline>.hwrap>.hcard{opacity:.45}
 .hlabel>.horg-etat{margin-left:10px}
 .horg-vide{margin:8px 16px;padding:18px 20px;border-radius:18px;border:1px dashed var(--ligne-a45);color:var(--muted);font-size:15px;line-height:1.45}

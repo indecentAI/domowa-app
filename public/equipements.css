@@ -1,14 +1,15 @@
 /* @zone equipements-vue */
-/* equipements.css : vue Équipements (#viewEquip, préfixe eq-, V2.1) : filtres, grille de tuiles de taille fixe (200 x 124 ; téléphone 180 de large ; la grille défile en elle-même),
+/* equipements.css : vue Équipements (#viewEquip, préfixe eq-, V2.1) : filtres, grille de tuiles (titre, actions, pied ; colonnes d'après le titre le plus large ; la grille défile en elle-même),
    configuration (panneau de droite ; téléphone : feuille), aide. Construite par equipements.js. Panneau des lumières des lampes et prises : panneau.css (q-) ; en-tête : pieces.css (pc-un).
    Tablette : grille + configuration côte à côte, tout tient sans défilement de la page (1280x800 : 4 colonnes ; 1024x600 : 3). Cibles de 44 px, textes de 12 px au moins. */
-#viewEquip{gap:16px;align-items:stretch;padding:12px 16px}
+#viewEquip{gap:32px;align-items:stretch;padding:12px 16px}
 .eq-gauche{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
 .eq-filtres{display:flex;gap:8px;flex:none;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .eq-filtre{min-height:44px;border-radius:22px;padding:0 16px;background:var(--surface-14);border:1px solid var(--line);display:flex;align-items:center;font-size:15px;font-weight:500;color:var(--texte-84-c);gap:6px;white-space:nowrap;flex:none}
 .eq-filtre.on{background:var(--accent-24);border-color:var(--accent);color:var(--texte-96-b)}
 .eq-filtre .eq-nb{font-size:13px;font-weight:400;color:var(--muted)}
 .eq-filtre.on .eq-nb{color:inherit}
+.eq-fnouv{width:10px;height:10px;border:0}
 .eq-filtre i{font-style:normal;font-size:12px;background:var(--alerte-71);color:var(--alerte-6);border-radius:9px;padding:1px 7px;font-weight:600}
 .eq-toutvu{margin-left:auto}
 /* V2.4 étape categories-choix : catégorie de l'équipement (configuration) ; choix sur plusieurs lignes */
@@ -18,23 +19,36 @@
 .eq-categorie .eq-rangee > .eq-action{width:auto;flex:none;padding:0 18px}
 .eq-panne{font-size:14px;color:var(--alerte-77);background:var(--alerte-15);border-radius:12px;padding:8px 12px;flex:none}
 .eq-vide{grid-column:1/-1;font-size:15px;color:var(--muted);padding:16px 4px}
-/* grille : tuiles de taille fixe ; marge pour la pastille de notification qui déborde du coin */
-.eq-grille{display:grid;grid-template-columns:repeat(auto-fill,200px);grid-auto-rows:124px;gap:12px;align-content:start;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1;padding:6px}
-.eq-tuile{position:relative;width:200px;height:124px;box-sizing:border-box;background:var(--carte-fond);box-shadow:var(--carte-ombre);border-radius:18px;padding:10px 10px 10px 14px;display:flex;flex-direction:column;gap:2px;border:2px solid transparent;color:var(--text);font-size:15px}
+/* grille (étape tuiles-regles) : colonnes de même largeur, leur nombre d'après le titre le plus large (placer() de equipements.js ; repli avant placement : 200 px) ;
+   rangées de 2 px, chaque tuile en couvre sa hauteur et l'écart (maçonnerie, dense) ; marge pour les bulles qui débordent du coin. .eq-mesure : titres à leur largeur, le temps d'une mesure */
+.eq-grille{--eq-ecart:12px;display:grid;grid-template-columns:repeat(auto-fill,200px);grid-auto-rows:2px;grid-auto-flow:row dense;column-gap:var(--eq-ecart);row-gap:0;align-content:start;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1;padding:6px}
+.eq-tuile{position:relative;align-self:start;min-width:0;box-sizing:border-box;background:var(--carte-fond);box-shadow:var(--carte-ombre);border-radius:18px;padding:10px 12px 10px 14px;display:flex;flex-direction:column;gap:6px;border:2px solid transparent;color:var(--text);font-size:15px}
 .eq-tuile.sel{border-color:var(--sel);box-shadow:var(--carte-ombre),var(--sel-lueur)}
 .eq-tuile.joue{border-color:var(--alerte-64-a85)}
 .eq-tuile.alarme{border-color:var(--danger-59)}
 .eq-tuile.hs{opacity:.55}
-.eq-tuile.eq-trois{padding-top:8px;gap:4px}
 /* appui ailleurs que sur l'action : bouton couvrant la tuile, sous les actions */
 .eq-ouvrir{position:absolute;inset:0;z-index:0;width:100%;height:100%;min-height:0;padding:0;margin:0;border:0;border-radius:16px;background:transparent}
-.eq-tuile > :not(.eq-ouvrir):not(.eq-notif){position:relative;z-index:1;pointer-events:none}
+.eq-tuile > :not(.eq-ouvrir):not(.eq-bulles){position:relative;z-index:1;pointer-events:none}
 .eq-tuile .eq-rond,.eq-tuile .eq-rng{pointer-events:auto}
-.eq-notif{position:absolute;top:-5px;right:-5px;width:14px;height:14px;border-radius:50%;background:var(--danger-59);border:2px solid var(--bg);z-index:2;pointer-events:none}
-.eq-l1{display:flex;align-items:center;gap:8px;height:44px;flex:none;min-width:0}
-.eq-trois .eq-l1{height:28px}
+/* bulles du coin : notification (rouge), « Nouveau » (jaune, même couleur que la vignette de la configuration) */
+.eq-bulles{position:absolute;top:-5px;right:-5px;display:flex;gap:3px;z-index:2;pointer-events:none}
+.eq-notif,.eq-nouv{width:14px;height:14px;border-radius:50%;background:var(--danger-59);border:2px solid var(--bg);flex:none}
+.eq-nouv{background:var(--alerte-71)}
+.eq-l1{display:flex;align-items:center;gap:8px;min-height:24px;flex:none;min-width:0}
 .eq-ic{display:flex;flex:none;color:var(--texte-84-c)}
 .eq-tnom{font-size:16px;font-weight:500;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eq-mesure .eq-tnom{flex:none;overflow:visible}
+/* titre coupé (plus large que la grille) : défilement doux aller-retour, seulement sans préférence « réduire les animations » (sinon : « … ») */
+@media (prefers-reduced-motion:no-preference){
+ .eq-tnom.eq-defile{text-overflow:clip}
+ .eq-defile > .eq-tnomt{display:inline-block;animation:eq-defil var(--duree,5s) ease-in-out infinite alternate}
+}
+@keyframes eq-defil{0%,20%{translate:0}80%,100%{translate:calc(-1 * var(--defil,0px))}}
+/* ligne des actions : centrée, entre le titre et le pied */
+.eq-act{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;flex:none}
+.eq-etat{font-size:15px;font-weight:600;color:var(--muted);min-width:34px}
+.eq-etat.on{color:var(--text)}
 .eq-rond{width:44px;height:44px;min-height:44px;border-radius:50%;border:1px solid var(--ligne-a22);background:var(--surface-14);color:var(--text);display:grid;place-items:center;padding:0;flex:none;font-size:15px}
 .eq-rond svg{width:20px;height:20px}
 .eq-power{color:var(--muted)}
@@ -42,21 +56,23 @@
 .eq-lect.on{border-color:var(--alerte-64-a60);background:var(--alerte-15);color:var(--alerte-77)}
 .eq-stop{border-color:var(--accent-a70);background:var(--accent-24)}
 .eq-inactif{opacity:.6}
-.eq-v2{font-size:22px;font-weight:500;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eq-v2{font-weight:600;color:var(--text);white-space:nowrap}
 .eq-v2.eteint{color:var(--muted)}
 .eq-v2.orange{color:var(--chaud-68)}
 .eq-v2.rouge{color:var(--danger-85)}
 .eq-v2.bleu{color:var(--accent-74-d)}
-.eq-l2{display:flex;align-items:center;gap:8px;height:44px;flex:none}
-.eq-l2 .eq-v2{flex:1;min-width:0}
-.eq-prec{display:flex;align-items:center;gap:6px;margin-top:auto;min-height:20px;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden}
-.eq-prec span{overflow:hidden;text-overflow:ellipsis}
+/* pied : états et valeurs, jamais coupés (retour à la ligne) */
+.eq-prec{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;margin-top:auto;min-height:20px;font-size:13px;line-height:18px;color:var(--muted)}
+.eq-prec > *{white-space:nowrap}
+.eq-prec .eq-pbar{flex:0 0 100%}
+.eq-et{display:inline-flex;align-items:center;gap:5px}
+.eq-prec .eq-bat{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:12px;color:var(--muted)}
+.eq-bat svg{flex:none;color:var(--texte-84-c)}
+.eq-prec .eq-bat.faible,.eq-bat.faible svg{color:var(--chaud-68)}
 .eq-teinte{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
-.eq-barre{gap:8px}
 .eq-pbar{flex:1;height:6px;border-radius:3px;background:var(--surface-16-d);overflow:hidden}
 .eq-pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent-a45),var(--accent-a85))}
-.eq-vol{min-height:30px;margin-top:auto}
-.eq-rng{flex:1;min-width:0;height:44px;margin:-7px 0;accent-color:var(--alerte-77);background:transparent}
+.eq-rng{flex:1;min-width:0;max-width:220px;height:44px;margin:0;accent-color:var(--alerte-77);background:transparent}
 .eq-puce{font-size:12px;border-radius:9px;padding:2px 8px;white-space:nowrap;font-weight:600;flex:none}
 .eq-neuf{background:var(--alerte-71);color:var(--alerte-6)}
 .eq-simu{background:var(--local-26);color:var(--local-86)}
@@ -223,8 +239,8 @@
 .tel .ic-grille{grid-template-columns:repeat(6,1fr)}
 .eq-fermer{display:none}
 @media (max-height:640px){
- #viewEquip{padding:10px;gap:10px}
- .eq-grille{gap:10px;padding:6px 4px}
+ #viewEquip{padding:10px;gap:24px}
+ .eq-grille{--eq-ecart:10px;padding:6px 4px}
  .eq-detail{gap:8px}
  .eq-config{gap:8px}
  .eq-carte{padding:10px 12px;gap:8px}
@@ -234,8 +250,8 @@
 }
 /* téléphone : tuiles sur toute la largeur (170 px au moins, 2 colonnes à 390 px, 1 à 340 px) ; configuration en feuille (.eq-feuille : téléphone, ou version tablette sous 820 px de large ; empiler est permis en portrait) */
 .tel #viewEquip{flex-direction:column;padding:10px}
-.tel .eq-grille{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;padding:6px 0}
-.tel .eq-tuile{width:auto}
+.tel .eq-grille{--eq-ecart:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));padding:6px 0}
+.tel .eq-tuile{padding:10px 10px 10px 12px}
 .eq-feuille .eq-detail{display:none}
 .eq-feuille .eq-detail.ouvert{display:flex;position:fixed;left:0;right:0;bottom:0;top:12%;width:auto;z-index:30;background:var(--fenetre-plein);border-radius:22px 22px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));gap:10px;box-shadow:var(--carte-ombre)}
 .eq-feuille .eq-detail.ouvert .eq-fermer{display:block;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface-16-d);color:inherit;font-size:22px;line-height:1;flex:none}
