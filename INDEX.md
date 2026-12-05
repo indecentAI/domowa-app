@@ -2,7 +2,7 @@
 Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe, L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).
 Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones demandees.
 
-## socle (~51.5k tok)
+## socle (~51.8k tok)
 - config.mjs 84 : Constantes LOCAL_HOST, LOCAL_PORT. L'adresse du hub DIRIGERA (ancienne constante HUB_IP) est dans donnees/d... E: LOCAL_HOST LOCAL_PORT
 - core/file.mjs 2.0k : File d'ecritures commune (qualite 2026-11-12, socle de la proposition P2) : plafond d'ecritures par seconde... E: creerFile
 - core/http.mjs 982 : Outils HTTP : HOSTS/ORIGINS autorises, HttpError, send (JSON no-store), readBody (JSON, 4 Ko max par defaut... E: ORIGINS reglerReseau hoteValide HttpError send CORPS_MAX readBody checkWrite ajouterTraducteur describe I: ../config.mjs
@@ -16,13 +16,13 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/base.css 2.6k : variables, polices, page figée, boutons génériques, bandeau, vues. Charger en premier.
 - public/commandes.js 824 : Verification apres commande et compte rendu : APP.verify(devices, items) -> noms en ecart, APP.report(repon... E: APP.verify APP.report APP.applyLights
 - public/entete.css 1.4k : en-tête (portrait ; règles du téléphone, communes depuis la V2.3 étape onglets-tablette), boutons ronds, st...
-- public/index.html 2.3k : Structure de la page (header (portrait seulement depuis la V2.3 étape onglets-tablette), barre d'onglets #o...
+- public/index.html 2.6k : Structure de la page (header (portrait seulement depuis la V2.3 étape onglets-tablette), barre d'onglets #o...
 - public/menu.js 3.0k : Menu lateral et navigation : navModel (pieces, dont celles sans appareil ON/OFF, categories, categories ext... E: APP.nav
 - public/navigation.js 2.8k : Navigation commune aux deux versions (V1.6) : menu « ⋯ » de l'en-tête (masqué dans les deux versions depuis... E: APP.affichage APP.theme APP.fermerDessus APP.vuePrecedente
 - public/prevision.js 1.3k : Mise a jour immediate (crochet APP.surRequete 10 d'app.js) : un POST connu est applique a l'affichage avant... E: APP.prevoir
 - public/themes.css 11.8k : themes.css (V2.2 étape 6, thème clair) : toutes les variables de l'interface. Chargée juste après base.css ...
 - public/version.js 2.9k : Choix de la version (V1.6) : classe « tel » (smartphone) ou « tab » (tablette) posée sur <html> avant le pr...
-- sauvegarde.sh 632 : Sauvegarde des fichiers .json de donnees/ sans secret (liste fermee : jamais dirigera-token.txt, camera-sec...
+- sauvegarde.sh 635 : Sauvegarde des fichiers .json de donnees/ sans secret (liste fermee : jamais dirigera-token.txt, camera-sec...
 - server.mjs 1.1k : Point d'entree : ecoute locale HTTP 127.0.0.1:8080 (controle Host, sans appairage) et, en mode distant (V1.... I: config.mjs core/http.mjs core/outils.mjs core/routeur.mjs core/serveur.mjs core/acces.mjs core/portier.mjs core/annonce.mjs
 - start.sh 643 : Demarre le serveur (sauvegarde des donnees, nohup, attente) et ouvre Chrome. V2.3 etape relance : par surve...
 - stop.sh 286 : Arrete le serveur (surveillant.pid puis server.pid, V2.3 etape relance) et libere le verrou de veille. V1.8...
@@ -95,10 +95,10 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/simulateur.css 476 : Fenêtre « Simulateur » (V2.3, préfixe si-, cadre hb- de hubs.css) : réglage OFF / ON de chaque hub simulé, ...
 - public/simulateur.js 3.0k : Fenêtre « Simulateur » (V2.3, préfixe si-, cadre hb- de hubs.css, simulateur.css) : un réglage OFF / ON par... E: APP.simulateur
 
-## pieces (~38.7k tok)
+## pieces (~38.9k tok)
 - adapters/dirigera/pieces.mjs 1.5k : DIRIGERA, pieces (contrat gestionPieces, contrat « Pièces » de .claude/rules/pieces.md) : icones generiques... E: iconeGenerique gestionPieces I: ../../core/http.mjs connexion.mjs
 - modules/pieces-creation.mjs 5.6k : Creation de pieces (contrat gestionPieces, contrat « Pièces » de .claude/rules/pieces.md ; aucun nom de mar... R: GET /pieces /pieces/liste ; POST /pieces E: MAX_NOM MAX_APP CORPS_PIECES texte cle nomValide iconesDe piecesValides lire peut contenu majNotes noter raison verrou avecVerrou relirePieces deplacer appareilsOnOff listeIds doublon verifierIndependants creerAuService lireCreation routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs pieces-registre.mjs
-- modules/pieces-gestion.mjs 5.9k : Modification et suppression des pieces (contrat gestionPieces : modifier, supprimer, contenu ; registre loc... R: POST /pieces/:id/modifier /pieces/:id/supprimer E: rangementComplet pieceDe changeDe aRangerDe nomsRanges destinationLocale destinationHub resteMessage routes I: ../core/http.mjs pieces-vues.mjs ../core/outils.mjs ../core/appareils.mjs pieces-creation.mjs pieces-registre.mjs ../core/modele.mjs
+- modules/pieces-gestion.mjs 6.0k : Modification et suppression des pieces (contrat gestionPieces : modifier, supprimer, contenu ; registre loc... R: POST /pieces/:id/modifier /pieces/:id/supprimer E: rangementComplet pieceDe changeDe aRangerDe nomsRanges destinationLocale destinationHub resteMessage routes I: ../core/http.mjs pieces-vues.mjs ../core/outils.mjs ../core/appareils.mjs pieces-creation.mjs pieces-registre.mjs ../core/modele.mjs
 - modules/pieces-registre.mjs 1.4k : Registre local des pieces (V1.4, contrat « Pièces » de .claude/rules/pieces.md ; aucun nom de marque) : don... E: MAX_LOCALES MAX_RANGES estLocale nouvelleLocale lireRegistre majRegistre independants I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs
 - modules/pieces-vues.mjs 2.2k : Vue personnalisée des pièces (V2.3 étape pieces-vues-donnees) : donnees/pieces-vues.json {v: 1, pieces: {pi... R: GET /pieces-vues ; POST /pieces-vues E: MAX_BLOCS CORPS_VUES EQ_RE vide ILLISIBLE analyser valider oublierVue deplacerVue routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs ../core/capacites.mjs
 - public/pieces-choix.js 4.6k : Pièce d'un appareil (V1.4) : pastille (icône et nom de sa pièce, « Autres » par défaut) et fenêtre « Ranger... E: APP.piecesChoix
@@ -114,10 +114,10 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/panneau.css 3.5k : colonne droite (panneau de réglage, préfixe q-). Construit par panel.js.
 - public/reglages.js 7.4k : Reglages d'une lumiere (prefixe q-, panneau.css), composant partage (V1.5) : APP.reglages(opts) -> {root, c... E: APP.reglages APP.reglagesRetirer L: clamp@25 svgEl@26 stepBtn@31 renderAll@40 exitDel@41 addCustom@42 delCustom@48 loadCustom@56
 
-## plan (~10.9k tok)
-- modules/plan.mjs 1.1k : Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %) : GET et POST /api/layout ... R: GET /layout ; POST /layout E: EQ_RE MAX_POSITIONS CORPS_LAYOUT nettoyer lireLayout routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs
-- public/plan.css 2.3k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
-- public/plan.js 7.6k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), plan par piece (layout, glisser en mode Orga... E: APP.piecesAutresEquip APP.selEqIds APP.selEquipements APP.selVider L: visible@4 renderRooms@10 lireEquip@33 pieceAffichee@40 suivre@42 famille@51 dansPiece@53 autresDe@55 independantsDe@60 elements@75 plat@83 cleGenre@88 nomDe@89 etatEq@91 tile@97 tileEq@127 tileInd@148 loadLayout@166 mesurer@179 autoPos@189 posList@193 saveRoom@207 pivoter@212 attachDrag@220 renderTiles@253 etatTel@302 ligneTel@307 listeTel@345 majBarreTel@350
+## plan (~14.7k tok)
+- modules/plan.mjs 2.0k : Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %) : GET et POST /api/layout ... R: GET /layout /plans ; POST /layout /plans E: EQ_RE MAX_POSITIONS CORPS_LAYOUT nettoyer lireLayout RATIO_MIN ratioDe lirePlans routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs
+- public/plan.css 2.7k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
+- public/plan.js 10.0k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), plan par piece (layout, glisser en mode Orga... E: APP.piecesAutresEquip APP.selEqIds APP.selEquipements APP.selVider APP.planRatio L: visible@4 renderRooms@10 lireEquip@33 pieceAffichee@40 suivre@42 famille@51 dansPiece@53 autresDe@55 independantsDe@60 elements@75 plat@83 cleGenre@88 nomDe@89 etatEq@91 tile@97 tileEq@127 tileInd@148 loadLayout@166 ratioPiece@183 mesurer@185 autoPos@210 posList@214 saveRoom@228 pivoter@233 attachDrag@241 renderTiles@274 etatTel@334 ligneTel@339 ligneEq@379 ligneInd@410 listeTel@422 majBarreTel@427 nb@449 lireNb@450 remplirDims@451 envoyerDims@452
 
 ## scenarios (~9.3k tok)
 - modules/scenarios.mjs 1.5k : Scenarios (scenarios.json, 30 max) : GET et POST /api/scenarios (capture l'etat des lumieres choisies), POS... R: GET /scenarios ; POST /scenarios /scenarios/:id/apply|rename|delete|icon|fav E: SCENE_ICONS routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs lots.mjs

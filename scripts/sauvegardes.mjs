@@ -9,7 +9,7 @@ import { DIR, DONNEES, ecrireAtomique, syncDossier } from '../core/outils.mjs';
 
 // Liste fermee : la meme que sauvegarde.sh (verifiee par banc/unitaires/sauvegardes.test.mjs)
 export const LISTE = ['scenarios.json', 'layout.json', 'colors.json', 'cameras.json', 'animations.json', 'animations-v2.json', 'pieces.json', 'pieces-creees.json', 'pieces-vues.json',
-  'dirigera.json', 'accueil.json', 'equipements.json', 'stores-positions.json', 'icones.json', 'categories.json', 'themes.json', 'simulateur.json', 'smartthings-reglage.json', 'journal.json', 'sources.json'];
+  'dirigera.json', 'accueil.json', 'equipements.json', 'stores-positions.json', 'icones.json', 'categories.json', 'plans.json', 'themes.json', 'simulateur.json', 'smartthings-reglage.json', 'journal.json', 'sources.json'];
 export const NOM_RE = /^donnees-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-([a-z][a-z-]{0,29}))?\.tgz$/;
 
 // Archives de sauvegardes/, plus recentes d'abord : {nom, le (ISO, heure locale de la machine lue dans le nom), motif | null, taille}

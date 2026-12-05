@@ -159,13 +159,17 @@
     return w;
   }
 
-  APP.layout = {};
+  APP.layout = {}; APP.plans = {};
   APP.organize = false;
   var motifVu = false;
 
   function loadLayout() {
     APP.api("GET", "/api/layout", null, function (err, d) {
       if (!err && d && d.layout) { APP.layout = d.layout; APP.render(); }
+    });
+    // V2.4 étape plan-dimensions : ratio largeur / hauteur de chaque pièce (plans.json), posé dans la fenêtre « Pièces » (pieces-gestion.js)
+    APP.api("GET", "/api/plans", null, function (err, d) {
+      if (!err && d && d.plans) { APP.plans = d.plans; APP.render(); }
       if (!err && d && d.lisible === false && !motifVu) { motifVu = true; APP.banner(String(d.motif || "Plan des pièces illisible sur le serveur."), "warn"); } // V2.3 étape donnees-durables : une fois par chargement
     });
   }
@@ -175,11 +179,28 @@
   // Mesures du plan prises panneau fermé (le panneau qui s'ouvre ne déplace pas la grille automatique ; en portrait, le plan garde sa hauteur et la colonne défile)
   // Grille automatique calculée pour le plan panneau ouvert (largeur fermée moins le panneau : rien ne bouge quand il s'ouvre) : colonnes de 100 px au moins,
   // rangs de 105 px (nom, forme, valeur) ; trop d'appareils pour la hauteur : le plan s'allonge et la colonne défile. Portrait : hauteur gardée, panneau ouvert compris.
-  var planL = 0, planH = 0, haut = 0, nCols = 5;
+  var planL = 0, planH = 0, haut = 0, nCols = 5, largeur = 0;
+  function ratioPiece(room) { var e = APP.plans && Object.prototype.hasOwnProperty.call(APP.plans, room) ? APP.plans[room] : null; return e && typeof e.ratio === "number" && e.ratio > 0 ? e.ratio : 0; }
+  APP.planRatio = ratioPiece;
   function mesurer(box, n) {
     var portrait = window.matchMedia && window.matchMedia("(orientation: portrait)").matches, ouvert = $("viewLights").classList.contains("q-ouvert"), r;
-    if (!ouvert || !planL) { r = box.getBoundingClientRect(); if (r.width) { planL = r.width; planH = r.height; } }
+    var cadre = $("plCadre"), ratio = ratioPiece(APP.room);
+    cadre.classList.toggle("pl-ratio", !!ratio);
+    if (!ouvert || !planL) { r = (ratio ? cadre : box).getBoundingClientRect(); if (r.width) { planL = r.width; planH = r.height; } }
     var utile = portrait ? planL : planL - (APP.tel ? planL * 0.46 : 374);
+    if (ratio && utile > 0 && planH > 0) {
+      // V2.4 étape plan-dimensions : pièce aux dimensions choisies : le plus grand rectangle de ce rapport dans la place (largeur panneau ouvert en paysage :
+      // l'ouverture du panneau ne le change pas), calé à gauche, jamais tourné ; trop petit pour une case de 100 x 105 px par appareil : agrandi en gardant
+      // le rapport, et l'on fait défiler le plan dans son cadre (#plCadre, deux sens) ; la colonne ne défile pas pour lui
+      var fw = utile, fh = planH, k = 1, w, h, c, rg;
+      if (fw / fh > ratio) fw = fh * ratio; else fh = fw / ratio;
+      do { w = Math.round(fw * k); h = Math.round(fh * k); c = Math.max(1, Math.floor(w / 100)); rg = Math.max(1, Math.floor((h - 10) / 105)); k *= 1.1; } while (c * rg < n && k < 60);
+      nCols = c; haut = h; largeur = w;
+      box.style.width = w + "px"; box.style.height = h + "px"; box.style.minHeight = "0";
+      if (portrait) { cadre.style.height = planH + "px"; cadre.style.flexShrink = "0"; }
+      return;
+    }
+    largeur = planL;
     nCols = Math.max(2, Math.min(8, Math.floor(utile / 100)));
     haut = Math.max(planH, Math.ceil(n / nCols) * 105 + 10);
     if (portrait) { box.style.height = haut + "px"; box.style.flexShrink = "0"; }
@@ -194,7 +215,7 @@
     var out = {}, saved = APP.layout[room] || {}, pris = [], cell = 0, i, id, p;
     liste = liste || elements(room);
     for (i = 0; i < liste.length; i++) { id = liste[i].id; if (saved[id]) { out[id] = { x: saved[id].x, y: saved[id].y }; if (saved[id].r) out[id].r = saved[id].r; pris.push(out[id]); } }
-    var dx = planL ? 80 * 100 / planL : 9, dy = haut ? 80 * 100 / haut : 12; // moins de 80 px d'une forme enregistrée : case prise
+    var dx = largeur ? 80 * 100 / largeur : 9, dy = haut ? 80 * 100 / haut : 12; // moins de 80 px d'une forme enregistrée : case prise
     function libre(q) { for (var j = 0; j < pris.length; j++) if (Math.abs(pris[j].x - q.x) < dx && Math.abs(pris[j].y - q.y) < dy) return false; return true; }
     for (i = 0; i < liste.length; i++) {
       id = liste[i].id;
@@ -251,25 +272,35 @@
   // Sélection quittée en changeant de pièce, de catégorie ou de vue (le panneau suit la sélection)
   var lieu = "";
   function renderTiles() {
-    var box = $("tiles"); box.replaceChildren(); box.style.height = ""; box.style.minHeight = ""; box.style.flexShrink = "";
+    var box = $("tiles"); box.replaceChildren(); box.style.height = ""; box.style.minHeight = ""; box.style.flexShrink = ""; box.style.width = ""; box.style.flex = ""; $("plCadre").style.height = ""; $("plCadre").style.flexShrink = ""; $("plCadre").classList.remove("pl-ratio");
     var ici = APP.view + "|" + APP.room + "|" + (APP.cat || "");
     if (ici !== lieu) { if (lieu) APP.selVider(); lieu = ici; }
     suivre(pieceAffichee());
     var flow = (APP.room === "all" || !!APP.cat), v = elements(APP.room), i, w, bb, pos, p, org = APP.organize && !flow;
     box.className = "tiles " + (flow ? "flow" : "abs") + (org ? " org" : "");
-    $("orgBtn").style.display = flow ? "none" : "";
-    $("orgBtn").textContent = org ? "Terminer" : "Organiser";
+    // V2.4 étape plan-liste : titre « Plan » au-dessus du plan, petit crayon à droite (Organiser) ; en mode Organiser : coche (Terminer) et Réinitialiser
+    $("plTete").style.display = flow || !v.length ? "none" : "";
+    $("orgBtn").innerHTML = org ? ICON_OK : ICON_CRAYON;
+    $("orgBtn").classList.toggle("sel", !!org);
+    $("orgBtn").title = org ? "Terminer" : "Organiser le plan";
+    $("orgBtn").setAttribute("aria-label", org ? "Terminer l'organisation du plan" : "Organiser le plan");
+    $("orgBtn").setAttribute("aria-pressed", org ? "true" : "false");
     $("orgReset").style.display = org ? "" : "none";
+    if (org && !dimsPiece) remplirDims(); // champs remplis à l'entrée du mode (jamais pendant la saisie)
+    dimsPiece = org ? APP.room : null;
+    $("plDims").style.display = org ? "" : "none";
+    $("plDimLibre").style.display = ratioPiece(APP.room) ? "" : "none";
+    $("plTete").classList.toggle("pl-org", !!org);
     document.querySelector(".selbar").style.display = v.length ? "" : "none";
     if (!v.length) {
       // Pièce sans aucun appareil : pas de plan vide
-      if (!flow) { box.className = "tiles flow"; $("orgBtn").style.display = "none"; }
+      if (!flow) box.className = "tiles flow";
       box.appendChild(el("p", "", flow ? "Aucun appareil à afficher." : "Aucun appareil dans cette pièce."));
       return;
     }
     if (APP.tel) {
       majBarreTel(flow);
-      if (flow || !APP.telPlan) { box.className = "tiles tl-liste"; $("orgBtn").style.display = "none"; $("orgReset").style.display = "none"; listeTel(box, visible()); return; }
+      if (flow || !APP.telPlan) { box.className = "tiles tl-liste"; $("plTete").style.display = "none"; listeTel(box, flow ? visible() : v); return; }
     }
     if (!flow) mesurer(box, v.length);
     pos = flow ? null : posList(APP.room, v);
@@ -298,6 +329,7 @@
   // dans une pièce (le plan à bulles et Organiser restent) ; toucher une ligne : cet appareil seul est sélectionné et la feuille de réglages s'ouvre
   // (APP.telFeuille, tel.js) ; appui long (0,6 s, annulé au-delà de 10 px de glissement) : mode sélection (cases, Tout sélectionner, Aucune, Régler, Terminer).
   APP.telPlan = true; APP.telSel = false; // V2.4 étape piece-plan : le plan d'abord (bouton « Liste » en secours)
+  var ICON_CRAYON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   var ICON_OK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
   function etatTel(d) {
     if (!d.reachable) return "Injoignable";
@@ -342,9 +374,54 @@
     r.appendChild(sw);
     return r;
   }
+  // V2.4 étape plan-liste : dans une pièce, la liste montre aussi les autres équipements (même ligne : icône, nom, état ; ON / OFF à droite si l'équipement
+  // l'expose en écriture, sans confirmation) et les appareils indépendants (appui : leur vue) ; toucher un équipement le sélectionne comme sa bulle du plan
+  function ligneEq(eq) {
+    var C = APP.cartes, ok = APP.equipements && APP.equipements.configurable(eq), sel = ok && !!APP.selEq[eq.id], hs = eq.joignable === false, v = etatEq(eq);
+    var oc = (eq.capacites || []).filter(function (c) { return c.cap === "onoff" && C && C.peut(c) && !c.sensible; })[0], on = !!oc && oc.valeur === true;
+    var r = el("div", "tl-app tl-eq" + (sel ? " sel" : "") + (on ? " on" : "") + (hs ? " unreach" : "")), b = el(ok ? "button" : "div", "tl-corps", ""), k, txt, sw;
+    r.setAttribute("data-id", eq.id);
+    if (ok && APP.telSel) { k = el("span", "tl-case" + (sel ? " sel" : ""), ""); if (sel) k.innerHTML = ICON_OK; b.appendChild(k); }
+    k = el("span", "tl-type", ""); k.innerHTML = APP.equipements ? APP.equipements.dessin(eq) : ""; b.appendChild(k);
+    txt = el("span", "tl-txt", "");
+    txt.appendChild(el("span", "tl-nom", eq.nom));
+    txt.appendChild(el("span", "tl-etat", (v || (ok ? "Réglages" : "")) + (eq.simule ? " · Simulé" : "")));
+    b.appendChild(txt);
+    if (ok) {
+      b.type = "button"; b.setAttribute("aria-label", eq.nom + (v ? " : " + v : "") + (APP.telSel ? (sel ? ", sélectionné" : ", non sélectionné") : ", réglages"));
+      if (APP.telSel) b.setAttribute("aria-pressed", sel ? "true" : "false");
+      b.onclick = function () {
+        if (APP.telSel) { if (sel) delete APP.selEq[eq.id]; else APP.selEq[eq.id] = true; APP.render(); return; }
+        APP.sel = {}; APP.selEq = {}; APP.selEq[eq.id] = true; APP.render();
+      };
+    }
+    r.appendChild(b);
+    if (oc) {
+      sw = el("button", "tl-inter" + (on ? " on" : ""), "");
+      sw.type = "button"; sw.innerHTML = '<span class="tl-bille"></span>';
+      sw.setAttribute("aria-label", eq.nom + (on ? " : passer OFF" : " : passer ON"));
+      sw.setAttribute("aria-pressed", on ? "true" : "false");
+      sw.disabled = hs || oc.disponible === false;
+      sw.onclick = function () { C.ecrire(eq, oc, !on, { ok: eq.nom + (on ? " : OFF." : " : ON.") }); };
+      r.appendChild(sw);
+    }
+    return r;
+  }
+  function ligneInd(a) {
+    var r = el("div", "tl-app tl-ind"), b = el("button", "tl-corps", ""), k = el("span", "tl-type", ""), txt = el("span", "tl-txt", "");
+    r.setAttribute("data-id", a.id);
+    b.type = "button";
+    if (APP.piecesChoix) k.innerHTML = APP.piecesChoix.type(cleGenre(a)); b.appendChild(k);
+    txt.appendChild(el("span", "tl-nom", a.nom)); txt.appendChild(el("span", "tl-etat", a.vue ? "Ouvrir" : "")); b.appendChild(txt);
+    b.setAttribute("aria-label", a.nom + (a.vue ? " : ouvrir" : ""));
+    if (a.vue) b.onclick = function () { if (a.vue === "home") APP.nav.home(); else APP.nav.vue(a.vue); };
+    else b.disabled = true;
+    r.appendChild(b);
+    return r;
+  }
   function listeTel(box, v) {
     var i;
-    for (i = 0; i < v.length; i++) box.appendChild(ligneTel(v[i]));
+    for (i = 0; i < v.length; i++) box.appendChild(v[i].type === "e" ? ligneEq(v[i].eq) : v[i].type === "i" ? ligneInd(v[i].a) : ligneTel(v[i].d || v[i]));
   }
   var telVue = null, telRegler = null, telFin = null;
   function majBarreTel(flow) {
@@ -366,9 +443,32 @@
     bar.classList.toggle("tl-astuce", liste && !APP.telSel);
   }
 
+  // V2.4 étape plan-dimensions : dimensions de la pièce dans le titre du plan, en mode Organiser : deux valeurs sans unité (largeur × hauteur), seul leur
+  // rapport est gardé par le serveur (POST /api/plans, Admin ; 55 × 11 revient en 5 × 1) ; « Libre » : plan sur toute la place
+  var dimsPiece = null, dimsEnvoi = false;
+  function nb(x) { return String(Math.round(x * 100) / 100).replace(".", ","); }
+  function lireNb(t) { var v = Number(String(t).trim().replace(",", ".")); return String(t).trim() && isFinite(v) && v > 0 ? v : null; }
+  function remplirDims() { var r = ratioPiece(APP.room); $("plLarg").value = r ? (r >= 1 ? nb(r) : "1") : ""; $("plHaut").value = r ? (r >= 1 ? "1" : nb(1 / r)) : ""; }
+  function envoyerDims(libre) {
+    var room = APP.room, l = lireNb($("plLarg").value), h = lireNb($("plHaut").value);
+    if (dimsEnvoi) return;
+    if (!libre && (l === null || h === null)) { APP.banner("Dimensions : deux nombres plus grands que 0 (largeur × hauteur, dans l'unité de votre choix).", "warn"); return; }
+    dimsEnvoi = true;
+    APP.api("POST", "/api/plans", { room: room, largeur: libre ? null : l, hauteur: libre ? null : h }, function (err, d) {
+      dimsEnvoi = false;
+      if (err || !d || !d.plans) { APP.banner("Dimensions non enregistrées : " + (err || "réponse illisible."), "err"); return; }
+      APP.plans = d.plans; planL = 0;
+      if (APP.room === room) remplirDims();
+      APP.banner((libre ? "Plan sur toute la place." : "Plan au rapport " + $("plLarg").value + " × " + $("plHaut").value + (Math.abs(d.ratio - l / h) > 0.01 ? " (le plus allongé possible)." : ".")) + " Formes mal placées : « Réinitialiser ».", "ok");
+      APP.render();
+    });
+  }
+  $("plDimOk").onclick = function () { envoyerDims(false); };
+  $("plDimLibre").onclick = function () { envoyerDims(true); };
+  $("plLarg").onkeydown = $("plHaut").onkeydown = function (e) { if (e.key === "Enter") envoyerDims(false); };
   $("orgBtn").onclick = function () {
     APP.organize = !APP.organize;
-    if (APP.organize) APP.banner("Mode Organiser : faites glisser les bulles où vous voulez, puis appuyez sur Terminer.", "ok");
+    if (APP.organize) APP.banner("Mode Organiser : faites glisser les bulles où vous voulez, puis touchez la coche ✓ du titre « Plan ».", "ok");
     else APP.banner("", "");
     APP.render();
   };
@@ -388,7 +488,7 @@
   $("selAll").onclick = function () {
     var v = visible(), i;
     for (i = 0; i < v.length; i++) if (v[i].reachable) APP.sel[v[i].id] = true;
-    if (pieceAffichee() && (!APP.tel || APP.telPlan)) autresDe(APP.room, equip).forEach(function (eq) { if (APP.equipements && APP.equipements.aReglage(eq)) APP.selEq[eq.id] = true; }); // capteurs non compris
+    if (pieceAffichee()) autresDe(APP.room, equip).forEach(function (eq) { if (APP.equipements && APP.equipements.aReglage(eq)) APP.selEq[eq.id] = true; }); // capteurs non compris
     APP.render();
   };
   $("selNone").onclick = function () { APP.selVider(); APP.render(); };

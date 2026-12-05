@@ -44,6 +44,15 @@ function oublierPlan(id) {
   delete j[id];
   ecrireJson('layout.json', j);
 }
+// V2.4 etape plan-dimensions : dimensions de la piece retirees (plans.json) ; fichier illisible jamais reecrit
+function oublierDimensions(id) {
+  const r = lireStrict('plans.json'), j = r.valeur;
+  if (r.etat === 'absent') return;
+  if (r.etat !== 'ok' || !j || typeof j !== 'object' || !j.pieces || typeof j.pieces !== 'object') { signalerIllisible('plans.json'); return; }
+  if (!Object.prototype.hasOwnProperty.call(j.pieces, id)) return;
+  delete j.pieces[id];
+  ecrireJson('plans.json', j);
+}
 
 // Rangement complet des appareils independants d'une piece (registre) : « locaux » = liste voulue ; les autres de la piece redeviennent sans piece,
 // sauf ceux qui ne sont pas visibles en ce moment (vus : ids rendus par les adaptateurs ; V1.7 : adaptateur en panne ou appareils masques, ex. cloud
@@ -226,7 +235,7 @@ async function lireAvantSuppression(x) {
 // Suppression faite : plan oublie, trace dans pieces-creees.json, appareils independants dans la destination (sinon sans piece) -> leur nombre
 function apresSuppression(x, id, destination, pieces) {
   invalider();
-  oublierPlan(id);
+  oublierPlan(id); oublierDimensions(id);
   oublierVue(id); // V2.3 étape pieces-vues-donnees : raccourcis de la pièce retirés (pieces-vues.json ; illisible : jamais réécrit)
   majNotes((l) => { const n = l.find((y) => y.id === id && y.adapter === x.id); if (!n) return false; n.supprimee_le = maintenant(); }, 'suppression');
   let n = 0;

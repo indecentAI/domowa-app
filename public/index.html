@@ -39,8 +39,9 @@
 <div id="viewLights" class="view hidden">
  <div class="left">
   <div id="rooms" class="rooms"></div>
-  <div class="selbar"><button id="selAll" class="b-small">Tout sélectionner</button><button id="selNone" class="b-small">Aucune</button><button id="orgBtn" class="b-small adm">Organiser</button><button id="orgReset" class="b-small adm" style="display:none">Réinitialiser</button><span id="selCount" class="selcount"></span></div>
-  <div id="tiles" class="tiles"></div>
+  <div class="selbar"><button id="selAll" class="b-small">Tout sélectionner</button><button id="selNone" class="b-small">Aucune</button><span id="selCount" class="selcount"></span></div>
+  <div id="plTete" class="pl-tete"><span class="pl-titre">Plan</span><span id="plDims" class="pl-dims adm" style="display:none"><input id="plLarg" class="pl-dim" inputmode="decimal" autocomplete="off" placeholder="Largeur" aria-label="Largeur de la pièce (gauche-droite du plan)"><span class="pl-fois">×</span><input id="plHaut" class="pl-dim" inputmode="decimal" autocomplete="off" placeholder="Hauteur" aria-label="Hauteur de la pièce (haut-bas du plan)"><button id="plDimOk" class="b-small" type="button">Appliquer</button><button id="plDimLibre" class="b-small" type="button" title="Plan sur toute la place" aria-label="Plan sur toute la place (sans dimensions)">Libre</button></span><button id="orgReset" class="b-small adm" type="button" style="display:none">Réinitialiser</button><button id="orgBtn" class="pl-crayon adm" type="button"></button></div>
+  <div id="plCadre" class="pl-cadre"><div id="tiles" class="tiles"></div></div>
   <div id="stTous" class="hidden"></div>
  </div>
  <div class="right" id="panel"></div>
