@@ -40,7 +40,7 @@
  <div class="left">
   <div id="rooms" class="rooms"></div>
   <div class="selbar"><button id="selAll" class="b-small">Tout sélectionner</button><button id="selNone" class="b-small">Aucune</button><span id="selCount" class="selcount"></span></div>
-  <div id="plTete" class="pl-tete"><span class="pl-titre">Plan</span><span id="plDims" class="pl-dims adm" style="display:none"><input id="plLarg" class="pl-dim" inputmode="decimal" autocomplete="off" placeholder="Largeur" aria-label="Largeur de la pièce (gauche-droite du plan)"><span class="pl-fois">×</span><input id="plHaut" class="pl-dim" inputmode="decimal" autocomplete="off" placeholder="Hauteur" aria-label="Hauteur de la pièce (haut-bas du plan)"><button id="plDimOk" class="b-small" type="button">Appliquer</button><button id="plDimLibre" class="b-small" type="button" title="Plan sur toute la place" aria-label="Plan sur toute la place (sans dimensions)">Libre</button></span><button id="orgReset" class="b-small adm" type="button" style="display:none">Réinitialiser</button><button id="orgBtn" class="pl-crayon adm" type="button"></button></div>
+  <div id="plTete" class="pl-tete"><span class="pl-titre">Plan</span><span id="plDims" class="pl-dims adm" style="display:none"><input id="plLarg" class="pl-dim" inputmode="decimal" autocomplete="off" placeholder="Largeur" aria-label="Largeur de la pièce (gauche-droite du plan)"><span class="pl-fois">×</span><input id="plHaut" class="pl-dim" inputmode="decimal" autocomplete="off" placeholder="Hauteur" aria-label="Hauteur de la pièce (haut-bas du plan)"><button id="plDimOk" class="b-small" type="button">Appliquer</button><button id="plDimLibre" class="b-small" type="button" title="Plan sur toute la place" aria-label="Plan sur toute la place (sans dimensions)">Libre</button></span><button id="orgReset" class="b-small adm" type="button" style="display:none">Réinitialiser</button><button id="pvAjout" class="pl-crayon pl-plus adm" type="button" title="Ajouter un widget" aria-label="Ajouter un widget à la pièce" style="display:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button id="orgBtn" class="pl-crayon adm" type="button"></button></div>
   <div id="plCadre" class="pl-cadre fondu-x"><div id="tiles" class="tiles"></div></div>
   <div id="stTous" class="hidden"></div>
  </div>
@@ -85,6 +85,7 @@
 <script src="equipements.js"></script>
 <script src="alarmes.js"></script>
 <script src="presence.js"></script>
+<script src="pieces-tuiles.js"></script>
 <script src="maj.js"></script>
 <script src="clients.js"></script>
 <script src="serveur.js"></script>

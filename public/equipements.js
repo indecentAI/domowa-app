@@ -388,11 +388,13 @@
     });
   }
   // Lampe et prise : panneau actuel des lumières (APP.reglages : sections construites selon les capacités de l'équipement), mêmes commandes et mêmes routes
-  function configLumiere(eq, f, box, hs) {
+  function configLumiere(eq, f, box, hs) { const x = lumiere(eq, f, hs, commander); R = x.R; box.appendChild(x.root); }
+  // V2.4 étape piece-tuiles : même panneau pour une tuile de pièce (APP.equipements.lumiere) ; cmd(ids, réglage, message) envoie (APP.applyLights et ses suites)
+  function lumiere(eq, f, hs, commander) {
     const d = appareil(eq), k = de(eq, "temperature_couleur");
     const liste = ["onoff"].concat(f === "lampe" ? [de(eq, "luminosite") && "luminosite", k && "blanc", de(eq, "couleur") && "couleur"].filter(Boolean) : []);
     const id = d ? d.id : null, ok = !!(id && !hs && d.reachable !== false);
-    R = APP.reglages({
+    const R = APP.reglages({
       caps: liste, onoff: true, differe: true, titre: false, actif: () => ok,
       kelvin: k && typeof k.min === "number" && typeof k.max === "number" ? [k.min, k.max] : null,
       niveau: (P) => commander([id], { on: true, level: P.level }, "Luminosité réglée."),
@@ -413,7 +415,7 @@
     R.peindre();
     if (!ok) R.root.setAttribute("inert", "");
     const w = el("div", "eq-lumiere" + (ok ? "" : " eq-hs")); w.appendChild(R.root);
-    box.appendChild(w);
+    return { R: R, root: w };
   }
   // Store : position visée choisie sans rien envoyer (curseur, ▲ ▼ au pas de 5 %, préréglages) ; ▶ « Aller à N % » l'envoie, ■ « Stop » arrête
   function configStore(eq, box, hs) {
@@ -812,7 +814,7 @@
     return box.childNodes.length ? box : null;
   }
   APP.equipements = { charger: charger, liste: () => liste, existe: () => existe, filtre: () => filtre, famille: famille, categorie: categorie, ouvrirCategorie: ouvrirCategorie, raisons: raisons, montrer: montrer, tuile: tuileHors,
-    commandes: commandes, configurable: configurable, aReglage: (eq) => configurable(eq) && caps(eq).some(reglable), dessin: (eq) => dessin(eq, famille(eq)) };
+    commandes: commandes, configurable: configurable, lumiere: (eq) => { const f = famille(eq); return (f === "lampe" || f === "prise") && !eq.absent ? lumiere(eq, f, eq.joignable === false, APP.applyLights) : null; }, aReglage: (eq) => configurable(eq) && caps(eq).some(reglable), dessin: (eq) => dessin(eq, famille(eq)) };
   // Écriture générique : équipement relu remplacé dans la liste (sans attendre la lecture suivante) ; échec : relecture
   C.surEquipement((e, id) => {
     if (!vue) return;

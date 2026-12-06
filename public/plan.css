@@ -87,5 +87,10 @@ body.busy .tiles{pointer-events:none}
 .pl-cadre.pl-ratio{display:block;flex:1 1 auto;min-height:240px;overflow:auto;-webkit-overflow-scrolling:touch}
 .pl-ratio .tiles.abs{flex:none}
 .pl-tete.pl-org{height:auto;min-height:44px;flex-wrap:wrap;row-gap:6px}
+/* V2.4 étape piece-tuiles : tuiles à droite du plan (#viewLights.pv-cote) : titre du mode Organiser resserré (titre « Plan » qui cède sa place, champs plus étroits), sur une ligne en 1024x600 */
+.pl-tete.pl-org .pl-titre{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#viewLights.pv-cote .pl-dim{width:60px;padding:0 8px}
+#viewLights.pv-cote .pl-dim::placeholder{font-size:12px}
+#viewLights.pv-cote .pl-tete{gap:8px}
 /* V2.4 étape plan-defilement : feuille du bas sur tout l'écran (portrait, q-plein de panel.js) : la colonne du plan se réduit à rien, sa position de défilement gardée */
 @media (orientation:portrait){#viewLights.q-plein .left{padding-top:0;padding-bottom:0}}

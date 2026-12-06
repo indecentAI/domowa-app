@@ -20,8 +20,8 @@
 .eq-panne{font-size:14px;color:var(--alerte-77);background:var(--alerte-15);border-radius:12px;padding:8px 12px;flex:none}
 .eq-vide{grid-column:1/-1;font-size:15px;color:var(--muted);padding:16px 4px}
 /* grille (étape tuiles-regles) : colonnes de même largeur, leur nombre d'après le titre le plus large (placer() de equipements.js ; repli avant placement : 200 px) ;
-   rangées de 2 px, chaque tuile en couvre sa hauteur et l'écart (maçonnerie, dense) ; marge pour les bulles qui débordent du coin. .eq-mesure : titres à leur largeur, le temps d'une mesure */
-.eq-grille{--eq-ecart:12px;display:grid;grid-template-columns:repeat(auto-fill,200px);grid-auto-rows:2px;grid-auto-flow:row dense;column-gap:var(--eq-ecart);row-gap:0;align-content:start;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1;padding:6px}
+   rangées de 2 px, chaque tuile en couvre sa hauteur et l'écart (maçonnerie, dense) ; marge en haut et à droite (8 px au moins) pour les bulles qui débordent du coin, toutes les vues. .eq-mesure : titres à leur largeur, le temps d'une mesure */
+.eq-grille{--eq-ecart:12px;display:grid;grid-template-columns:repeat(auto-fill,200px);grid-auto-rows:2px;grid-auto-flow:row dense;column-gap:var(--eq-ecart);row-gap:0;align-content:start;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1;padding:10px 10px 6px}
 .eq-tuile{position:relative;align-self:start;min-width:0;box-sizing:border-box;background:var(--carte-fond);box-shadow:var(--carte-ombre);border-radius:18px;padding:10px 12px 10px 14px;display:flex;flex-direction:column;gap:6px;border:2px solid transparent;color:var(--text);font-size:15px}
 .eq-tuile.sel{border-color:var(--sel);box-shadow:var(--carte-ombre),var(--sel-lueur)}
 .eq-tuile.joue{border-color:var(--alerte-64-a85)}
@@ -77,9 +77,14 @@
 .eq-neuf{background:var(--alerte-71);color:var(--alerte-6)}
 .eq-simu{background:var(--local-26);color:var(--local-86)}
 /* configuration */
-.eq-detail{width:360px;flex:none;display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.eq-detail{width:360px;flex:none;display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .eq-config{display:flex;flex-direction:column;gap:10px}
-.eq-tete{margin:0 2px}
+/* en-tête de la configuration (demande du 05/12 : jamais plus large que l'écran, croix toujours visible) : ligne 1 icône, nom entier (retour à la ligne s'il le faut), « ? », « × » ;
+   ligne 2 vignettes (Nouveau, Simulé) et pièce */
+.eq-tete{margin:0 2px;flex-wrap:wrap;row-gap:6px}
+.eq-tete > .pc-unnom{flex:1 1 calc(100% - 108px);white-space:normal;overflow-wrap:anywhere}
+.eq-feuille .eq-tete > .pc-unnom{flex-basis:calc(100% - 160px)}
+.eq-tete > .eq-puce,.eq-tete > .pc-pas,.eq-tete > .eq-pp{order:1;max-width:100%}
 .eq-pp{flex:none;max-width:45%;border-radius:22px;background:var(--surface-11-b);border:1px solid var(--trait-21-b);padding:10px 14px;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eq-aide{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:17px;font-weight:500;flex:none}
 .eq-raison{font-size:14px;color:var(--danger-91);background:var(--danger-59-a14);border:1px solid var(--danger-59-a45);border-radius:12px;padding:8px 12px}
@@ -240,7 +245,7 @@
 .eq-fermer{display:none}
 @media (max-height:640px){
  #viewEquip{padding:10px;gap:24px}
- .eq-grille{--eq-ecart:10px;padding:6px 4px}
+ .eq-grille{--eq-ecart:10px;padding:10px 10px 6px 4px}
  .eq-detail{gap:8px}
  .eq-config{gap:8px}
  .eq-carte{padding:10px 12px;gap:8px}
@@ -250,7 +255,7 @@
 }
 /* téléphone : tuiles sur toute la largeur (170 px au moins, 2 colonnes à 390 px, 1 à 340 px) ; configuration en feuille (.eq-feuille : téléphone, ou version tablette sous 820 px de large ; empiler est permis en portrait) */
 .tel #viewEquip{flex-direction:column;padding:10px}
-.tel .eq-grille{--eq-ecart:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));padding:6px 0}
+.tel .eq-grille{--eq-ecart:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));padding:10px 8px 6px}
 .tel .eq-tuile{padding:10px 10px 10px 12px}
 .eq-feuille .eq-detail{display:none}
 .eq-feuille .eq-detail.ouvert{display:flex;position:fixed;left:0;right:0;bottom:0;top:12%;width:auto;z-index:30;background:var(--fenetre-plein);border-radius:22px 22px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));gap:10px;box-shadow:var(--carte-ombre)}

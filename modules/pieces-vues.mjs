@@ -1,14 +1,18 @@
-// @zone pieces | Vue personnalisée des pièces (V2.3 étape pieces-vues-donnees) : donnees/pieces-vues.json {v: 1, pieces: {pieceId: {blocs: [{id, element?, cap?}]}}} (raccourcis de la vue d'une pièce : un équipement entier, ou une capacité seule ; commun à tous les appareils ; sans secret) ; GET /api/pieces-vues (Usage), POST /api/pieces-vues {piece, blocs} (Admin ; blocs vides = entrée retirée) ; oublierVue (pièce supprimée) et deplacerVue (pièce locale créée dans le hub) pour modules/pieces-gestion.mjs ; analyser et valider purs (essais banc/unitaires/pieces-vues.test.mjs).
+// @zone pieces | Vue personnalisée des pièces (V2.3 étape pieces-vues-donnees ; V2.4 étape piece-tuiles : tuiles de la pièce) : donnees/pieces-vues.json {v: 1, pieces: {pieceId: {blocs: [{id, element?, cap?, panneau?, x?, y?, l?, h?}]}}} (tuiles de la vue d'une pièce, de tout équipement, de la pièce ou non : sa tuile, son panneau de commande (panneau: true) ou une capacité seule ; commun à tous les appareils ; sans secret) ; GET /api/pieces-vues (Usage), POST /api/pieces-vues {piece, blocs} (Admin ; blocs vides = entrée retirée) ; oublierVue (pièce supprimée) et deplacerVue (pièce locale créée dans le hub) pour modules/pieces-gestion.mjs ; analyser et valider purs (essais banc/unitaires/pieces-vues.test.mjs).
 import { HttpError } from '../core/http.mjs';
 import { log, lireStrict, signalerIllisible, ecrireJson } from '../core/outils.mjs';
 import { ID_RE } from '../core/modele.mjs';
 import { secrete, privee } from '../core/capacites.mjs';
 
 const FICHIER = 'pieces-vues.json';
-// Plafond (décision D2 du 28/11 : blocs de taille fixe, la vue d'une pièce tient sans défilement en 1280x800 et 1024x600) ; pièces gardées
-export const MAX_BLOCS = 8, MAX_PIECES = 100;
+// Plafond : V2.4 étape piece-tuiles (demande du 05/12 : « toutes les tuiles à sa guise », panneau des tuiles qui défile) 24 tuiles par pièce (8 en V2.3 : une version
+// précédente lit les 8 premières) ; pièces gardées
+export const MAX_BLOCS = 24, MAX_PIECES = 100;
+// V2.4 étape piece-widgets (demande du 05/12 : « interface de widget équivalente à l'accueil d'Android ») : place d'un widget sur une grille de COLONNES colonnes,
+// en cases : x (colonne, 0..COLONNES-1), y (rang, 0..RANGS-1), l (largeur), h (hauteur, 1..HAUT_MAX) ; les quatre ensemble ou aucun (absents : placé d'office par le client)
+export const COLONNES = 4, RANGS = 60, HAUT_MAX = 12;
 // Corps d'un POST : pire cas (MAX_BLOCS blocs aux champs les plus longs) sous cette taille, vérifié par l'essai unitaire
-export const CORPS_VUES = 8192;
+export const CORPS_VUES = 16384;
 // Identifiant d'équipement : même forme que CLE_RE de modules/equipements.mjs (vérifié par l'essai unitaire) ; élément et capacité : mêmes bornes que POST /api/equipements/:id/capacite
 export const EQ_RE = /^[a-z0-9_-]{1,40}:[A-Za-z0-9_.:-]{1,160}$/;
 const CAP_RE = /^[a-z_]{1,40}$/;
@@ -16,23 +20,40 @@ const elementValide = (s) => typeof s === 'string' && s.length >= 1 && s.length 
 const pieceValide = (p) => typeof p === 'string' && ID_RE.test(p) && p !== '__proto__';
 const objet = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 export const vide = () => ({ v: 1, pieces: {} });
-export const ILLISIBLE = 'Vues des pièces illisibles sur le serveur (pieces-vues.json) : rien n\'a été enregistré.';
+export const ILLISIBLE = 'Widgets des pièces illisibles sur le serveur (pieces-vues.json) : rien n\'a été enregistré.';
 
-// Bloc -> {id, element?, cap?} ou null ; capacité secrète (code d'appairage) ou privée (localisation, GPS) : jamais en raccourci (règle « Données sensibles »)
+// Bloc -> {id} (tuile de l'équipement), {id, panneau: true} (son panneau de commande), {id, element, cap} (capacité seule) ou null ; capacité secrète (code d'appairage)
+// ou privée (localisation, GPS) : jamais en tuile (règle « Données sensibles ») ; panneau avec une capacité : invalide. Bloc d'un autre genre (widget à venir : horloge…) : null ici.
 function bloc(b) {
   if (!objet(b) || typeof b.id !== 'string' || !EQ_RE.test(b.id)) return null;
-  const aCap = b.cap !== undefined && b.cap !== null, aEl = b.element !== undefined && b.element !== null;
+  const aCap = b.cap !== undefined && b.cap !== null, aEl = b.element !== undefined && b.element !== null, aPan = b.panneau !== undefined && b.panneau !== null && b.panneau !== false;
+  if (aPan) return b.panneau === true && !aCap && !aEl ? { id: b.id, panneau: true } : null;
   if (!aCap && !aEl) return { id: b.id };
   if (!aCap || !aEl || typeof b.cap !== 'string' || !CAP_RE.test(b.cap) || !elementValide(b.element)) return null;
   if (secrete(b.cap) || privee(b.cap)) return null;
   return { id: b.id, element: b.element, cap: b.cap };
 }
-const cleBloc = (b) => b.id + '\u0001' + (b.element || '') + '\u0001' + (b.cap || '');
+const entier = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+// Place {x, y, l, h} valide ou null (les quatre ensemble, dans la grille)
+function place(b) {
+  if (!entier(b.x, 0, COLONNES - 1) || !entier(b.y, 0, RANGS - 1) || !entier(b.l, 1, COLONNES) || !entier(b.h, 1, HAUT_MAX) || b.x + b.l > COLONNES) return null;
+  return { x: b.x, y: b.y, l: b.l, h: b.h };
+}
+const PLACE = ['x', 'y', 'l', 'h'];
+const aPlace = (b) => PLACE.some((k) => b[k] !== undefined && b[k] !== null);
+// Bloc avec sa place (lecture tolérante : place invalide oubliée, le bloc gardé ; validation stricte : refus dans valider)
+function blocPlace(b) {
+  const r = bloc(b);
+  if (!r || !aPlace(b)) return r;
+  const p = place(b);
+  return p ? Object.assign(r, p) : r;
+}
+const cleBloc = (b) => b.id + '\u0001' + (b.element || '') + '\u0001' + (b.cap || '') + (b.panneau ? '\u0001p' : '');
 // Liste de blocs lue avec tolérance : invalides et doublons ignorés, MAX_BLOCS au plus
 function blocs(l) {
   const r = [], vu = new Set();
   for (const x of Array.isArray(l) ? l : []) {
-    const b = bloc(x);
+    const b = blocPlace(x);
     if (!b || vu.has(cleBloc(b))) continue;
     vu.add(cleBloc(b)); r.push(b);
     if (r.length >= MAX_BLOCS) break;
@@ -59,15 +80,16 @@ export function valider(corps) {
   if (!objet(corps)) throw new HttpError(400, 'Vue invalide.');
   for (const k of Object.keys(corps)) if (k !== 'piece' && k !== 'blocs') throw new HttpError(400, 'Réglage inconnu.');
   if (!pieceValide(corps.piece)) throw new HttpError(400, 'Pièce invalide.');
-  if (!Array.isArray(corps.blocs)) throw new HttpError(400, 'Raccourcis invalides.');
-  if (corps.blocs.length > MAX_BLOCS) throw new HttpError(400, MAX_BLOCS + ' raccourcis au plus par pièce.');
+  if (!Array.isArray(corps.blocs)) throw new HttpError(400, 'Widgets invalides.');
+  if (corps.blocs.length > MAX_BLOCS) throw new HttpError(400, MAX_BLOCS + ' widgets au plus par pièce.');
   const vu = new Set(), l = [];
   for (const x of corps.blocs) {
-    if (objet(x)) for (const k of Object.keys(x)) if (!['id', 'element', 'cap'].includes(k)) throw new HttpError(400, 'Raccourci invalide.');
-    if (objet(x) && typeof x.cap === 'string' && (secrete(x.cap) || privee(x.cap))) throw new HttpError(400, 'Cette capacité ne peut pas devenir un raccourci (donnée sensible).');
+    if (objet(x)) for (const k of Object.keys(x)) if (!['id', 'element', 'cap', 'panneau'].concat(PLACE).includes(k)) throw new HttpError(400, 'Widget invalide.');
+    if (objet(x) && typeof x.cap === 'string' && (secrete(x.cap) || privee(x.cap))) throw new HttpError(400, 'Cette capacité ne peut pas devenir un widget (donnée sensible).');
     const b = bloc(x);
-    if (!b) throw new HttpError(400, 'Raccourci invalide.');
-    if (vu.has(cleBloc(b))) throw new HttpError(400, 'Raccourci en double.');
+    if (!b) throw new HttpError(400, 'Widget invalide.');
+    if (aPlace(x)) { const p = place(x); if (!p) throw new HttpError(400, 'Place de widget invalide.'); Object.assign(b, p); }
+    if (vu.has(cleBloc(b))) throw new HttpError(400, 'Widget en double.');
     vu.add(cleBloc(b)); l.push(b);
   }
   return { piece: corps.piece, blocs: l };

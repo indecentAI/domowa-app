@@ -38,6 +38,9 @@
     });
   }
   function pieceAffichee() { return APP.view === "lights" && APP.room && APP.room !== "all" && !APP.cat; }
+  // V2.4 étape piece-tuiles : liste des équipements (null avant la première lecture) et relecture, pour les tuiles de la pièce (pieces-tuiles.js)
+  APP.planEquip = function () { return equipLues ? equip : null; };
+  APP.planRelire = function () { lireEquip(); };
   // Pièce ouverte : équipements relus à l'entrée puis toutes les 15 s (page visible) ; quittée : plus de lecture
   function suivre(ouverte) {
     if (ouverte && !eqTimer) { lireEquip(); eqTimer = setInterval(function () { if (!document.hidden && pieceAffichee()) lireEquip(); }, 15000); }
@@ -187,7 +190,8 @@
     var cadre = $("plCadre"), ratio = ratioPiece(APP.room);
     cadre.classList.toggle("pl-ratio", !!ratio);
     if (!ouvert || !planL) { r = (ratio ? cadre : box).getBoundingClientRect(); if (r.width) { planL = r.width; planH = r.height; } }
-    var utile = portrait ? planL : planL - (APP.tel ? planL * 0.46 : 374);
+    // V2.4 étape piece-tuiles : tuiles à droite du plan (classe pv-cote) : le panneau de commande glisse à leur place, de même largeur : le plan ne change pas
+    var utile = portrait || $("viewLights").classList.contains("pv-cote") ? planL : planL - (APP.tel ? planL * 0.46 : 374);
     if (ratio && utile > 0 && planH > 0) {
       // V2.4 étape plan-dimensions : pièce aux dimensions choisies : le plus grand rectangle de ce rapport dans la place (largeur panneau ouvert en paysage :
       // l'ouverture du panneau ne le change pas), calé à gauche, jamais tourné ; trop petit pour une case de 100 x 105 px par appareil : agrandi en gardant
@@ -478,7 +482,7 @@
   $("plLarg").onkeydown = $("plHaut").onkeydown = function (e) { if (e.key === "Enter") envoyerDims(false); };
   $("orgBtn").onclick = function () {
     APP.organize = !APP.organize;
-    if (APP.organize) APP.banner("Mode Organiser : faites glisser les bulles où vous voulez, puis touchez la coche ✓ du titre « Plan ».", "ok");
+    if (APP.organize) APP.banner("Mode Organiser : faites glisser les bulles où vous voulez" + (document.querySelector(".pv-zone:not(.hidden)") ? " ; rangez ou retirez les widgets" : "") + ", puis touchez la coche ✓ du titre « Plan ».", "ok");
     else APP.banner("", "");
     APP.render();
   };
