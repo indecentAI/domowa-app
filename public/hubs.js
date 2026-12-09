@@ -2,7 +2,7 @@
 (function () {
   const el = APP.el;
   let root = null, body = null, vue = "main", etat = null, session = null, form = null, trouves = null, cherche = false, erreur = "", info = "", occupe = false;
-  let arme = null, armeT = null, relecture = null, suivi = null, tic = null, valeurs = {}, equip = [], distantEq = false, ecoute = false;
+  let arme = null, armeT = null, relecture = null, suivi = null, tic = null, valeurs = {}, equip = [], systeme = [], distantEq = false, ecoute = false;
   // form : {type, hub?, auto?, pour?} (auto, V2.0 : connexion transparente, type trouvé par la recherche ou par /api/hubs/identifier ; pour : adresse dont le type est connu) ; valeurs : champs non secrets saisis (le temps de la fenêtre) ; un champ secret n'est jamais gardé.
 
   // Commande du widget du hub (rechercher, installer, identifier) : équipement relu, fenêtre relue. Auditeur posé à la première ouverture
@@ -10,7 +10,7 @@
   function ecouter() {
     if (ecoute || !APP.cartes) return;
     ecoute = true;
-    APP.cartes.surEquipement(() => { if (root && vue === "main") charger(); });
+    APP.cartes.surEquipement(() => { if (root && (vue === "main" || vue === "systeme")) charger(); });
   }
   function charger() {
     APP.api("GET", "/api/hubs", null, (err, d) => {
@@ -21,7 +21,8 @@
     APP.api("GET", "/api/equipements", null, (err, d) => {
       if (err || !d || !Array.isArray(d.equipements)) return;
       equip = d.equipements.filter((e) => e.famille === "hub" && !e.absent); distantEq = !!d.distant || APP.distant;
-      if (root && vue === "main" && !occupe) rendre();
+      systeme = Array.isArray(d.systeme) ? d.systeme.filter((e) => !e.absent) : []; // V2.5 étape ha-systeme : éléments système des hubs (absents de la vue Appareils)
+      if (root && (vue === "main" || vue === "systeme") && !occupe) rendre();
     });
   }
   function poster(url, corps, ok) {
@@ -130,8 +131,37 @@
         if (eq) { const w = el("div", "eq-cartes hb-equip"); APP.cartes.hub(eq, w, () => { if (root && vue === "main") rendre(); }, distantEq); if (w.childNodes.length) box.appendChild(w); }
       });
     });
+    // V2.5 étape ha-systeme (demande du 09/12/2026) : « Éléments système » (modules complémentaires, Home Assistant Core…), à part des appareils
+    if (systeme.length) box.appendChild(bouton("b-small hb-large hb-sysbtn", "Éléments système · " + systeme.length, () => { erreur = ""; info = ""; vue = "systeme"; rendre(); }));
     // V2.0 : un seul bouton, quel que soit le nombre de types ; le type est trouvé à la connexion (priorité déclarée par le serveur).
     if (libres.some((t) => t.champs && t.nb < t.max)) box.appendChild(bouton("b-main hb-large", "Connecter un hub", ouvrirAuto));
+    return box;
+  }
+  // V2.5 étape ha-systeme : éléments système (systeme de GET /api/equipements : appareils que le hub déclare comme services, ex. modules complémentaires de Home Assistant) ;
+  // une carte par élément : état, version et mise à jour (Installer en deux appuis), commandes et mesures (widgets communs de equipements-cartes.js) ; jamais dans la vue Appareils.
+  const IDENTITE = ["fabricant", "modele", "serie", "materiel", "code_produit", "logiciel", "maj_installer"];
+  function rendreSysteme() {
+    const box = el("div", ""), C = APP.cartes;
+    box.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = "main"; rendre(); }));
+    box.appendChild(el("div", "hb-note hb-sysnote", "Éléments propres au hub (modules complémentaires, logiciel, services) : ils ne sont ni des appareils ni dans les pièces."));
+    if (!systeme.length || !C) { box.appendChild(el("div", "hb-note", "Aucun élément système.")); return box; }
+    const g = el("div", "eq-cartes hb-sys");
+    systeme.forEach((eq) => {
+      const hs = eq.joignable === false, c = C.carte(null, "hb-syscarte");
+      const t = el("div", "hb-systete");
+      t.appendChild(el("b", "hb-sysnom", eq.nom));
+      if (eq.simule) t.appendChild(el("span", "eq-puce eq-simu", "Simulé"));
+      c.appendChild(t);
+      const l = C.caps(eq).filter((x) => x.cap === "logiciel" && x.derniere)[0] || C.de(eq, "logiciel"); // version de l'entité de mise à jour si elle existe
+      if (hs) c.appendChild(C.ligne("État", "Injoignable"));
+      if (l && l.valeur) c.appendChild(C.ligne("Version", String(l.valeur) + (l.maj === true || l.etat === "updateAvailable" ? (l.derniere ? " · " + l.derniere + " disponible" : " · mise à jour disponible") : " · à jour")));
+      C.caps(eq).filter((x) => IDENTITE.indexOf(x.cap) < 0 && !x.secret && !x.prive && x.widget !== "puce").forEach((x) => c.appendChild(C.reglage(eq, x)));
+      if (hs) c.setAttribute("inert", "");
+      g.appendChild(c);
+      const mi = !hs && C.majInstaller(eq);
+      if (mi) { const t2 = mi.querySelector(".eq-lbl"); if (t2) t2.textContent = "Logiciel · " + eq.nom; g.appendChild(mi); } // titre : l'élément concerné
+    });
+    box.appendChild(g);
     return box;
   }
   function rendreForm() {
@@ -238,6 +268,7 @@
       "La connexion d'un hub suit les étapes affichées (par exemple, appuyer sur un bouton du hub pendant un compte à rebours). Annuler est possible à tout moment.",
       "Un seul hub à la fois : tant qu'un hub est connecté (ou en erreur), aucun autre ne peut être connecté (seul le hub utilisé est montré). Déconnectez-le d'abord.",
       "« Connecter un hub » trouve seul le type du hub : la recherche choisit d'office le hub trouvé (le prioritaire s'il y en a plusieurs) ; une adresse tapée est reconnue à la connexion.",
+      "« Éléments système » (Home Assistant) : ce que le hub déclare comme service et non comme appareil (modules complémentaires comme Mosquitto broker, Home Assistant Core, Supervisor, système, Soleil, Météo…). Ils ne sont ni dans l'onglet Appareils, ni dans les pièces, ni dans les scènes ; ici, leur version, une mise à jour à installer (deux appuis), leurs réglages et mesures.",
       "Hub connecté : son logiciel (à jour ou mise à jour disponible), le prochain coucher et lever du soleil, le fuseau, la localisation en texte (à l'écran seulement) et le code d'appairage (« Afficher », puis un second appui ; effacé après 30 secondes ou à la fermeture), comme dans la vue Appareils. Rechercher une mise à jour ; Installer en deux appuis (le hub redémarre : ne pas le débrancher) ; Identifier.",
     ] },
   ];
@@ -256,7 +287,7 @@
   function rendre() {
     if (!root) return;
     if (vue !== "session") clearInterval(tic);
-    body.replaceChildren(vue === "aide" ? rendreAide() : vue === "form" ? rendreForm() : vue === "session" ? rendreSession() : rendreMain());
+    body.replaceChildren(vue === "aide" ? rendreAide() : vue === "form" ? rendreForm() : vue === "session" ? rendreSession() : vue === "systeme" ? rendreSysteme() : rendreMain());
     if (info && vue === "main") body.appendChild(el("div", "hb-ok", info));
     if (erreur && vue !== "aide") body.appendChild(el("div", "hb-err", erreur));
   }
@@ -276,7 +307,7 @@
     vue = "main"; rendre();
     charger();
     suivre();
-    relecture = setInterval(() => { if (root && vue === "main" && !occupe) charger(); }, 15000);
+    relecture = setInterval(() => { if (root && (vue === "main" || vue === "systeme") && !occupe) charger(); }, 15000);
   }
   const st = APP.$("status");
   st.setAttribute("role", "button");

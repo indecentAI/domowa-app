@@ -15,7 +15,7 @@
     ["L'avertissement de certificat", "Le serveur crée lui-même son certificat : le navigateur ne le connaît pas et affiche un avertissement à la première visite. Avant de continuer, ouvrez le détail du certificat dans le navigateur et comparez son empreinte SHA-256 avec celle de cette fenêtre : si elles sont identiques, vous parlez bien à votre serveur."],
     ["L'autre appareil n'arrive pas à ouvrir l'adresse", "Il doit être sur le même Wi-Fi que le serveur, et pas sur un réseau invité : beaucoup de box isolent les appareils de ce réseau (option « AP isolé » ou « isolation des clients »). Android 17 et plus : le navigateur doit avoir l'autorisation « Appareils à proximité » (Paramètres > Applications > Chrome > Autorisations) ; sans elle, Chrome dit seulement « Ce site est inaccessible ». Si l'accès réseau est fermé (motif dans cette fenêtre) : Wi-Fi coupé au démarrage (le serveur réessaie seul toutes les 30 s), adresse changée (relancer node scripts/serveur.mjs distant), ou openssl absent (Termux : pkg install openssl-tool)."],
     ["Révoquer", "« Révoquer » (deux appuis) retire aussitôt le droit d'un appareil : perdu, prêté ou remplacé. Pour le remettre, il suffit de l'autoriser de nouveau. Dix appareils au plus."],
-    ["Rôles Admin et Usage", "Chaque appareil autorisé a un rôle. Admin : tous les droits. Usage : l'usage courant de la maison (lumières, prises, pièces, Tout OFF, scènes et animations, caméras, volets et stores, chauffage, lave-linge), sans les réglages (pièces, plan, accueil, thèmes communs, hubs, caméras, mise à jour, appareils autorisés) ni les commandes sensibles (serrure, alarme, sirène, vanne, porte de garage, portail, script, mise à jour d'un appareil) ni les suppressions ; la position GPS ne lui est jamais envoyée. Le serveur le vérifie à chaque demande : un appareil Usage qui essaie quand même reçoit « Réservé à un appareil Admin. ». Le rôle se choisit avant « Autoriser un appareil » (Usage proposé d'office) et se change ici, par « Changer le rôle » (deux appuis), sans reconnexion. Les appareils autorisés avant cette version sont Admin. La machine du serveur est toujours Admin : on ne peut jamais se retrouver sans Admin, même en passant cet appareil en Usage."],
+    ["Rôles Admin et Usage", "Chaque appareil autorisé a un rôle. Admin : tous les droits. Usage : l'usage courant de la maison (lumières, prises, pièces, Tout OFF, scènes et animations, caméras, volets et stores, chauffage, lave-linge), sans les réglages (pièces, plan, accueil, thèmes communs, hubs, caméras, mise à jour, appareils autorisés) ni les commandes sensibles (serrure, alarme, sirène, vanne, porte de garage, portail, script, mise à jour d'un appareil) ni les suppressions ; la position GPS ne lui est jamais envoyée. Le serveur le vérifie à chaque demande : un appareil Usage qui essaie quand même reçoit « Réservé à un appareil Admin. ». Le rôle se choisit avant « Autoriser un appareil » (Usage proposé d'office ; le « ? » à côté du choix détaille toutes les différences) et se change ici, par « Changer le rôle » (deux appuis), sans reconnexion. Les appareils autorisés avant cette version sont Admin. La machine du serveur est toujours Admin : on ne peut jamais se retrouver sans Admin, même en passant cet appareil en Usage."],
     ["Code refusé", "Un code dure 5 minutes et ne sert qu'une fois : passé ce délai, en demander un nouveau. Sur l'autre appareil, recopier les 8 chiffres sans erreur. Après 5 codes faux, le code est annulé et il faut attendre 5 minutes avant d'en demander un autre."],
     ["Machine sans écran", "Sur la machine du serveur, en terminal : node scripts/appairage.mjs affiche l'adresse, l'empreinte et un code."],
     ["Application Android Domowa", "Elle trouve le serveur sur le Wi-Fi et affiche son empreinte : comparez-la avec celle de cet écran (groupes 1 et 4), puis entrez le code d'« Autoriser un appareil ». Elle apparaît ici comme les autres appareils autorisés."]
@@ -100,9 +100,53 @@
     });
   }
   const nomRole = (r) => (r === "admin" ? "Admin" : "Usage");
+  // V2.5 : synthèse des rôles (répartition des routes : banc/droits-routes.mjs ; règle des deux rôles de CLAUDE.md « Installations »)
+  const ROLES = [
+    ["Usage et Admin : l'usage de la maison", [
+      "Lumières et prises : ON / OFF, luminosité, couleur ; pièces et Tout OFF.",
+      "Commandes courantes des appareils : volets et stores, chauffage, ventilateurs, purificateurs, enceintes et lecteurs, aspirateurs, lave-linge.",
+      "Scènes : créer, modifier, renommer, lancer, « Revenir à l'état d'avant » ; lancer les scènes du hub.",
+      "Animations : créer, modifier, lancer, favoris ; ajouter une couleur.",
+      "Caméras : voir le direct et les orienter.",
+      "Icône d'un appareil."]],
+    ["Admin seulement : sécurité", [
+      "Serrure (déverrouiller), alarme (désarmer), sirène, vanne, porte de garage et portail.",
+      "Lancer un script, installer la mise à jour d'un appareil, afficher le code d'appairage d'un appareil.",
+      "Position GPS des personnes et traceurs : jamais envoyée à un appareil Usage."]],
+    ["Admin seulement : réglages communs", [
+      "Pièces : créer, renommer, supprimer, ranger ; plan, dimensions et widgets d'une pièce.",
+      "Organisation de l'accueil, thèmes partagés, catégorie d'un appareil, préréglages des stores.",
+      "Hubs : rechercher, connecter, déconnecter ; compte SmartThings ; renommer une scène de Home Assistant.",
+      "Caméras : ajouter, rechercher, renommer, supprimer."]],
+    ["Admin seulement : suppressions", [
+      "Supprimer une scène, une animation, une couleur ou une caméra."]],
+    ["Admin seulement : serveur et accès", [
+      "Appareils autorisés : créer un code, changer un rôle, retirer un appareil, changer le mode du serveur.",
+      "Mises à jour du serveur ; panneau Serveur (état, redémarrage, sauvegardes et restauration, réglages d'usine, journaux, sources, démarrage) ; simulateur."]],
+    ["Bon à savoir", [
+      "Le serveur vérifie le rôle à chaque demande : un appareil Usage qui essaie reçoit « Réservé à un appareil Admin. ».",
+      "Le rôle se change à tout moment dans cet écran (« Changer le rôle »), sans reconnexion.",
+      "La machine du serveur est toujours Admin : on ne se retrouve jamais sans Admin."]],
+  ];
+  function vueRoles() {
+    body.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = "main"; rendre(); }));
+    body.appendChild(el("div", "hb-p", "Usage convient à un appareil de la famille ou d'un invité ; Admin à l'appareil de celui qui installe et règle la maison."));
+    ROLES.forEach((r) => {
+      body.appendChild(el("div", "hb-sec", r[0]));
+      const ul = el("ul", "ca-roles-liste");
+      r[1].forEach((t) => ul.appendChild(el("li", "", t)));
+      body.appendChild(ul);
+    });
+  }
   // Choix du rôle avant « Autoriser un appareil » : deux boutons de 44 px, Usage proposé d'office
   function choixRole(box) {
-    box.appendChild(el("div", "hb-lab", "Rôle du nouvel appareil"));
+    // V2.5 (demande du 09/12/2026) : « ? » à côté du choix : synthèse des différences entre Usage et Admin (vue « roles »)
+    const lab = el("div", "ca-lab-ligne");
+    lab.appendChild(el("div", "hb-lab", "Rôle du nouvel appareil"));
+    const q = bouton("hb-ic ca-roles-aide", "?", () => { vue = "roles"; rendre(); });
+    q.title = "Différences entre Usage et Admin"; q.setAttribute("aria-label", q.title);
+    lab.appendChild(q);
+    box.appendChild(lab);
     const r = el("div", "ca-roles");
     ["usage", "admin"].forEach((k) => { const b = bouton("ca-rch" + (roleNouveau === k ? " sel" : ""), nomRole(k), () => { roleNouveau = k; rendre(); }); b.setAttribute("aria-pressed", roleNouveau === k ? "true" : "false"); r.appendChild(b); });
     box.appendChild(r);
@@ -252,6 +296,7 @@
       cible = "";
       return;
     }
+    if (vue === "roles") { vueRoles(); return; }
     if (!d) { body.appendChild(el("div", erreur ? "hb-err" : "hb-note", erreur || "Lecture…")); return; }
     if (vue === "mode" && d.serveur.modifiable) { vueMode(body); return; }
     const cols = el("div", "ca-cols"), g = el("div", "ca-col"), dr = el("div", "ca-col ca-droite");

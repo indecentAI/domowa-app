@@ -83,7 +83,7 @@
   function goList(room, cat) { leave(); APP.room = room; APP.cat = cat; APP.view = "lights"; APP.showTab("lights"); APP.render(); }
   function goScenes() { leave(); APP.view = "scenes"; APP.showTab("scenes"); APP.render(); }
   function goView(key) { leave(); APP.view = key; APP.showTab(key); APP.render(); }
-  // V2.4 étape categories-accueil : catégorie d'équipements (clé de APP.cartes.CATEGORIES, « tous » = Tous les appareils) ouverte dans la vue Équipements
+  // V2.4 étape categories-accueil : catégorie d'équipements (clé de APP.cartes.toutes() : intégrées et personnalisées, V2.5, « tous » = Tous les appareils) ouverte dans la vue Équipements
   function goCat(key) { leave(); if (APP.equipements && APP.equipements.ouvrirCategorie) APP.equipements.ouvrirCategorie(key); else goList("all", null); }
   APP.nav = { model: navModel, home: goHome, list: goList, scenes: goScenes, vue: goView, cat: goCat, categorie: function (c) { externes.push(c); },
     piecesEnPlus: function (fn) { enPlus = fn; }, outilsPieces: function (fab) { outils = fab; }, action: function (a) { actions.push(a); } };
@@ -119,7 +119,7 @@
     for (i = 0; i < md.ext.length; i++) extItem(md.ext[i]);
     // V2.4 étape vocabulaire : vue Équipements (#viewEquip) titrée « Tous les appareils » ou du nom de la catégorie choisie
     if (view === "equip" && APP.equipements && APP.equipements.filtre) {
-      var f = APP.equipements.filtre(), k = APP.cartes && f.indexOf("cat:") === 0 ? APP.cartes.CATEGORIES.filter(function (c) { return "cat:" + c.cle === f; })[0] : null;
+      var f = APP.equipements.filtre(), k = APP.cartes && f.indexOf("cat:") === 0 ? APP.cartes.toutes().filter(function (c) { return "cat:" + c.cle === f; })[0] : null;
       here = k ? k.libelle : f === "nouveaux" ? "Nouveaux appareils" : f === "absents" ? "Appareils absents" : "Tous les appareils";
     }
     if ($("where")) $("where").textContent = here;

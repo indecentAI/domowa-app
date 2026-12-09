@@ -127,6 +127,13 @@ export function scenesDepuisEtats(etats) {
     return { id: st.entity_id, nom: n.slice(0, 60), annulable: 0, lance_le: horodatage(st.state), fondu: true };
   });
 }
+// V2.5 etape scenes-ha-nom : nom d'une scene renommee depuis l'application : texte de 1 a 60 caracteres imprimables (espaces repliees), ou null (nom d'origine) ; sinon 400
+export function nomScene(nom) {
+  if (nom === null) return null;
+  const n = typeof nom === 'string' ? nom.replace(/\s+/g, ' ').trim() : '';
+  if (!n || n.length > 60 || /[\x00-\x1f\x7f]/.test(n)) throw new HttpError(400, 'Nom invalide (1 à 60 caractères).');
+  return n;
+}
 // Lancer une scene : scene.turn_on {entity_id, transition? (entier 1-600 s)} ; entite hors forme : 404
 export function lancerScene(entite, o = {}) {
   if (!SCENE_ENTITE.test(String(entite))) throw new HttpError(404, 'Scène inconnue.');
@@ -146,11 +153,15 @@ export function depuisEtats(etats) {
   return out;
 }
 
+// Elements systeme (V2.5 etape ha-systeme, demande du 09/12/2026) : appareil du registre de type service (entry_type 'service' de helpers/device_registry.py, dict_repr ; pose par
+// Home Assistant lui-meme : modules complementaires, Core, Supervisor, OS, hote (components/hassio), et services comme Soleil, Meteo ou Sauvegardes ; lu dans le code de HA le 09/12/2026).
+// Rendus a part (systeme de GET /api/equipements, fenetre Hubs) ; jamais une lumiere ni une prise : l'interrupteur d'un module complementaire n'a pas la classe outlet (retenue).
+export const estSysteme = (dev) => !!dev && dev.entry_type === 'service';
 // Equipements (conception v2.1 §3, §6) : un par appareil du registre (device_id), sans registre une entite = un equipement. Exclus : domaines EXCLUS (domaine inconnu : lecture seule, idLecture), entites masquees (hb),
 // groupes de lumieres, entites d'un appareil desactive (les entites desactivees ne sont ni dans /api/states ni dans list_for_display). Entite de categorie config ou diagnostic (ec) :
 // ses capacites vont en 35x/6xx de son appareil (configuration, diagnostic, capacite d'origine dans nature, sauf si elle y est deja), jamais une carte (sans appareil : ecartee).
 // registre : {entites: resultat de config/entity_registry/list_for_display, appareils: config/device_registry/list, zones: config/area_registry/list} | null. Ordre stable (nom puis id).
-// Equipement : {id, hub: 'homeassistant', idNatif, nom, type, piece, joignable, vu_le, elements, capacites, inconnues}. En memoire seulement (capacites privees comprises : jamais journalise).
+// Equipement : {id, hub: 'homeassistant', idNatif, nom, type, piece, joignable, vu_le, elements, capacites, inconnues, systeme? (V2.5 : true, appareil de type service, estSysteme)}. En memoire seulement (capacites privees comprises : jamais journalise).
 export function versEquipements(etats, registre, ctx = {}) {
   const R = objet(registre), RE = objet(R.entites);
   const cat = objet(RE.entity_categories);
@@ -165,6 +176,7 @@ export function versEquipements(etats, registre, ctx = {}) {
     if (!id || vus.has(id) || n >= MAX_ENTITES) continue;
     const dom = domaineDe(e), a = objet(st.attributes);
     if (dom === 'light' && Array.isArray(a.entity_id)) continue;
+    if (dom === 'scene') continue; // V2.5 etape scenes-ha-appareils : scenes dans l'onglet Scenes seulement (comme celles de DIRIGERA), jamais une tuile
     const r = ent.get(e) || null;
     if (r && r.hb) continue;
     const di = r && typeof r.di === 'string' ? r.di : null;
@@ -218,7 +230,7 @@ export function versEquipements(etats, registre, ctx = {}) {
       nom: (dev && (tx(dev.name_by_user) || tx(dev.name))) || nomDe(p.st), type: p.dom,
       piece: zone ? { id: zone, name: zones.get(zone) || zone } : null,
       joignable: (principaux.length ? principaux : membres).every((m) => m.st.state !== 'unavailable'), vu_le: vu,
-      elements: membres.map((m) => m.id), capacites, inconnues,
+      elements: membres.map((m) => m.id), capacites, inconnues, ...(estSysteme(dev) ? { systeme: true } : {}),
     });
   }
   return liste.sort((x, y) => x.nom.localeCompare(y.nom, 'fr') || x.id.localeCompare(y.id));

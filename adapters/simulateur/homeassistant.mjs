@@ -60,6 +60,11 @@ export const depart = () => [
   F('event.simu_bouton', 'unknown', { friendly_name: 'Bouton', event_type: null, event_types: ['single', 'double'] }),
   F('update.simu_logiciel', 'off', { friendly_name: 'Logiciel de la box', supported_features: 1, installed_version: '1.0', latest_version: '1.0', in_progress: false }),
   F('device_tracker.simu_telephone', 'home', { friendly_name: 'Téléphone', source_type: 'gps', latitude: 1.234567, longitude: 2.345678, gps_accuracy: 12, battery_level: 80 }),
+  // V2.5 etape ha-systeme : elements systeme (appareils de type service du registre) : module complementaire (mise a jour, interrupteur de demarrage, processeur) et Home Assistant Core
+  F('update.simu_mosquitto', 'on', { friendly_name: 'Mosquitto broker', supported_features: 1 | 4 | 16, installed_version: '6.4.1', latest_version: '6.5.0', in_progress: false, title: 'Mosquitto broker' }),
+  F('switch.simu_mosquitto', 'on', { friendly_name: 'Mosquitto broker' }),
+  F('sensor.simu_mosquitto_cpu', '0.4', { friendly_name: 'Mosquitto broker Processeur', unit_of_measurement: '%', state_class: 'measurement' }),
+  F('update.simu_ha_core', 'off', { friendly_name: 'Home Assistant Core', supported_features: 1 | 4 | 16, installed_version: '2026.12.1', latest_version: '2026.12.1', in_progress: false, title: 'Home Assistant Core' }),
   F('person.simu_occupant', 'home', { friendly_name: 'Occupant', latitude: 1.234567, longitude: 2.345678, gps_accuracy: 20, user_id: 'UTILISATEUR-FICTIF', device_trackers: ['device_tracker.simu_telephone'] }),
 ];
 // Registre (formats de registre.mjs) : radiateur = un appareil (climat, température, signal en diagnostic, verrou enfant en configuration), lampe couleur avec son bouton Identifier ; aucune zone
@@ -72,10 +77,16 @@ const registre = () => ({
     { ei: 'switch.simu_radiateur_verrou', pl: 'simu', lb: [], di: 'simu-ha-radiateur', ec: 0, en: 'Verrou enfant' },
     { ei: 'light.simu_couleur', pl: 'simu', lb: [], di: 'simu-ha-lampe' },
     { ei: 'button.simu_lampe_identifier', pl: 'simu', lb: [], di: 'simu-ha-lampe', ec: 1, en: 'Identifier' },
+    { ei: 'update.simu_mosquitto', pl: 'hassio', lb: [], di: 'simu-ha-mosquitto', ec: 0 },
+    { ei: 'switch.simu_mosquitto', pl: 'hassio', lb: [], di: 'simu-ha-mosquitto' },
+    { ei: 'sensor.simu_mosquitto_cpu', pl: 'hassio', lb: [], di: 'simu-ha-mosquitto', en: 'Processeur' },
+    { ei: 'update.simu_ha_core', pl: 'hassio', lb: [], di: 'simu-ha-core', ec: 0 },
   ] },
   appareils: [
     { id: 'simu-ha-radiateur', name: 'Radiateur', manufacturer: 'Fabricant simulé', model: 'Radiateur connecté', sw_version: '2.0', area_id: null, disabled_by: null, identifiers: [], connections: [] },
     { id: 'simu-ha-lampe', name: 'Lampe couleur HA', manufacturer: 'Fabricant simulé', model: 'Ampoule couleur', area_id: null, disabled_by: null, identifiers: [], connections: [] },
+    { id: 'simu-ha-mosquitto', name: 'Mosquitto broker', manufacturer: 'Official add-ons', model: 'Home Assistant Add-on', sw_version: '6.4.1', entry_type: 'service', area_id: null, disabled_by: null, identifiers: [], connections: [] },
+    { id: 'simu-ha-core', name: 'Home Assistant Core', manufacturer: 'Home Assistant', model: 'Home Assistant Core', sw_version: '2026.12.1', entry_type: 'service', area_id: null, disabled_by: null, identifiers: [], connections: [] },
   ],
   zones: [],
 });
@@ -215,7 +226,7 @@ const virgule = (v) => String(v).replace('.', ',');
 const dom = (e) => e.split('.')[0];
 
 export function creerHa(horloge = () => Date.now()) {
-  const etats = depart(), reg = registre(), avant = new Map();
+  const etats = depart(), reg = registre(), avant = new Map(), origines = new Map();
   let joint = true;
   const iso = () => new Date(horloge()).toISOString();
   const trouver = (e) => { const st = etats.find((x) => x.entity_id === e); if (!st) throw new HttpError(404, 'Entité absente de Home Assistant simulé.'); return st; };
@@ -310,12 +321,14 @@ export function creerHa(horloge = () => Date.now()) {
 
   return {
     panneau, agir, service, etats: () => copie(etats), joignable: () => joint,
+    // V2.5 etape scenes-ha-nom : config/entity_registry/update {name} simule (nom choisi, null = nom d'origine)
+    renommer: (e, nom) => { accessible(); const st = trouver(e); if (!origines.has(e)) origines.set(e, st.attributes.friendly_name); st.attributes.friendly_name = nom === null ? origines.get(e) : nom; st.last_updated = iso(); },
     lister: async (salle) => depuisEtats(lire()).map((d) => ({ ...d, room: salle ? salle(d.id) : null })),
     relire: async (id, salle) => { accessible(); return { ...versModele(copie(trouver(entiteDe(id)))), room: salle ? salle(id) : null }; },
     appliquer: async (n, st, o) => { const x = actionLumiere(n, st, o); if (x) service(x.chemin, x.corps); },
     ecrire: async (element, cap, valeur, descripteur, options) => { const x = actionDe(element, cap, valeur, descripteur, options); service(x.chemin, x.corps); },
     equipements: async () => equipementsBruts(),
-    rangeables: () => masquer(versEquipements(copie(etats), reg, {})).map((e) => {
+    rangeables: () => masquer(versEquipements(copie(etats), reg, {})).filter((e) => !e.systeme).map((e) => {
       const st = etats.find((x) => x.entity_id === entiteDe(e.elements[0])), d = st ? dom(st.entity_id) : '';
       // V2.4 etape piece-plan : personne et traceur (presence) fixes, toujours dans « Autres »
       return { id: e.elements[0], nom: e.nom, genre: d === 'light' ? 'lumiere' : d === 'switch' && st.attributes.device_class === 'outlet' ? 'prise' : d === 'person' || d === 'device_tracker' ? 'traceur' : 'capteur', ...(d === 'person' || d === 'device_tracker' ? { fixe: true } : {}) };

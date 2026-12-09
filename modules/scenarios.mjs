@@ -150,7 +150,7 @@ export const routes = [
     const ids = new Set(lights.map((l) => l.id));
     const { equipements: eq } = await equipements();
     const appareils = lights.map((l) => ({ id: l.id, nom: l.name, piece: l.room ? l.room.name : 'Autres', genre: 'lumiere' }));
-    for (const e of avecPieces(eq.filter((x) => (x.capacites || []).some((k) => pourScene(k) && !ids.has(String(k.element))))))
+    for (const e of avecPieces(eq.filter((x) => !x.systeme && (x.capacites || []).some((k) => pourScene(k) && !ids.has(String(k.element))))))
       appareils.push({ id: e.id, nom: e.nom, piece: e.piece ? e.piece.name : 'Autres', genre: 'equipement' });
     return { appareils };
   }],

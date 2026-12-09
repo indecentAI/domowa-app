@@ -25,6 +25,10 @@
 .ca-chrole{flex:none;min-height:44px;padding:0 14px;border-radius:12px;background:linear-gradient(180deg,var(--surface-16),var(--surface-10));color:var(--texte-84);border:1px solid var(--carte-bord);font-size:15px;font-weight:500}
 .ca-chrole.arme{background:var(--accent-32);color:var(--neutre-100);border-color:var(--sel)}
 .ca-roles{display:flex;gap:8px;margin:4px 0 6px}
+/* V2.5 : « ? » des rôles à côté du libellé, synthèse Usage / Admin (vue roles) */
+.ca-lab-ligne{display:flex;align-items:center;justify-content:space-between}
+.ca-roles-liste{margin:4px 0 10px;padding-left:22px;font-size:15px;line-height:1.45}
+.ca-roles-liste li{margin:4px 0}
 .ca-rch{flex:1;min-height:44px;border-radius:12px;background:var(--carte-fond-2);color:var(--texte-84);border:1px solid var(--carte-bord);font-size:15px}
 .ca-rch.sel{background:var(--accent-32);color:var(--neutre-100);border-color:var(--sel)}
 .ca-lecture{margin-top:4px}

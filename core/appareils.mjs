@@ -384,7 +384,7 @@ export async function codeAppairage(id, element, cap) {
   return c && typeof c.valeur === 'string' && c.valeur ? { cap: c.cap, element: c.element, libelle: c.libelle || (definition(c.cap) || {}).libelle, valeur: c.valeur } : null;
 }
 // Scenes du hub (V2.1 etape scenes-hub ; contrat « Scènes du hub ») : adaptateurs qui exportent scenesHub {lister, lancer(id), annuler(id)}, hors retrait.
-// scenesHub() -> {scenes: [{id: '<adaptateur>:<id>', adapter, nom, annulable (s), lance_le, fondu? (V2.4 : lancer accepte {transition})}], pannes} (jamais d'erreur levee) ; actionScene(id, 'lancer' | 'annuler') : 404 inconnue, borne 10 s.
+// scenesHub() -> {scenes: [{id: '<adaptateur>:<id>', adapter, nom, annulable (s), lance_le, fondu? (V2.4 : lancer accepte {transition}), renommable? (V2.5 : renommer(id, nom) exporte)}], pannes} (jamais d'erreur levee) ; actionScene(id, 'lancer' | 'annuler' | 'renommer') : 404 inconnue, borne 10 s.
 export async function scenesHub() {
   await charger();
   const choisis = adaptateurs.filter((x) => x.a.scenesHub && typeof x.a.scenesHub.lister === 'function' && !retrait(x));
@@ -396,7 +396,7 @@ export async function scenesHub() {
     for (const s of Array.isArray(r.value) ? r.value : []) {
       const id = s && typeof s.id === 'string' ? x.id + ':' + s.id : '';
       if (!ID_ADAPTE.test(id) || typeof s.nom !== 'string') continue;
-      scenes.push({ id, adapter: x.id, nom: s.nom.slice(0, 60), annulable: Number.isFinite(s.annulable) ? Math.max(0, Math.min(600, s.annulable)) : 0, lance_le: typeof s.lance_le === 'string' ? s.lance_le : null, ...(s.fondu === true ? { fondu: true } : {}) });
+      scenes.push({ id, adapter: x.id, nom: s.nom.slice(0, 60), annulable: Number.isFinite(s.annulable) ? Math.max(0, Math.min(600, s.annulable)) : 0, lance_le: typeof s.lance_le === 'string' ? s.lance_le : null, ...(s.fondu === true ? { fondu: true } : {}), ...(typeof x.a.scenesHub.renommer === 'function' ? { renommable: true } : {}) });
     }
   });
   scenes.sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || a.id.localeCompare(b.id));
@@ -405,12 +405,14 @@ export async function scenesHub() {
 // V2.4 etape scenes-ha : options {transition} transmises a lancer(id, options) (scene qui declare fondu) ; lancer et annuler passent par la file du service (priorite manuelle).
 export async function actionScene(id, action, options = {}) {
   await charger();
-  if (typeof id !== 'string' || !ID_ADAPTE.test(id) || (action !== 'lancer' && action !== 'annuler')) throw new HttpError(400, 'Scène invalide.');
+  if (typeof id !== 'string' || !ID_ADAPTE.test(id) || !['lancer', 'annuler', 'renommer'].includes(action)) throw new HttpError(400, 'Scène invalide.');
   const x = adaptateurs.find((y) => y.a.scenesHub && !retrait(y) && id.startsWith(y.id + ':'));
   if (!x || typeof x.a.scenesHub[action] !== 'function') throw new HttpError(404, 'Scène inconnue.');
   const natif = id.slice(x.id.length + 1);
   const l = await borne(() => x.a.scenesHub.lister(), DELAI);
   if (!(Array.isArray(l) ? l : []).some((s) => s && s.id === natif)) throw new HttpError(404, 'Scène inconnue.');
+  // V2.5 etape scenes-ha-nom : renommer(natif, nom) (nom : texte ou null, valide par l'adaptateur), par la file du service comme lancer
+  if (action === 'renommer') { await envoyer(x, id, PRIORITE.manuel, () => borne(() => x.a.scenesHub.renommer(natif, options.nom === undefined ? '' : options.nom), DELAI)); return; }
   const o = action === 'lancer' && Number.isInteger(options.transition) && options.transition > 0 ? { transition: options.transition } : undefined;
   await envoyer(x, id, PRIORITE.manuel, () => borne(() => (o ? x.a.scenesHub[action](natif, o) : x.a.scenesHub[action](natif)), DELAI));
 }

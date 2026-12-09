@@ -17,6 +17,10 @@ html.role-usage #status::after{content:none}
 .hb-sec{text-transform:uppercase;margin:12px 4px 8px;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
 .hb-bloc{margin-bottom:10px;padding:10px 14px;border-radius:16px;background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
 .hb-equip{margin-bottom:10px}
+/* V2.5 étape ha-systeme : éléments système (vue « Éléments système » de la fenêtre) */
+.hb-sys{margin-top:6px}
+.hb-systete{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.hb-sysnom{font-size:15px;font-weight:600;min-width:0;overflow-wrap:anywhere}
 .hb-ligne{display:flex;justify-content:space-between;padding:6px 0;font-size:16px}
 .hb-lib{color:var(--muted)}
 .hb-val{margin-left:12px;text-align:right}
@@ -50,7 +54,7 @@ html.role-usage #status::after{content:none}
 .fc-voile{z-index:60;padding:16px}
 .fc-panel{width:440px;max-width:100%;max-height:100%}
 .fc-texte{margin:4px 0 6px;font-size:16px;line-height:1.45;word-break:break-word}
-.fc-pied{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.fc-pied{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:18px}
 .fc-pied .b-small{margin-right:0}
 .fc-pied button{min-width:110px;min-height:46px;padding:0 18px}
 /* Étape plus-ecrans : même cadre rendu en écran (APP.cadre o.ecran, fenetres.js) : à la place des vues (inséré avant elles, qui sont masquées), barre d'onglets visible,

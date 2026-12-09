@@ -71,4 +71,5 @@ body.busy .scenes{pointer-events:none}
 /* V2.1 étape scenes-hub : scènes du hub (scenes.js, carteHub) : puce « hub », bouton Annuler pendant le délai du hub */
 .shub-puce{flex:none;margin-left:8px;padding:2px 8px;border-radius:10px;background:var(--surface-18-c);color:var(--accent-79);font-size:12px;font-weight:500}
 .sfondu{align-self:flex-start;min-height:44px;margin:0 0 10px;padding:0 14px;border-radius:22px;background:var(--surface-10);border:1px solid var(--encre-a20);color:var(--text);font:inherit;font-size:14px}
+.shub-orig{margin-right:auto}
 .srow .sannuler{flex:none;min-height:46px;padding:0 14px;border-radius:23px;background:var(--encre-a6);border:1px solid var(--encre-a14);color:var(--texte-93);font-size:14px}

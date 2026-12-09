@@ -159,7 +159,11 @@ export function erreur(e) {
   if (code === 'HA_RESEAU') return [502, 'Home Assistant injoignable (adresse, port, Wi-Fi ?).'];
   if (code === 'HA_REDIRECTION') return [502, 'Home Assistant a répondu par une redirection (refusée).'];
   if (code === 'HA_HTTP') return [502, 'Réponse inattendue de Home Assistant (code ' + e.statut + ').'];
-  if (code === 'HA_REFUS') return [502, 'Home Assistant a refusé la commande (code ' + e.statut + ').'];
+  if (code === 'HA_REFUS') return [502, e.statut ? 'Home Assistant a refusé la commande (code ' + e.statut + ').' : 'Home Assistant a refusé la commande.'];
+  // V2.5 etape scenes-ha-nom : renommer une scene (registre.mjs, renommerEntite)
+  if (code === 'HA_HORS_REGISTRE') return [409, 'Cette scène n\'a pas d\'identifiant unique dans Home Assistant : renommez-la dans Home Assistant.'];
+  if (code === 'HA_ADMIN') return [502, 'Home Assistant refuse : le jeton doit être celui d\'un utilisateur administrateur.'];
+  if (code === 'HA_WEBSOCKET') return [501, 'Renommer demande Node 22 sur cet appareil.'];
   if (code === 'HA_REPONSE') return [502, 'Réponse illisible : est-ce bien Home Assistant ?'];
   if (code === 'HA_TROP') return [502, 'Réponse de Home Assistant trop volumineuse.'];
   if (code === 'HA_CHEMIN') return [500, 'Chemin refusé.'];

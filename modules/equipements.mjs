@@ -5,11 +5,14 @@
 // (donnees/stores-positions.json {v: 1, positions} ; analyserPositions, ajouterPosition, retirerPosition : purs).
 // Icones (V2.1 etape icones) : GET /api/equipements/icones -> {equipements, elements, pack, lisible}, POST /api/equipements/icone {id, icone|null} (donnees/icones.json).
 // Categories (V2.4 etape categories-choix) : champ categorie de GET /api/equipements, POST /api/equipements/categorie {id, categorie|null} (Admin ; donnees/categories.json).
+// V2.5 etape categories-perso : categories_perso [{id, nom}] de GET /api/equipements, categorie = cle integree ou id perso ; POST /api/equipements/categories/creer {nom, equipement?},
+// /renommer {id, nom}, /supprimer {id} (Admin ; donnees/categories-perso.json).
 // Alarmes (V2.1 etape alarmes) : GET /api/equipements/alarmes -> {alarmes: [{id, nom, piece, cap, depuis}]}. Presence (V2.2 ha-localisation) : GET /api/equipements/presence ->
 // {presence: [{id, nom, zone, maison}]} (personnes, zone seulement).
 // Ecriture generique (V2.1 etape ecriture-generique) : POST /api/equipements/:id/capacite {element, cap, valeur?, confirm?, options?} -> {ok, equipement} (core/appareils.mjs ecrireCapacite).
 // Contrats « Capacités » et « Données sensibles » de .claude/rules/equipements.md. Lampes et prises de la vue Lumières : leurs routes (inchangées).
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { HttpError } from '../core/http.mjs';
 import { DONNEES, ecrireJson } from '../core/outils.mjs';
@@ -167,6 +170,84 @@ function analyserChoix(texte, permis) {
   return { choix, lisible: true, absent: false };
 }
 const lireCategories = () => lireDonnee(FICHIER_CATEGORIES, analyserCategories, () => ({ categories: {} }));
+// Categories personnalisees (V2.5 etape categories-perso, demande du 09/12 : categories propres a Domowa, aucune synchro avec les etiquettes de Home Assistant) :
+// donnees/categories-perso.json {v: 1, categories: [{id: perso-<8 hex>, nom, cree_le}], equipements: {id d'equipement: id de categorie perso}} (fichier a part : une version
+// precedente l'ignore et ne le reecrit jamais ; absent = aucune ; illisible : jamais reecrit, ecritures refusees ; 20 categories, noms de 30 caracteres, uniques sans
+// la casse et distincts des 8 categories integrees ; dans sauvegarde.sh ; sans secret). Un equipement range ici n'a plus d'entree dans categories.json (la categorie perso prime).
+const FICHIER_PERSO = 'categories-perso.json';
+export const MAX_PERSO = 20, NOM_PERSO_MAX = 30;
+export const PERSO_RE = /^perso-[0-9a-f]{8}$/;
+// Libelles des categories integrees (memes que CATEGORIES de public/equipements-cartes.js, verifie par l'essai unitaire) : un nom perso ne les reprend pas
+export const LIBELLES_CATEGORIES = Object.freeze(['Éclairage', 'Prises', 'Ouvrants', 'Climat', 'Sécurité', 'Multimédia', 'Robots', 'Autres']);
+// Nom d'une categorie : texte sans caractere de controle, espaces resserres, 1 a 30 caracteres ; sinon null
+export function nomPerso(v) {
+  if (typeof v !== 'string') return null;
+  const n = v.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim();
+  return n && [...n].length <= NOM_PERSO_MAX ? n : null;
+}
+const videPerso = () => ({ categories: [], equipements: {} });
+export function analyserPerso(texte) {
+  if (texte === null || texte === undefined) return { ...videPerso(), lisible: true, absent: true };
+  let j;
+  try { j = JSON.parse(texte); } catch (e) { return { ...videPerso(), lisible: false, absent: false }; }
+  if (!j || typeof j !== 'object' || Array.isArray(j) || (j.categories !== undefined && !Array.isArray(j.categories))
+    || (j.equipements !== undefined && (!j.equipements || typeof j.equipements !== 'object' || Array.isArray(j.equipements)))) return { ...videPerso(), lisible: false, absent: false };
+  const categories = [], vus = new Set();
+  for (const c of j.categories || []) {
+    const n = c && nomPerso(c.nom);
+    if (!c || typeof c !== 'object' || !PERSO_RE.test(c.id) || !n || vus.has(c.id) || categories.length >= MAX_PERSO) continue;
+    vus.add(c.id); categories.push({ id: c.id, nom: n, cree_le: date(c.cree_le) || '' });
+  }
+  const equipements = {};
+  for (const [k, v] of Object.entries(j.equipements || {})) if (CLE_RE.test(k) && vus.has(v) && Object.keys(equipements).length < MAX_CONNUS) equipements[k] = v;
+  return { categories, equipements, lisible: true, absent: false };
+}
+const memeNom = (a, b) => a.toLocaleLowerCase('fr') === b.toLocaleLowerCase('fr');
+function nomLibre(categories, nom, sauf) {
+  const n = nomPerso(nom);
+  if (!n) throw new HttpError(400, 'Nom invalide (1 à ' + NOM_PERSO_MAX + ' caractères).');
+  if (LIBELLES_CATEGORIES.some((l) => memeNom(l, n)) || categories.some((c) => c.id !== sauf && memeNom(c.nom, n))) throw new HttpError(409, 'Une catégorie porte déjà ce nom.');
+  return n;
+}
+// Fonctions pures (rendent une copie ; refus : HttpError) : creer (id et date fournis), renommer, supprimer (ses equipements repassent en automatique), ranger (null : retire)
+export function creerPerso(etat, nom, id, le) {
+  if (etat.categories.length >= MAX_PERSO) throw new HttpError(409, MAX_PERSO + ' catégories personnalisées au plus.');
+  const n = nomLibre(etat.categories, nom, null);
+  return { categories: etat.categories.concat([{ id, nom: n, cree_le: le }]), equipements: { ...etat.equipements } };
+}
+function trouverPerso(etat, id) {
+  if (typeof id !== 'string' || !etat.categories.some((c) => c.id === id)) throw new HttpError(404, 'Catégorie introuvable.');
+}
+export function renommerPerso(etat, id, nom) {
+  trouverPerso(etat, id);
+  const n = nomLibre(etat.categories, nom, id);
+  return { categories: etat.categories.map((c) => (c.id === id ? { ...c, nom: n } : c)), equipements: { ...etat.equipements } };
+}
+export function supprimerPerso(etat, id) {
+  trouverPerso(etat, id);
+  const equipements = {};
+  for (const [k, v] of Object.entries(etat.equipements)) if (v !== id) equipements[k] = v;
+  return { categories: etat.categories.filter((c) => c.id !== id), equipements };
+}
+export function rangerPerso(etat, eq, id) {
+  if (typeof eq !== 'string' || !CLE_RE.test(eq)) throw new HttpError(400, 'Appareil invalide.');
+  if (id !== null) trouverPerso(etat, id);
+  const equipements = { ...etat.equipements };
+  if (id === null) delete equipements[eq]; else { if (!equipements[eq] && Object.keys(equipements).length >= MAX_CONNUS) throw new HttpError(409, 'Trop de catégories enregistrées.'); equipements[eq] = id; }
+  return { categories: etat.categories, equipements };
+}
+const lirePerso = () => lireDonnee(FICHIER_PERSO, analyserPerso, videPerso);
+const ILLISIBLE_PERSO = 'Catégories personnalisées illisibles sur le serveur (categories-perso.json) : rien n\'a été enregistré.';
+const ILLISIBLE_CAT = 'Catégories illisibles sur le serveur (categories.json) : rien n\'a été enregistré.';
+const ecrirePerso = (e) => ecrireJson(FICHIER_PERSO, { v: 1, categories: e.categories, equipements: e.equipements }, 1);
+const persoPublic = (e) => e.categories.map((c) => ({ id: c.id, nom: c.nom }));
+function changerPerso(fn) {
+  const f = lirePerso();
+  if (!f.lisible) throw new HttpError(409, ILLISIBLE_PERSO);
+  const n = fn(f);
+  ecrirePerso(n);
+  return n;
+}
 
 const lire = () => lireDonnee(FICHIER, analyser, () => ({ connus: {} }));
 // Piece affichee de chaque equipement (pieceDe : rangement local, pieces locales, pieces du hub vues dans la liste).
@@ -225,6 +306,12 @@ export function vuUsage(e) {
   };
   return Array.isArray(e && e.capacites) ? { ...e, capacites: e.capacites.map(k) } : e;
 }
+// V2.5 etape ha-systeme : elements systeme (systeme === true) a part, sans « Nouveau » ; ordre garde. Pur (banc/unitaires/equipements.test.mjs).
+export function aPart(tous) {
+  const liste = [], systeme = [];
+  for (const e of tous || []) if (e && e.systeme === true) systeme.push({ ...e, nouveau: false }); else liste.push(e);
+  return { liste, systeme };
+}
 export const routes = [
   // ?frais=1 : sans le cache court (bouton Actualiser de la vue)
   ['GET', '/api/equipements', async (c) => {
@@ -234,15 +321,18 @@ export const routes = [
     const s = suivre(f.connus, r.equipements, r.repondu, Date.now(), f.absent);
     let lisible = f.lisible;
     if (f.lisible && s.change && (!f.absent || r.repondu.length)) { try { ecrire(s.connus); } catch (e) { lisible = false; } }
-    const ic = lireIcones().icones, ca = lireCategories().categories;
-    const liste = avecPieces(r.equipements).map((e) => ({ ...e, nouveau: f.lisible && s.nouveaux.has(e.id), ...(ic[e.id] ? { icone: ic[e.id] } : {}), ...(ca[e.id] ? { categorie: ca[e.id] } : {}) }));
+    const ic = lireIcones().icones, ca = lireCategories().categories, pe = lirePerso(), cat = (id) => pe.equipements[id] || ca[id];
+    // V2.5 etape ha-systeme : elements systeme d'un hub (equipement systeme: true, ex. modules complementaires de Home Assistant) a part, dans systeme (fenetre Hubs) : jamais dans
+    // equipements (vue Equipements, accueil, pieces, categories) ; suivis comme les autres (suivre : jamais « Absent du hub » parce qu'ils sont a part)
+    const tous = avecPieces(r.equipements).map((e) => ({ ...e, nouveau: f.lisible && s.nouveaux.has(e.id), ...(ic[e.id] ? { icone: ic[e.id] } : {}), ...(cat(e.id) ? { categorie: cat(e.id) } : {}) }));
+    const { liste, systeme } = aPart(tous);
     for (const a of s.absents) {
       liste.push({ id: a.id, adapter: a.id.split(':')[0], nom: a.nom || '(sans nom)', absent: true, absent_depuis: a.absent_depuis, joignable: false, piece: { id: null, name: 'Autres' },
         elements: [], capacites: [], codes: [], inconnues: 0, nouveau: false });
     }
     // V2.3 etape droits : appareil Usage, position GPS retiree et commandes sensibles ou de securite en lecture (vuUsage)
     const admin = roleDemande(c.req) === 'admin';
-    return { equipements: admin ? liste : liste.map(vuUsage), pannes: r.pannes, lisible, distant: !!c.req.distant, time: new Date().toISOString() };
+    return { equipements: admin ? liste : liste.map(vuUsage), systeme: admin ? systeme : systeme.map(vuUsage), pannes: r.pannes, lisible, categories_perso: persoPublic(pe), perso_lisible: pe.lisible, distant: !!c.req.distant, time: new Date().toISOString() };
   }],
   // Alarmes en cours (bandeau de toutes les vues, public/alarmes.js) : liste courte, depuis le cache court des equipements
   ['GET', '/api/equipements/alarmes', async () => {
@@ -273,15 +363,50 @@ export const routes = [
     ecrireJson(FICHIER_ICONES, { v: 1, equipements: n }, 1);
     return { ok: true, equipements: n, time: new Date().toISOString() };
   }, { droit: 'usage' }],
-  // V2.4 etape categories-choix : {id, categorie: cle de CATEGORIES_EQUIPEMENTS | null (categorie automatique)} ; Admin (rangement commun a tous les appareils)
+  // V2.4 etape categories-choix : {id, categorie: cle de CATEGORIES_EQUIPEMENTS | id perso (V2.5) | null (categorie automatique)} ; Admin (rangement commun a tous les appareils).
+  // Categorie perso : ecrite dans categories-perso.json, puis l'entree de categories.json retiree ; integree ou automatique : l'inverse. Fichier illisible a ecrire : 409, rien ecrit.
   ['POST', '/api/equipements/categorie', async (c) => {
     const b = await c.corps();
     if (!b || (b.categorie !== null && typeof b.categorie !== 'string')) throw new HttpError(400, 'Catégorie invalide.');
-    const f = lireCategories();
-    if (!f.lisible) throw new HttpError(409, 'Catégories illisibles sur le serveur (categories.json) : rien n\'a été enregistré.');
+    const f = lireCategories(), p = lirePerso(), perso = typeof b.categorie === 'string' && PERSO_RE.test(b.categorie);
+    if (perso) {
+      if (!p.lisible) throw new HttpError(409, ILLISIBLE_PERSO);
+      const np = rangerPerso(p, b.id, b.categorie);
+      if (f.categories[b.id] && !f.lisible) throw new HttpError(409, ILLISIBLE_CAT);
+      ecrirePerso(np);
+      if (f.categories[b.id]) { const n = { ...f.categories }; delete n[b.id]; ecrireJson(FICHIER_CATEGORIES, { v: 1, equipements: n }, 1); }
+      return { ok: true, categories_perso: persoPublic(np), time: new Date().toISOString() };
+    }
+    if (!f.lisible) throw new HttpError(409, ILLISIBLE_CAT);
     const n = poserCategorie(f.categories, b.id, b.categorie);
     ecrireJson(FICHIER_CATEGORIES, { v: 1, equipements: n }, 1);
-    return { ok: true, equipements: n, time: new Date().toISOString() };
+    if (p.lisible && p.equipements[b.id]) ecrirePerso(rangerPerso(p, b.id, null));
+    return { ok: true, equipements: n, categories_perso: persoPublic(p), time: new Date().toISOString() };
+  }, { droit: 'admin' }],
+  // V2.5 etape categories-perso : {nom, equipement?} -> {ok, id, categories_perso} ; equipement : y est range aussitot (comme POST categorie)
+  ['POST', '/api/equipements/categories/creer', async (c) => {
+    const b = await c.corps();
+    if (!b) throw new HttpError(400, 'Catégorie invalide.');
+    if (b.equipement !== undefined && (typeof b.equipement !== 'string' || !CLE_RE.test(b.equipement))) throw new HttpError(400, 'Appareil invalide.');
+    const f = b.equipement ? lireCategories() : null;
+    if (f && f.categories[b.equipement] && !f.lisible) throw new HttpError(409, ILLISIBLE_CAT);
+    const id = 'perso-' + crypto.randomBytes(4).toString('hex');
+    const n = changerPerso((p) => { const x = creerPerso(p, b.nom, id, new Date().toISOString()); return b.equipement ? rangerPerso(x, b.equipement, id) : x; });
+    if (f && f.categories[b.equipement]) { const k = { ...f.categories }; delete k[b.equipement]; ecrireJson(FICHIER_CATEGORIES, { v: 1, equipements: k }, 1); }
+    return { ok: true, id, categories_perso: persoPublic(n), time: new Date().toISOString() };
+  }, { droit: 'admin' }],
+  ['POST', '/api/equipements/categories/renommer', async (c) => {
+    const b = await c.corps();
+    if (!b) throw new HttpError(400, 'Catégorie invalide.');
+    const n = changerPerso((p) => renommerPerso(p, b.id, b.nom));
+    return { ok: true, categories_perso: persoPublic(n), time: new Date().toISOString() };
+  }, { droit: 'admin' }],
+  // {id} : ses equipements repassent en categorie automatique
+  ['POST', '/api/equipements/categories/supprimer', async (c) => {
+    const b = await c.corps();
+    if (!b) throw new HttpError(400, 'Catégorie invalide.');
+    const n = changerPerso((p) => supprimerPerso(p, b.id));
+    return { ok: true, categories_perso: persoPublic(n), time: new Date().toISOString() };
   }, { droit: 'admin' }],
   // {ids: [identifiants d'equipements vus]} : « Nouveau » retire (equipements actuellement rendus par un hub seulement)
   ['POST', '/api/equipements/vus', async (c) => {

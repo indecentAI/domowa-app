@@ -17,6 +17,10 @@
 .eq-cats{display:flex;flex-wrap:wrap;gap:6px}
 .eq-cats .eq-choix{flex:none;padding:0 14px;border:1px solid var(--encre-a7)}
 .eq-categorie .eq-rangee > .eq-action{width:auto;flex:none;padding:0 18px}
+/* V2.5 étape categories-perso : « + Nouvelle catégorie » en pointillés ; rangées Renommer / Supprimer et champ du nom sous les choix */
+.eq-cats .eq-catnouv{border-style:dashed}
+.eq-catgerer,.eq-catsaisie{margin-top:10px}
+.eq-catgerer{justify-content:flex-start}
 .eq-panne{font-size:14px;color:var(--alerte-77);background:var(--alerte-15);border-radius:12px;padding:8px 12px;flex:none}
 .eq-vide{grid-column:1/-1;font-size:15px;color:var(--muted);padding:16px 4px}
 /* grille (étape tuiles-regles) : colonnes de même largeur, leur nombre d'après le titre le plus large (placer() de equipements.js ; repli avant placement : 200 px) ;

@@ -55,7 +55,7 @@
   }
 
   // V2.1 étape scenes-hub (cartes §17) : scènes du hub à côté des scénarios de Domo-wa, tuiles marquées « hub » ; Lancer (POST /api/scenes-hub/lancer) ;
-  // pendant le délai d'annulation du hub (annulable, en s), « Annuler · N s » (POST /api/scenes-hub/annuler) ; aucune modification (application du hub).
+  // pendant le délai d'annulation du hub (annulable, en s), « Annuler · N s » (POST /api/scenes-hub/annuler) ; V2.5 : renommer une scène renommable (crayon, Admin) ; rien d'autre ne se modifie.
   var scenesHub = [], annulables = {}, lancement = null, fondus = {};
   function chargerHub() {
     APP.api("GET", "/api/scenes-hub", null, function (err, d) {
@@ -69,6 +69,13 @@
     ic.innerHTML = ICON_HUB; head.appendChild(ic);
     var nm = el("div", "sname", s.nom); nm.title = s.nom; head.appendChild(nm);
     head.appendChild(el("span", "shub-puce", "hub"));
+    // V2.5 étape scenes-ha-nom : crayon d'une scène renommable (Home Assistant), appareil Admin : petite fenêtre « Renommer la scène »
+    if (s.renommable) {
+      var ed = el("button", "sicon adm", "");
+      ed.innerHTML = ICON_EDIT; ed.title = "Renommer"; ed.setAttribute("aria-label", "Renommer");
+      ed.onclick = function () { renommerHub(s); };
+      head.appendChild(ed);
+    }
     c.appendChild(head);
     c.appendChild(el("div", "tsub", s.annulable ? "Scène du hub · annulable " + s.annulable + " s" : "Scène du hub"));
     // V2.4 étape scenes-ha : scène qui déclare fondu (Home Assistant) : bouton « Fondu : … » (Aucun, 3, 10, 30 s ; gardé en mémoire de la page), envoyé avec Lancer
@@ -102,6 +109,36 @@
       APP.banner("Scène « " + s.nom + " » lancée.", "ok");
       APP.renderScenes(); APP.refresh();
     });
+  }
+  // V2.5 étape scenes-ha-nom : nom enregistré dans Home Assistant (POST /api/scenes-hub/renommer {id, nom}) ; « Nom d'origine » : nom null
+  function renommerHub(s) {
+    var envoi = false, f = null;
+    var fermer = function () { if (envoi || !f) return; f.root.remove(); f = null; };
+    f = APP.cadre({ titre: "Renommer la scène", petit: true, fermer: fermer, fermerCls: "fc-fermer", corps: "fc-corps" });
+    var inp = el("input", "hb-in shub-nom");
+    inp.type = "text"; inp.maxLength = 60; inp.value = s.nom; inp.setAttribute("aria-label", "Nom de la scène");
+    f.body.appendChild(inp);
+    f.body.appendChild(el("p", "hb-note", "Le nouveau nom est enregistré dans Home Assistant."));
+    var err = el("p", "hb-err shub-err", ""); err.hidden = true; f.body.appendChild(err);
+    var dire = function (t) { err.textContent = t; err.hidden = !t; };
+    var pied = el("div", "fc-pied"), orig = el("button", "b-small shub-orig", "Nom d'origine"), non = el("button", "b-small fc-non", "Annuler"), oui = el("button", "b-main fc-oui", "Enregistrer");
+    var envoyer = function (nom) {
+      if (envoi) return;
+      if (nom !== null && !nom.replace(/\s+/g, " ").trim()) { dire("Tapez un nom."); return; }
+      envoi = true; oui.disabled = orig.disabled = non.disabled = true; dire("");
+      APP.api("POST", "/api/scenes-hub/renommer", { id: s.id, nom: nom }, function (e) {
+        envoi = false; oui.disabled = orig.disabled = non.disabled = false;
+        if (e) { dire(APP.lieu(String(e))); return; }
+        fermer(); APP.banner(nom === null ? "Nom d'origine rendu à la scène." : "Scène renommée.", "ok"); chargerHub();
+      });
+    };
+    non.onclick = fermer;
+    orig.onclick = function () { envoyer(null); };
+    oui.onclick = function () { envoyer(inp.value); };
+    inp.onkeydown = function (ev) { if (ev.key === "Enter") envoyer(inp.value); };
+    pied.appendChild(orig); pied.appendChild(non); pied.appendChild(oui);
+    f.body.appendChild(pied);
+    inp.focus(); inp.select();
   }
   function annulerHub(s) {
     APP.api("POST", "/api/scenes-hub/annuler", { id: s.id }, function (err) {

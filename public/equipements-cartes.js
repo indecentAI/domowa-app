@@ -143,6 +143,16 @@
     { cle: "robots", libelle: "Robots", familles: ["robot"] },
     { cle: "autres", libelle: "Autres", familles: ["telecommande", "hub", "repli"] },
   ];
+  // Catégories personnalisées (V2.5 étape categories-perso) : categories_perso de GET /api/equipements ([{id, nom}], posées par equipements.js : poserPerso), après les intégrées ;
+  // toutes() : intégrées puis personnalisées (filtres, « Tous », accueil, menu) ; libelleCategorie(cle) : nom affiché
+  const PERSO_RE = /^perso-[0-9a-f]{8}$/;
+  let PERSO = [];
+  function poserPerso(l) {
+    if (Array.isArray(l)) PERSO = l.filter((x) => x && PERSO_RE.test(x.id) && typeof x.nom === "string" && x.nom).map((x) => ({ cle: x.id, libelle: x.nom, familles: [], perso: true }));
+  }
+  const perso = () => PERSO.slice();
+  const toutes = () => CATEGORIES.concat(PERSO);
+  const libelleCategorie = (k) => (toutes().filter((x) => x.cle === k)[0] || {}).libelle || k;
   // Catégorie déduite des capacités (automatique) ; categorie(eq) : celle choisie (champ categorie de GET /api/equipements, V2.4 étape categories-choix), sinon l'automatique
   function categorieAuto(eq) {
     if (!eq || eq.absent) return null;
@@ -151,13 +161,13 @@
   }
   function categorie(eq) {
     if (!eq || eq.absent) return null;
-    return typeof eq.categorie === "string" && CATEGORIES.some((k) => k.cle === eq.categorie) ? eq.categorie : categorieAuto(eq);
+    return typeof eq.categorie === "string" && toutes().some((k) => k.cle === eq.categorie) ? eq.categorie : categorieAuto(eq);
   }
-  // Nombre d'équipements présents par catégorie : [{cle, libelle, nombre}], catégories vides retirées, ordre de CATEGORIES
+  // Nombre d'équipements présents par catégorie : [{cle, libelle, nombre}], catégories vides retirées, ordre de toutes() (intégrées puis personnalisées)
   function categories(liste) {
     const n = {}, nv = {};
     (liste || []).forEach((e) => { const k = categorie(e); if (k) { n[k] = (n[k] || 0) + 1; if (e.nouveau) nv[k] = (nv[k] || 0) + 1; } });
-    return CATEGORIES.filter((k) => n[k.cle]).map((k) => ({ cle: k.cle, libelle: k.libelle, nombre: n[k.cle], nouveaux: nv[k.cle] || 0 })); // nouveaux : étape tuiles-regles (bulle jaune)
+    return toutes().filter((k) => n[k.cle]).map((k) => ({ cle: k.cle, libelle: k.libelle, nombre: n[k.cle], nouveaux: nv[k.cle] || 0 })); // nouveaux : étape tuiles-regles (bulle jaune)
   }
   // Raison « air mauvais » (notification) : la mesure qui le fixe
   function raisonAir(eq) { const p = pire(caps(eq)); return p && p.mot === "mauvais" ? "Air mauvais : " + p.c.libelle + " " + texte(p.c) : null; }
@@ -1083,7 +1093,8 @@
   function majInstaller(eq) {
     const k = de(eq, "maj_installer");
     if (!expose(k)) return null;
-    const c = carte("Logiciel"), l = de(eq, "logiciel");
+    // V2.5 étape ha-systeme : version portée par l'élément de la mise à jour (Home Assistant : entité update), pas la version du registre des appareils (même capacité logiciel)
+    const c = carte("Logiciel"), l = caps(eq).filter((x) => x.cap === "logiciel" && x.element === k.element)[0] || de(eq, "logiciel");
     c.appendChild(grand("Mise à jour", "orange", l && l.derniere ? l.derniere + " disponible" : "disponible"));
     const b = action("Installer…");
     if (peut(k)) deuxAppuis(b, eq.id + "|maj|" + k.element, "Confirmer l'installation", () => ecrire(eq, k, undefined, { confirm: true, ok: "Installation demandée." })); else inactif(b);
@@ -1093,7 +1104,7 @@
   }
 
   APP.cartes = {
-    ALERTES, famille, CATEGORIES, categorie, categorieAuto, categories, ecrire, surEquipement, peut, expose, lier, deuxAppuis, lecturePause, joue, SEUILS, MOT, nb, mille, unite, option, texte, date, heure, pluriel, depuis, vu, quand, dernier, caps, de, num, qualite, pire, raisonAir, logiciel,
+    ALERTES, famille, CATEGORIES, categorie, categorieAuto, categories, poserPerso, perso, toutes, libelleCategorie, ecrire, surEquipement, peut, expose, lier, deuxAppuis, lecturePause, joue, SEUILS, MOT, nb, mille, unite, option, texte, date, heure, pluriel, depuis, vu, quand, dernier, caps, de, num, qualite, pire, raisonAir, logiciel,
     inactif, carte, ligne, grand, piste, onoff, onoffCap, pisteCap, action, pastille, barre, options, infos, consommation, purificateur, enceinte, air, etat, mouvement, telecommande, lies,
     hub, tuileHub, boutonCode, effacerCode, codeAffiche: () => code || pos || (saisie ? { id: saisie.cle.split("|")[0] } : null), presence, ETATS, serrure, centrale, vanne, sirene, codeOuverture, deuxEtats, robot, codeLecture, lienGeo, reglage, regle, majInstaller, valeurChamp, chaud, chauffage, degres, plage, ACTIVITE, halo, echelle, teinte,
   };

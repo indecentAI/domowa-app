@@ -3,8 +3,8 @@ import { HttpError } from '../../core/http.mjs';
 import { log, borne } from '../../core/outils.mjs';
 import { lireRegistre as lirePieces } from '../../modules/pieces-registre.mjs';
 import { obtenir, envoyer, erreur, erreurCode } from './connexion.mjs';
-import { depuisEtats, versModele, versEquipements, retenue, entiteDe, actionLumiere, MAX_APPAREILS, scenesDepuisEtats, lancerScene } from './modele.mjs';
-import { lireRegistre } from './registre.mjs';
+import { depuisEtats, versModele, versEquipements, retenue, entiteDe, actionLumiere, MAX_APPAREILS, scenesDepuisEtats, lancerScene, SCENE_ENTITE, nomScene } from './modele.mjs';
+import { lireRegistre, renommerEntite } from './registre.mjs';
 import { masquer } from './ecriture.mjs';
 export { erreur };
 export { ecrire } from './ecriture.mjs'; // V2.2 etape ha-ecriture : POST /api/equipements/:id/capacite (liste fermee, ecriture.mjs)
@@ -60,9 +60,11 @@ export async function appliquer(n, st, o) {
   if (a) await envoyer(a.chemin, a.corps);
 }
 // V2.4 etape scenes-ha : scenes de Home Assistant dans l'onglet Scenes (contrat « Scènes du hub ») : liste d'apres GET /api/states, lancer = scene.turn_on (fondu possible) ;
-// pas d'annuler (Home Assistant n'en a pas) ; aucune modification de scene (editeur de Home Assistant). Elles restent aussi dans la vue Appareils (capacite scene).
+// pas d'annuler (Home Assistant n'en a pas). V2.5 : plus dans la vue Appareils (versEquipements) ; renommer = nom du registre de Home Assistant (registre.mjs, renommerEntite :
+// etape scenes-ha-nom, demande du 09/12/2026), le reste de la scene se modifie dans Home Assistant.
 export const scenesHub = {
   lister: async () => { const e = await obtenir('/api/states', { delai: 8000 }); if (!Array.isArray(e)) throw erreurCode('HA_REPONSE'); return scenesDepuisEtats(e); },
   lancer: async (id, o) => { const a = lancerScene(id, o); await envoyer(a.chemin, a.corps); },
+  renommer: async (id, nom) => { if (!SCENE_ENTITE.test(String(id))) throw new HttpError(404, 'Scène inconnue.'); await renommerEntite(id, nomScene(nom)); },
 };
 // FIN

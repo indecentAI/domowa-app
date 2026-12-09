@@ -345,46 +345,111 @@
     box.appendChild(carteCategorie(eq));
     return box;
   };
-  // Catégorie de l'équipement (V2.4 étape categories-choix) : automatique (d'après ses capacités) ou choisie ; « Changer » (Admin) : Automatique et les 8 catégories,
-  // un appui enregistre (POST /api/equipements/categorie, commun à tous les appareils) ; Usage : texte seul
-  let catOuverte = null, catEnvoi = false;
+  // Catégorie de l'équipement (V2.4 étape categories-choix) : automatique (d'après ses capacités) ou choisie ; « Changer » (Admin) : Automatique, les 8 catégories et les catégories
+  // personnalisées (V2.5 étape categories-perso), un appui enregistre (POST /api/equipements/categorie, commun à tous les appareils) ; Usage : texte seul.
+  // « + Nouvelle catégorie » : nom saisi (30 caractères), créée et l'équipement y est rangé (POST /api/equipements/categories/creer) ; catégorie personnalisée choisie :
+  // « Renommer » (même champ) et « Supprimer la catégorie » (deux appuis ; ses équipements repassent en automatique).
+  let catOuverte = null, catEnvoi = false, catSaisie = null; // catSaisie : {id d'équipement, mode creer | renommer, cle?, v, f (focus à donner)}
+  const NOM_CAT_MAX = 30, PERSO_MAX = 20;
   function carteCategorie(eq) {
-    const c = C.carte("Catégorie", "eq-categorie"), nom = (k) => (C.CATEGORIES.filter((x) => x.cle === k)[0] || {}).libelle || k;
-    const auto = C.categorieAuto(eq), choisie = eq.categorie && eq.categorie !== auto ? eq.categorie : null;
+    const c = C.carte("Catégorie", "eq-categorie"), nom = C.libelleCategorie;
+    const auto = C.categorieAuto(eq), choisie = eq.categorie && eq.categorie !== auto && C.toutes().some((k) => k.cle === eq.categorie) ? eq.categorie : null;
     const r = el("div", "eq-rangee");
     r.appendChild(el("b", "eq-catnom", nom(C.categorie(eq)) + (choisie ? "" : " (automatique)")));
     if (APP.admin && APP.admin()) {
       const b = el("button", "eq-action eq-catchanger", catOuverte === eq.id ? "Fermer" : "Changer");
-      b.onclick = () => { catOuverte = catOuverte === eq.id ? null : eq.id; rendreDetail(); };
+      b.onclick = () => { catOuverte = catOuverte === eq.id ? null : eq.id; catSaisie = null; rendreDetail(); };
       r.appendChild(b);
     }
     c.appendChild(r);
     if (catOuverte !== eq.id || !(APP.admin && APP.admin())) return c;
     const l = el("div", "eq-cats");
-    const choix = (val, lib, sel) => {
-      const b = el("button", "eq-choix" + (sel ? " sel" : ""), lib);
+    const choix = (val, lib, sel, cls) => {
+      const b = el("button", "eq-choix" + (cls ? " " + cls : "") + (sel ? " sel" : ""), lib);
       b.setAttribute("data-categorie", val || "auto");
       b.setAttribute("aria-pressed", sel ? "true" : "false");
       b.onclick = () => poserCategorie(eq, val);
       l.appendChild(b);
+      return b;
     };
     choix(null, "Automatique : " + nom(auto), !choisie);
     C.CATEGORIES.forEach((k) => { if (k.cle !== auto) choix(k.cle, k.libelle, choisie === k.cle); });
+    C.perso().forEach((k) => choix(k.cle, k.libelle, choisie === k.cle, "eq-perso"));
+    if (C.perso().length < PERSO_MAX) {
+      const n = el("button", "eq-choix eq-catnouv", "+ Nouvelle catégorie");
+      n.setAttribute("data-categorie", "nouvelle");
+      n.onclick = () => { catSaisie = { id: eq.id, mode: "creer", v: "", f: true }; rendreDetail(); };
+      l.appendChild(n);
+    }
     c.appendChild(l);
+    if (catSaisie && catSaisie.id === eq.id) c.appendChild(saisieCategorie(eq));
+    else if (choisie && /^perso-/.test(choisie)) {
+      const g = el("div", "eq-rangee eq-catgerer");
+      const re = el("button", "eq-action eq-catrenommer", "Renommer");
+      re.onclick = () => { catSaisie = { id: eq.id, mode: "renommer", cle: choisie, v: nom(choisie), f: true }; rendreDetail(); };
+      const su = C.deuxAppuis(el("button", "eq-action eq-catsuppr", "Supprimer la catégorie"), "cat|" + choisie, "Confirmer ?", () => supprimerCategorie(eq, choisie));
+      g.appendChild(re); g.appendChild(su); c.appendChild(g);
+    }
     return c;
+  }
+  // Champ du nom (création ou renommage) : gardé à la reconstruction (catSaisie.v), Entrée valide, « Annuler » referme
+  function saisieCategorie(eq) {
+    const s = catSaisie, g = el("div", "eq-rangee eq-catsaisie"), i = el("input", "eq-saisie");
+    i.type = "text"; i.maxLength = NOM_CAT_MAX; i.value = s.v; i.placeholder = "Nom de la catégorie"; i.setAttribute("aria-label", "Nom de la catégorie"); i.autocomplete = "off";
+    const ok = el("button", "eq-action eq-catvalider", s.mode === "creer" ? "Créer" : "Renommer"), an = el("button", "eq-action eq-catannuler", "Annuler");
+    const peindre = () => { ok.disabled = !i.value.trim() || (s.mode === "renommer" && i.value.trim() === C.libelleCategorie(s.cle)); };
+    const valider = () => { if (!ok.disabled) enregistrerNom(eq, s, i.value.trim()); };
+    i.oninput = () => { s.v = i.value; peindre(); };
+    i.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); valider(); } else if (e.key === "Escape") { catSaisie = null; rendreDetail(); } };
+    ok.onclick = valider;
+    an.onclick = () => { catSaisie = null; rendreDetail(); };
+    g.appendChild(i); g.appendChild(ok); g.appendChild(an);
+    peindre();
+    if (s.f) { s.f = false; setTimeout(() => { if (document.body.contains(i)) i.focus(); }, 0); }
+    return g;
+  }
+  // Après un changement : la vue suit l'équipement dans sa catégorie (filtre d'une autre catégorie), nombres de l'accueil, de l'écran Appareils et des pièces relus
+  function suivre(eq) {
+    const x = liste.filter((y) => y.id === eq.id)[0];
+    if (x && estCat(filtre) && filtre !== "cat:" + categorie(x)) { filtre = "cat:" + categorie(x); montrerFiltre = true; }
+    catOuverte = null; catSaisie = null; rendre();
+    if (APP.render) APP.render();
   }
   function poserCategorie(eq, cle) {
     if (catEnvoi) return;
     catEnvoi = true;
-    APP.api("POST", "/api/equipements/categorie", { id: eq.id, categorie: cle }, (err) => {
+    APP.api("POST", "/api/equipements/categorie", { id: eq.id, categorie: cle }, (err, d) => {
       catEnvoi = false;
       if (err) { APP.banner("Catégorie non enregistrée : " + err, "err"); return; }
-      let x = null;
-      liste.forEach((y) => { if (y.id === eq.id) { x = y; if (cle) y.categorie = cle; else delete y.categorie; } });
-      // Filtre d'une autre catégorie : la vue suit l'équipement dans sa nouvelle catégorie (configuration gardée ouverte)
-      if (x && estCat(filtre) && filtre !== "cat:" + categorie(x)) { filtre = "cat:" + categorie(x); montrerFiltre = true; }
-      catOuverte = null; rendre();
-      if (APP.render) APP.render(); // accueil, écran Appareils, pièces : nombres par catégorie
+      if (d) C.poserPerso(d.categories_perso);
+      liste.forEach((y) => { if (y.id === eq.id) { if (cle) y.categorie = cle; else delete y.categorie; } });
+      suivre(eq);
+    });
+  }
+  function enregistrerNom(eq, s, nom) {
+    if (catEnvoi) return;
+    catEnvoi = true;
+    const creer = s.mode === "creer";
+    APP.api("POST", "/api/equipements/categories/" + (creer ? "creer" : "renommer"), creer ? { nom: nom, equipement: eq.id } : { id: s.cle, nom: nom }, (err, d) => {
+      catEnvoi = false;
+      if (err) { APP.banner((creer ? "Catégorie non créée : " : "Catégorie non renommée : ") + err, "err"); return; }
+      if (d) C.poserPerso(d.categories_perso);
+      if (creer && d && d.id) liste.forEach((y) => { if (y.id === eq.id) y.categorie = d.id; });
+      APP.banner(creer ? "Catégorie « " + nom + " » créée." : "Catégorie renommée en « " + nom + " ».", "ok");
+      suivre(eq);
+    });
+  }
+  function supprimerCategorie(eq, cle) {
+    if (catEnvoi) return;
+    catEnvoi = true;
+    const lib = C.libelleCategorie(cle);
+    APP.api("POST", "/api/equipements/categories/supprimer", { id: cle }, (err, d) => {
+      catEnvoi = false;
+      if (err) { APP.banner("Catégorie non supprimée : " + err, "err"); return; }
+      if (d) C.poserPerso(d.categories_perso);
+      liste.forEach((y) => { if (y.categorie === cle) delete y.categorie; });
+      APP.banner("Catégorie « " + lib + " » supprimée : ses appareils reprennent leur catégorie automatique.", "ok");
+      suivre(eq);
     });
   }
   // Lampe et prise : panneau actuel des lumières (APP.reglages : sections construites selon les capacités de l'équipement), mêmes commandes et mêmes routes
@@ -568,13 +633,13 @@
     ["Qualité de l'air", "Mot précédé d'une pastille : vert « bon », blanc « moyen », orange « mauvais ». Seuils : PM2,5 35 et 85 µg/m³, COV 150 et 250, CO₂ 1 000 et 1 600 ppm. La tuile donne le mot de la mesure la moins bonne."],
     ["Configuration", "Lampe et prise : le panneau des lumières, avec seulement ce que l'appareil sait faire, puis la consommation (prise à mesure) et les options. Store : position visée (curseur, ▲ ▼ par 5 %, préréglages communs à tous les stores, gardés sur cet appareil ; « + » ajoute, appui long supprime). Autres appareils : seulement ce que le hub expose. En bas : la batterie."],
     ["Commandes", "Store (▲ ▼, « Aller à N % », Stop), enceinte (lecture, piste, volume, muet, aléatoire), purificateur (ON / OFF, mode, vitesse), options (au retour du courant, verrou enfant, voyant, Identifier), compteur d'une prise (deux appuis), capteur de mouvement (durée, programmation, début et fin), mode de commande d'un bouton, groupe d'une télécommande (ON / OFF, luminosité, blanc), lampes ajoutées à un mode, mise à jour du hub (deux appuis : le hub redémarre). Une commande à la fois par appareil, relue une seconde après ; grisée si le hub ne la permet pas. Par POST /api/equipements/<id>/capacite."],
-    ["Home Assistant", "Commandés depuis cette vue (V2.2) : interrupteurs, entrées (ON / OFF, nombre, liste, texte, bouton), nombres, listes, textes, dates et heures, boutons (dont Identifier), scènes, scripts et mises à jour. Nombre : − et + choisissent sans rien envoyer, « Appliquer » envoie une fois. Texte, date, heure : saisissez puis « Envoyer ». Script et mise à jour : deux appuis (« Confirmer »). Texte masqué (mot de passe) : jamais affiché ni modifié ici. Chauffage : cadran de 0 à 40 °C, du bleu au rouge (jaune de 19 à 21 °C) ; la consigne reste dans les bornes que l'appareil déclare (souvent 7 à 30 °C), le curseur s'y arrête ; chauffe-eau : ses propres bornes ; glissez puis relâchez pour envoyer la consigne, ou − et + (envoi une seconde après le dernier appui) ; impossible en mode OFF ; le point blanc marque la température mesurée. Halo rouge quand ça chauffe, bleu quand ça refroidit, plus lumineux quand l'écart avec la consigne est grand ; « Mode chauffe » ou « Mode clim » quand Home Assistant ne dit pas ce que fait l'appareil (déduit du mode et de l'écart). Mode et préréglage d'un appui, OFF en deux appuis (« OFF ? ») ; un radiateur sans mode OFF a un bouton ⏻ comme les lumières. Humidificateur, ventilateur : commandes par type. Personnes et traceurs : zone (« À la maison », « Absent », nom de zone) ; « Afficher la position » (deux appuis, effacée après 30 s, jamais enregistrée) puis « Ouvrir dans Cartes » passe la position à l'application de cartes de l'appareil. Les personnes apparaissent aussi dans la carte « Présence » de l'accueil. Jamais dans Tout OFF ni les pièces. Lecteur (comme une enceinte) : lecture, pause, piste, volume, muet, ON / OFF, source, mode sonore, répétition et aléatoire selon ce qu'il déclare. Télécommande de Home Assistant : ON / OFF et activité. Aspirateur, tondeuse : état et boutons (Démarrer, Pause, Arrêt, Retour à la base…, un appui), vitesse d'aspiration. Par POST /api/equipements/<id>/capacite, une action de Home Assistant par commande."],
+    ["Home Assistant", "Commandés depuis cette vue (V2.2) : interrupteurs, entrées (ON / OFF, nombre, liste, texte, bouton), nombres, listes, textes, dates et heures, boutons (dont Identifier), scripts et mises à jour (les scènes : onglet Scènes, V2.5). Nombre : − et + choisissent sans rien envoyer, « Appliquer » envoie une fois. Texte, date, heure : saisissez puis « Envoyer ». Script et mise à jour : deux appuis (« Confirmer »). Texte masqué (mot de passe) : jamais affiché ni modifié ici. Chauffage : cadran de 0 à 40 °C, du bleu au rouge (jaune de 19 à 21 °C) ; la consigne reste dans les bornes que l'appareil déclare (souvent 7 à 30 °C), le curseur s'y arrête ; chauffe-eau : ses propres bornes ; glissez puis relâchez pour envoyer la consigne, ou − et + (envoi une seconde après le dernier appui) ; impossible en mode OFF ; le point blanc marque la température mesurée. Halo rouge quand ça chauffe, bleu quand ça refroidit, plus lumineux quand l'écart avec la consigne est grand ; « Mode chauffe » ou « Mode clim » quand Home Assistant ne dit pas ce que fait l'appareil (déduit du mode et de l'écart). Mode et préréglage d'un appui, OFF en deux appuis (« OFF ? ») ; un radiateur sans mode OFF a un bouton ⏻ comme les lumières. Humidificateur, ventilateur : commandes par type. Personnes et traceurs : zone (« À la maison », « Absent », nom de zone) ; « Afficher la position » (deux appuis, effacée après 30 s, jamais enregistrée) puis « Ouvrir dans Cartes » passe la position à l'application de cartes de l'appareil. Les personnes apparaissent aussi dans la carte « Présence » de l'accueil. Jamais dans Tout OFF ni les pièces. Lecteur (comme une enceinte) : lecture, pause, piste, volume, muet, ON / OFF, source, mode sonore, répétition et aléatoire selon ce qu'il déclare. Télécommande de Home Assistant : ON / OFF et activité. Aspirateur, tondeuse : état et boutons (Démarrer, Pause, Arrêt, Retour à la base…, un appui), vitesse d'aspiration. Par POST /api/equipements/<id>/capacite, une action de Home Assistant par commande."],
     ["Volets, serrures, alarmes, vannes, sirènes", "Volet et store : comme un store (▲ ▼, « Aller à N % », Stop, préréglages) ; inclinaison des lamelles : − et + puis « Appliquer ». Porte de garage ou portail : la tuile ferme d'un appui (▼, ou ■ pendant un mouvement si l'arrêt existe) ; ouvrir se fait dans la configuration, en deux appuis (« Confirmer ? »), comme « Aller à ». Serrure, alarme, vanne, sirène : deux états comme un ON / OFF ; le sens risqué demande deux appuis (déverrouiller, désarmer, ouvrir la vanne, déclencher la sirène), l'autre un seul. Alarme à plusieurs modes : touchez le mode d'armement voulu. Code : tapé à chaque commande dans le champ masqué, envoyé une fois à Home Assistant (en clair sur le réseau local, comme le jeton), jamais enregistré ; effacé 30 secondes après la dernière frappe ou en changeant d'appareil. Sirène : ton, volume et durée (s'ils existent) partent avec le prochain ON. Ouvrir la porte depuis la serrure et déclencher l'alarme : non proposés. Jamais dans Tout OFF, les pièces, les scènes ni les animations."],
     ["Icône", "Touchez l'icône en haut de la configuration (petit crayon) : choisissez une icône du pack, ou « Icône par défaut ». Une lampe garde la même icône dans la vue Lumières."],
     ["Alarme", "Fuite, fumée, CO ou gaz : un bandeau rouge reste en haut de toutes les vues tant que l'alarme dure. Le toucher ouvre l'appareil ; la croix le ferme, il revient à l'alarme suivante."],
     ["Depuis…", "Ouverture, fuite : « depuis 12 min » ou « depuis 08:15 » ; mouvement : « vu à 08:15 ». Hub IKEA : ces heures viennent des événements du hub, retenues par le serveur ; elles sont perdues à son redémarrage (valeur affichée sans heure jusqu'au changement suivant). Home Assistant : heure du dernier changement tenue par Home Assistant (remise à l'heure de son redémarrage quand il redémarre) ; boutons, scènes et scripts : heure du dernier appui, de la dernière activation ou du dernier lancement."],
     ["Télécommande et capteur de mouvement", "Les lampes liées sont listées : ⏻ commande la lampe, › ouvre sa configuration. Télécommande à plusieurs modes : une carte par mode. Si les lampes d'un mode sont rangées dans un même groupe du hub : ON / OFF, luminosité et blanc du groupe. « Ajouter des lampes… » : cochez des lumières ou des prises, puis « Ajouter » (quelques secondes par lampe ; une lampe rangée dans un groupe du hub y reste). Retirer une lampe d'un mode : application IKEA."],
-    ["Catégorie", "La carte « Catégorie » de la configuration dit dans quelle catégorie l'appareil est rangé : automatique (d'après ce qu'il sait faire) ou choisie. « Changer » (appareil Admin) : choisissez une autre catégorie, ou « Automatique ». Le choix vaut pour tous les appareils."],
+    ["Catégorie", "La carte « Catégorie » de la configuration dit dans quelle catégorie l'appareil est rangé : automatique (d'après ce qu'il sait faire) ou choisie. « Changer » (appareil Admin) : choisissez une autre catégorie, ou « Automatique ». « + Nouvelle catégorie » : tapez un nom (30 caractères au plus, 20 catégories au plus), « Créer » ; l'appareil y est rangé aussitôt et la catégorie apparaît dans l'accueil et l'écran Appareils dès qu'elle contient un appareil. Votre catégorie choisie : « Renommer » ou « Supprimer la catégorie » (deux appuis ; ses appareils reprennent leur catégorie automatique). Le choix vaut pour tous les appareils."],
     ["Nouveau et absent", "Nouvel appareil : bulle jaune en haut à droite de sa tuile, et sur les catégories qui le contiennent ; rubrique « Nouveaux » de l'écran Appareils, filtre « Nouveaux » ici (« Tout marquer comme vu »). La bulle disparaît quand vous ouvrez l'appareil ; sa configuration affiche alors « Nouveau » tant qu'il reste sélectionné. Retiré du hub : grisé « Absent depuis … », dans la rubrique « Absents » de l'écran Appareils, oublié après 30 jours ou par « Oublier maintenant » (deux appuis) ; son rangement est gardé."],
     ["Hub", "Logiciel, soleil et heure, localisation (position sur demande : deux appuis, jamais enregistrée). Code d'appairage : « Afficher », puis un second appui, sur cet appareil seulement, effacé après 30 secondes. Les mêmes informations s'affichent dans la fenêtre « Hubs » (toucher l'état en haut de l'écran)."],
     ["En cas de panne", "Hub injoignable : signalé en tête de la vue. Appareil injoignable : grisé, dernières valeurs, aucune commande. Lecture GET /api/equipements toutes les 15 secondes, vue ouverte ; commandes des lampes et prises par POST /api/lights/apply."],
@@ -610,7 +675,7 @@
     bouton("tous", "Tous", 0, liste.filter((e) => !e.absent).length, n > 0);
     const cats = C.categories(liste);
     if (estCat(filtre) && !cats.some((k) => "cat:" + k.cle === filtre)) {
-      const k = C.CATEGORIES.filter((x) => "cat:" + x.cle === filtre)[0];
+      const k = C.toutes().filter((x) => "cat:" + x.cle === filtre)[0];
       if (k) cats.push({ cle: k.cle, libelle: k.libelle, nombre: 0 });
     }
     cats.forEach((k) => bouton("cat:" + k.cle, k.libelle, 0, k.nombre, k.nouveaux > 0));
@@ -628,12 +693,12 @@
     if (filtre === "absents") return liste.filter((e) => e.absent);
     if (estCat(filtre)) return liste.filter((e) => "cat:" + categorie(e) === filtre);
     // « Tous » : groupées par catégorie, dans l'ordre des catégories (ordre de la liste gardé dans chacune), absents à la fin
-    const rang = (e) => { const k = C.CATEGORIES.map((x) => x.cle).indexOf(categorie(e)); return k < 0 ? C.CATEGORIES.length : k; };
+    const ordre = C.toutes().map((x) => x.cle), rang = (e) => { const k = ordre.indexOf(categorie(e)); return k < 0 ? ordre.length : k; };
     return liste.filter((e) => !e.absent).map((e, i) => [rang(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]).concat(liste.filter((e) => e.absent));
   }
   // Ouverture de la vue sur une catégorie (V2.3 étape categories-vue ; accueil et menu : étape suivante) : cle de CATEGORIES, « tous » ou rien = Tous
   function ouvrirCategorie(cle) {
-    filtre = cle === "nouveaux" || cle === "absents" ? cle : cle && C.CATEGORIES.some((k) => k.cle === cle) ? "cat:" + cle : "tous"; // « tous » : Tous les appareils ; « nouveaux », « absents » : rubriques de l'écran Appareils (étape tuiles-regles)
+    filtre = cle === "nouveaux" || cle === "absents" ? cle : cle && C.toutes().some((k) => k.cle === cle) ? "cat:" + cle : "tous"; // « tous » : Tous les appareils ; « nouveaux », « absents » : rubriques de l'écran Appareils (étape tuiles-regles)
     montrerFiltre = true; defilFiltres = 0;
     if (vue) { rendre(); if (APP.render) APP.render(); } else APP.nav.vue(VUE);
   }
@@ -700,7 +765,9 @@
   function rendreDetail(auto) {
     const box = $("viewEquip");
     if (!box || !vue) return;
-    if ((auto === true && geste) || (R && R.occupe())) { clearTimeout(enRetard); enRetard = setTimeout(() => rendreDetail(true), 700); return; }
+    // V2.5 étape categories-perso : relecture pendant une saisie dans la configuration (nom de catégorie, texte) : reconstruction différée, le clavier reste ouvert
+    const saisi = document.activeElement && document.activeElement.tagName === "INPUT" && document.activeElement.type !== "range" && $("eqDetail") && $("eqDetail").contains(document.activeElement);
+    if ((auto === true && (geste || saisi)) || (R && R.occupe())) { clearTimeout(enRetard); enRetard = setTimeout(() => rendreDetail(true), 700); return; }
     squelette();
     const d = $("eqDetail"), defil = d.scrollTop;
     d.className = "eq-detail" + (selOuvert ? " ouvert" : "");
@@ -751,6 +818,8 @@
       luLe = Date.now();
       liste = d.equipements; liste.forEach((e) => { if (vusEnvoyes[e.id]) e.nouveau = false; }); pannes = d.pannes || []; distant = !!d.distant || APP.distant; existe = true;
       if (!d.lisible) pannes = pannes.concat([{ libelle: "Suivi des appareils", motif: "equipements.json illisible : « Nouveau » et « Absent » ne sont pas suivis." }]);
+      C.poserPerso(d.categories_perso); // V2.5 étape categories-perso
+      if (d.perso_lisible === false) pannes = pannes.concat([{ libelle: "Catégories personnalisées", motif: "categories-perso.json illisible : rien n'y est enregistré." }]);
       const k = C.codeAffiche();
       if (k && !liste.some((e) => e.id === k.id)) C.effacerCode();
       rendre(true);

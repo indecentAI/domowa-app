@@ -13,7 +13,7 @@ import { lireRegistre, estLocale } from '../../modules/pieces-registre.mjs';
 import { SOURCES, lireReglage, ecrireReglage } from './modele.mjs';
 import { creerHub } from './dirigera.mjs';
 import { creerHa } from './homeassistant.mjs';
-import { scenesDepuisEtats, lancerScene } from '../homeassistant/modele.mjs';
+import { scenesDepuisEtats, lancerScene, SCENE_ENTITE, nomScene } from '../homeassistant/modele.mjs';
 
 const FICHIER = 'simulateur.json';
 const CREER = { dirigera: creerHub, homeassistant: creerHa };
@@ -79,6 +79,7 @@ const haSimu = () => { const x = actifs().find(([id]) => id === 'homeassistant')
 export const scenesHub = {
   lister: async () => { const h = haSimu(); return h ? scenesDepuisEtats(h.etats()) : []; },
   lancer: async (id, o) => { const h = haSimu(); if (!h) throw absent(); const a = lancerScene(id, o); h.service(a.chemin, a.corps); },
+  renommer: async (id, nom) => { const h = haSimu(); if (!h) throw absent(); if (!SCENE_ENTITE.test(String(id))) throw new HttpError(404, 'Scène inconnue.'); h.renommer(id, nomScene(nom)); }, // V2.5 etape scenes-ha-nom
 };
 
 function reponse() {
