@@ -913,8 +913,8 @@
   function codeOuverture(c, sens) { const o = ((c && c.options) || []).map((x) => x.code); return (SENS_OUVERTURE[sens] || []).filter((x) => o.indexOf(x) >= 0)[0] || null; }
   // ---------- chauffage (V2.2 ha-climat, cadran ha-thermostat ; décisions du 24/11) ----------
   // Cadran de température (même géométrie que le cadran de luminosité de reglages.js : arc de 270°, rayon 80, curseur rond, lueur floue) : arc bleu (froid) -> rouge (chaud),
-  // échelle d'un climat intérieur 14-26 °C (57-79 °F), jaune de 19 à 21 °C ; appareil dont les bornes sortent de ce climat (chauffe-eau) : ses propres bornes ; consigne choisie
-  // sur les bornes déclarées dans cette échelle, au pas déclaré (0,5 par défaut) ; envoi au lâcher du doigt (un envoi), − / + : un envoi 0,9 s après le dernier appui ;
+  // échelle 0-40 °C (32-104 °F ; V2.4 étape thermostat-plage, demande du 09/12), jaune de 19 à 21 °C ; appareil dont les bornes déclarées sortent de cette échelle
+  // (chauffe-eau) : ses propres bornes et le dégradé sur toute leur étendue ; consigne choisie dans les bornes déclarées (jamais au-delà : Home Assistant refuse), au pas déclaré (0,5 par défaut) ; envoi au lâcher du doigt (un envoi), − / + : un envoi 0,9 s après le dernier appui ;
   // refusée en mode OFF (en_off) ; repère de la température mesurée sur l'arc.
   // Halo (rouge : chauffe, bleu : refroidit) qui éclaire la carte et la tuile : activité de Home Assistant (hvac_action) si connue ; sinon déduite du mode et de l'écart
   // consigne - mesure (0,2 °C de tolérance) ; sans mesure : du mode seul (chauffe : rouge, clim : bleu, intensité fixe ; auto : rien) ; déduite : puce « Mode chauffe ».
@@ -958,18 +958,20 @@
     n.style.setProperty("--hb", Math.round((tuile ? 8 : 10) + (tuile ? 16 : 14) * i) + "px"); // 24 px au plus : plafond des lueurs fonctionnelles (banc, LUMIERES)
     n.style.setProperty("--hs", (0.12 + 0.33 * i).toFixed(2));
   }
-  // Échelle du cadran (pure, essais unitaires) : {bas, haut, min, max} ; teinte(f) bleu -> jaune (19-21 °C) -> rouge
+  // Échelle du cadran (pure, essais unitaires) : {bas, haut, min, max, propre} ; teinte(f, propre) bleu -> jaune (19-21 °C) -> rouge
   function echelle(c) {
-    const f = !!(c && c.unite && /F/.test(c.unite)), bas = f ? 57 : 14, haut = f ? 79 : 26;
+    const f = !!(c && c.unite && /F/.test(c.unite)), bas = f ? 32 : 0, haut = f ? 104 : 40;
     const mi = c && typeof c.min === "number" ? c.min : bas, ma = c && typeof c.max === "number" ? c.max : haut;
-    if (mi > haut || ma < bas) return { bas: mi, haut: ma, min: mi, max: ma, propre: true };
-    const a = Math.max(mi, bas), b = Math.min(ma, haut);
-    return b - a >= 1 ? { bas, haut, min: a, max: b, propre: false } : { bas: mi, haut: ma, min: mi, max: ma, propre: true };
+    if (mi < bas || ma > haut || ma - mi < 1) return { bas: mi, haut: ma, min: mi, max: ma, propre: true };
+    return { bas, haut, min: mi, max: ma, propre: false };
   }
-  const STOPS = [[0, [61, 123, 255]], [0.24, [127, 196, 255]], [5 / 12, [255, 214, 120]], [7 / 12, [255, 214, 120]], [0.8, [255, 138, 76]], [1, [255, 64, 64]]];
-  function teinte(f) {
+  // Repères de l'échelle 0-40 °C (fractions : 16 °C bleu clair, 19-21 °C jaune, 24 °C orange, 28 °C et plus rouge) ; échelle propre : dégradé réparti sur toute l'étendue
+  const STOPS = [[0, [61, 123, 255]], [0.4, [127, 196, 255]], [0.475, [255, 214, 120]], [0.525, [255, 214, 120]], [0.6, [255, 138, 76]], [0.7, [255, 64, 64]], [1, [255, 64, 64]]];
+  const STOPS_PROPRE = [[0, [61, 123, 255]], [0.24, [127, 196, 255]], [5 / 12, [255, 214, 120]], [7 / 12, [255, 214, 120]], [0.8, [255, 138, 76]], [1, [255, 64, 64]]];
+  function teinte(f, propre) {
+    const S = propre ? STOPS_PROPRE : STOPS;
     f = Math.max(0, Math.min(1, f));
-    for (let i = 1; i < STOPS.length; i++) if (f <= STOPS[i][0]) { const a = STOPS[i - 1], b = STOPS[i], t = (f - a[0]) / (b[0] - a[0] || 1); return "rgb(" + a[1].map((x, k) => Math.round(x + (b[1][k] - x) * t)).join(",") + ")"; }
+    for (let i = 1; i < S.length; i++) if (f <= S[i][0]) { const a = S[i - 1], b = S[i], t = (f - a[0]) / (b[0] - a[0] || 1); return "rgb(" + a[1].map((x, k) => Math.round(x + (b[1][k] - x) * t)).join(",") + ")"; }
     return "rgb(255,64,64)";
   }
   const SVGNS = "http://www.w3.org/2000/svg", RAYON = 80;
@@ -989,7 +991,7 @@
     const defs = sv("defs", {}), flt = sv("filter", { id: fid, x: "-50%", y: "-50%", width: "200%", height: "200%" });
     flt.appendChild(sv("feGaussianBlur", { stdDeviation: "7" })); defs.appendChild(flt); svg.appendChild(defs);
     const piste = sv("g", { "class": "eq-thermo-piste" });
-    for (let i = 0; i < N; i++) piste.appendChild(sv("path", { d: arcD(i / N, Math.min(1, (i + 1) / N + 0.004)), stroke: teinte((i + 0.5) / N) }));
+    for (let i = 0; i < N; i++) piste.appendChild(sv("path", { d: arcD(i / N, Math.min(1, (i + 1) / N + 0.004)), stroke: teinte((i + 0.5) / N, E.propre) }));
     svg.appendChild(piste);
     svg.appendChild(sv("circle", { cx: 100, cy: 100, r: 64, style: "fill:var(--cadran-centre);stroke:var(--cadran-bord)", "stroke-width": 1 }));
     const lueur = sv("g", { "class": "eq-thermo-lueur", filter: "url(#" + fid + ")" }), rempli = sv("g", { "class": "eq-thermo-rempli" });
@@ -1010,12 +1012,12 @@
       rempli.textContent = ""; lueur.textContent = "";
       for (let i = 0; i < n && fv > 0; i++) {
         const d = arcD(i * fv / n, Math.min(fv, (i + 1) * fv / n + 0.004));
-        rempli.appendChild(sv("path", { d, stroke: teinte((i + 0.5) * fv / n) }));
+        rempli.appendChild(sv("path", { d, stroke: teinte((i + 0.5) * fv / n, E.propre) }));
         if (lumiere && !glisse) lueur.appendChild(sv("path", { d, stroke: lumiere }));
       }
       lueur.style.opacity = lumiere ? (0.35 + 0.65 * h.intensite).toFixed(2) : "0";
       const q = point(fv);
-      pouce.setAttribute("cx", q[0].toFixed(1)); pouce.setAttribute("cy", q[1].toFixed(1)); pouce.style.stroke = actif ? teinte(fv) : "var(--lampe-off)";
+      pouce.setAttribute("cx", q[0].toFixed(1)); pouce.setAttribute("cy", q[1].toFixed(1)); pouce.style.stroke = actif ? teinte(fv, E.propre) : "var(--lampe-off)";
       ombre.setAttribute("cx", q[0].toFixed(1)); ombre.setAttribute("cy", (q[1] + 2).toFixed(1));
       num.textContent = c.en_off ? "OFF" : nb(v, dec);
       svg.setAttribute("aria-valuenow", String(v)); svg.setAttribute("aria-valuetext", nb(v, dec) + unite(c.unite || "°C"));

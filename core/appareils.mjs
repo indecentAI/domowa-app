@@ -14,7 +14,7 @@ import { DIR, log, borne, sleep } from './outils.mjs';
 import { ajouterTraducteur, HttpError } from './http.mjs';
 import { estOnOff, estReel, ID_RE } from './modele.mjs';
 import { creerFile } from './file.mjs';
-import { composer, sansSecret, secrete, definition, groupe, ENVELOPPES, valider, sensible, reservee } from './capacites.mjs';
+import { composer, sansSecret, secrete, definition, groupe, ENVELOPPES, valider, sensible, reservee, pourScene, phaseScene } from './capacites.mjs';
 
 /**
  * Interface d'un adaptateur (module adapters/<id>/index.mjs ; qualite 2026-11-28 : contrat ecrit en JSDoc, l'en-tete ci-dessus reste la reference).
@@ -24,7 +24,7 @@ import { composer, sansSecret, secrete, definition, groupe, ENVELOPPES, valider,
  * @typedef {[string, string | RegExp, (c: any) => Promise<unknown>, object?]} Route meme format que les modules (core/routeur.mjs)
  * @typedef {object} Adaptateur
  * @property {() => Promise<Appareil[]>} lister obligatoire (borne ici, 10 s)
- * @property {(appareil: Appareil, set: Reglage) => Promise<unknown>} appliquer obligatoire (borne par l'adaptateur)
+ * @property {(appareil: Appareil, set: Reglage, options?: {transition?: number}) => Promise<unknown>} appliquer obligatoire (borne par l'adaptateur ; options V2.4 : fondu en secondes, facultatif)
  * @property {(appareil: Appareil) => Promise<Appareil | null>} [relire]
  * @property {() => Promise<{id: string, name: string}[]>} [pieces]
  * @property {(roomId: string, type: string, set: Reglage) => Promise<unknown>} [piece] commande groupee native
@@ -265,10 +265,11 @@ function nbEcritures(x, d, set) {
   if (typeof x.a.ecritures !== 'function') return 1;
   try { const n = x.a.ecritures(d, set); return Number.isInteger(n) && n >= 1 && n <= 4 ? n : 1; } catch (e) { return 1; }
 }
-export async function appliquer(d, set, priorite = PRIORITE.manuel) {
+// options (V2.4 etape scenes-modele, facultatif) : {transition: secondes entieres > 0} = fondu fait par la lampe (luminosite, couleur ; ON/OFF selon le hub), transmis tel quel a l'adaptateur.
+export async function appliquer(d, set, priorite = PRIORITE.manuel, options) {
   const x = deX(d);
   invalider();
-  await envoyer(x, d.id, priorite, () => { invalider(); return x.a.appliquer(d, set); }, DELAI_FILE, nbEcritures(x, d, set));
+  await envoyer(x, d.id, priorite, () => { invalider(); return options ? x.a.appliquer(d, set, options) : x.a.appliquer(d, set); }, DELAI_FILE, nbEcritures(x, d, set));
 }
 export async function relire(d) {
   const a = de(d);
@@ -383,7 +384,7 @@ export async function codeAppairage(id, element, cap) {
   return c && typeof c.valeur === 'string' && c.valeur ? { cap: c.cap, element: c.element, libelle: c.libelle || (definition(c.cap) || {}).libelle, valeur: c.valeur } : null;
 }
 // Scenes du hub (V2.1 etape scenes-hub ; contrat « Scènes du hub ») : adaptateurs qui exportent scenesHub {lister, lancer(id), annuler(id)}, hors retrait.
-// scenesHub() -> {scenes: [{id: '<adaptateur>:<id>', adapter, nom, annulable (s), lance_le}], pannes} (jamais d'erreur levee) ; actionScene(id, 'lancer' | 'annuler') : 404 inconnue, borne 10 s.
+// scenesHub() -> {scenes: [{id: '<adaptateur>:<id>', adapter, nom, annulable (s), lance_le, fondu? (V2.4 : lancer accepte {transition})}], pannes} (jamais d'erreur levee) ; actionScene(id, 'lancer' | 'annuler') : 404 inconnue, borne 10 s.
 export async function scenesHub() {
   await charger();
   const choisis = adaptateurs.filter((x) => x.a.scenesHub && typeof x.a.scenesHub.lister === 'function' && !retrait(x));
@@ -395,13 +396,14 @@ export async function scenesHub() {
     for (const s of Array.isArray(r.value) ? r.value : []) {
       const id = s && typeof s.id === 'string' ? x.id + ':' + s.id : '';
       if (!ID_ADAPTE.test(id) || typeof s.nom !== 'string') continue;
-      scenes.push({ id, adapter: x.id, nom: s.nom.slice(0, 60), annulable: Number.isFinite(s.annulable) ? Math.max(0, Math.min(600, s.annulable)) : 0, lance_le: typeof s.lance_le === 'string' ? s.lance_le : null });
+      scenes.push({ id, adapter: x.id, nom: s.nom.slice(0, 60), annulable: Number.isFinite(s.annulable) ? Math.max(0, Math.min(600, s.annulable)) : 0, lance_le: typeof s.lance_le === 'string' ? s.lance_le : null, ...(s.fondu === true ? { fondu: true } : {}) });
     }
   });
   scenes.sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || a.id.localeCompare(b.id));
   return { scenes, pannes: pannesS };
 }
-export async function actionScene(id, action) {
+// V2.4 etape scenes-ha : options {transition} transmises a lancer(id, options) (scene qui declare fondu) ; lancer et annuler passent par la file du service (priorite manuelle).
+export async function actionScene(id, action, options = {}) {
   await charger();
   if (typeof id !== 'string' || !ID_ADAPTE.test(id) || (action !== 'lancer' && action !== 'annuler')) throw new HttpError(400, 'Scène invalide.');
   const x = adaptateurs.find((y) => y.a.scenesHub && !retrait(y) && id.startsWith(y.id + ':'));
@@ -409,7 +411,8 @@ export async function actionScene(id, action) {
   const natif = id.slice(x.id.length + 1);
   const l = await borne(() => x.a.scenesHub.lister(), DELAI);
   if (!(Array.isArray(l) ? l : []).some((s) => s && s.id === natif)) throw new HttpError(404, 'Scène inconnue.');
-  await borne(() => x.a.scenesHub[action](natif), DELAI);
+  const o = action === 'lancer' && Number.isInteger(options.transition) && options.transition > 0 ? { transition: options.transition } : undefined;
+  await envoyer(x, id, PRIORITE.manuel, () => borne(() => (o ? x.a.scenesHub[action](natif, o) : x.a.scenesHub[action](natif)), DELAI));
 }
 // Ecriture generique (V2.1 etape ecriture-generique ; contrat « Capacités ») : une capacite d'un equipement, validee par son descripteur (valider : ecriture declaree,
 // bornes, pas, options), commande sensible : confirm exige ; une commande a la fois par equipement (409 sinon) ; l'adaptateur traduit (ecrire(element, cap, valeur, descripteur) :
@@ -455,5 +458,84 @@ export async function ecrireCapacite(id, element, cap, valeur, confirm, options,
     const apres = (await equipUn(x, true)).find((y) => y.id === id);
     return apres ? composerEquipement(apres) : null;
   } finally { enCours.delete(id); }
+}
+// Scenes (V2.4 etape scenes-modele ; regle « Scènes » de .claude/rules/scenes.md) : lignes d'equipements {id, element, cap, valeur, nom, libelle}, sans marque.
+// capturerScene(ids, exclus) : etat actuel (lecture fraiche) des capacites pourScene de chaque equipement, une ligne par element et capacite (la premiere : celle qu'ecrit
+// ecrireCapacite), elements de exclus ignores (lampes et prises : lights de la scene), valeur validee comme une ecriture ; -> {lignes, absents}.
+export const MAX_LIGNES_SCENE = 100;
+// Valeur lisible d'une ligne (editeur de scene ; V2.4 etape scenes-editeur) : ON / OFF, libelle de l'option, nombre et unite, plage, « Couleur » ; 40 caracteres au plus
+export function texteScene(c, v) {
+  const u = c.unite || (definition(c.cap) || {}).unite || '', su = u ? ' ' + u : '';
+  let t;
+  if (typeof v === 'boolean') t = v ? 'ON' : 'OFF';
+  else if (v && typeof v === 'object' && 'bas' in v) t = v.bas + '–' + v.haut + su;
+  else if (v && typeof v === 'object') t = 'Couleur';
+  else { const o = Array.isArray(c.options) ? c.options.find((x) => x && x.code === v) : null; t = o && o.libelle ? String(o.libelle) : String(v) + (typeof v === 'number' ? su : ''); }
+  return t.slice(0, 40);
+}
+export async function capturerScene(ids, exclus = new Set()) {
+  const { equipements: eq } = await equipements(true);
+  const lignes = [], absents = [];
+  for (const id of ids) {
+    const e = eq.find((y) => y.id === id);
+    if (!e) { absents.push(id); continue; }
+    const vus = new Set();
+    for (const c of e.capacites) { // composees : une capacite absorbee (mesure, ON/OFF tenu par un mode qui a « off ») n'est pas gardee
+      const k = c.element + '|' + c.cap;
+      if (vus.has(k)) continue;
+      vus.add(k);
+      if (exclus.has(String(c.element)) || !pourScene(c)) continue;
+      let v;
+      try { v = valider(c, c.valeur); } catch (err) { continue; }
+      lignes.push({ id, element: String(c.element), cap: c.cap, valeur: v, nom: String(e.nom || id).slice(0, 60), libelle: String(c.libelle || '').slice(0, 40), texte: texteScene(c, v) });
+    }
+  }
+  return { lignes, absents };
+}
+const pareil = (a, b) => (a !== null && typeof a === 'object' ? JSON.stringify(a) === JSON.stringify(b) : a === b);
+// jouerScene(lignes) : par equipement (en parallele ; la file du service fait la cadence), phases 1xx, 3xx puis 2xx (equipement relu avant les 2xx si une commande est partie) ;
+// chaque ligne revalidee contre le descripteur actuel (pourScene, valider) ; deja a la valeur : rien envoye ; envoyee une fois par la file (priorite manuelle), jamais renvoyee ;
+// verification seule 1 s apres (booleen et choix). -> {failed: [{id, name, reason}], requested}. Jamais d'erreur levee.
+export async function jouerScene(lignes) {
+  await charger();
+  const failed = [], parEq = new Map(), envoyees = [];
+  const echec = (l, reason) => failed.push({ id: l.id, name: l.nom + (l.libelle ? ' · ' + l.libelle : ''), reason });
+  for (const l of lignes) { if (!parEq.has(l.id)) parEq.set(l.id, []); const ls = parEq.get(l.id); if (!ls.some((m) => m.element === l.element && m.cap === l.cap)) ls.push(l); }
+  const motif = (err) => (err instanceof HttpError ? err.message : err && err.code === 'FILE_OCCUPEE' ? 'commande non envoyée : file occupée' : 'commande non reçue');
+  const trouve = (e, l) => (Array.isArray(e.capacites) ? e.capacites : []).find((k) => k && k.element === l.element && k.cap === l.cap && !(k.secret || secrete(k.cap)));
+  await Promise.all([...parEq].map(async ([id, ls]) => {
+    const x = proprietaire(id);
+    if (!x || typeof x.a.ecrire !== 'function') { ls.forEach((l) => echec(l, 'appareil introuvable')); return; }
+    let e;
+    try { e = (await equipUn(x, true)).find((y) => y.id === id); } catch (err) { ls.forEach((l) => echec(l, 'hub injoignable')); return; }
+    if (!e) { ls.forEach((l) => echec(l, 'appareil introuvable')); return; }
+    let parti = false;
+    for (const p of [0, 1, 2]) {
+      const phase = ls.filter((l) => phaseScene(l.cap) === p);
+      if (!phase.length) continue;
+      if (p === 2 && parti) { try { e = (await equipUn(x, true)).find((y) => y.id === id) || e; } catch (err) { /* lecture manquee : descripteurs d'avant */ } }
+      for (const l of phase) {
+        const c = trouve(e, l);
+        if (!c || !pourScene(c)) { echec(l, 'commande inconnue'); continue; }
+        let v;
+        try { v = valider(c, l.valeur); } catch (err) { echec(l, motif(err)); continue; }
+        if (pareil(c.valeur, v)) continue;
+        try { await envoyer(x, id, PRIORITE.manuel, () => borne(() => x.a.ecrire(l.element, l.cap, v, c, {}), DELAI)); parti = true; envoyees.push({ x, l, v }); }
+        catch (err) { echec(l, motif(err)); }
+      }
+    }
+  }));
+  const aVerifier = envoyees.filter((s) => ['booleen', 'choix'].includes((definition(s.l.cap) || {}).type));
+  if (aVerifier.length) {
+    await sleep(RELECTURE_MS);
+    const relus = new Map();
+    for (const s of aVerifier) {
+      if (!relus.has(s.x.id)) relus.set(s.x.id, equipUn(s.x, true).catch(() => null));
+      const l2 = await relus.get(s.x.id);
+      const e = l2 && l2.find((y) => y.id === s.l.id), c = e && trouve(e, s.l);
+      if (c && !pareil(c.valeur, s.v)) echec(s.l, 'état non confirmé');
+    }
+  }
+  return { failed, requested: [...parEq.values()].reduce((n, ls) => n + ls.length, 0) };
 }
 // FIN

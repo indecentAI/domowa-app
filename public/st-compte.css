@@ -1,14 +1,5 @@
 /* @zone electromenager */
-/* st-compte.css : fenêtre Compte SmartThings et fenêtre de détail (préfixe sc-), carte de groupe SmartThings et tuiles compactes des appareils (catégories, « Tous les appareils »). Construites par st-compte.js. */
-.sc-scrim{position:fixed;left:0;top:0;right:0;bottom:0;z-index:40;display:flex;align-items:center;justify-content:center;background:var(--voile-a70)}
-.sc-panel{display:flex;flex-direction:column;width:600px;max-width:94%;max-height:92%;border-radius:24px;background:var(--carte-fond);border:1px solid var(--carte-bord);box-shadow:var(--carte-ombre)}
-.sc-panel.sc-large{width:1000px;max-width:96%}
-.sc-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px}
-.sc-titre{font-size:21px;font-weight:500}
-.sc-ics{display:flex}
-.sc-tete{flex:1;display:flex;align-items:center;min-width:0;margin:0 12px 0 14px}
-.sc-ic{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;margin-left:8px;padding:0;border-radius:50%;background:var(--surface-7);border:2px solid var(--trait-18);color:var(--text);font-size:20px}
-.sc-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 18px 18px}
+/* st-compte.css : contenu de la fenêtre Compte SmartThings et de la fenêtre de détail (préfixe sc- ; cadre : APP.cadre, hubs.css), carte de groupe SmartThings et tuiles compactes des appareils (catégories, « Tous les appareils »). Construites par st-compte.js. */
 .sc-sec{text-transform:uppercase;margin:18px 4px 8px;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
 .sc-bloc{padding:10px 14px;border-radius:16px;background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
 .sc-ligne{display:flex;justify-content:space-between;padding:6px 0;font-size:16px}
@@ -84,9 +75,4 @@
 @media (orientation:landscape){.tel .sc-app{width:calc(50% - 5px)}}
 .tel .sc-groupe{padding:12px 12px 12px}
 /* V1.6 : smartphone (classe tel) : fenêtre Compte, fenêtres de détail et du lave-linge en plein écran */
-.tel .sc-scrim{align-items:stretch;justify-content:stretch}
-.tel .sc-panel,.tel .sc-panel.sc-large{width:100%;max-width:none;height:100%;max-height:none;border:0;border-radius:0;background:var(--fenetre-plein);box-shadow:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.tel .sc-head{padding:10px 14px 8px}
-.tel .sc-head .sc-titre{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tel .sc-head .pc-pas{flex:none;max-width:none}
-.tel .sc-body{padding:4px 14px 18px}
+.tel .hb-tete .pc-pas{flex:none;max-width:none}

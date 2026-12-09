@@ -17,6 +17,10 @@
 .tf-ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:56px;padding:0 18px;border-radius:16px;background:linear-gradient(180deg,var(--surface-10),var(--surface-8));border:1px solid var(--ligne-a16);color:var(--text);font-size:17px;font-weight:500;text-align:left}
 .tf-ligne:active{border-color:var(--sel)}
 .tf-racc{justify-content:flex-start} /* étape plus-raccourcis : icône de l'onglet, puis le nom */
+.tf-prang{display:flex;align-items:stretch;gap:8px} /* étape plus-ecrans : ligne d'une pièce et son crayon (Admin) dans l'écran Pièces */
+.tf-prang .tf-piece{flex:1;min-width:0}
+.tf-pmod{flex:none;display:inline-flex;align-items:center;justify-content:center;width:56px;min-height:56px;padding:0;border-radius:16px;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-84-b)}
+.tf-piece-nouv{border-style:dashed;color:var(--sel)} /* correction compte-pieces : « + Nouvelle pièce » de l'écran Pièces (Admin) */
 .tf-nom{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tf-nouv{display:inline-block;vertical-align:middle;margin-left:8px;width:10px;height:10px;border:0}
 .tf-nb{flex:none;color:var(--muted);font-size:14px;font-weight:400}

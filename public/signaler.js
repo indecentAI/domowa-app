@@ -19,7 +19,7 @@
     ["Autre", null]
   ];
   const AIDE = [
-    ["À quoi sert cette fenêtre ?", "À signaler un problème ou à proposer une amélioration. Elle prépare un message guidé, que vous envoyez vous-même depuis votre application mail, à l'adresse " + ADRESSE + "."],
+    ["À quoi sert cet écran ?", "À signaler un problème ou à proposer une amélioration. Il prépare un message guidé, que vous envoyez vous-même depuis votre application mail, à l'adresse " + ADRESSE + "."],
     ["Qu'est-ce qui est envoyé ?", "Seulement ce que montre l'aperçu, et seulement quand vous appuyez sur Envoyer dans votre application mail. Domowa n'envoie rien lui-même."],
     ["Infos techniques", "La version, le type d'appareil (tablette, téléphone, application Android), le navigateur, le mode (local ou distant), les types de hubs, la taille de l'écran et le thème. Elles aident à reproduire le problème. Décochez la case pour ne pas les joindre. Jamais de nom d'appareil ou de pièce, d'adresse, de code ni de position."],
     ["L'application mail ne s'ouvre pas", "« Copier le texte » met le message complet (objet compris) dans le presse-papiers : collez-le dans un mail à " + ADRESSE + ", depuis n'importe quel appareil."],
@@ -29,20 +29,11 @@
   // f : {type: bug | evolution, theme, precision, texte, sujets: [], infos: bool, tech: [[libellé, valeur]] | null, etape, copie}
   let f = null;
 
-  function fermer() { if (!root) return; document.body.removeChild(root); root = null; body = null; aide = false; f = null; }
+  function fermer() { if (!root) return; root.remove(); root = null; body = null; aide = false; f = null; }
   function ouvrir() {
     if (root) return;
     f = { type: null, theme: null, precision: null, texte: "", sujets: [], infos: true, tech: null, etape: "choix", copie: "" };
-    root = el("div", "hb-scrim"); root.id = "sgFenetre";
-    root.onclick = (e) => { if (e.target === root) fermer(); };
-    const panel = el("div", "hb-panel sg-panel"), head = el("div", "hb-head"), ics = el("div", "hb-ics");
-    const q = el("button", "hb-ic", "?"), x = el("button", "hb-ic", "×");
-    head.appendChild(el("div", "hb-titre", "Signaler un problème"));
-    q.title = "Aide"; q.setAttribute("aria-label", "Aide"); q.onclick = () => { aide = !aide; rendre(); };
-    x.title = "Fermer"; x.setAttribute("aria-label", "Fermer"); x.onclick = fermer;
-    ics.appendChild(q); ics.appendChild(x); head.appendChild(ics);
-    body = el("div", "hb-body sg-body");
-    panel.appendChild(head); panel.appendChild(body); root.appendChild(panel); document.body.appendChild(root);
+    ({ root, body } = APP.cadre({ id: "sgFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Signaler un problème", panneau: "sg-panel", corps: "sg-body", fermer, aide: () => { aide = !aide; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     rendre();
     lireTech();
   }

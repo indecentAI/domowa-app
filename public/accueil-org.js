@@ -254,7 +254,7 @@
   }
   const focus = (sel) => { const e = document.querySelector("#homeMain " + sel); if (e) e.focus(); };
 
-  // Fenêtre « Affichage de l'accueil » (voile sc-scrim : Retour et Échap la ferment) : rubriques (▲ ▼, Affichée / Masquée), caméras, puis chaque carte ;
+  // Fenêtre « Affichage de l'accueil » (cadre unique APP.cadre, voile hb-scrim : Retour et Échap la ferment) : rubriques (▲ ▼, Affichée / Masquée), caméras, puis chaque carte ;
   // chaque changement s'applique aussitôt à l'accueil (derrière la fenêtre) et est enregistré comme l'ordre
   function bascule(nom, masque, fn, cle) {
     const b = el("button", "horg-bascule" + (masque ? " horg-off" : ""), "");

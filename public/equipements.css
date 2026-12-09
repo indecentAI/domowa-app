@@ -229,13 +229,7 @@
 .eq-crayon{position:absolute;right:2px;bottom:2px;width:16px;height:16px;border-radius:50%;background:var(--surface-20);border:1px solid var(--encre-a18)}
 .eq-crayon::after{content:"";position:absolute;left:4px;top:7px;width:8px;height:2px;background:var(--surface-91);transform:rotate(-45deg);border-radius:1px}
 /* feuille « Icône » (icones.js) : fond #121722, rayon 24, croix de 44 px ; thèmes en titres de section, grille d'icônes de 44 px */
-.ic-fond{position:fixed;inset:0;z-index:1100;background:var(--surface-3-a60);display:flex;align-items:center;justify-content:center;padding:12px}
-.ic-feuille{width:min(520px,100%);max-height:calc(100vh - 24px);display:flex;flex-direction:column;background:var(--surface-10-c);border-radius:24px;border:1px solid var(--encre-a8);box-shadow:var(--relief-ombre)}
-.ic-tete{display:flex;align-items:center;gap:8px;padding:10px 10px 6px 18px}
-.ic-titre{flex:1;font-size:18px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ic-fermer{position:relative;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:inherit}
-.ic-fermer::after{content:"\00d7";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px}
-.ic-corps{overflow-y:auto;padding:0 16px 16px;display:flex;flex-direction:column;gap:8px}
+.ic-corps{display:flex;flex-direction:column;gap:8px}
 .ic-defaut{display:flex;align-items:center;gap:10px;min-height:48px;border-radius:24px;border:0;background:var(--surface-7-c);color:var(--texte-84-c);font-size:15px;padding:0 16px}
 .ic-defaut.sel,.ic-ic.sel{background:linear-gradient(var(--surface-26),var(--surface-20));color:var(--neutre-100)}
 .ic-theme{color:var(--sec-couleur);font-weight:var(--sec-graisse);font-size:var(--sec-taille);letter-spacing:var(--sec-espace);text-transform:uppercase;margin-top:6px}

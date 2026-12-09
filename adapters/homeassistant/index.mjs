@@ -3,7 +3,7 @@ import { HttpError } from '../../core/http.mjs';
 import { log, borne } from '../../core/outils.mjs';
 import { lireRegistre as lirePieces } from '../../modules/pieces-registre.mjs';
 import { obtenir, envoyer, erreur, erreurCode } from './connexion.mjs';
-import { depuisEtats, versModele, versEquipements, retenue, entiteDe, actionLumiere, MAX_APPAREILS } from './modele.mjs';
+import { depuisEtats, versModele, versEquipements, retenue, entiteDe, actionLumiere, MAX_APPAREILS, scenesDepuisEtats, lancerScene } from './modele.mjs';
 import { lireRegistre } from './registre.mjs';
 import { masquer } from './ecriture.mjs';
 export { erreur };
@@ -55,8 +55,14 @@ export async function relire(d) {
   return r ? { ...r, room: salle()(r.id) } : r;
 }
 // Commande (V2.0 etape 3) : une action de Home Assistant, corps calcule par actionLumiere (modele.mjs : regles et documentation) ; rien a envoyer : rien.
-export async function appliquer(n, st) {
-  const a = actionLumiere(n, st);
+export async function appliquer(n, st, o) {
+  const a = actionLumiere(n, st, o); // o : {transition} (V2.4 etape scenes-modele)
   if (a) await envoyer(a.chemin, a.corps);
 }
+// V2.4 etape scenes-ha : scenes de Home Assistant dans l'onglet Scenes (contrat « Scènes du hub ») : liste d'apres GET /api/states, lancer = scene.turn_on (fondu possible) ;
+// pas d'annuler (Home Assistant n'en a pas) ; aucune modification de scene (editeur de Home Assistant). Elles restent aussi dans la vue Appareils (capacite scene).
+export const scenesHub = {
+  lister: async () => { const e = await obtenir('/api/states', { delai: 8000 }); if (!Array.isArray(e)) throw erreurCode('HA_REPONSE'); return scenesDepuisEtats(e); },
+  lancer: async (id, o) => { const a = lancerScene(id, o); await envoyer(a.chemin, a.corps); },
+};
 // FIN

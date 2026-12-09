@@ -5,5 +5,5 @@ import { ecrireAvec, appliquerAvec } from './traductions.mjs';
 
 export const HUB = { auHub, sansRenvoyer, sansRenvoi };
 export const ecrire = (element, cap, valeur, descripteur) => ecrireAvec(HUB, element, cap, valeur, descripteur);
-export const appliquerHub = (n, st) => appliquerAvec(HUB, n, st);
+export const appliquerHub = (n, st, o) => appliquerAvec(HUB, n, st, o);
 // FIN

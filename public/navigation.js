@@ -5,8 +5,8 @@
 
   // Réglage « Affichage » : pris en compte au rechargement de la page (version.js le lit avant le premier affichage)
   const CHOIX = [["auto", "Automatique"], ["tel", "Smartphone"], ["tab", "Tablette"]];
-  const VOILES = ".hb-scrim, .sc-scrim, .cj-scrim"; // voiles des fenetres (Retour et APK)
-  const RETOURS = ".hb-retour, .sc-retour, .cj-retour"; // étape retour-fenetres : bouton « ← Retour » du haut d'une fenêtre (sous-écran)
+  const VOILES = ".hb-scrim"; // voiles des fenetres (Retour et APK) ; étape fenetres-cadre : cadre unique APP.cadre (fenetres.js), seul à poser un voile
+  const RETOURS = ".hb-retour"; // étape retour-fenetres : bouton « ← Retour » du haut d'une fenêtre (sous-écran)
   const choix = () => (window.APP_VERSION && window.APP_VERSION.choix) || "auto";
   function regler(c) {
     if (c === choix()) return;
@@ -57,7 +57,7 @@
   menu.addEventListener("click", (e) => { if (e.target.closest(".pitem")) menuPlus(false); });
   document.addEventListener("click", (e) => { if (ouvert() && !menu.contains(e.target)) menuPlus(false); });
 
-  // Fenêtre du dessus : le menu « ⋯ », puis la dernière fenêtre ouverte (voile .hb-scrim, .sc-scrim ou .cj-scrim, fermée comme par un appui
+  // Fenêtre du dessus : le menu « ⋯ », puis la dernière fenêtre ouverte (voile .hb-scrim, fermée comme par un appui
   // sur le voile : une fenêtre qui refuse de se fermer, envoi en cours ou appairage, le refuse ici aussi), puis le menu latéral. Rend true si quelque chose était ouvert.
   const visible = (e) => e.getClientRects().length > 0 && !e.classList.contains("hidden");
   // V1.9 révision 3 : mode d'écran quitté de même, après les fenêtres et avant le menu latéral (« Organiser l'accueil ») : liste APP.modesDessus de

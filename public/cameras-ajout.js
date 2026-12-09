@@ -122,10 +122,11 @@
     row.appendChild(info);
     row.appendChild(icone("cj-ic", I_PENCIL, "Renommer", function () { S.renaming = c.id; renderMine(); }));
     row.appendChild(icone("cj-ic del", I_TRASH, "Supprimer", function () {
-      if (!confirm("Supprimer la cam\u00e9ra \u00ab " + c.title + " \u00bb ? Son mot de passe enregistr\u00e9 sera effac\u00e9.")) return;
-      APP.api("POST", "/api/cameras/" + encodeURIComponent(c.id) + "/delete", { confirm: true }, function (err) {
-        if (err) { APP.banner(err, "err"); return; }
-        done();
+      APP.confirmer({ titre: "Supprimer la cam\u00e9ra", texte: "Supprimer la cam\u00e9ra \u00ab " + c.title + " \u00bb ? Son mot de passe enregistr\u00e9 sera effac\u00e9.", ok: "Supprimer", danger: true }, function () {
+        APP.api("POST", "/api/cameras/" + encodeURIComponent(c.id) + "/delete", { confirm: true }, function (err) {
+          if (err) { APP.banner(err, "err"); return; }
+          done();
+        });
       });
     }));
     return row;
@@ -165,7 +166,7 @@
     var dev = S.dev, manual = S.manual, back, inNom, inUser, inPwd, inIp, inPath, inPort, err, go;
     body.innerHTML = "";
     back = el("div", "cj-back");
-    back.appendChild(el("button", "b-small cj-retour", "\u2190 Retour")); back.firstChild.onclick = backMain;
+    back.appendChild(el("button", "b-small hb-retour cj-retour", "\u2190 Retour")); back.firstChild.onclick = backMain;
     back.appendChild(el("div", "cj-name", manual ? "Ajout manuel" : nomAppareil(dev)));
     body.appendChild(back);
     if (!manual) body.appendChild(el("div", "cj-sub", dev.ip));
@@ -216,18 +217,13 @@
     if (timer) { clearTimeout(timer); timer = null; }
     if (S.searching) APP.api("POST", "/api/cameras/discover/cancel", {}, function () {});
     S.searching = false; S.renaming = null;
-    document.body.removeChild(root); root = null; body = null; C = null;
+    root.remove(); root = null; body = null; C = null;
   }
   function openModal() {
-    var panel, head;
+    var f;
     if (root) return;
-    root = el("div", "cj-scrim");
-    root.onclick = function (e) { if (e.target === root) closeModal(); };
-    panel = el("div", "cj-panel"); head = el("div", "cj-head");
-    head.appendChild(el("div", "cj-title", "Cam\u00e9ras"));
-    head.appendChild(icone("cj-x", I_CLOSE, "Fermer", closeModal));
-    body = el("div", "cj-body");
-    panel.appendChild(head); panel.appendChild(body); root.appendChild(panel); document.body.appendChild(root);
+    f = APP.cadre({ titre: "Cam\u00e9ras", reperes: "cj", ecran: { nom: "Plus", vue: "plus" }, fermer: closeModal, fermerCls: "cj-x" }); // étape fenetres-cadre : cadre unique (fenetres.js)
+    root = f.root; body = f.body;
     S.view = "main"; S.msg = ""; S.renaming = null;
     renderMain(); loadMine();
   }

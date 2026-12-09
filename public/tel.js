@@ -173,8 +173,18 @@
     box.replaceChildren();
     const l = el("div", "tf-liste");
     l.appendChild(el("div", "tf-sec", "Pièces"));
-    md.rooms.forEach((x) => l.appendChild(ligne(x.label, x.count, () => APP.nav.list(x.key, null), "tf-piece")));
+    // Étape plus-ecrans (un seul écran « Pièces », plus de fenêtre « Pièces » à part) : crayon de chaque pièce (Admin, adm) -> fenêtre « Pièces » sur cette pièce (APP.homeEdite)
+    md.rooms.forEach((x) => {
+      const li = ligne(x.label, x.count, () => APP.nav.list(x.key, null), "tf-piece");
+      if (x.key === "none" || !APP.homeEdite) { l.appendChild(li); return; }
+      const r = el("div", "tf-prang"), ed = el("button", "tf-pmod adm", "");
+      ed.innerHTML = CRAYON; ed.setAttribute("aria-label", "Modifier la pièce " + x.label); ed.title = "Modifier"; ed.setAttribute("data-piece", x.key);
+      ed.onclick = () => APP.homeEdite(x.key);
+      r.appendChild(li); r.appendChild(ed); l.appendChild(r);
+    });
     if (!md.rooms.length) l.appendChild(el("div", "tf-aide", "Aucune pièce pour l'instant."));
+    // Correction compte-pieces (demande du 07/12) : création d'une pièce depuis cet écran (Admin : adm, fenêtre « Nouvelle pièce » de pieces.js)
+    if (APP.admin() && APP.pieces) { const n = ligne("+ Nouvelle pièce", null, () => APP.pieces.ouvrir(), "tf-piece-nouv adm"); n.id = "tfPieceNouvelle"; l.appendChild(n); }
     box.appendChild(l);
   }
   // Écran « Scénario » (rubrique principale, même conteneur) : Scènes et Animations
@@ -230,7 +240,7 @@
     manquants().forEach((k) => { const b = ligne(c[k].nom, null, c[k].aller, "tf-racc"); b.insertBefore(icone(c[k].ic), b.firstChild); l.appendChild(b); }); // icône de l'onglet : distinct de la ligne « Pièces » de Gestion
     l.appendChild(el("div", "tf-sec", "Gestion"));
     const adm = APP.admin(); // V2.3 étape droits : appareil Usage, gestion et réglages communs masqués (Appareils autorisés en lecture seule)
-    if (adm && APP.piecesGestion) l.appendChild(ligne("Pièces", null, () => APP.piecesGestion.ouvrir()));
+    // Étape plus-ecrans : plus de ligne « Pièces » ici (doublon) : un seul écran Pièces (onglet, ou raccourci en tête de cet écran), crayon de chaque pièce = fenêtre « Pièces »
     if (adm && APP.camerasOpen) l.appendChild(ligne("Caméras", null, () => APP.camerasOpen()));
     if (adm && APP.hubs) l.appendChild(ligne("Hubs", null, () => APP.hubs.ouvrir()));
     // Étape retour-fenetres : « Réglages » (sous-écran) ; point de mise à jour repris de sa ligne « Mises à jour »
@@ -253,8 +263,8 @@
     box.appendChild(l);
   }
 
-  // Fenêtre « Barre d'onglets » (étape barre-onglets, demande de l'utilisateur ; fenêtre « Onglets » de la V2.3 étape onglets avant) : cadre sc- de APP.stCompte.fenetre
-  // (voile sc-scrim : Retour et Échap la ferment) ; les MAX emplacements seulement, dans l'ordre de la barre : rempli (icône, nom, crayon = Modifier, corbeille = Retirer :
+  // Écran « Barre d'onglets » (étape barre-onglets, demande de l'utilisateur ; étape plus-ecrans : écran, « ← Plus » en tête ; APP.stCompte.fenetre, cadre unique APP.cadre,
+  // repères sc- ; Retour et Échap le ferment) ; les MAX emplacements seulement, dans l'ordre de la barre : rempli (icône, nom, crayon = Modifier, corbeille = Retirer :
   // l'emplacement reste vide à sa place) ou vide (pointillés, « + » = Ajouter) ; Par défaut. Ajouter et Modifier ouvrent par-dessus la fenêtre de choix (ouvrirChoix) :
   // rubriques principales, puis Scénario, Pièces et Catégories (GROUPES) ; une cible déjà dans un autre emplacement y est grisée. Chaque changement s'applique aussitôt.
   let fen = null, choix = null;
@@ -309,7 +319,7 @@
     corps.scrollTop = haut;
     if (fc) { const e = corps.querySelector('[data-cle="' + (window.CSS && CSS.escape ? CSS.escape(fc) : fc) + '"]'); if (e && !e.disabled) e.focus(); }
   }
-  // Fenêtre de choix d'un emplacement (par-dessus « Barre d'onglets », même cadre) ; fermée par le choix, « × », Retour ou Échap ; le focus revient sur l'emplacement
+  // Fenêtre de choix d'un emplacement (par-dessus l'écran « Barre d'onglets ») ; fermée par le choix, « × », Retour ou Échap ; le focus revient sur l'emplacement
   function ouvrirChoix(i) {
     if (choix || !APP.stCompte || !APP.stCompte.fenetre) return;
     const k = reglage[i] || null, c = candidats();
@@ -340,7 +350,7 @@
   }
   function ouvrirReglage() {
     if (fen || !APP.stCompte || !APP.stCompte.fenetre) return;
-    fen = APP.stCompte.fenetre("Barre d'onglets", () => { fen = null; const r = document.querySelector("#viewPlus .tf-onglets"); if (r) r.focus(); });
+    fen = APP.stCompte.fenetre("Barre d'onglets", () => { fen = null; const r = document.querySelector("#viewPlus .tf-onglets"); if (r) r.focus(); }, false, { nom: "Plus", vue: "plus" }); // étape plus-ecrans : écran
     fen.corps.classList.add("horg-fen");
     remplir();
   }

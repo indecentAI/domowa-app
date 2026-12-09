@@ -209,7 +209,7 @@
   const AIDE = [
     ["Ce qu'il faut", [
       "Un compte Samsung, et l'appareil déjà ajouté dans l'application SmartThings du téléphone.",
-      "Cette fenêtre s'ouvre avec l'icône compte, en haut de chaque carte SmartThings (catégories et « Tous les appareils »).",
+      "Cet écran s'ouvre par Plus › Réglages › Compte SmartThings, ou avec l'icône compte, en haut de chaque carte SmartThings (catégories et « Tous les appareils »).",
       APP.lieu("Une « application OAuth » SmartThings : c'est la clé qui autorise cet appareil. Elle se crée une seule fois."),
     ]],
     ["Créer l'application OAuth (une fois, sur un ordinateur)", [
@@ -238,7 +238,7 @@
       "Rien à faire : l'état repasse « Connecté » et les appareils réapparaissent d'eux-mêmes dès que le cloud répond (vérification toutes les 30 s, sans jeton). Une coupure n'efface pas la connexion.",
     ]],
     ["Désactiver la fonction (ON / OFF)", [
-      "L'interrupteur « Fonction SmartThings », en haut de cette fenêtre, coupe tout : sur OFF, plus aucun appel au cloud Samsung, plus de tentative de reconnexion, plus d'alerte ni de bandeau. Les appareils SmartThings ne sont plus affichés.",
+      "L'interrupteur « Fonction SmartThings », en haut de cet écran, coupe tout : sur OFF, plus aucun appel au cloud Samsung, plus de tentative de reconnexion, plus d'alerte ni de bandeau. Les appareils SmartThings ne sont plus affichés.",
       "Utile si vous ne voulez plus vous servir de SmartThings (ou plus vous reconnecter) sans tout effacer : l'application OAuth et la connexion sont gardées.",
       "Le choix est gardé au redémarrage (donnees/smartthings-reglage.json, sans secret). ON : tout reprend comme avant.",
       "Fichier illisible : la fonction reste OFF ; restaurez-le depuis une sauvegarde, ou supprimez-le (retour à ON).",
@@ -260,7 +260,7 @@
   ];
   function rendreAide() {
     const box = el("div", "");
-    box.appendChild(bouton("b-small sc-retour", "← Retour", () => { vue = "main"; rendre(); }));
+    box.appendChild(bouton("b-small hb-retour sc-retour", "← Retour", () => { vue = "main"; rendre(); }));
     AIDE.forEach((s) => {
       box.appendChild(el("div", "sc-sec", s[0]));
       const b = el("div", "sc-bloc");
@@ -279,21 +279,11 @@
   function fermer() {
     if (!root) return;
     clearTimeout(armeT); armeDeco = false; lien = null; erreur = ""; form = false; saisieId = "";
-    document.body.removeChild(root); root = null; body = null;
+    root.remove(); root = null; body = null;
   }
-  function icone(texte, titre, fn) { const b = el("button", "sc-ic", texte); b.title = titre; b.setAttribute("aria-label", titre); b.onclick = fn; return b; }
   function ouvrir(aide) {
     if (!root) {
-      root = el("div", "sc-scrim");
-      root.onclick = (e) => { if (e.target === root) fermer(); };
-      const panel = el("div", "sc-panel"), head = el("div", "sc-head");
-      head.appendChild(el("div", "sc-titre", "Compte SmartThings"));
-      const ics = el("div", "sc-ics");
-      ics.appendChild(icone("?", "Aide", () => { vue = vue === "aide" ? "main" : "aide"; rendre(); }));
-      ics.appendChild(icone("×", "Fermer", fermer));
-      head.appendChild(ics);
-      body = el("div", "sc-body");
-      panel.appendChild(head); panel.appendChild(body); root.appendChild(panel); document.body.appendChild(root);
+      ({ root, body } = APP.cadre({ titre: "Compte SmartThings", reperes: "sc", ecran: { nom: "Réglages", vue: "reglages" }, fermer, aide: () => { vue = vue === "aide" ? "main" : "aide"; rendre(); } })); // étape fenetres-cadre : cadre unique
     }
     vue = aide ? "aide" : "main";
     rendre();
@@ -382,13 +372,14 @@
     b.onclick = clic;
     return b;
   }
-  // fenetre(titre, surFermeture?, large?) -> {corps, titre(t), fermer()} ; large : 1000 px (selecteur du lave-linge) : fenetre de detail d'un appareil (meme style que la fenetre Compte).
-  function fenetre(titre, surFermeture, large) {
-    const r = el("div", "sc-scrim"), p = el("div", "sc-panel" + (large ? " sc-large" : "")), h = el("div", "sc-head"), t = el("div", "sc-titre", titre), ics = el("div", "sc-ics"), c = el("div", "sc-body"), te = el("div", "sc-tete");
-    const fin = () => { if (!r.parentNode) return; r.parentNode.removeChild(r); if (surFermeture) surFermeture(); };
-    r.onclick = (e) => { if (e.target === r) fin(); };
-    ics.appendChild(icone("×", "Fermer", fin));
-    h.appendChild(t); h.appendChild(te); h.appendChild(ics); p.appendChild(h); p.appendChild(c); r.appendChild(p); document.body.appendChild(r);
+  // fenetre(titre, surFermeture?, large?, ecran?) -> {corps, titre(t), fermer()} ; large : 1000 px (selecteur du lave-linge) : fenetre de detail d'un appareil (meme style que la fenetre Compte) ;
+  // ecran ({nom, vue}, étape plus-ecrans) : rendue en écran (APP.cadre o.ecran : Barre d'onglets de tel.js)
+  function fenetre(titre, surFermeture, large, ecran) {
+    let r = null;
+    const fin = () => { if (!r || !r.parentNode) return; r.parentNode.removeChild(r); if (surFermeture) surFermeture(); };
+    const f = APP.cadre({ titre, reperes: "sc", large: !!large, tete: true, fermer: fin, ecran: ecran || null }); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    r = f.root;
+    const t = f.titre, te = f.tete, c = f.body;
     // tete(element) : à côté du titre (pastille de la pièce de l'appareil, V1.4)
     return { corps: c, titre: (x) => { t.textContent = x; }, tete: (x) => { te.innerHTML = ""; if (x) te.appendChild(x); }, fermer: fin };
   }

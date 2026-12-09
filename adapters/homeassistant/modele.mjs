@@ -5,6 +5,7 @@
 // Rien n'est jete : tout attribut sans capacite va dans inconnues [{cle, valeur}] (copie, 8 Ko au plus) ; image d'entite (jeton dans l'adresse) : {masque: true} ; position et identifiants reseau
 // d'un traceur : capacite ou inconnue privee (contrat « Données sensibles »). Identifiant : « ha-<domaine>-<objet> » (ID_RE : ni point ni plus de 80 caracteres).
 import { projeter } from '../../core/modele.mjs';
+import { HttpError } from '../../core/http.mjs';
 import { sansSecret, groupe, tx, copieInconnue as copie } from '../../core/capacites.mjs';
 import { DESCRIPTIONS as D, inconnu, objet, horodatage } from './domaines.mjs';
 
@@ -95,11 +96,14 @@ export function versModele(st) {
 // hs_color [teinte 0-360, saturation 0-100] entiers, color_temp_kelvin entier ; une seule couleur par action. Une seule action par commande : ON, luminosite et couleur ensemble
 // (Home Assistant ignore ce qu'une lampe ne sait pas faire). Prise (switch) : ON/OFF seulement. Jamais de ON implicite : luminosite ou couleur sans on: true sur une lampe OFF -> rien
 // (Home Assistant la passerait ON). Couleur ou blanc demandes a une lampe qui ne les a pas : erreur (la route le refuse deja). Entite hors light et switch : rien (ecriture generique : actionDe de ecriture.mjs).
-export function actionLumiere(n, st) {
+// V2.4 etape scenes-modele : o.transition (s, entier > 0) -> champ transition de light.turn_on et light.turn_off (entier, secondes ; documentation des actions,
+// home-assistant.io/actions/light.turn_on et turn_off : ignore sans erreur par une lampe qui ne le gere pas) ; jamais pour switch.
+export function actionLumiere(n, st, o = {}) {
   const e = entiteDe(n && n.id);
+  const tr = Number.isInteger(o && o.transition) && o.transition > 0 ? { transition: o.transition } : {};
   if (!e || !st || !/^(light|switch)\./.test(e)) return null;
   if (e.startsWith('switch.')) return st.on === undefined ? null : { chemin: '/api/services/switch/' + (st.on ? 'turn_on' : 'turn_off'), corps: { entity_id: e } };
-  if (st.on === false) return { chemin: '/api/services/light/turn_off', corps: { entity_id: e } };
+  if (st.on === false) return { chemin: '/api/services/light/turn_off', corps: { entity_id: e, ...tr } };
   const corps = { entity_id: e }, caps = (n && n.caps) || {};
   if (st.level !== undefined) corps.brightness_pct = Math.min(100, Math.max(1, Math.round(st.level)));
   if (st.mode === 'color') {
@@ -111,7 +115,23 @@ export function actionLumiere(n, st) {
   }
   const reglages = Object.keys(corps).length > 1;
   if (st.on !== true && (!reglages || (n.state && n.state.on === false))) return null;
-  return { chemin: '/api/services/light/turn_on', corps };
+  return { chemin: '/api/services/light/turn_on', corps: { ...corps, ...tr } };
+}
+
+// V2.4 etape scenes-ha (contrat « Scènes du hub » de .claude/rules/hubs.md ; documentation de l'action home-assistant.io/actions/scene.turn_on : entity_id, transition en secondes,
+// fondu des seules lumieres qui le gerent ; aucune action pour defaire une scene) : etats scene.* disponibles -> scenes du hub {id: entite, nom, annulable: 0, lance_le (etat horodate), fondu: true}.
+export const SCENE_ENTITE = /^scene\.[a-z0-9_]{1,70}$/;
+export function scenesDepuisEtats(etats) {
+  return (Array.isArray(etats) ? etats : []).filter((st) => st && SCENE_ENTITE.test(String(st.entity_id)) && st.state !== 'unavailable').slice(0, 200).map((st) => {
+    const a = st.attributes && typeof st.attributes === 'object' ? st.attributes : {}, n = typeof a.friendly_name === 'string' && a.friendly_name.trim() ? a.friendly_name.trim() : st.entity_id.slice(6);
+    return { id: st.entity_id, nom: n.slice(0, 60), annulable: 0, lance_le: horodatage(st.state), fondu: true };
+  });
+}
+// Lancer une scene : scene.turn_on {entity_id, transition? (entier 1-600 s)} ; entite hors forme : 404
+export function lancerScene(entite, o = {}) {
+  if (!SCENE_ENTITE.test(String(entite))) throw new HttpError(404, 'Scène inconnue.');
+  const t = o && Number.isInteger(o.transition) && o.transition > 0 && o.transition <= 600 ? { transition: o.transition } : {};
+  return { chemin: '/api/services/scene/turn_on', corps: { entity_id: entite, ...t } };
 }
 
 // Liste de GET /api/states -> appareils (entites retenues, identifiants uniques, MAX_APPAREILS au plus).

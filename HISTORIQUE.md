@@ -1,5 +1,17 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
+## V2.5 - Scènes complètes et écrans
+- Scènes : une scène garde aussi l'état des autres appareils (chauffage, volets, ventilateur, lecteur…) et peut allumer les lampes en fondu (jusqu'à 60 s).
+- Éditeur de scène (« + Nouvelle scène » ou crayon d'une carte) : nom, fondu, appareils rangés par pièce, « ON/OFF seul », « Régler en direct » puis Enregistrer ou Annuler.
+- « ↶ Revenir à l'état d'avant » pendant 10 minutes après le lancement d'une scène, depuis n'importe quel appareil.
+- Scènes de Home Assistant dans l'onglet Scènes, marquées « hub », avec « Lancer » et un fondu au choix ; elles se créent dans Home Assistant.
+- Confirmations (Tout OFF, suppressions…) dans une petite fenêtre de l'application au lieu des boîtes du navigateur ; toutes les fenêtres ont le même cadre.
+- Les entrées de Plus (Hubs, Caméras, Thèmes, Serveur, Mises à jour, Simulateur…) s'ouvrent en écrans avec « ← Plus » ; un seul écran Pièces, avec un crayon par pièce.
+- Pièces : un appareil n'est plus compté deux fois ; « + Nouvelle pièce » en bas de l'écran Pièces ; « ← Retour » en tête d'une pièce.
+- Chauffage : cadran de consigne de 0 à 40 °C (32 à 104 °F) au lieu de 14 à 26, toujours dans les limites de l'appareil ; chauffe-eau sur ses propres limites.
+
+Détails : format des scènes et rejeu (règle « Scènes » de .claude/rules/scenes.md ; une version précédente rejoue seulement les lumières et garde le reste), routes candidats, modifier, instantane, jouer et POST /api/scenarios/retour (instantané en mémoire, oublié au redémarrage) ; scènes Home Assistant par scene.turn_on (transition), par la file du service ; cadre APP.cadre, APP.confirmer et écrans o.ecran (fenetres.js, règle « Écrans et fenêtres ») ; plage de consigne du référentiel des capacités.
+
 ## V2.4 - Catégories et appareils par pièce
 - Une seule liste d'appareils, rangés par catégorie : Éclairage, Prises, Ouvrants, Climat, Sécurité, Multimédia, Robots, Autres (seules celles qui ont un appareil), après « Tous les appareils ».
 - Accueil, écran Appareils et onglets montrent les catégories ; toucher une catégorie ouvre l'écran Appareils sur elle, les puces en haut en changent.

@@ -1,6 +1,6 @@
 // @zone pieces | Fenêtre « Pièces » (V1.4, préfixe pg-, cadre et classes hb- et np- des fenêtres Hubs et Nouvelle pièce) : liste de toutes les pièces (du hub et locales) à gauche,
 // modification à droite (nom, icône, appareils du hub et indépendants), suppression en deux appuis avec pièce de destination ; GET /api/pieces, POST /api/pieces/:id/modifier et /supprimer.
-// Ouverte par APP.homeEdite(id) (crayon ou appui long sur une carte de pièce de l'accueil) et par le crayon du volet Pièces du menu (pieces.js). Aucune marque.
+// Ouverte par APP.homeEdite(id) (crayon ou appui long sur une carte de pièce de l'accueil ; étape plus-ecrans : crayon de la pièce dans l'écran Pièces de tel.js, seul accès hors accueil). Aucune marque.
 // Appareil du hub déjà dans la pièce : cadenas (le hub n'a pas de « sans pièce » : le ranger dans une autre pièce pour le retirer). Rien n'est renvoyé ni défait.
 (function () {
   const el = APP.el, P = APP.pieces;
@@ -134,7 +134,7 @@
     const box = el("div", ""), c = cible();
     if (chargeErr) { box.appendChild(el("div", "hb-err", chargeErr)); box.appendChild(bouton("b-small hb-large", "Réessayer", () => charger())); return box; }
     if (!etat) { box.appendChild(el("div", "hb-note", "Lecture des pièces…")); return box; }
-    if (!c) { box.appendChild(el("div", "hb-err", "Aucun hub connecté ne permet de gérer les pièces. Connectez un hub (fenêtre Hubs, en touchant l'état en haut de l'écran).")); return box; }
+    if (!c) { box.appendChild(el("div", "hb-err", "Aucun hub connecté ne permet de gérer les pièces. Connectez un hub (écran Hubs : Plus › Hubs, ou en touchant l'état en haut de l'écran).")); return box; }
     if (c.panne) {
       box.appendChild(el("div", "hb-err", (c.hub || c.nom) + " : " + c.panne + " Les pièces ne peuvent pas être modifiées pour l'instant."));
       box.appendChild(bouton("b-small hb-large", "Réessayer", () => charger()));
@@ -309,7 +309,7 @@
       "Le dessin de chaque appareil indique son type (lumière, prise, lave-linge, traceur…) ; la fenêtre « Ranger » indique aussi son origine (hub ou SmartThings).",
     ] },
     { titre: "Modifier une pièce", lignes: [
-      "1. Sur l'accueil, touchez le crayon d'une carte de pièce (ou faites un appui long sur la carte) ; ou onglet Plus › Pièces.",
+      "1. Sur l'accueil, touchez le crayon d'une carte de pièce (ou faites un appui long sur la carte) ; ou le crayon de la pièce dans l'écran Pièces.",
       APP.lieu("2. À gauche, la liste de toutes les pièces : touchez-en une. « locale » : pièce gardée sur cet appareil seulement."),
       "3. Changez le nom ou l'icône, cochez les appareils à y ranger, puis touchez « Enregistrer ».",
       "Un appareil du hub déjà dans la pièce porte un cadenas : pour le retirer, rangez-le dans une autre pièce (le hub ne permet pas de retirer un appareil de sa pièce).",
@@ -339,7 +339,7 @@
   function fermer() {
     if (!root || envoi) return;
     desarmer();
-    document.body.removeChild(root); root = null; body = null;
+    root.remove(); root = null; body = null;
     etat = null; sel = null; erreur = ""; info = ""; vue = "form";
   }
   function ouvrir(id) {

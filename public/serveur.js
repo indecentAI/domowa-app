@@ -18,9 +18,9 @@
   "use strict";
   const el = APP.el;
   const AIDE = [
-    ["À quoi sert cette fenêtre ?", "À voir l'état du serveur et à le gérer. Elle est réservée aux appareils Admin."],
+    ["À quoi sert cet écran ?", "À voir l'état du serveur et à le gérer. Il est réservé aux appareils Admin (Plus › Réglages › Serveur)."],
     ["État", "Version installée, temps écoulé depuis le dernier démarrage, mode (local : cet appareil seulement ; distant : aussi les appareils autorisés), mémoire utilisée par le serveur, mémoire et espace libres de cet appareil, état de chaque hub."],
-    ["Redémarrer le serveur", "Arrête puis relance le serveur (une sauvegarde des réglages est faite au passage). Les animations en cours s'arrêtent. Comptez une quinzaine de secondes ; la fenêtre suit le redémarrage. Impossible pendant une mise à jour, un appairage de hub ou une opération sur les pièces."],
+    ["Redémarrer le serveur", "Arrête puis relance le serveur (une sauvegarde des réglages est faite au passage). Les animations en cours s'arrêtent. Comptez une quinzaine de secondes ; l'écran suit le redémarrage. Impossible pendant une mise à jour, un appairage de hub ou une opération sur les pièces."],
     ["« Serveur lancé à la main »", "Le serveur a été lancé par node server.mjs dans un terminal : seul ce terminal peut le relancer. Arrêtez-le, puis lancez ./start.sh."],
     ["Le serveur ne revient pas", "Relancez-le sur sa machine (raccourci Maison ou ./start.sh), puis rechargez la page."],
     ["Sauvegardes", "Les réglages de l'application (scènes, animations, pièces, plan, accueil, thèmes, caméras sans leurs mots de passe…) sont sauvegardés d'office (« Auto - redémarrage serveur », « Auto - mise à jour », « Auto - restauration », « Auto - réinitialisation usine ») et à la demande. Les 10 dernières automatiques sont gardées sur cet appareil, les plus anciennes s'effacent seules ; les manuelles restent jusqu'à leur suppression (50 au plus). Jamais les jetons ni les mots de passe : un hub ou un compte n'a pas à être reconnecté après une restauration."],
@@ -32,7 +32,7 @@
     ["Journaux", "Les dernières lignes du journal du serveur (300 au plus), pour comprendre un problème ou me les copier. Adresses, liens, identifiants d'appareil, jetons, codes et positions y sont masqués avant l'affichage. « Copier » les met dans le presse-papiers. Journal détaillé : ajoute une ligne par demande reçue (chemin sans identifiant, réponse, durée) ; à laisser sur OFF hors diagnostic, le journal tourne plus vite (1 Mo, puis l'ancien est gardé une fois)."],
     ["Sources", "Les hubs que le serveur lit et commande. Couper un hub (interrupteur sur OFF) le met en pause : ni lu ni commandé, ses appareils disparaissent de l'application, sa connexion est gardée ; le remettre sur ON le reprend aussitôt. Cadence : nombre de commandes envoyées par seconde au plus, à baisser si le hub sature (lampes qui répondent en retard pendant une animation) ; jamais au-dessus de ce que le hub supporte. Délai de lecture : temps laissé à chaque hub pour répondre avant d'être signalé en panne (10 s d'office ; plus long pour un hub lent ou un Wi-Fi faible). Tout s'applique sans redémarrage ; les réglages d'usine remettent les valeurs d'office."],
     ["Démarrage", "Démarrer avec l'appareil : le serveur se lance seul quand la tablette (ou le smartphone) redémarre, sans ouvrir d'onglet. Il faut Termux:Boot, de F-Droid comme Termux, ouvert une fois après son installation ; c'est le même réglage que celui de l'application Android. Garder l'écran allumé : réglage propre à l'appareil qui affiche la page, tant que Domowa est au premier plan ; non pris en charge par l'application Android (régler alors la mise en veille dans les paramètres d'Android, Affichage)."],
-    ["Autres réglages", "Raccourcis vers les fenêtres Mises à jour, Appareils autorisés, Simulateur et Compte SmartThings, aussi présentes dans Réglages."]
+    ["Autres réglages", "Raccourcis vers les écrans Mises à jour, Appareils autorisés, Simulateur et Compte SmartThings, aussi présents dans Réglages (« ← Réglages » y ramène)."]
   ];
   let dm = null, dmErreur = "", dmOk = "";
   let jr = null, jrErreur = "", jrOk = "", so = null, soErreur = "", soOk = "";
@@ -41,20 +41,11 @@
 
   let suiviT = 0, usineTexte = "";
   const MOT = "RÉINITIALISER", norme = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase(); // même règle que le serveur
-  function fermer() { if (!root) return; clearInterval(suiviT); usineTexte = ""; clearTimeout(armeT); arme = false; document.body.removeChild(root); root = null; body = null; aide = false; erreur = ""; vue = "main"; svErreur = ""; svOk = ""; jr = null; jrErreur = ""; jrOk = ""; so = null; soErreur = ""; soOk = ""; dm = null; dmErreur = ""; dmOk = ""; }
+  function fermer() { if (!root) return; clearInterval(suiviT); usineTexte = ""; clearTimeout(armeT); arme = false; root.remove(); root = null; body = null; aide = false; erreur = ""; vue = "main"; svErreur = ""; svOk = ""; jr = null; jrErreur = ""; jrOk = ""; so = null; soErreur = ""; soOk = ""; dm = null; dmErreur = ""; dmOk = ""; }
   function armer(cle) { arme = cle; clearTimeout(armeT); armeT = setTimeout(() => { arme = false; rendre(); }, 8000); rendre(); }
   function ouvrir() {
     if (root) return;
-    root = el("div", "hb-scrim"); root.id = "svFenetre";
-    root.onclick = (e) => { if (e.target === root) fermer(); };
-    const panel = el("div", "hb-panel sv-panel"), head = el("div", "hb-head"), ics = el("div", "hb-ics");
-    const q = el("button", "hb-ic", "?"), x = el("button", "hb-ic", "×");
-    head.appendChild(el("div", "hb-titre", "Serveur"));
-    q.title = "Aide"; q.setAttribute("aria-label", "Aide"); q.onclick = () => { aide = !aide; rendre(); };
-    x.title = "Fermer"; x.setAttribute("aria-label", "Fermer"); x.onclick = fermer;
-    ics.appendChild(q); ics.appendChild(x); head.appendChild(ics);
-    body = el("div", "hb-body sv-body");
-    panel.appendChild(head); panel.appendChild(body); root.appendChild(panel); document.body.appendChild(root);
+    ({ root, body } = APP.cadre({ id: "svFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Serveur", panneau: "sv-panel", corps: "sv-body", fermer, aide: () => { aide = !aide; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     rendre(); lire();
     // État relu toutes les 15 s, vue principale seulement (jamais pendant une saisie)
     suiviT = setInterval(() => { if (root && vue === "main" && !aide && !attente) lire(); }, 15000);

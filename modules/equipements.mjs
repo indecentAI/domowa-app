@@ -170,7 +170,7 @@ const lireCategories = () => lireDonnee(FICHIER_CATEGORIES, analyserCategories, 
 
 const lire = () => lireDonnee(FICHIER, analyser, () => ({ connus: {} }));
 // Piece affichee de chaque equipement (pieceDe : rangement local, pieces locales, pieces du hub vues dans la liste).
-function avecPieces(liste) {
+export function avecPieces(liste) {
   const reg = lireRegistre(), piecesHub = new Map();
   for (const e of liste) if (e.piece && e.piece.id) piecesHub.set(e.piece.id, String(e.piece.name || e.piece.id));
   return liste.map((e) => ({ ...e, piece: pieceDe(e, reg.rangement, reg.locales, piecesHub) }));

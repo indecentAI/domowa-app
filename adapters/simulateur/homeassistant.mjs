@@ -104,7 +104,7 @@ function alarme(st, c, b, etat) {
 // Lumière (light.turn_on / turn_off) : luminosité 0-255, couleur hs ou blanc, comme les intégrations
 function lumiere(st, act, c) {
   const a = st.attributes;
-  if (!champs(c, ['brightness_pct', 'hs_color', 'color_temp_kelvin'])) return false;
+  if (!champs(c, ['brightness_pct', 'hs_color', 'color_temp_kelvin', 'transition']) || (c.transition !== undefined && !(Number.isInteger(c.transition) && c.transition >= 0))) return false; // V2.4 scenes-modele : transition (s, entier) acceptee, fondu non simule
   if (act === 'turn_off') { st.state = 'off'; a.brightness = null; a.color_mode = null; return; }
   const modes = a.supported_color_modes || [];
   if (Array.isArray(c.hs_color) && !modes.includes('hs')) return false;
@@ -312,7 +312,7 @@ export function creerHa(horloge = () => Date.now()) {
     panneau, agir, service, etats: () => copie(etats), joignable: () => joint,
     lister: async (salle) => depuisEtats(lire()).map((d) => ({ ...d, room: salle ? salle(d.id) : null })),
     relire: async (id, salle) => { accessible(); return { ...versModele(copie(trouver(entiteDe(id)))), room: salle ? salle(id) : null }; },
-    appliquer: async (n, st) => { const x = actionLumiere(n, st); if (x) service(x.chemin, x.corps); },
+    appliquer: async (n, st, o) => { const x = actionLumiere(n, st, o); if (x) service(x.chemin, x.corps); },
     ecrire: async (element, cap, valeur, descripteur, options) => { const x = actionDe(element, cap, valeur, descripteur, options); service(x.chemin, x.corps); },
     equipements: async () => equipementsBruts(),
     rangeables: () => masquer(versEquipements(copie(etats), reg, {})).map((e) => {

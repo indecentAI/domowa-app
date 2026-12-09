@@ -4,6 +4,8 @@
 .chip{background:var(--card2);color:var(--muted);min-height:46px;margin:0 8px 8px 0;font-size:16px;border:1px solid var(--line)}
 .chip.sel{background:var(--accent);color:var(--neutre-100);border-color:var(--accent)}
 .selbar{display:flex;align-items:center;margin-bottom:12px}
+.pl-retour{display:inline-flex;align-items:center;gap:6px;padding:0 14px 0 10px} /* étape piece-retour : « ← Retour » d'une pièce, en tête de la barre */
+.selbar.pl-vide>:not(.pl-retour){display:none}
 .tiles{display:flex;flex-wrap:wrap}
 body.busy .tiles{pointer-events:none}
 .bgloss{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:50%;background:radial-gradient(circle at 30% 22%,var(--reflet-a70) 0,var(--reflet-a0) 32%),radial-gradient(circle at 50% 50%,var(--ombre-a0) 55%,var(--ombre-a40) 100%)}
@@ -77,6 +79,8 @@ body.busy .tiles{pointer-events:none}
 .tl-inter.on::before{background:var(--succes-33);border-color:var(--succes-59)}
 .tl-inter.on .tl-bille{background:var(--pouce);transform:translateX(10px)}
 @media (orientation:landscape){.tel #viewLights{flex-direction:row}.tel .left{flex:1;min-width:0}}
+.tel .pl-retour{width:44px;padding:0;justify-content:center} /* étape piece-retour : flèche seule sur le smartphone (barre sur une ligne en 390 px et à côté du panneau en paysage) */
+.tel .pl-retour-t{display:none}
 
 /* V2.4 étape plan-dimensions : dimensions de la pièce (mode Organiser) ; cadre du plan défilant quand la pièce a des dimensions (#plCadre.pl-ratio, sinon sans effet) */
 .pl-dims{display:flex;align-items:center;gap:6px}

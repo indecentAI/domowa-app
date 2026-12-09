@@ -88,8 +88,11 @@ export async function ecrireAvec(x, element, cap, valeur, descripteur) {
   await f(element, valeur, descripteur);
 }
 // Commande d'une lumiere ou d'une prise (format ancien, core/appareils.mjs appliquer) : ON puis niveau puis couleur ou temperature ; x : executant comme ci-dessus.
-export async function appliquerAvec(x, n, st) {
+// V2.4 etape scenes-modele : o.transition (s, entier > 0) = transitionTime (ms) de setLightLevel, setLightColor, setLightTemperature (api/lights.js de la bibliotheque) ;
+// setIsOn n'en a pas : ON/OFF immediat.
+export async function appliquerAvec(x, n, st, o = {}) {
   const id = n.id, { auHub } = x;
+  const tt = Number.isInteger(o && o.transition) && o.transition > 0 ? { transitionTime: o.transition * 1000 } : {};
   if (n.type === 'outlet') {
     if (st.level !== undefined || st.mode !== undefined || st.on === undefined) return;
     await auHub((c) => c.outlets.setIsOn({ id, isOn: st.on }));
@@ -97,13 +100,13 @@ export async function appliquerAvec(x, n, st) {
   }
   if (st.on === false) { await auHub((c) => c.lights.setIsOn({ id, isOn: false })); return; }
   if (st.on === true) await auHub((c) => c.lights.setIsOn({ id, isOn: true }));
-  if (st.level !== undefined) await auHub((c) => c.lights.setLightLevel({ id, lightLevel: st.level }));
+  if (st.level !== undefined) await auHub((c) => c.lights.setLightLevel({ id, lightLevel: st.level, ...tt }));
   if (st.mode === 'color') {
     if (!n.caps.color) throw new Error('couleur non gérée');
-    await auHub((c) => c.lights.setLightColor({ id, colorHue: st.hue, colorSaturation: st.sat }));
+    await auHub((c) => c.lights.setLightColor({ id, colorHue: st.hue, colorSaturation: st.sat, ...tt }));
   } else if (st.mode === 'temperature') {
     if (!n.caps.ctemp) throw new Error('température non gérée');
-    await auHub((c) => c.lights.setLightTemperature({ id, colorTemperature: st.kelvin }));
+    await auHub((c) => c.lights.setLightTemperature({ id, colorTemperature: st.kelvin, ...tt }));
   }
 }
 // FIN

@@ -1,4 +1,4 @@
-// @zone scenarios | Onglet Scenarios : liste, appliquer, renommer, supprimer, icone (ICONS = SCENE_ICONS de modules/scenarios.mjs ; APP.sceneIcon, APP.pictos et
+// @zone scenarios | Onglet Scenarios : liste, appliquer, modifier (V2.4 : éditeur scenes-editeur.js), supprimer, icone (ICONS = SCENE_ICONS de modules/scenarios.mjs ; APP.sceneIcon, APP.pictos et
 // APP.choisirIcone (fenetre d'icone) pour animations.js), favori ; scenes du hub (V2.1 : GET /api/scenes-hub, tuiles « hub », Lancer, Annuler) ;
 // V1.5 : un scenario n'a pas d'animation (l'animation porte tout, onglet Animations).
 (function () {
@@ -9,6 +9,7 @@
     var box = $("sceneList"); box.replaceChildren();
     var i;
     if (motif) box.appendChild(el("p", "", motif)); // V2.3 étape donnees-durables : scenarios.json illisible sur le serveur
+    barreRetour(box);
     if (!APP.scenes.length && !scenesHub.length) { if (!motif) box.appendChild(el("p", "", "Aucune scène enregistrée.")); return; }
     for (i = 0; i < APP.scenes.length; i++) box.appendChild(card(APP.scenes[i]));
     for (i = 0; i < scenesHub.length; i++) box.appendChild(carteHub(scenesHub[i]));
@@ -18,15 +19,44 @@
     APP.api("GET", "/api/scenarios", null, function (err, d) {
       if (err || !d) { APP.banner(err || "Réponse inattendue.", "err"); return; }
       APP.scenes = d.scenarios || [];
+      retour = d.retour || null; // absent : aucun retour
       motif = d.lisible === false ? String(d.motif || "Scènes illisibles sur le serveur.") : null;
       APP.renderScenes();
     });
     chargerHub();
   };
 
+  // V2.4 étape scenes-retour : état d'avant la dernière scène appliquée (gardé 10 min par le serveur, commun à tous les appareils) : ligne .sretour en tête de la liste,
+  // « Revenir à l'état d'avant » (POST /api/scenarios/retour) ; retirée à l'échéance (minuterie locale) ou après usage
+  var retour = null, minuterie = null;
+  function barreRetour(box) {
+    if (minuterie) { clearTimeout(minuterie); minuterie = null; }
+    var fin = retour ? Date.parse(retour.expire) - Date.now() : 0;
+    if (!retour || !(fin > 0)) { retour = null; return; }
+    minuterie = setTimeout(function () { minuterie = null; retour = null; APP.renderScenes(); }, Math.min(fin, 600000) + 50);
+    var d = new Date(retour.le), hh = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+    var r = el("div", "sretour"), b = el("button", "b-small sretour-b", "↶ Revenir à l'état d'avant");
+    r.appendChild(el("span", "sretour-t", "« " + retour.nom + " » appliquée à " + hh + "."));
+    b.onclick = function () { revenir(b); };
+    r.appendChild(b);
+    box.appendChild(r);
+  }
+  function revenir(b) {
+    if (APP.busy) return;
+    APP.setBusy(true); b.setAttribute("aria-busy", "true");
+    APP.api("POST", "/api/scenarios/retour", {}, function (err, r) {
+      APP.setBusy(false);
+      if (r && r.devices) { APP.devices = r.devices; APP.render(); }
+      if (err && !(r && r.failed)) { APP.banner(err, "err"); retour = null; APP.renderScenes(); return; }
+      retour = null; APP.renderScenes();
+      if (r && r.failed && r.failed.length) APP.banner("Non remis sur : " + r.failed.map(function (f) { return f.name + " (" + f.reason + ")"; }).join(", "), "warn");
+      else APP.banner("Appareils remis comme avant la scène.", "ok");
+    });
+  }
+
   // V2.1 étape scenes-hub (cartes §17) : scènes du hub à côté des scénarios de Domo-wa, tuiles marquées « hub » ; Lancer (POST /api/scenes-hub/lancer) ;
   // pendant le délai d'annulation du hub (annulable, en s), « Annuler · N s » (POST /api/scenes-hub/annuler) ; aucune modification (application du hub).
-  var scenesHub = [], annulables = {}, lancement = null;
+  var scenesHub = [], annulables = {}, lancement = null, fondus = {};
   function chargerHub() {
     APP.api("GET", "/api/scenes-hub", null, function (err, d) {
       if (err || !d || !Array.isArray(d.scenes)) return; // serveur ancien ou hub en panne : scénarios seuls
@@ -41,6 +71,13 @@
     head.appendChild(el("span", "shub-puce", "hub"));
     c.appendChild(head);
     c.appendChild(el("div", "tsub", s.annulable ? "Scène du hub · annulable " + s.annulable + " s" : "Scène du hub"));
+    // V2.4 étape scenes-ha : scène qui déclare fondu (Home Assistant) : bouton « Fondu : … » (Aucun, 3, 10, 30 s ; gardé en mémoire de la page), envoyé avec Lancer
+    if (s.fondu) {
+      var fz = el("button", "sfondu", "Fondu : " + (fondus[s.id] ? fondus[s.id] + " s" : "Aucun"));
+      fz.title = "Durée du fondu des lampes au lancement";
+      fz.onclick = function () { var l = [0, 3, 10, 30], k = l.indexOf(fondus[s.id] || 0); fondus[s.id] = l[(k + 1) % l.length]; APP.renderScenes(); };
+      c.appendChild(fz);
+    }
     var row = el("div", "srow"), a = el("button", "sapply b-main", ""), fin = annulables[s.id] || 0, reste = Math.ceil((fin - Date.now()) / 1000);
     libelleLancer(a, lancement === s.id);
     a.onclick = function () { lancerHub(s, a); };
@@ -58,7 +95,7 @@
   function lancerHub(s, b) {
     if (lancement) return;
     lancement = s.id; libelleLancer(b, true);
-    APP.api("POST", "/api/scenes-hub/lancer", { id: s.id }, function (err) {
+    APP.api("POST", "/api/scenes-hub/lancer", s.fondu && fondus[s.id] ? { id: s.id, transition: fondus[s.id] } : { id: s.id }, function (err) {
       lancement = null;
       if (err) { APP.banner(err, "err"); APP.renderScenes(); return; }
       if (s.annulable) annulables[s.id] = Date.now() + s.annulable * 1000;
@@ -88,8 +125,8 @@
     nm.title = s.name;
     var ed = el("button", "sicon", "");
     ed.innerHTML = ICON_EDIT;
-    ed.title = "Renommer"; ed.setAttribute("aria-label", "Renommer");
-    ed.onclick = function () { renameScene(s); };
+    ed.title = "Modifier"; ed.setAttribute("aria-label", "Modifier"); // V2.4 étape scenes-editeur : fenêtre « Scène » (nom, fondu, appareils)
+    ed.onclick = function () { APP.sceneEditeur.ouvrir(s); };
     var star = el("button", "sstar" + (s.fav ? " on" : ""), "");
     star.innerHTML = ICON_STAR;
     star.title = s.fav ? "Retirer des favoris" : "Ajouter aux favoris"; star.setAttribute("aria-label", star.title);
@@ -104,7 +141,7 @@
       dots.appendChild(dot);
     }
     c.appendChild(dots);
-    c.appendChild(el("div", "tsub", s.lights.length + " appareil" + (s.lights.length > 1 ? "s" : "")));
+    c.appendChild(el("div", "tsub", resume(s)));
     var row = el("div", "srow");
     var a = el("button", "sapply b-main", "");
     libelleAppliquer(a, enCours === s.id);
@@ -116,6 +153,14 @@
     row.appendChild(a); row.appendChild(d);
     c.appendChild(row);
     return c;
+  }
+
+  // V2.4 étape scenes-modele : « 5 appareils · fondu 5 s » (lampes et prises de lights, plus équipements distincts des lignes equipements ; fondu : transition)
+  function resume(s) {
+    var n = (s.lights || []).length, vus = {}, i, t;
+    for (i = 0; i < (s.equipements || []).length; i++) if (!vus[s.equipements[i].id]) { vus[s.equipements[i].id] = 1; n++; }
+    t = n + " appareil" + (n > 1 ? "s" : "");
+    return s.transition > 0 ? t + " · fondu " + s.transition + " s" : t;
   }
 
   var ICON_HUB = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="7"/><path d="M12 9v6M9 12h6"/></svg>';
@@ -189,9 +234,10 @@
     APP.renderScenes();
     saveField(s, "icon", k || null, function () { if (was) s.icon = was; else delete s.icon; });
   }
-  // Fenêtre de choix d'icône, commune aux scénarios et aux animations (APP.choisirIcone(titre, actuelle, fini(k | null)) ; fermée en touchant le fond)
+  // Fenêtre de choix d'icône, commune aux scénarios et aux animations (APP.choisirIcone(titre, actuelle, fini(k | null))) ; étape fenetres-cadre : cadre unique
+  // APP.cadre (« × », Retour, Échap, toucher du fond la ferment ; plein écran sur le smartphone)
   function choisirIcone(titre, actuelle, fini) {
-    var wrap = el("div", "ipick"), pan = el("div", "ipanel"), grid = el("div", "igrid"), none = el("button", "inone", "Aucune icône"), i;
+    var f = APP.cadre({ titre: titre, voile: "ipick", panneau: "ipanel", fermer: close }), wrap = f.root, grid = el("div", "igrid"), none = el("button", "inone", "Aucune icône"), i;
     function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
     function mk(ic) {
       var b = el("button", "iopt" + (actuelle === ic.k ? " sel" : ""), "");
@@ -199,14 +245,10 @@
       b.onclick = function () { close(); fini(ic.k); };
       return b;
     }
-    wrap.onclick = function (e) { if (e.target === wrap) close(); };
-    pan.appendChild(el("div", "ititle", titre));
     for (i = 0; i < ICONS.length; i++) grid.appendChild(mk(ICONS[i]));
-    pan.appendChild(grid);
+    f.body.appendChild(grid);
     none.onclick = function () { close(); fini(null); };
-    pan.appendChild(none);
-    wrap.appendChild(pan);
-    document.body.appendChild(wrap);
+    f.body.appendChild(none);
   }
   APP.choisirIcone = choisirIcone;
   function openPicker(s) { choisirIcone("Icône de « " + s.name + " »", s.icon, function (k) { setIcon(s, k); }); }
@@ -230,6 +272,7 @@
       if (bouton) { enCours = null; var b = document.querySelector("#sceneList .sapply[aria-busy]"); if (b) libelleAppliquer(b, false); }
       if (err && !(r && r.failed)) { APP.banner(err, "err"); APP.refresh(); return; }
       if (r && r.devices) APP.devices = r.devices;
+      if (r && r.retour !== undefined) { retour = r.retour; APP.renderScenes(); } // V2.4 étape scenes-retour
       var items = [], i, l, st;
       for (i = 0; i < s.lights.length; i++) {
         l = s.lights[i]; st = { on: l.on };
@@ -245,42 +288,16 @@
     });
   }
 
-  function renameScene(s) {
-    var name = window.prompt("Nouveau nom :", s.name);
-    if (name === null) return;
-    name = name.replace(/^\s+|\s+$/g, "");
-    if (!name) { APP.banner("Le nom ne peut pas être vide.", "warn"); return; }
-    APP.api("POST", "/api/scenarios/" + s.id + "/rename", { name: name }, function (err, r) {
-      if (err) { APP.banner(err, "err"); return; }
-      APP.scenes = r.scenarios; APP.renderScenes();
-    });
-  }
-
   function deleteScene(s) {
-    if (!confirm("Supprimer la scène « " + s.name + " » ?")) return;
-    APP.api("POST", "/api/scenarios/" + s.id + "/delete", null, function (err, r) {
-      if (err) { APP.banner(err, "err"); return; }
-      APP.scenes = r.scenarios; APP.renderScenes();
+    APP.confirmer({ titre: "Supprimer la scène", texte: "Supprimer la scène « " + s.name + " » ?", ok: "Supprimer", danger: true }, function () {
+      APP.api("POST", "/api/scenarios/" + s.id + "/delete", null, function (err, r) {
+        if (err) { APP.banner(err, "err"); return; }
+        APP.scenes = r.scenarios; APP.renderScenes();
+      });
     });
   }
 
-  $("saveScene").onclick = function () {
-    var ids = APP.selIds(), L, k;
-    if (!ids.length) {
-      L = APP.lights();
-      for (k = 0; k < L.length; k++) if (L[k].reachable) ids.push(L[k].id);
-      if (!ids.length) { APP.banner("Aucune lumière disponible.", "warn"); return; }
-      if (!confirm("Aucun appareil sélectionné : enregistrer les " + ids.length + " appareils ?")) return;
-    }
-    var name = window.prompt("Nom de la scène :", "");
-    if (name === null) return;
-    name = name.replace(/^\s+|\s+$/g, "");
-    if (!name) { APP.banner("Le nom ne peut pas être vide.", "warn"); return; }
-    APP.api("POST", "/api/scenarios", { name: name, ids: ids }, function (err, r) {
-      if (err) { APP.banner(err, "err"); return; }
-      APP.scenes = r.scenarios; APP.renderScenes();
-      APP.banner("Scène « " + name + " » enregistrée.", "ok");
-    });
-  };
+  // V2.4 étape scenes-editeur : « + Nouvelle scène » ouvre l'éditeur (scenes-editeur.js), appareils sélectionnés déjà choisis
+  $("saveScene").onclick = function () { APP.sceneEditeur.ouvrir(null, APP.selIds()); };
 })();
 // FIN

@@ -68,6 +68,6 @@ export function ecritures(n, st) {
 }
 
 // Commande d'une lumiere ou d'une prise : appliquerAvec de traductions.mjs sur le vrai hub (V2.3 simu-dirigera : meme code pour le hub simule)
-export const appliquer = (n, st) => appliquerHub(n, st);
+export const appliquer = (n, st, o) => appliquerHub(n, st, o); // o : {transition} (V2.4 etape scenes-modele)
 
 // FIN

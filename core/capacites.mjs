@@ -134,6 +134,12 @@ export const securite = (c) => !!(c && (c.securite === true || (PAR_CAP.get(c.ca
 // Commande reservee a un appareil Admin (ecriture generique, decision 5 de l'etape droits) : sensible ou de securite
 export const reservee = (c) => sensible(c) || securite(c);
 // Liste sans les capacites secretes (tout ce qui sort d'une liste ou part vers un journal passe par la)
+// V2.4 etape scenes-modele (regle « Scènes » de .claude/rules/scenes.md) : capacites qu'une scene garde et rejoue (etat durable : commande, reglage, mode) ; jamais une action,
+// une mesure, un texte, une enveloppe, ni une capacite sensible, de securite ou secrete. Ordre de rejeu (phaseScene) : 1xx, puis 3xx (modes), puis 2xx (une consigne suit le mode).
+export const SCENE_CAPS = Object.freeze(['onoff', 'luminosite', 'position', 'inclinaison', 'consigne_temperature', 'consigne_plage', 'consigne_humidite', 'vitesse', 'niveau', 'volume', 'muet',
+  'temperature_couleur', 'couleur', 'mode', 'prereglage', 'vitesse_predefinie', 'source', 'oscillation', 'sens', 'repetition', 'aleatoire', 'absence']);
+export const pourScene = (c) => !!(c && SCENE_CAPS.includes(c.cap) && c.ecriture === true && !reservee(c) && !c.secret && !secrete(c.cap));
+export const phaseScene = (cap) => { const r = (PAR_CAP.get(cap) || {}).rang || 0; return r < 200 ? 0 : r >= 300 ? 1 : 2; };
 export const sansSecret = (liste) => (liste || []).filter((c) => !(c && (c.secret || secrete(c.cap))));
 export const famille = (cap) => { const r = PAR_CAP.get(cap); return r ? FAMILLES[Math.floor(r.rang / 100)] : null; };
 // Groupe d'affichage de la carte (contrat « Capacités ») : principal, mesures, informations

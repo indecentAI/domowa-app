@@ -4,12 +4,6 @@
 .hcamhead .hlabel{flex:1 1 auto;min-width:0;margin:0 12px 0 0}
 .cj-plus{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:var(--surface-7);border:2px solid var(--trait-18);color:var(--text)}
 .cj-vide{margin:0 4px;font-size:14px;color:var(--muted)}
-.cj-scrim{position:fixed;left:0;top:0;right:0;bottom:0;z-index:40;display:flex;align-items:center;justify-content:center;background:var(--voile-a70)}
-.cj-panel{display:flex;flex-direction:column;width:560px;max-width:94%;max-height:90%;border-radius:24px;background:var(--carte-fond);border:1px solid var(--carte-bord);box-shadow:var(--carte-ombre)}
-.cj-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px}
-.cj-title{font-size:21px;font-weight:500}
-.cj-x{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:var(--surface-7);border:2px solid var(--trait-18);color:var(--text)}
-.cj-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 18px 18px}
 .cj-sec{text-transform:uppercase;margin:16px 4px 8px;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
 .cj-bar{display:flex;align-items:center;margin:4px 0 6px}
 .cj-bar .b-main{margin-right:10px}
@@ -33,8 +27,3 @@
 .cj-go{width:100%;margin-top:16px}
 .cj-back{display:flex;align-items:center;margin:2px 0 4px}
 .cj-back .b-small{margin-right:12px}
-/* V1.6 : smartphone (classe tel) : fenêtre Caméras en plein écran */
-.tel .cj-scrim{align-items:stretch;justify-content:stretch}
-.tel .cj-panel{width:100%;max-width:none;height:100%;max-height:none;border:0;border-radius:0;background:var(--fenetre-plein);box-shadow:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.tel .cj-head{padding:10px 14px 8px}
-.tel .cj-body{padding:4px 14px 18px}

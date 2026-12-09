@@ -17,7 +17,7 @@
   }
 
   // Pièces connues hors des appareils ON/OFF (V1.4, pieces-liste.js) : APP.nav.piecesEnPlus(fn) ; fn() -> [{key, label, independants}] :
-  // pièces sans lumière ni prise ajoutées (triées par nom), appareils indépendants ajoutés au compteur. Outils du volet Pièces : APP.nav.outilsPieces(fabrique).
+  // pièces sans lumière ni prise ajoutées (triées par nom), appareils indépendants ajoutés au compteur (ids? : leurs identifiants, ceux déjà comptés écartés). Outils du volet Pièces : APP.nav.outilsPieces(fabrique).
   var enPlus = null, outils = null;
   // Actions a vue propre (V1.5 : Animations, animations.js) : APP.nav.action({key, label}) -> entree sous « Scénarios » ; ouverture par APP.nav.vue(key).
   var actions = [];
@@ -34,17 +34,27 @@
     }
     for (i = 0; i < rooms.length; i++) { rooms[i].count = rc[rooms[i].key]; rooms[i].onoff = rc[rooms[i].key]; }
     extra = enPlus ? enPlus() || [] : [];
+    var eqs = APP.equipements && APP.equipements.existe && APP.equipements.existe() ? APP.equipements.liste() : null, autresEq = APP.piecesAutresEquip;
+    // Correction compte-pieces (demande du 07/12) : un appareil compté une seule fois par pièce. Appareil indépendant déjà lampe ou prise (APP.devices : Home Assistant,
+    // source simulée, rangés localement) ou élément d'un équipement (compté par autresEq) : pas recompté (même règle que le plan, independantsDe de plan.js)
+    var dejaVu = {};
+    for (i = 0; i < APP.devices.length; i++) dejaVu[APP.devices[i].id] = 1;
+    if (eqs) for (i = 0; i < eqs.length; i++) for (k = 0; k < (eqs[i].elements || []).length; k++) dejaVu[eqs[i].elements[k]] = 1;
+    function nbInd(x) {
+      if (!Array.isArray(x.ids)) return x.independants || 0;
+      var n = 0, j; for (j = 0; j < x.ids.length; j++) if (!dejaVu[x.ids[j]]) n++;
+      return n;
+    }
     var autresInd = 0;
     for (i = 0; i < extra.length; i++) {
-      if (extra[i] && extra[i].key === "none") { autresInd = extra[i].independants || 0; continue; }
+      if (extra[i] && extra[i].key === "none") { autresInd = nbInd(extra[i]); continue; }
       if (!extra[i] || !extra[i].key || !extra[i].label) continue;
-      if (seen[extra[i].key]) { for (k = 0; k < rooms.length; k++) if (rooms[k].key === extra[i].key) rooms[k].count += extra[i].independants || 0; }
-      else { seen[extra[i].key] = 1; ajout.push({ key: extra[i].key, label: extra[i].label, count: extra[i].independants || 0, onoff: 0 }); }
+      if (seen[extra[i].key]) { for (k = 0; k < rooms.length; k++) if (rooms[k].key === extra[i].key) rooms[k].count += nbInd(extra[i]); }
+      else { seen[extra[i].key] = 1; ajout.push({ key: extra[i].key, label: extra[i].label, count: nbInd(extra[i]), onoff: 0 }); }
     }
     ajout.sort(function (a, b) { return a.label.localeCompare(b.label); });
     rooms = rooms.concat(ajout);
     // V2.4 étape pieces-appareils : autres équipements rangés dans chaque pièce comptés (plan.js : APP.piecesAutresEquip, hors lampes, prises et hub)
-    var eqs = APP.equipements && APP.equipements.existe && APP.equipements.existe() ? APP.equipements.liste() : null, autresEq = APP.piecesAutresEquip;
     if (eqs && autresEq) for (i = 0; i < rooms.length; i++) rooms[i].count += autresEq(rooms[i].key, eqs).length;
     var noneEq = eqs && autresEq ? autresEq("none", eqs).length : 0;
     // « Autres » (V1.4) : pièce par défaut, en dernier : appareils ON/OFF sans pièce et appareils indépendants non rangés (pieces-liste.js : clé none)
@@ -125,7 +135,10 @@
     var n = 0, i;
     for (i = 0; i < APP.devices.length; i++) if (APP.devices[i].isOn === true) n++;
     if (!n) { APP.banner("Tout est déjà OFF.", "ok"); return; }
-    if (!confirm("Passer en OFF tous les appareils ON (" + n + ") ? Lumières et prises comprises.")) return;
+    APP.confirmer({ titre: "Tout OFF", texte: "Passer en OFF tous les appareils ON (" + n + ") ? Lumières et prises comprises.", ok: "Tout OFF" }, toutOff);
+  };
+  function toutOff() {
+    if (APP.busy) return;
     APP.setBusy(true);
     APP.api("POST", "/api/actions/all-off", { confirm: true }, function (err, r) {
       APP.setBusy(false);
@@ -138,7 +151,7 @@
       } else APP.banner("Tout est OFF.", "ok");
       APP.render();
     });
-  };
+  }
 
   APP.onRender(renderMenu, 20);
 })();

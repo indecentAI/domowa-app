@@ -3,7 +3,7 @@
   "use strict";
   const el = APP.el, $ = APP.$;
   const AIDE = [
-    ["À quoi sert cette fenêtre ?", "Elle montre si l'application est ouverte aux autres appareils de la maison (mode distant) ou seulement à la machine qui la fait tourner (mode local), et quels appareils ont le droit de s'y connecter."],
+    ["À quoi sert cet écran ?", "Il montre si l'application est ouverte aux autres appareils de la maison (mode distant) ou seulement à la machine qui la fait tourner (mode local), et quels appareils ont le droit de s'y connecter."],
     ["Mode local, mode distant", "Mode local : seule la machine du serveur ouvre l'application, rien n'est ouvert sur le réseau. Mode distant : le serveur accepte aussi les appareils du réseau local (Wi-Fi de la maison), en connexion chiffrée (HTTPS), et seulement ceux que vous avez autorisés ici. Rien n'est ouvert vers Internet."],
     ["Ouvrir aux autres appareils", "Sur la machine du serveur (tablette, smartphone ou ordinateur qui le fait tourner) : « Ouvrir aux autres appareils… », choisir l'adresse de cette machine sur le Wi-Fi (proposée si le système la donne ; sinon : Paramètres > Wi-Fi > réseau connecté > Adresse IP), garder le port 8443, puis toucher deux fois le bouton. Pas besoin de redémarrer : l'adresse à ouvrir et l'empreinte s'affichent aussitôt, avec un premier code. Si l'accès ne peut pas s'ouvrir, rien n'est changé et le motif est affiché. Depuis un autre appareil, le mode ne se change pas."],
     ["Changer d'adresse, revenir au mode local", "« Changer… » à côté du mode : une autre adresse ou un autre port (le certificat est refait si l'adresse change : les appareils devront comparer la nouvelle empreinte), ou « Revenir au mode local » (deux appuis) : les autres appareils ne peuvent plus se connecter, mais restent dans la liste et retrouvent l'accès si vous rouvrez à la même adresse. L'adresse du serveur doit être réservée dans la box : si elle change, l'accès se ferme. Machine sans écran : node scripts/serveur.mjs, serveur arrêté."],
@@ -18,7 +18,7 @@
     ["Rôles Admin et Usage", "Chaque appareil autorisé a un rôle. Admin : tous les droits. Usage : l'usage courant de la maison (lumières, prises, pièces, Tout OFF, scènes et animations, caméras, volets et stores, chauffage, lave-linge), sans les réglages (pièces, plan, accueil, thèmes communs, hubs, caméras, mise à jour, appareils autorisés) ni les commandes sensibles (serrure, alarme, sirène, vanne, porte de garage, portail, script, mise à jour d'un appareil) ni les suppressions ; la position GPS ne lui est jamais envoyée. Le serveur le vérifie à chaque demande : un appareil Usage qui essaie quand même reçoit « Réservé à un appareil Admin. ». Le rôle se choisit avant « Autoriser un appareil » (Usage proposé d'office) et se change ici, par « Changer le rôle » (deux appuis), sans reconnexion. Les appareils autorisés avant cette version sont Admin. La machine du serveur est toujours Admin : on ne peut jamais se retrouver sans Admin, même en passant cet appareil en Usage."],
     ["Code refusé", "Un code dure 5 minutes et ne sert qu'une fois : passé ce délai, en demander un nouveau. Sur l'autre appareil, recopier les 8 chiffres sans erreur. Après 5 codes faux, le code est annulé et il faut attendre 5 minutes avant d'en demander un autre."],
     ["Machine sans écran", "Sur la machine du serveur, en terminal : node scripts/appairage.mjs affiche l'adresse, l'empreinte et un code."],
-    ["Application Android Domowa", "Elle trouve le serveur sur le Wi-Fi et affiche son empreinte : comparez-la avec celle de cette fenêtre (groupes 1 et 4), puis entrez le code d'« Autoriser un appareil ». Elle apparaît ici comme les autres appareils autorisés."]
+    ["Application Android Domowa", "Elle trouve le serveur sur le Wi-Fi et affiche son empreinte : comparez-la avec celle de cet écran (groupes 1 et 4), puis entrez le code d'« Autoriser un appareil ». Elle apparaît ici comme les autres appareils autorisés."]
   ];
   let d = null, root = null, body = null, vue = "main", erreur = "", info = "", occupe = false, arme = "", armeT = null, code = null, tic = null, sonde = null, nb0 = 0;
   let roleNouveau = "usage"; // V2.3 étape droits : rôle du prochain appareil autorisé (Usage proposé d'office)
@@ -28,22 +28,13 @@
   const empreinte = (e) => { const p = String(e || "").split(":"), r = []; for (let i = 0; i < p.length; i += 8) r.push(p.slice(i, i + 8).join(":")); return r; }; // 4 groupes de 8 octets (2 par ligne sur la tablette, 1 sur le téléphone)
   function stop() { clearInterval(tic); clearInterval(sonde); tic = null; sonde = null; }
   function desarmer() { arme = ""; clearTimeout(armeT); }
-  function fermer() { if (!root) return; if (occupe && vue === "mode") return; stop(); desarmer(); document.body.removeChild(root); root = null; body = null; vue = "main"; erreur = ""; info = ""; code = null; saisie = null; }
+  function fermer() { if (!root) return; if (occupe && vue === "mode") return; stop(); desarmer(); root.remove(); root = null; body = null; vue = "main"; erreur = ""; info = ""; code = null; saisie = null; }
   function lire(cb) {
     APP.api("GET", "/api/clients", null, (err, r) => { if (err) erreur = err; else if (r) d = r; if (cb) cb(err, r); rendre(); });
   }
   function ouvrir() {
     if (root) return;
-    root = el("div", "hb-scrim"); root.id = "caFenetre";
-    root.onclick = (e) => { if (e.target === root) fermer(); };
-    const panel = el("div", "hb-panel ca-panel"), head = el("div", "hb-head"), ics = el("div", "hb-ics");
-    const q = el("button", "hb-ic", "?"), x = el("button", "hb-ic", "×");
-    head.appendChild(el("div", "hb-titre", "Appareils autorisés"));
-    q.title = "Aide"; q.setAttribute("aria-label", "Aide"); q.onclick = () => { vue = vue === "aide" ? "main" : "aide"; rendre(); };
-    x.title = "Fermer"; x.setAttribute("aria-label", "Fermer"); x.onclick = fermer;
-    ics.appendChild(q); ics.appendChild(x); head.appendChild(ics);
-    body = el("div", "hb-body ca-body");
-    panel.appendChild(head); panel.appendChild(body); root.appendChild(panel); document.body.appendChild(root);
+    ({ root, body } = APP.cadre({ id: "caFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Appareils autorisés", panneau: "ca-panel", corps: "ca-body", fermer, aide: () => { vue = vue === "aide" ? "main" : "aide"; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     d = null; rendre(); lire();
   }
   // V1.9 révision 2 : chaque échec affiché a sa rubrique d'aide (« Que faire ? ») ; messages du serveur : modules/appairage.mjs, core/acces.mjs, core/serveur.mjs

@@ -1,7 +1,7 @@
 // @zone lumieres | Commande groupee POST /api/lights/apply {ids, settings} et executer(items) : envois par la file de chaque service (V2.3 file-commune, core/appareils.mjs), ordre par colonnes puis lignes du plan, verification apres 1 s (core/confirmation.mjs). Utilise aussi par scenarios.mjs.
 import { HttpError } from '../core/http.mjs';
 import { log } from '../core/outils.mjs';
-import { lister, appliquer } from '../core/appareils.mjs';
+import { lister, appliquer, PRIORITE } from '../core/appareils.mjs';
 import { reglage, ID_RE } from '../core/modele.mjs';
 import { confirmer } from '../core/confirmation.mjs';
 import { lireLayout } from './plan.mjs';
@@ -42,8 +42,10 @@ function trier(items, devs) {
   return out;
 }
 
-// items = [{id, name?, st}] -> {failed, devices (format ancien), requested}
-export async function executer(items) {
+// items = [{id, name?, st}] -> {failed, devices (format ancien), requested} ; o.transition (V2.4 etape scenes-modele : fondu d'une scene, s entier > 0) transmis a appliquer ;
+// avec fondu, un OFF n'est pas verifie (la lampe peut rester ON jusqu'a la fin du fondu).
+export async function executer(items, o = {}) {
+  const fondu = Number.isInteger(o.transition) && o.transition > 0 ? { transition: o.transition } : undefined;
   liberer(items.map((it) => it.id)); // V1.5 : lampes retirees des animations en cours
   const devs = await lister();
   items = trier(items, devs);
@@ -55,13 +57,13 @@ export async function executer(items) {
     const n = devs.find((l) => l.id === it.id);
     if (!n) { failed.push({ id: it.id, name: it.name || it.id, reason: 'lumière introuvable' }); return; }
     if (!n.reachable) { failed.push({ id: n.id, name: n.name, reason: 'indisponible' }); return; }
-    try { await appliquer(n, it.st); console.log('  ' + n.name + ' : terminé à +' + (Date.now() - T0) + ' ms'); }
+    try { await appliquer(n, it.st, PRIORITE.manuel, fondu); console.log('  ' + n.name + ' : terminé à +' + (Date.now() - T0) + ' ms'); }
     catch (e) { failed.push({ id: n.id, name: n.name, reason: e && e.code === 'FILE_OCCUPEE' ? 'commande non envoyée : file occupée' : 'commande non reçue' }); }
   }));
   // Verification 1 s apres (sans reprise) : etat ON/OFF demande et non confirme, appareil joignable et non deja en echec
   const { apres: after, restants } = await confirmer({
     cibles: items,
-    enEcart: (it, cur) => it.st.on !== undefined && !!cur && cur.reachable && cur.isOn !== it.st.on && !failed.some((f) => f.id === it.id),
+    enEcart: (it, cur) => it.st.on !== undefined && !(fondu && it.st.on === false) && !!cur && cur.reachable && cur.isOn !== it.st.on && !failed.some((f) => f.id === it.id),
   });
   for (const it of restants) { const cur = after.find((a) => a.id === it.id); failed.push({ id: cur.id, name: cur.name, reason: 'état non confirmé' }); }
   return { failed, devices: after, requested: items.length };

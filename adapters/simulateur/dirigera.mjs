@@ -273,7 +273,7 @@ export function creerHub(horloge = () => Date.now()) {
     // Lumières et prises au modèle commun (versModele de l'adaptateur DIRIGERA) ; salle(id) : pièce du rangement local
     lister: async (salle) => (await X.auHub((c) => c.devices.list())).filter((d) => d.type === 'light' || d.type === 'outlet').map((d) => ({ ...versModele(d), room: salle ? salle(d.id) : null })),
     relire: async (id, salle) => ({ ...versModele(await X.auHub((c) => c.devices.get({ id }))), room: salle ? salle(id) : null }),
-    appliquer: (n, st) => appliquerAvec(X, n, st),
+    appliquer: (n, st, o) => appliquerAvec(X, n, st, o),
     ecrire: (element, cap, valeur, descripteur) => ecrireAvec(X, element, cap, valeur, descripteur),
     // Équipements (versEquipements de l'adaptateur DIRIGERA), identifiants simulateur:… ; heures des capteurs tenues par le hub simulé
     equipements: async () => {

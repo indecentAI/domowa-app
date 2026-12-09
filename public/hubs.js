@@ -233,7 +233,7 @@
   }
   const AIDE = [
     { titre: "Hubs", lignes: [
-      "Cette fenêtre s'ouvre en touchant l'état, en haut de l'écran (« Connecté » ou « Hors ligne »).",
+      "Cet écran s'ouvre par Plus › Hubs, ou en touchant l'état, en haut de l'écran ou du rail (« Connecté » ou « Hors ligne ») ; « ← Plus » ou Retour le referme.",
       "Elle montre chaque hub connu de cet appareil et son état, et permet de le connecter, de le reconnecter, d'en changer ou de le déconnecter.",
       "La connexion d'un hub suit les étapes affichées (par exemple, appuyer sur un bouton du hub pendant un compte à rebours). Annuler est possible à tout moment.",
       "Un seul hub à la fois : tant qu'un hub est connecté (ou en erreur), aucun autre ne peut être connecté (seul le hub utilisé est montré). Déconnectez-le d'abord.",
@@ -264,24 +264,15 @@
     if (!root) return;
     clearTimeout(armeT); clearTimeout(suivi); clearInterval(relecture); clearInterval(tic);
     arme = null; erreur = ""; info = ""; form = null; trouves = null; valeurs = {}; session = null; vue = "main";
-    document.body.removeChild(root); root = null; body = null;
+    root.remove(); root = null; body = null;
     if (APP.cartes) APP.cartes.effacerCode(); // code d'appairage jamais gardé à la fermeture
   }
-  function icone(texte, titre, fn) { const b = el("button", "hb-ic", texte); b.title = titre; b.setAttribute("aria-label", titre); b.onclick = fn; return b; }
   // Ouverture : relit les hubs et reprend une session en cours (fenêtre refermée pendant un appairage) ; relue toutes les 15 s (vue principale).
   function ouvrir() {
     if (root) return;
     ecouter();
-    root = el("div", "hb-scrim");
-    root.id = "hubsFenetre";
-    root.onclick = (e) => { if (e.target === root && vue !== "session") fermer(); };
-    const panel = el("div", "hb-panel"), head = el("div", "hb-head"), ics = el("div", "hb-ics");
-    head.appendChild(el("div", "hb-titre", "Hubs"));
-    ics.appendChild(icone("?", "Aide", () => { vue = vue === "aide" ? (form ? "form" : "main") : "aide"; rendre(); }));
-    ics.appendChild(icone("×", "Fermer", fermer));
-    head.appendChild(ics);
-    body = el("div", "hb-body");
-    panel.appendChild(head); panel.appendChild(body); root.appendChild(panel); document.body.appendChild(root);
+    ({ root, body } = APP.cadre({ id: "hubsFenetre", ecran: { nom: "Plus", vue: "plus" }, titre: "Hubs", fermer, aide: () => { vue = vue === "aide" ? (form ? "form" : "main") : "aide"; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    root.onclick = (e) => { if (e.target === root && vue !== "session") fermer(); }; // toucher du fond sans effet pendant un appairage
     vue = "main"; rendre();
     charger();
     suivre();

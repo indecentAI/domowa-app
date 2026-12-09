@@ -1,5 +1,5 @@
 /* @zone fenetres */
-/* hubs.css : cadre commun des fenêtres hb- (zone fenetres depuis la V2.3 : Hubs, pièces, animations, appareils autorisés, mise à jour, thèmes) et fenêtre « Hubs » (construite par hubs.js), même allure que la fenêtre Compte SmartThings ; état de l'en-tête (#status) qui l'ouvre. */
+/* hubs.css : cadre unique des fenêtres hb- (zone fenetres ; construit par APP.cadre de fenetres.js depuis l'étape fenetres-cadre : toutes les fenêtres, SmartThings et caméras comprises), petite fenêtre de confirmation fc-, et fenêtre « Hubs » (hubs.js) ; état de l'en-tête (#status) qui l'ouvre. */
 #status{cursor:pointer;position:relative}
 #status::before{content:"";position:absolute;inset:-8px -4px;border-radius:20px}
 #status::after{content:" ›";opacity:.7}
@@ -11,7 +11,9 @@ html.role-usage #status::after{content:none}
 .hb-titre{font-size:21px;font-weight:500}
 .hb-ics{display:flex}
 .hb-ic{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;margin-left:8px;padding:0;border-radius:50%;background:var(--surface-7);border:2px solid var(--trait-18);color:var(--text);font-size:20px}
-.hb-body{flex:1;min-height:0;overflow-y:auto;padding:4px 18px 18px}
+.hb-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 18px 18px}
+.hb-panel-l{width:1000px;max-width:96%} /* étape fenetres-cadre : fenêtre large (sélecteur du lave-linge, ancien .sc-large) */
+.hb-tete{flex:1;display:flex;align-items:center;min-width:0;margin:0 12px 0 14px} /* à côté du titre : pastille de la pièce d'un appareil (ancien .sc-tete) */
 .hb-sec{text-transform:uppercase;margin:12px 4px 8px;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
 .hb-bloc{margin-bottom:10px;padding:10px 14px;border-radius:16px;background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
 .hb-equip{margin-bottom:10px}
@@ -44,9 +46,27 @@ html.role-usage #status::after{content:none}
 .hb-err{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--danger-16);color:var(--danger-85);font-size:14px;line-height:1.4}
 .hb-retour{margin:0}
 .hb-p{margin:6px 0;font-size:15px;line-height:1.45;word-break:break-word}
+/* Étape fenetres-regle : petite fenêtre de confirmation (APP.confirmer de fenetres.js), centrée dans les deux versions ; z-index au-dessus d'une fenêtre ouverte */
+.fc-voile{z-index:60;padding:16px}
+.fc-panel{width:440px;max-width:100%;max-height:100%}
+.fc-texte{margin:4px 0 6px;font-size:16px;line-height:1.45;word-break:break-word}
+.fc-pied{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.fc-pied .b-small{margin-right:0}
+.fc-pied button{min-width:110px;min-height:46px;padding:0 18px}
+/* Étape plus-ecrans : même cadre rendu en écran (APP.cadre o.ecran, fenetres.js) : à la place des vues (inséré avant elles, qui sont masquées), barre d'onglets visible,
+   sans voile ni carte ; « ← <parent> » en tête (.hb-precedent), titre à côté ; marges de l'encoche comme une vue */
+.hb-scrim.hb-ecran{position:static;flex:1;min-height:0;min-width:0;z-index:auto;display:flex;align-items:stretch;justify-content:stretch;background:none}
+.hb-ecran ~ .view{display:none}
+.hb-scrim.hb-ecran > .hb-panel{flex:1;width:auto;max-width:none;height:auto;max-height:none;min-height:0;min-width:0;border:0;border-radius:0;background:transparent;box-shadow:none;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.hb-ecran .hb-head{justify-content:flex-start;gap:12px;padding:12px 12px 6px}
+.hb-ecran .hb-titre{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb-precedent{flex:none;min-height:44px;margin:0;padding:0 16px}
+.hb-ecran .hb-ics{margin-left:auto}
+.hb-ecran .hb-body{padding:4px 12px 24px}
 /* V1.6 : smartphone (classe tel) : fenêtres à cadre hb- (Hubs, Nouvelle pièce, Pièces, Ranger, choix de pièce, éditeur d'animation, Mise à jour, Appareils autorisés) en plein écran ;
    tête en haut, corps qui défile, marges de l'encoche et de la barre de gestes. */
-.tel .hb-scrim{align-items:stretch;justify-content:stretch}
-.tel .hb-panel{width:100%;max-width:none;height:100%;max-height:none;border:0;border-radius:0;background:var(--fenetre-plein);box-shadow:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.tel .hb-scrim:not(.fc-voile):not(.hb-ecran){align-items:stretch;justify-content:stretch}
+.tel .hb-panel:not(.fc-panel):not(.hb-ecran-p){width:100%;max-width:none;height:100%;max-height:none;border:0;border-radius:0;background:var(--fenetre-plein);box-shadow:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .tel .hb-head{padding:10px 14px 8px}
+.tel .hb-head .hb-titre{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tel .hb-body{padding:4px 14px 18px}

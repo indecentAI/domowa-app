@@ -66,18 +66,13 @@
     });
   }
   // Feuille « Icône » : titre, icône par défaut (dessin), icône actuelle (nom | null) ; choisir(nom | null) appelé au toucher (la feuille se ferme aussitôt)
+  // Étape fenetres-cadre : cadre unique APP.cadre (fenetres.js ; « × », Retour d'Android, Échap, toucher du fond ; plein écran sur le smartphone) ; repères ic-fond, ic-feuille, ic-corps
   let feuille = null;
-  function fermer() { if (feuille) { document.body.removeChild(feuille); feuille = null; document.removeEventListener("keydown", echap); } }
-  function echap(e) { if (e.key === "Escape") fermer(); }
+  function fermer() { if (feuille) { document.body.removeChild(feuille); feuille = null; } }
   function ouvrir(o) {
     fermer();
-    const fond = el("div", "ic-fond"), f = el("div", "ic-feuille");
-    fond.setAttribute("role", "dialog"); fond.setAttribute("aria-modal", "true"); fond.setAttribute("aria-label", "Icône : " + o.titre);
-    fond.onclick = (e) => { if (e.target === fond) fermer(); };
-    const h = el("div", "ic-tete"); h.appendChild(el("span", "ic-titre", "Icône : " + o.titre));
-    const x = el("button", "ic-fermer", ""); x.setAttribute("aria-label", "Fermer"); x.onclick = fermer; h.appendChild(x);
-    f.appendChild(h);
-    const corps = el("div", "ic-corps");
+    const c = APP.cadre({ titre: "Icône : " + o.titre, voile: "ic-fond", panneau: "ic-feuille", corps: "ic-corps", fermer, fermerCls: "ic-fermer" });
+    const corps = c.body;
     const def = el("button", "ic-defaut" + (o.actuelle ? "" : " sel"), "");
     def.innerHTML = o.defaut || ""; def.appendChild(el("span", "", "Icône par défaut"));
     def.onclick = () => { fermer(); if (o.actuelle) o.choisir(null); };
@@ -93,9 +88,7 @@
       });
       corps.appendChild(g);
     });
-    f.appendChild(corps); fond.appendChild(f);
-    document.body.appendChild(fond); feuille = fond;
-    document.addEventListener("keydown", echap);
+    feuille = c.root;
   }
   // Pose (ou retire) l'icône d'un équipement ; cb(err) ; les deux vues sont relues
   function poser(id, nom, cb) {

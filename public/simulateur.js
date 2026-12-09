@@ -15,7 +15,7 @@
   ];
   let d = null, root = null, body = null, aide = false, erreur = "", occupe = false, tic = null;
 
-  function fermer() { if (!root) return; clearInterval(tic); tic = null; document.body.removeChild(root); root = null; body = null; aide = false; erreur = ""; }
+  function fermer() { if (!root) return; clearInterval(tic); tic = null; root.remove(); root = null; body = null; aide = false; erreur = ""; }
   function lire() { APP.api("GET", "/api/simulateur", null, (err, r) => { if (!root) return; if (err) erreur = err; else if (r) { d = r; erreur = ""; } rendre(); }); }
   // Après un changement : l'application relit ses appareils et, vue ouverte, ses équipements (sans cache)
   function apres() { APP.refresh(); const v = $("viewEquip"); if (APP.equipements && v && !v.classList.contains("hidden")) APP.equipements.charger(true); }
@@ -25,16 +25,7 @@
   }
   function ouvrir() {
     if (root) return;
-    root = el("div", "hb-scrim"); root.id = "siFenetre";
-    root.onclick = (e) => { if (e.target === root) fermer(); };
-    const panel = el("div", "hb-panel si-panel"), head = el("div", "hb-head"), ics = el("div", "hb-ics");
-    const q = el("button", "hb-ic", "?"), x = el("button", "hb-ic", "×");
-    head.appendChild(el("div", "hb-titre", "Simulateur"));
-    q.title = "Aide"; q.setAttribute("aria-label", "Aide"); q.onclick = () => { aide = !aide; rendre(); };
-    x.title = "Fermer"; x.setAttribute("aria-label", "Fermer"); x.onclick = fermer;
-    ics.appendChild(q); ics.appendChild(x); head.appendChild(ics);
-    body = el("div", "hb-body si-body");
-    panel.appendChild(head); panel.appendChild(body); root.appendChild(panel); document.body.appendChild(root);
+    ({ root, body } = APP.cadre({ id: "siFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Simulateur", panneau: "si-panel", corps: "si-body", fermer, aide: () => { aide = !aide; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     d = null; rendre(); lire();
     tic = setInterval(() => { if (!document.hidden && !occupe && !aide) lire(); }, 3000);
   }

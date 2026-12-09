@@ -3,7 +3,7 @@
   "use strict";
   const el = APP.el, $ = APP.$;
   const AIDE = [
-    ["À quoi sert cette fenêtre ?", "Elle réunit les deux mises à jour : à gauche le serveur, à droite l'application de cet appareil. Pour chacun : la version installée et, s'il y en a une, la version plus récente publiée. Rien ne s'installe tout seul : c'est vous qui lancez la mise à jour."],
+    ["À quoi sert cet écran ?", "Il réunit les deux mises à jour : à gauche le serveur, à droite l'application de cet appareil. Pour chacun : la version installée et, s'il y en a une, la version plus récente publiée. Rien ne s'installe tout seul : c'est vous qui lancez la mise à jour."],
     ["Serveur ou application ?", "Le serveur fait tourner Domowa et garde les données (pièces, scènes, réglages) : sa mise à jour vaut pour tous les appareils. L'application est ce qui l'affiche : l'application Android se met à jour sur chaque appareil, à part. Dans un navigateur, l'application vient du serveur et se met à jour avec lui."],
     ["D'où vient la nouvelle version ?", "Du dépôt public de l'application, sur GitHub. Seule cette lecture sort de la maison : aucune donnée, aucun mot de passe n'est envoyé. Chaque version publiée est signée ; une version dont la signature est fausse est refusée."],
     ["Que se passe-t-il pendant la mise à jour ?", "Les animations en cours sont arrêtées, les données sont sauvegardées, la nouvelle version est installée puis contrôlée, et le serveur redémarre (moins d'une minute). La page se recharge seule. Les réglages, pièces, scènes et comptes ne sont pas touchés."],
@@ -12,13 +12,13 @@
     ["Signature refusée", "La version publiée n'a pas une signature valide pour la clé de la version installée : elle n'est peut-être pas authentique, elle est refusée et rien n'est changé. Attendez une nouvelle publication ; ne l'installez pas par un autre moyen."],
     ["Fichiers modifiés à la main", "Un fichier du serveur a été modifié sur cette machine (ancien correctif tapé à la main, par exemple) : la mise à jour depuis l'application est refusée pour ne rien écraser. En terminal, sur la machine du serveur : ./maj.sh (il montre les fichiers et propose de les remettre), ou ./maj.sh retour."],
     ["Version publiée qui ne suit pas", "La dernière version publiée ne prolonge pas la version installée (installation faite depuis un autre dépôt, ou version d'essai plus récente) : rien n'est proposé. En terminal : ./maj.sh etat donne le détail."],
-    ["Installation mise à jour ailleurs", "Cette installation n'est pas un clone du dépôt (paquet copié à la main) ou elle est gérée par Home Assistant : elle se met à jour par ce moyen-là, pas depuis cette fenêtre."],
+    ["Installation mise à jour ailleurs", "Cette installation n'est pas un clone du dépôt (paquet copié à la main) ou elle est gérée par Home Assistant : elle se met à jour par ce moyen-là, pas depuis cet écran."],
     ["Une opération est en cours", "Une mise à jour, un appairage de hub ou une opération sur les pièces est déjà en cours : attendez qu'elle se termine (une minute au plus), puis réessayez."],
-    ["La version proposée a changé", "Une nouvelle version a été publiée pendant que la fenêtre était ouverte : « Vérifier maintenant », relisez les nouveautés, puis recommencez."],
+    ["La version proposée a changé", "Une nouvelle version a été publiée pendant que l'écran était ouvert : « Vérifier maintenant », relisez les nouveautés, puis recommencez."],
     ["La mise à jour a échoué", "Rien n'a été changé. Le détail est dans sauvegardes/maj-dernier.txt sur la machine du serveur. Causes fréquentes : Internet coupé pendant le téléchargement, place insuffisante. Réessayez ; en terminal : ./maj.sh."],
     ["En terminal", "Les mêmes opérations existent en terminal : ./maj.sh, ./maj.sh etat, ./maj.sh retour."],
     ["Mettre à jour l'application Android", "« Télécharger » ouvre la page de la version dans le navigateur. Ouvrez le fichier .apk, puis « Mettre à jour » : Android vérifie qu'il vient du même auteur, et les réglages de l'application (serveur enregistré) sont gardés. L'application vérifie au plus une fois par jour (« Vérifier maintenant » : tout de suite) ; seule la page des versions publiées sur github.com est lue, rien n'est envoyé. Revenir en arrière : désinstaller, puis installer le fichier .apk de la version précédente ; il faut alors refaire « Se connecter à un serveur »."],
-    ["Ancienne application Android", "Une application Android plus ancienne ne se met pas à jour depuis cette fenêtre : « Réglages de l'application » ouvre ses réglages, rubrique À propos (« Vérifier les mises à jour », puis « Télécharger »). Une fois à jour, elle apparaît ici."],
+    ["Ancienne application Android", "Une application Android plus ancienne ne se met pas à jour depuis cet écran : « Réglages de l'application » ouvre ses réglages, rubrique À propos (« Vérifier les mises à jour », puis « Télécharger »). Une fois à jour, elle apparaît ici."],
     ["Appareil Usage", "Seul un appareil Admin met à jour le serveur : la colonne Serveur est en lecture seule. L'application de cet appareil se met à jour quel que soit son rôle."]
   ];
   let d = null, root = null, body = null, vue = "main", erreur = "", occupe = false, arme = "", armeT = null, attente = null, relectures = 0;
@@ -46,19 +46,10 @@
     });
   }
   function desarmer() { arme = ""; clearTimeout(armeT); }
-  function fermer() { if (!root) return; desarmer(); document.body.removeChild(root); root = null; body = null; vue = "main"; erreur = ""; }
+  function fermer() { if (!root) return; desarmer(); root.remove(); root = null; body = null; vue = "main"; erreur = ""; }
   function ouvrir() {
     if (root) return;
-    root = el("div", "hb-scrim"); root.id = "mjFenetre";
-    root.onclick = (e) => { if (e.target === root) fermer(); };
-    const panel = el("div", "hb-panel mj-panel"), head = el("div", "hb-head"), ics = el("div", "hb-ics");
-    const q = el("button", "hb-ic", "?"), x = el("button", "hb-ic", "×");
-    head.appendChild(el("div", "hb-titre", "Mises à jour"));
-    q.title = "Aide"; q.setAttribute("aria-label", "Aide"); q.onclick = () => { vue = vue === "aide" ? "main" : "aide"; rendre(); };
-    x.title = "Fermer"; x.setAttribute("aria-label", "Fermer"); x.onclick = fermer;
-    ics.appendChild(q); ics.appendChild(x); head.appendChild(ics);
-    body = el("div", "hb-body mj-body");
-    panel.appendChild(head); panel.appendChild(body); root.appendChild(panel); document.body.appendChild(root);
+    ({ root, body } = APP.cadre({ id: "mjFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Mises à jour", panneau: "mj-panel", corps: "mj-body", fermer, aide: () => { vue = vue === "aide" ? "main" : "aide"; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     rendre(); relectures = 0; lire();
     const A = abonner(); if (A) A.verifier(false); // au plus une lecture par 24 h (application), sinon le dernier résultat
   }

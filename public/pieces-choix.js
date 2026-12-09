@@ -91,7 +91,7 @@
   function desarmer() { arme = false; clearTimeout(armeT); }
   function fermer() {
     if (!root || envoi) return;
-    desarmer(); document.body.removeChild(root); root = null; body = null; etat = null; choix = undefined; erreur = "";
+    desarmer(); root.remove(); root = null; body = null; etat = null; choix = undefined; erreur = "";
   }
   function ouvrir(l, nom) {
     if (root) return;

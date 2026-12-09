@@ -13,6 +13,7 @@ import { lireRegistre, estLocale } from '../../modules/pieces-registre.mjs';
 import { SOURCES, lireReglage, ecrireReglage } from './modele.mjs';
 import { creerHub } from './dirigera.mjs';
 import { creerHa } from './homeassistant.mjs';
+import { scenesDepuisEtats, lancerScene } from '../homeassistant/modele.mjs';
 
 const FICHIER = 'simulateur.json';
 const CREER = { dirigera: creerHub, homeassistant: creerHa };
@@ -69,10 +70,16 @@ export const hub = {
 };
 export const rangement = { nom: 'Simulé', appareils: () => actifs().flatMap(([, h]) => h.rangeables()) };
 export async function relire(d) { const x = hubDe(d.id); if (!x) throw absent(); return x[1].relire(d.id, await salles([d.id])); }
-export async function appliquer(d, set) { const x = hubDe(d.id); if (!x) throw absent(); await x[1].appliquer(d, set || {}); }
+export async function appliquer(d, set, o) { const x = hubDe(d.id); if (!x) throw absent(); await x[1].appliquer(d, set || {}, o); }
 // Écriture générique (contrat « Capacités ») : par le code d'écriture de la marque, sur le hub simulé
 export async function ecrire(element, cap, valeur, descripteur, options) { const x = hubDe(element); if (!x) throw absent(); await x[1].ecrire(element, cap, valeur, descripteur, options); }
 export async function equipements() { return (await Promise.all(actifs().map(([, h]) => h.equipements()))).flat(); }
+// V2.4 etape scenes-ha : scenes du Home Assistant simule, par le vrai code de l'adaptateur (scenesDepuisEtats, lancerScene de adapters/homeassistant/modele.mjs)
+const haSimu = () => { const x = actifs().find(([id]) => id === 'homeassistant'); return x ? x[1] : null; };
+export const scenesHub = {
+  lister: async () => { const h = haSimu(); return h ? scenesDepuisEtats(h.etats()) : []; },
+  lancer: async (id, o) => { const h = haSimu(); if (!h) throw absent(); const a = lancerScene(id, o); h.service(a.chemin, a.corps); },
+};
 
 function reponse() {
   const r = reglage(), a = new Map(actifs());

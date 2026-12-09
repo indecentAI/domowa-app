@@ -88,15 +88,11 @@
 
   // --- Fenetres (cadre et classes hb- de la fenetre Hubs)
   function fenetre(titre, large) {
-    const scrim = el("div", "hb-scrim an-fen"), panel = el("div", "hb-panel" + (large ? " an-large" : "")), head = el("div", "hb-head"), body = el("div", "hb-body");
-    const fermer = () => { if (scrim.parentNode) scrim.parentNode.removeChild(scrim); };
-    head.appendChild(el("div", "hb-titre", titre));
-    const x = el("button", "hb-ic", "×"); x.setAttribute("aria-label", "Fermer"); x.onclick = fermer;
-    head.appendChild(x);
-    panel.appendChild(head); panel.appendChild(body); scrim.appendChild(panel);
-    scrim.onclick = (e) => { if (e.target === scrim) fermer(); };
-    document.body.appendChild(scrim);
-    return { body, fermer, panel };
+    let scrim = null;
+    const fermer = () => { if (scrim && scrim.parentNode) scrim.parentNode.removeChild(scrim); };
+    const c = APP.cadre({ titre, voile: "an-fen", panneau: large ? "an-large" : "", fermer }); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    scrim = c.root;
+    return { body: c.body, fermer, panel: c.panel };
   }
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; return b; }
 
@@ -320,7 +316,8 @@
     go.disabled = envoi;
     row.appendChild(go);
     const del = bouton("sdel adm", "", // V2.3 étape droits : suppression réservée à un appareil Admin
-      () => { if (confirm("Supprimer l'animation « " + a.nom + " » ?")) poster("/api/animations/" + a.id + "/supprimer", {}, "Animation supprimée."); });
+      () => APP.confirmer({ titre: "Supprimer l'animation", texte: "Supprimer l'animation « " + a.nom + " » ?", ok: "Supprimer", danger: true },
+        () => poster("/api/animations/" + a.id + "/supprimer", {}, "Animation supprimée.")));
     del.innerHTML = ICON_TRASH; del.title = "Supprimer"; del.setAttribute("aria-label", "Supprimer");
     row.appendChild(del);
     c.appendChild(row);
@@ -337,8 +334,9 @@
     if (!brouillon.etapes[0].lampes.length) setTimeout(() => choisirLampes("Lampes de l'étape 1", [], (L) => { brouillon.etapes[0].lampes = L; change(); }), 0);
   }
   function quitterEditeur() {
-    if (modifie && !confirm("Quitter sans enregistrer les changements ?")) return;
-    mode = "liste"; brouillon = null; rendre();
+    const quitter = () => { mode = "liste"; brouillon = null; rendre(); };
+    if (modifie) APP.confirmer({ titre: "Changements non enregistrés", texte: "Quitter sans enregistrer les changements ?", ok: "Quitter", danger: true }, quitter);
+    else quitter();
   }
   function change() { modifie = true; construireEditeur(); }
   // Changement d'une valeur de l'etape choisie (reglages, sans changement de structure) : formulaire garde tel quel (geste en cours, defilement), frise, liste et controle mis a jour

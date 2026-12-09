@@ -49,19 +49,13 @@
   function armer(cle) { arme = cle; clearTimeout(armeT); armeT = setTimeout(() => { arme = ""; rendre(); }, 8000); }
   function fermer() {
     if (!root || occupe) return;
-    desarmer(); document.body.removeChild(root); root = null; panel = null; body = null; pied = null; vue = "liste"; ed = null; erreur = ""; info = "";
+    desarmer(); root.remove(); root = null; panel = null; body = null; pied = null; vue = "liste"; ed = null; erreur = ""; info = "";
     TH.appliquer(); // aperçu abandonné
   }
   function ouvrir() {
     if (root) return;
-    root = el("div", "hb-scrim"); root.id = "thFenetre";
+    ({ root, panel, body } = APP.cadre({ id: "thFenetre", ecran: { nom: "Plus", vue: "plus" }, titre: "Thèmes", panneau: "th-panel", corps: "th-body", fermer })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     root.onclick = (e) => { if (e.target === root) { if (vue !== "liste") versListe(); else fermer(); } };
-    panel = el("div", "hb-panel th-panel"); const head = el("div", "hb-head"), ics = el("div", "hb-ics"), x = el("button", "hb-ic", "×");
-    head.appendChild(el("div", "hb-titre", "Thèmes"));
-    x.title = "Fermer"; x.setAttribute("aria-label", "Fermer"); x.onclick = fermer;
-    ics.appendChild(x); head.appendChild(ics);
-    body = el("div", "hb-body th-body");
-    panel.appendChild(head); panel.appendChild(body); root.appendChild(panel); document.body.appendChild(root);
     vue = "liste"; rendre(); synchroniser();
   }
   function versListe() { desarmer(); ed = null; vue = "liste"; erreur = ""; TH.appliquer(); rendre(); }

@@ -16,8 +16,10 @@
   }
   APP.surActualisation(lire, 10);
   APP.piecesAutres = [];
-  APP.nav.piecesEnPlus(() => (APP.piecesListe || []).filter((p) => p.nom).map((p) => ({ key: p.id, label: p.nom, independants: p.independants.length }))
-    .concat([{ key: "none", label: "Autres", independants: APP.piecesAutres.length }]));
+  // ids : identifiants des appareils indépendants, pour que menu.js ne recompte pas ceux qui sont déjà une lampe, une prise ou un équipement (correction compte-pieces)
+  const ids = (l) => (l || []).map((a) => a.id);
+  APP.nav.piecesEnPlus(() => (APP.piecesListe || []).filter((p) => p.nom).map((p) => ({ key: p.id, label: p.nom, independants: p.independants.length, ids: ids(p.independants) }))
+    .concat([{ key: "none", label: "Autres", independants: APP.piecesAutres.length, ids: ids(APP.piecesAutres) }]));
 
   // V2.4 étape piece-plan : les appareils indépendants de la pièce sont des formes du plan (plan.js : appui = leur vue) ; plus de rubrique à part.
 })();

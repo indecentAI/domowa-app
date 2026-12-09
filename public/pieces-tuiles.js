@@ -272,7 +272,7 @@
   }
 
   // ---------- fenêtre « Ajouter une tuile » ----------
-  function fermerFen() { if (fen) { document.body.removeChild(fen.root); fen = null; liste = null; } }
+  function fermerFen() { if (fen) { document.body.removeChild(fen.root); fen = null; liste = null; aideOuverte = false; } }
   function ouvrirFen() {
     if (fen || !pieceAffichee() || !APP.admin()) return;
     filtre = "";
@@ -283,6 +283,7 @@
     f.type = "search"; f.placeholder = "Chercher un appareil"; f.setAttribute("aria-label", "Chercher un appareil"); f.autocomplete = "off";
     f.oninput = () => { filtre = f.value; rendreFen(); };
     liste = el("div", "pv-liste");
+    fen.filtre = f;
     fen.body.appendChild(fen.note); fen.body.appendChild(f); fen.body.appendChild(liste);
     if (APP.planRelire) APP.planRelire();
     rendreFen();
@@ -349,15 +350,20 @@
       "Ranger : crayon du titre « Plan » (mode Organiser). Touchez un widget pour le choisir, puis faites-le glisser vers une case libre, ou tirez la poignée ronde de son coin pour changer sa taille ; « 2 × 2 » dans la barre passe à la taille suivante qui tient. Un widget lâché sur un autre revient à sa place. Clavier : flèches. Retirer l'enlève. La coche ✓ termine.",
       "Un appareil retiré du hub reste dans la liste, marqué « Absent du hub », pour que vous puissiez le retirer. Les codes d'appairage et les positions GPS ne peuvent jamais devenir des widgets." ] },
     { titre: "Si ça ne marche pas", lignes: [
-      "« Réservé à un appareil Admin » : cet appareil est en Usage (fenêtre « Appareils autorisés » du serveur).",
+      "« Réservé à un appareil Admin » : cet appareil est en Usage (écran « Appareils autorisés » du serveur).",
       "« pieces-vues.json illisible » : le fichier des widgets est abîmé ; rien n'est modifié tant qu'il n'est pas restauré (Serveur › Sauvegardes)." ] },
   ];
-  function fermerAide() { if (aideOuverte) { const r = document.getElementById("pvAide"); if (r) document.body.removeChild(r); aideOuverte = false; } }
+  // Étape fenetres-cadre (une fenêtre n'en ouvre jamais une autre) : l'aide « ? » est un sous-écran de la fenêtre (« ← Retour » .hb-retour : retour à la liste)
+  function fermerAide() {
+    if (!aideOuverte) return;
+    aideOuverte = false;
+    if (fen) { fen.body.replaceChildren(fen.note, fen.filtre, liste); rendreFen(); }
+  }
   function ouvrirAide() {
-    if (aideOuverte) return;
+    if (aideOuverte || !fen) return;
     aideOuverte = true;
-    const f = APP.pieces.cadre({ id: "pvAide", panneau: "pv-panel", titre: "Widgets de la pièce", fermer: fermerAide, fermerCls: "pv-fermer" });
-    f.body.appendChild(APP.pieces.aide(AIDE(), fermerAide));
+    fen.body.replaceChildren(APP.pieces.aide(AIDE(), fermerAide));
+    fen.body.scrollTop = 0;
   }
   (APP.modesDessus = APP.modesDessus || []).push({ actif: () => !!fen, quitter: () => { fermerAide(); fermerFen(); } });
   APP.surVue(() => { fermerFen(); fermerAide(); choisi = null; }, 54);

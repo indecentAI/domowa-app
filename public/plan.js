@@ -305,7 +305,13 @@
     $("plDims").style.display = org ? "" : "none";
     $("plDimLibre").style.display = ratioPiece(APP.room) ? "" : "none";
     $("plTete").classList.toggle("pl-org", !!org);
-    document.querySelector(".selbar").style.display = v.length ? "" : "none";
+    // Étape piece-retour (demande du 06/12) : dans une pièce, bouton « ← Retour » en tête de la barre (écran précédent de la pile, comme le Retour d'Android,
+    // sinon l'accueil) ; la barre reste montrée dans une pièce sans appareil, réduite à ce bouton (classe pl-vide)
+    var bar = document.querySelector(".selbar");
+    $("plRetour").style.display = flow ? "none" : "";
+    bar.style.display = v.length || !flow ? "" : "none";
+    bar.classList.toggle("pl-vide", !v.length);
+    if (!v.length) bar.classList.remove("tl-astuce");
     if (!v.length) {
       // Pièce sans aucun appareil : pas de plan vide
       if (!flow) box.className = "tiles flow";
@@ -444,7 +450,7 @@
       telVue = el("button", "b-small tl-vue", ""); telVue.onclick = function () { APP.telPlan = !APP.telPlan; APP.telSel = false; APP.organize = false; APP.render(); };
       telRegler = el("button", "b-small b-main tl-regler", ""); telRegler.onclick = function () { if (APP.telFeuille) APP.telFeuille.ouvrir(); };
       telFin = el("button", "b-small tl-fin", "Terminer"); telFin.onclick = function () { APP.telSel = false; APP.render(); };
-      bar.insertBefore(telVue, bar.firstChild); bar.appendChild(telRegler); bar.appendChild(telFin);
+      bar.insertBefore(telVue, $("plRetour").nextSibling); bar.appendChild(telRegler); bar.appendChild(telFin);
     }
     telVue.style.display = flow ? "none" : "";
     telVue.textContent = APP.telPlan ? "Liste" : "Plan";
@@ -487,10 +493,12 @@
     APP.render();
   };
   $("orgReset").onclick = function () {
-    if (!confirm("Remettre les bulles de cette pièce en disposition automatique ?")) return;
-    delete APP.layout[APP.room];
-    saveRoom(APP.room, {});
-    APP.render();
+    var piece = APP.room;
+    APP.confirmer({ titre: "Disposition automatique", texte: "Remettre les bulles de cette pièce en disposition automatique ?", ok: "Remettre" }, function () {
+      delete APP.layout[piece];
+      saveRoom(piece, {});
+      APP.render();
+    });
   };
   loadLayout();
 
@@ -499,6 +507,7 @@
     $("selCount").textContent = n ? n + " sélectionné" + (n > 1 ? "s" : "") : "";
   }
 
+  $("plRetour").onclick = function () { if (!APP.vuePrecedente || !APP.vuePrecedente()) APP.nav.home(); };
   $("selAll").onclick = function () {
     var v = visible(), i;
     for (i = 0; i < v.length; i++) if (v[i].reachable) APP.sel[v[i].id] = true;
