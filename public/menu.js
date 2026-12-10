@@ -49,8 +49,9 @@
     for (i = 0; i < extra.length; i++) {
       if (extra[i] && extra[i].key === "none") { autresInd = nbInd(extra[i]); continue; }
       if (!extra[i] || !extra[i].key || !extra[i].label) continue;
-      if (seen[extra[i].key]) { for (k = 0; k < rooms.length; k++) if (rooms[k].key === extra[i].key) rooms[k].count += nbInd(extra[i]); }
-      else { seen[extra[i].key] = 1; ajout.push({ key: extra[i].key, label: extra[i].label, count: nbInd(extra[i]), onoff: 0 }); }
+      // lecture (V2.5 étape ha-pieces) : pièce en lecture seule d'un hub (zone de Home Assistant), sans crayon à l'accueil
+      if (seen[extra[i].key]) { for (k = 0; k < rooms.length; k++) if (rooms[k].key === extra[i].key) { rooms[k].count += nbInd(extra[i]); if (extra[i].lecture) rooms[k].lecture = true; } }
+      else { seen[extra[i].key] = 1; ajout.push({ key: extra[i].key, label: extra[i].label, count: nbInd(extra[i]), onoff: 0, lecture: !!extra[i].lecture }); }
     }
     ajout.sort(function (a, b) { return a.label.localeCompare(b.label); });
     rooms = rooms.concat(ajout);

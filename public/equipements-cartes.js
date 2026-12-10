@@ -603,12 +603,12 @@
       b.appendChild(el("b", "eq-codev", String(k.valeur)));
       const g = lienGeo(k.valeur);
       // Application Android (APK) : depuis la V2.2 (apk-geo), elle ouvre les liens geo: et l'annonce (APP.apk.geo) ; un ancien APK les refuse : pas de lien, dit
-      if (g && (!(APP.apk && APP.apk.present) || APP.apk.geo)) { const a = el("a", "eq-bouton eq-carte-lien", "Ouvrir dans Cartes"); a.href = g; a.rel = "noopener"; b.appendChild(a); }
+      if (g && (!(APP.apk && APP.apk.present) || APP.apk.geo)) { const a = el("a", "b-small eq-bouton eq-carte-lien", "Ouvrir dans Cartes"); a.href = g; a.rel = "noopener"; b.appendChild(a); }
       else if (g) b.appendChild(el("span", "eq-note", "« Ouvrir dans Cartes » : mettez à jour l'application Android, ou ouvrez Domowa dans un navigateur."));
-      const x = el("button", "eq-bouton eq-masquer", "Masquer"); x.onclick = effacerCode; b.appendChild(x);
+      const x = el("button", "b-small eq-bouton eq-masquer", "Masquer"); x.onclick = effacerCode; b.appendChild(x);
       return b;
     }
-    const a = arme === cle, btn = el("button", "eq-bouton eq-position" + (a ? " arme" : ""), a ? "Toucher encore pour afficher" : "Afficher la position");
+    const a = arme === cle, btn = el("button", "b-small eq-bouton eq-position" + (a ? " arme" : ""), a ? "Toucher encore pour afficher" : "Afficher la position");
     btn.onclick = () => {
       redessiner = rendre;
       if (arme !== cle) { arme = cle; if (armeT) clearTimeout(armeT); armeT = setTimeout(() => { arme = null; rendre(); }, 5000); rendre(); return; }
@@ -636,11 +636,11 @@
     if (ici) {
       b.appendChild(el("span", "eq-l", k.libelle));
       b.appendChild(el("b", "eq-codev", code.valeur));
-      const x = el("button", "eq-bouton eq-masquer", "Masquer"); x.onclick = effacerCode; b.appendChild(x);
+      const x = el("button", "b-small eq-bouton eq-masquer", "Masquer"); x.onclick = effacerCode; b.appendChild(x);
       return b;
     }
     const cle = eq.id + "|" + k.element + "|" + k.cap, a = arme === cle;
-    const btn = el("button", "eq-bouton eq-montrer" + (a ? " arme" : ""), a ? "Toucher encore pour afficher" : "Afficher : " + k.libelle);
+    const btn = el("button", "b-small eq-bouton eq-montrer" + (a ? " arme" : ""), a ? "Toucher encore pour afficher" : "Afficher : " + k.libelle);
     btn.onclick = () => {
       redessiner = rendre;
       if (arme !== cle) { arme = cle; if (armeT) clearTimeout(armeT); armeT = setTimeout(() => { arme = null; rendre(); }, 5000); rendre(); return; }

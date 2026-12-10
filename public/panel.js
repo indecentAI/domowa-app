@@ -57,7 +57,7 @@
   // Commandes des equipements choisis (hors lampes et prises) : refaites si la selection ou leurs valeurs changent
   function equipements() {
     if (!zoneEq || !APP.selEquipements) return;
-    var l = APP.selEquipements(), s = JSON.stringify(l.map(function (e) { return [e.id, e.joignable, e.capacites]; }));
+    var l = APP.selEquipements(), s = JSON.stringify(l.map(function (e) { return [e.id, e.joignable, e.capacites, e.piece]; })); // piece : V2.5 étape ha-pieces (pastille)
     if (s === sigEq) return;
     if (geste) { clearTimeout(retard); retard = setTimeout(equipements, 700); return; }
     sigEq = s; zoneEq.replaceChildren();
@@ -66,6 +66,9 @@
       if (!c) return;
       var b = document.createElement("section"); b.className = "q-eq";
       var h = document.createElement("div"); h.className = "q-eqnom"; h.textContent = eq.nom;
+      // V2.5 étape ha-pieces (demande du 09/12/2026) : changer l'équipement de pièce depuis la vue d'une pièce (pastille « Ranger », équipement rangeable localement)
+      var pe = APP.piecesChoix && APP.piecesChoix.pastilleEq ? APP.piecesChoix.pastilleEq(eq) : null;
+      if (pe) { h.className = "q-eqnom q-eqnom-pp"; h.textContent = ""; h.appendChild(document.createTextNode(eq.nom)); h.appendChild(pe); }
       b.appendChild(h); b.appendChild(c); zoneEq.appendChild(b);
     });
   }
@@ -136,13 +139,16 @@
   update();
   // V2.4 étape plan-defilement (demande du 05/12) : en portrait, la feuille du bas (46 %) passe sur tout l'écran dès que l'on fait défiler son contenu vers le bas ;
   // elle revient à mi-hauteur quand on la tire vers le bas alors que son contenu est en haut (doigt ou molette) ; jamais en paysage (colonne de droite)
+  // V2.5 (demande du 10/12) : un geste commencé sur une commande (curseur, champ, cadran, roue des couleurs) la règle et n'est jamais un glisser de la feuille
+  // (ni retour à mi-hauteur ici, ni fermeture par tel.js, qui lit APP.surCommande) : le doigt qui dérive vers le bas en réglant ne ferme plus le tiroir
+  APP.surCommande = function (t) { return !!(t && t.closest && t.closest("input, select, textarea, [role=slider], .q-svg, .eq-thermo-svg")); };
   (function () {
     var p = document.getElementById("panel"), vue = document.getElementById("viewLights"), y0 = null;
     if (!p || !vue) return;
     var portrait = function () { return window.matchMedia && window.matchMedia("(orientation: portrait)").matches; };
     var plein = function (v) { if (vue.classList.contains("q-plein") !== v) vue.classList.toggle("q-plein", v); };
     p.addEventListener("scroll", function () { if (portrait() && vue.classList.contains("q-ouvert") && p.scrollTop > 16) plein(true); }, { passive: true });
-    p.addEventListener("touchstart", function (e) { y0 = p.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+    p.addEventListener("touchstart", function (e) { y0 = p.scrollTop <= 0 && e.touches.length === 1 && !APP.surCommande(e.target) ? e.touches[0].clientY : null; }, { passive: true });
     p.addEventListener("touchmove", function (e) { if (y0 !== null && e.touches[0].clientY - y0 > 40 && p.scrollTop <= 0) { y0 = null; plein(false); } }, { passive: true });
     p.addEventListener("wheel", function (e) { if (portrait() && e.deltaY < 0 && p.scrollTop <= 0) plein(false); }, { passive: true });
     window.addEventListener("resize", function () { if (!portrait()) plein(false); });

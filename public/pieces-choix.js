@@ -48,8 +48,9 @@
     return e;
   }
   // Pastille « [icône] Salon › » : appui -> fenêtre « Ranger » pour ces appareils
-  function pastille(ids, nom) {
-    const l = [].concat(ids), ps = l.map(pieceDe), meme = ps.every((p) => p.id === ps[0].id);
+  // piece (V2.5 étape ha-pieces) : pièce affichée imposée {id, name} (équipement : sa pièce rendue par le serveur, zone de Home Assistant comprise)
+  function pastille(ids, nom, piece) {
+    const l = [].concat(ids), ps = piece !== undefined ? [piece && piece.id ? { id: piece.id, nom: piece.name || AUTRES, icone: ((APP.piecesListe || []).find((x) => x.id === piece.id) || {}).icone || null } : { id: null, nom: AUTRES, icone: null }] : l.map(pieceDe), meme = ps.every((p) => p.id === ps[0].id);
     const b = el("button", "pc-pas" + (meme && ps[0].id === null ? " autres" : ""), "");
     b.innerHTML = '<span class="pc-pasic">' + (meme ? dessin(ps[0].icone, 18) : AUTRES_SVG) + '</span><span class="pc-pasnom"></span><span class="pc-chev">' + CHEVRON + "</span>";
     b.querySelector(".pc-pasnom").textContent = meme ? ps[0].nom : "Pièces différentes";
@@ -80,7 +81,7 @@
       const h = hub.find((a) => a.id === id);
       if (h) return { id, nom: h.nom, hub: true, piece: h.piece ? h.piece.id : null, genre: h.type === "light" ? "lumiere" : h.type === "outlet" ? "prise" : "appareil", origine: c.nom + (c.hub ? " (" + c.hub + ")" : "") };
       const a = ind.find((x) => x.id === id);
-      if (a) return { id, nom: a.nom, hub: false, piece: a.piece ? a.piece.id : null, genre: cleGenre(a.genre), origine: a.origine };
+      if (a) return { id, nom: a.nom, hub: false, piece: a.piece ? a.piece.id : null, genre: cleGenre(a.genre), origine: a.origine, zone: a.zone || null };
       return null;
     }).filter(Boolean);
   }
@@ -138,7 +139,9 @@
       grille.appendChild(b);
     };
     ps.forEach((p) => tuile(p.id, p.nom, p.icone, p.locale ? "locale" : ""));
-    tuile(null, AUTRES, null, "par défaut", hubDansPiece ? "Le hub ne permet pas de retirer un appareil de sa pièce." : "");
+    // V2.5 étape ha-pieces : sans rangement à la main, un appareil de Home Assistant est dans sa zone (pièce par défaut) : la tuile « Autres » la nomme
+    const zone = aps.every((a) => !a.hub && a.zone && aps[0].zone && a.zone.id === aps[0].zone.id) ? aps[0].zone : null;
+    tuile(null, zone ? zone.name : AUTRES, null, zone ? "zone du hub" : "par défaut", hubDansPiece ? "Le hub ne permet pas de retirer un appareil de sa pièce." : "");
     const nv = el("button", "pc-p pc-nouv", "");
     nv.innerHTML = '<span class="pc-pic">+</span><span class="pc-pnom">Nouvelle pièce</span><span class="pc-psous"></span>';
     nv.disabled = envoi;
@@ -149,7 +152,7 @@
     if (erreur) body.appendChild(el("div", "hb-err", erreur));
     const p = ps.find((x) => x.id === choix), promo = p && p.locale && aps.some((a) => a.hub);
     const b = el("button", "b-main hb-large pc-ok" + (arme ? " arme" : ""), "");
-    const nomC = choix === null ? AUTRES : p ? p.nom : "";
+    const nomC = choix === null ? (zone ? zone.name : AUTRES) : p ? p.nom : "";
     b.textContent = envoi ? "Envoi…" : choix === actuelle ? "Déjà dans « " + nomC + " »" : arme ? "Confirmer : « " + nomC + " » sera créée dans le hub" : "Ranger dans « " + nomC + " »";
     b.disabled = envoi || choix === actuelle || (choix !== null && !p);
     b.onclick = () => {
@@ -185,12 +188,20 @@
     envoi = false;
     APP.refresh();
     if (echecs.length) { erreur = echecs.join(" "); choix = undefined; charger(); return; }
-    const nomC = choix === null ? AUTRES : p.nom;
+    const zn = aps.every((a) => !a.hub && a.zone && aps[0].zone && a.zone.id === aps[0].zone.id) ? aps[0].zone.name : null;
+    const nomC = choix === null ? zn || AUTRES : p.nom;
     fermer();
     APP.banner((aps.length === 1 ? aps[0].nom + " rangé" : aps.length + " appareils rangés") + " dans « " + nomC + " ».", "ok");
   }
 
-  APP.piecesChoix = { pieceDe: pieceDe, genreDe: genreDe, etiquette: etiquette, pastille: pastille, ouvrir: ouvrir, type: (g) => typeDe(g)[0], cleGenre: cleGenre }; // V2.4 étape piece-plan : cleGenre(genre libre de l'adaptateur) -> clé de TYPES (formes du plan)
+  // V2.5 étape ha-pieces (demande du 09/12/2026 : changer un équipement de pièce, aussi depuis la vue d'une pièce) : équipement dont l'élément principal est un appareil
+  // rangeable localement (GET /api/pieces/liste : Home Assistant, source simulée…) -> pastille « Ranger » (sa pièce rendue par le serveur), sinon null
+  const rangeable = (id) => (APP.piecesAutres || []).concat(...(APP.piecesListe || []).map((p) => p.independants)).some((a) => a.id === id);
+  function pastilleEq(eq) {
+    const id = eq && !eq.absent && Array.isArray(eq.elements) ? eq.elements[0] : null;
+    return id && rangeable(id) ? pastille([id], eq.nom, eq.piece || null) : null;
+  }
+  APP.piecesChoix = { pastilleEq: pastilleEq, pieceDe: pieceDe, genreDe: genreDe, etiquette: etiquette, pastille: pastille, ouvrir: ouvrir, type: (g) => typeDe(g)[0], cleGenre: cleGenre }; // V2.4 étape piece-plan : cleGenre(genre libre de l'adaptateur) -> clé de TYPES (formes du plan)
 
   // Panneau des commandes (lumières, prises) : type et nom si un seul appareil, pièce à toucher (ranger)
   function panneau() {

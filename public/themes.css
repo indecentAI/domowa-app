@@ -8,6 +8,7 @@
  --relief-ombre:0 4px 10px rgba(0,0,0,.4);--relief-ombre-petit:0 2px 6px rgba(0,0,0,.4);--flottant-ombre:0 10px 24px rgba(0,0,0,.5);
  --sel-lueur:0 0 10px rgba(170,210,255,.3);--halo-blanc:0 0 8px rgba(255,255,255,.25);--halo-vert:0 0 6px rgba(82,217,138,.3);--halo-ambre:0 0 8px rgba(255,220,150,.3);--actif-contour:rgba(255,255,255,.85);
  --sec-couleur:#a3b1c7;--sec-graisse:500;--sec-taille:12px;--sec-espace:.1em;--sec-trait:var(--line);
+ --r-case:6px;--r-etiquette:10px;--r-champ:12px;--r-bouton:14px;--r-carte-int:16px;--r-tuile:16px;--r-carte:22px;--r-fenetre:24px;--r-pilule:999px;--sel-anneau:0 0 0 1px var(--sel);
  --schema:dark;color-scheme:var(--schema);
  --neutre-0:#000;--neutre-100:#fff;--surface-encre:#fff;--trait-encre:#fff;--encre:#fff;--reflet:#fff;--ombre:#000;--voile:#030509;--ligne:#8ca5d2;--sel:#cfe6ff;
  --danger:#e5484d;--succes:#52d98a;--alerte:#ffbe46;--chaud:#ff9f5a;--local:#c7b8ff;

@@ -157,6 +157,41 @@ export function depuisEtats(etats) {
 // Home Assistant lui-meme : modules complementaires, Core, Supervisor, OS, hote (components/hassio), et services comme Soleil, Meteo ou Sauvegardes ; lu dans le code de HA le 09/12/2026).
 // Rendus a part (systeme de GET /api/equipements, fenetre Hubs) ; jamais une lumiere ni une prise : l'interrupteur d'un module complementaire n'a pas la classe outlet (retenue).
 export const estSysteme = (dev) => !!dev && dev.entry_type === 'service';
+// V2.5 etape ha-pieces (demande du 09/12/2026 : un radiateur tombait dans « Autres ») : zones de Home Assistant lues comme pieces, en lecture seule (aucune ecriture de zone).
+// zonesDe(registre) -> [{id: area_id, name, icone: null}] (registre config/area_registry/list ; identifiant de piece valide, jamais « none » (Autres), doublons ecartes, 100 au plus, ordre du nom).
+const PIECE_RE = /^[A-Za-z0-9_-]{1,80}$/;
+export function zonesDe(registre) {
+  const vus = new Set(), out = [];
+  for (const z of Array.isArray(objet(registre).zones) ? registre.zones : []) {
+    const id = z && z.area_id;
+    if (typeof id !== 'string' || !PIECE_RE.test(id) || id === 'none' || vus.has(id) || out.length >= 100) continue;
+    vus.add(id); out.push({ id, name: (tx(z.name) || id).slice(0, 60), icone: null });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'fr') || a.id.localeCompare(b.id));
+}
+// Appareils rangeables a la main dans une piece locale (rangement des adaptateurs Home Assistant et simule) : un par equipement hors elements systeme, identifiant = son
+// element principal ; genre lumiere, prise (switch de classe outlet), traceur (personne, traceur : fixes, toujours dans « Autres ») ou capteur ; zone : sa zone de Home Assistant
+// {id, name} (piece par defaut quand il n'est pas range a la main ; fenetre « Ranger »).
+const ELEMENT = /^ha-([a-z0-9_]+)-([a-z0-9_]+)$/;
+export function rangeablesDe(equipements, etats) {
+  const par = new Map((Array.isArray(etats) ? etats : []).filter((s) => s && typeof s.entity_id === 'string').map((s) => [s.entity_id, s]));
+  const out = [];
+  for (const e of Array.isArray(equipements) ? equipements : []) {
+    if (!e || e.systeme || !Array.isArray(e.elements) || typeof e.elements[0] !== 'string') continue;
+    const m = ELEMENT.exec(e.elements[0]), d = m ? m[1] : '', st = m ? par.get(d + '.' + m[2]) : null;
+    const fixe = d === 'person' || d === 'device_tracker';
+    out.push({ id: e.elements[0], nom: e.nom, genre: d === 'light' ? 'lumiere' : d === 'switch' && st && objet(st.attributes).device_class === 'outlet' ? 'prise' : fixe ? 'traceur' : 'capteur', ...(fixe ? { fixe: true } : {}),
+      ...(!fixe && e.piece && e.piece.id ? { zone: { id: e.piece.id, name: e.piece.name } } : {}) });
+  }
+  return out;
+}
+// Piece de Home Assistant de chaque element d'equipement (zone de l'appareil, sinon de l'entite) : Map(element -> {id, name}) ; lampes et prises de lister (room par defaut).
+export function piecesParElement(equipements) {
+  const m = new Map();
+  for (const e of Array.isArray(equipements) ? equipements : []) if (e && e.piece && e.piece.id && Array.isArray(e.elements)) for (const x of e.elements) m.set(x, { id: e.piece.id, name: e.piece.name });
+  return m;
+}
+
 // Equipements (conception v2.1 §3, §6) : un par appareil du registre (device_id), sans registre une entite = un equipement. Exclus : domaines EXCLUS (domaine inconnu : lecture seule, idLecture), entites masquees (hb),
 // groupes de lumieres, entites d'un appareil desactive (les entites desactivees ne sont ni dans /api/states ni dans list_for_display). Entite de categorie config ou diagnostic (ec) :
 // ses capacites vont en 35x/6xx de son appareil (configuration, diagnostic, capacite d'origine dans nature, sauf si elle y est deja), jamais une carte (sans appareil : ecartee).

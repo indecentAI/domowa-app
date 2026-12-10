@@ -41,34 +41,35 @@
 .hscnplace{flex:none;width:calc(var(--n, 0) * 52px - 8px);margin-left:8px}
 .hscnb{position:absolute;right:16px;top:50%;transform:translateY(-50%);display:flex;gap:8px}
 /* V1.4 : crayon de chaque carte de pièce (fenêtre « Pièces », home.js) ; pièce sans lumière ni prise (.hsans : sans boutons) ; carte « + » au bout de la ligne */
-.hedit{position:absolute;top:10px;right:10px;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface-7);border:1px solid var(--trait-21);color:var(--texte-70)}
+.hedit{position:absolute;top:10px;right:10px;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-70)}
 .hedit::after{content:"";position:absolute;inset:-7px;border-radius:50%}
 .hedit:active{border-color:var(--sel);color:var(--neutre-100);box-shadow:0 0 0 1px var(--sel),var(--sel-lueur)}
 .hwrap.hplusw{display:flex}
 .hcard.hplus{width:64px;height:100%;align-items:center;justify-content:center;padding:0;border-style:dashed;border-color:var(--ligne-a24);color:var(--muted);background:transparent;box-shadow:none}
 /* V1.9 révision 3 : mode « Organiser l'accueil » (#viewHome.horg, accueil-org.js) : barre collée en haut ; sur chaque carte (contenu masqué, surface gardée), cadre .horg-ov (nom, ‹, poignée, ›) ;
    la carte ne répond plus (ni ouverture, ni boutons, ni appui long) ; boutons de pièce, crayon et favoris masqués sans changer la taille des cartes ; carte « + » inactive */
-.horg-barre{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:12px;margin:0 16px 10px;padding:10px 12px 10px 16px;border-radius:18px;background:var(--carte-fond);border:1px solid var(--carte-bord);box-shadow:var(--carte-ombre)}
+.horg-barre{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:12px;margin:0 16px 10px;padding:10px 12px 10px 16px;border-radius:var(--r-tuile);background:var(--carte-fond);border:1px solid var(--carte-bord);box-shadow:var(--carte-ombre)}
 .horg-tx{flex:1;min-width:0}
 .horg-titre{font-size:17px;font-weight:500}
 .horg-note{font-size:13px;color:var(--muted);margin-top:2px}
 .horg-act{flex:none;display:flex;align-items:center;gap:10px}
 .horg-defaut{margin:0;padding:0 16px}
 .horg-defaut.horg-arme{border-color:var(--chaud-71);color:var(--chaud-83)}
-.horg-aide{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;font-size:18px;background:var(--surface-7);border:1px solid var(--trait-21);color:var(--texte-85)}
+.horg-aide{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;font-size:18px;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-85)}
 .horg-fin{min-height:46px;padding:0 22px;font-size:15px}
 .horg-aidel{margin:0 0 8px;font-size:15px;line-height:1.45}
 .horg-affb{margin:0;padding:0 16px}
-.horg-etat{flex:none;font-size:12px;font-weight:500;line-height:16px;padding:1px 7px;border-radius:8px;border:1px solid var(--trait-27);color:var(--texte-85);text-transform:none;letter-spacing:0}
+.horg-etat{flex:none;font-size:12px;font-weight:500;line-height:16px;padding:1px 7px;border-radius:var(--r-etiquette);border:1px solid var(--trait-27);color:var(--texte-85);text-transform:none;letter-spacing:0}
 .hcard > .hnouv{position:absolute;top:8px;right:8px;width:10px;height:10px;border:0}
 .horg-masquee>.hcard,.horg-rmasq .hline>.hwrap>.hcard{opacity:.45}
 .hlabel>.horg-etat{margin-left:10px}
-.horg-vide{margin:8px 16px;padding:18px 20px;border-radius:18px;border:1px dashed var(--ligne-a45);color:var(--muted);font-size:15px;line-height:1.45}
+.horg-vide{margin:8px 16px;padding:18px 20px;border-radius:var(--r-tuile);border:1px dashed var(--ligne-a45);color:var(--muted);font-size:15px;line-height:1.45}
 .horg-fen{min-width:min(520px,80vw)}
 .horg-ligne{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .horg-lnom{flex:1;min-width:0;display:flex;flex-direction:column;font-size:16px}
 .horg-lnote{font-size:13px;color:var(--muted)}
-.horg-bascule{flex:none;display:inline-flex;align-items:center;gap:8px;min-width:132px;min-height:44px;margin:0;padding:0 14px;border-radius:22px;background:var(--surface-7);border:1px solid var(--trait-27);color:var(--text);font-size:15px}
+.horg-bascule{flex:none;display:inline-flex;align-items:center;gap:8px;min-width:132px;min-height:40px;margin:0;padding:0 14px;border-radius:var(--r-pilule);background:var(--surface-7);border:1px solid var(--trait-27);color:var(--text);font-size:15px;position:relative}
+.horg-bascule::after{content:"";position:absolute;left:-1px;right:-1px;top:-3px;bottom:-3px}
 .horg-bascule.horg-off{color:var(--muted);border-style:dashed}
 #viewHome.horg .horg-w>.hcard,#viewHome.horg .hplusw{pointer-events:none}
 #viewHome.horg .hplusw{opacity:.35}
@@ -80,7 +81,7 @@
 .horg-tete{display:flex;align-items:center;gap:6px;min-width:0}
 .horg-nom{min-width:0;font-size:15px;font-weight:500;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .horg-ctl{display:flex;align-items:center;gap:6px}
-.horg-b{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface-7);border:1px solid var(--trait-21);color:var(--texte-85)}
+.horg-b{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-85)}
 .horg-b:active{border-color:var(--sel);color:var(--neutre-100);box-shadow:0 0 0 1px var(--sel),var(--sel-lueur)}
 .horg-b:disabled{opacity:.35}
 .horg-poig{flex:none;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--surface-7);border:1px solid var(--trait-21);color:var(--texte-70);touch-action:none;cursor:grab}

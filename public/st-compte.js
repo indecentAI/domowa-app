@@ -119,7 +119,7 @@
       }));
     } else {
       f.appendChild(el("div", "sc-etape", "1. Ouvrez la page Samsung, connectez-vous et acceptez."));
-      const a = el("a", "sc-lien", "Ouvrir la page de connexion Samsung");
+      const a = el("a", "b-main sc-lien", "Ouvrir la page de connexion Samsung");
       a.href = lien.url; a.target = "_blank"; a.rel = "noopener noreferrer";
       f.appendChild(a);
       f.appendChild(el("div", "sc-etape", "2. La page httpbin.org s'affiche : copiez la valeur de « code » (ou toute la page), revenez ici."));

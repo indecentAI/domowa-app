@@ -166,8 +166,8 @@
         f.body.appendChild(g);
       });
       const r = el("div", "hb-rang");
-      r.appendChild(bouton("b-light", "Inverser l'ordre", () => { sel.reverse(); rendreChoix(); }));
-      r.appendChild(bouton("b-light", "Effacer", () => { sel.length = 0; rendreChoix(); }));
+      r.appendChild(bouton("b-small", "Inverser l'ordre", () => { sel.reverse(); rendreChoix(); }));
+      r.appendChild(bouton("b-small", "Effacer", () => { sel.length = 0; rendreChoix(); }));
       const ok = bouton("b-main an-ok", sel.length ? "OK (" + sel.length + ")" : "OK", () => { f.fermer(); fini(sel.slice()); });
       ok.disabled = !sel.length;
       r.appendChild(ok);
@@ -258,7 +258,7 @@
     const barre = el("div", "an-barre");
     const nouvelle = bouton("b-main an-nouv", "+ Nouvelle animation", () => ouvrirEditeur(null, null, false));
     if (!APP.tel) barre.appendChild(nouvelle); // V1.6 : sur le téléphone, dans le pied collé en bas (ajouté en fin de vue)
-    barre.appendChild(bouton("b-light", "À partir d'un modèle", assistants));
+    barre.appendChild(bouton("b-small", "À partir d'un modèle", assistants));
     barre.appendChild(el("span", "hint", APP.lieu("Tourne sur cet appareil ; 4 commandes par seconde au plus.")));
     const q = bouton("hb-ic an-aide", "?", aide); q.setAttribute("aria-label", "Aide");
     barre.appendChild(q);
@@ -360,7 +360,7 @@
     gAnim.appendChild(bascule("En boucle", brouillon.boucle, (x) => { brouillon.boucle = x; change(); }));
     gAnim.appendChild(bascule("Retour au départ", brouillon.reset, (x) => { brouillon.reset = x; change(); }));
     tete.appendChild(gAnim);
-    const essai = bouton("b-light an-essai", "Essayer", () => {
+    const essai = bouton("b-small an-essai", "Essayer", () => {
       if (enCoursDe("essai")) poster("/api/animations/essai/arreter", {}, "Essai arrêté.");
       else poster("/api/animations/essai", { animation: brouillon }, "Essai lancé (non enregistré).");
     });
@@ -482,7 +482,7 @@
       it.appendChild(outils);
       L.appendChild(it);
     });
-    const plus = bouton("b-light an-ajout", "+ Ajouter une étape", () => { brouillon.etapes.push(nouvelleEtape(brouillon.etapes[brouillon.etapes.length - 1])); choix = brouillon.etapes.length - 1; if (APP.tel) volet = "etape"; change(); });
+    const plus = bouton("b-small an-ajout", "+ Ajouter une étape", () => { brouillon.etapes.push(nouvelleEtape(brouillon.etapes[brouillon.etapes.length - 1])); choix = brouillon.etapes.length - 1; if (APP.tel) volet = "etape"; change(); });
     plus.disabled = brouillon.etapes.length >= lim("etapes", 40);
     L.appendChild(plus);
   }

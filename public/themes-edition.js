@@ -239,7 +239,7 @@
     cb.id = "thContr"; cb.setAttribute("aria-live", "polite"); p.appendChild(cb);
     if (ed.id && (ed.perso || ed.modele.modifie)) {
       const cle = "sup", lib = ed.perso ? "Supprimer" : "Rétablir l'origine";
-      act.appendChild(bouton("th-sup" + (arme === cle ? " arme" : ""), arme === cle ? (ed.perso ? "Supprimer « " + ed.nom + " » ?" : "Rétablir ?") : lib, () => { if (arme === cle) { desarmer(); supprimer(); } else { armer(cle); rendre(); } }));
+      act.appendChild(bouton("b-danger th-sup" + (arme === cle ? " arme" : ""), arme === cle ? (ed.perso ? "Supprimer « " + ed.nom + " » ?" : "Rétablir ?") : lib, () => { if (arme === cle) { desarmer(); supprimer(); } else { armer(cle); rendre(); } }));
     }
     act.appendChild(bouton("b-small th-annuler", "Annuler", versListe));
     const ok = bouton("b-main th-ok", "Enregistrer", enregistrer); ok.id = "thOk";

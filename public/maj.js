@@ -112,7 +112,7 @@
     duo.appendChild(colServeur()); duo.appendChild(colApp());
     body.appendChild(duo);
     const pied = el("div", "mj-pied");
-    const v = bouton("b-light hb-large", occupe || (A && A.etat() && A.etat().attente) ? "Vérification…" : "Vérifier maintenant", verifier);
+    const v = bouton("b-small hb-large", occupe || (A && A.etat() && A.etat().attente) ? "Vérification…" : "Vérifier maintenant", verifier);
     if (!peutVerifierServeur() && !(A && A.capable)) v.disabled = true;
     pied.appendChild(v);
     body.appendChild(pied);
@@ -161,7 +161,7 @@
     if (!A.capable) {
       col.appendChild(el("div", "hb-note", "Cette version de l'application vérifie ses mises à jour dans ses propres réglages (À propos)."));
       const act = el("div", "mj-actions");
-      act.appendChild(bouton("b-light hb-large mj-apk-reglages", "Réglages de l'application", () => APP.apk.reglages()));
+      act.appendChild(bouton("b-small hb-large mj-apk-reglages", "Réglages de l'application", () => APP.apk.reglages()));
       col.appendChild(act);
       return col;
     }

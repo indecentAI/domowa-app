@@ -3,7 +3,7 @@ import { HttpError } from '../../core/http.mjs';
 import { log, borne } from '../../core/outils.mjs';
 import { lireRegistre as lirePieces } from '../../modules/pieces-registre.mjs';
 import { obtenir, envoyer, erreur, erreurCode } from './connexion.mjs';
-import { depuisEtats, versModele, versEquipements, retenue, entiteDe, actionLumiere, MAX_APPAREILS, scenesDepuisEtats, lancerScene, SCENE_ENTITE, nomScene } from './modele.mjs';
+import { depuisEtats, versModele, versEquipements, retenue, entiteDe, actionLumiere, MAX_APPAREILS, scenesDepuisEtats, lancerScene, SCENE_ENTITE, nomScene, zonesDe, rangeablesDe, piecesParElement } from './modele.mjs';
 import { lireRegistre, renommerEntite } from './registre.mjs';
 import { masquer } from './ecriture.mjs';
 export { erreur };
@@ -12,26 +12,35 @@ export { hub } from './hub.mjs';
 
 let signale = false;
 // V2.3 etape simu-remplace (demande du 30/11 : pieces compatibles Home Assistant) : Home Assistant n'a pas de gestion de pieces dans l'application (aucune ecriture
-// de zone : API non documentee) ; ses lumieres et prises se rangent dans les pieces locales (donnees/pieces.json, rangement ci-dessous, comme la source simulee),
-// room = piece locale du registre (absente : « Autres »). Commande de piece : un par un (pas de piece(), modules/pieces.mjs).
-let dernier = { t: 0, l: [] };
+// de zone : API non documentee). V2.5 etape ha-pieces (decision du 09/12/2026 : « les deux ») : ses zones sont des pieces en lecture seule (pieces(), registre), chaque appareil
+// est dans la zone que Home Assistant lui donne ; tout appareil (pas seulement lumieres et prises) se range aussi a la main dans une piece locale (donnees/pieces.json,
+// rangement ci-dessous, comme la source simulee), qui l'emporte. room = piece locale, sinon zone, sinon « Autres ». Commande de piece : un par un (pas de piece(), modules/pieces.mjs).
+// Derniere lecture des equipements (zones, piece de chaque element, rangeables) : relue si plus vieille que 60 s (en arriere-plan ; la premiere fois attendue, 6 s au plus) ; echec : derniere connue.
+let vue = { t: 0, l: [], etats: [], zones: [], parElement: new Map(), vol: null };
+function relireVue() {
+  if (!vue.vol) vue.vol = equipements().catch(() => { vue.t = Date.now(); }).finally(() => { vue.vol = null; });
+  return vue.vol;
+}
+async function vueFraiche() {
+  if (!vue.t) await borne(() => relireVue(), 6000).catch(() => {});
+  else if (Date.now() - vue.t > 60000) relireVue();
+  return vue;
+}
 const salle = () => { const r = lirePieces(), loc = new Map(r.locales.map((p) => [p.id, p.nom])); return (id) => { const p = r.rangement[id]; return p && loc.has(p) ? { id: p, name: loc.get(p) } : null; }; };
 export async function lister() {
-  const etats = await obtenir('/api/states', { delai: 8000 });
+  const [etats, v] = await Promise.all([obtenir('/api/states', { delai: 8000 }), vueFraiche()]);
   if (!Array.isArray(etats)) throw erreurCode('HA_REPONSE');
   const l = depuisEtats(etats);
   if (l.length >= MAX_APPAREILS && !signale) { signale = true; log('homeassistant :', MAX_APPAREILS, 'appareils au plus, les suivants sont ignorés'); }
-  dernier = { t: Date.now(), l };
   const s = salle();
-  return l.map((d) => ({ ...d, room: s(d.id) }));
+  return l.map((d) => ({ ...d, room: s(d.id) || v.parElement.get(d.id) || null }));
 }
-// Appareils rangeables (pieces-registre.mjs) : lumieres et prises de la derniere lecture (relue si plus vieille que 60 s, 6 s au plus ; echec : derniere connue)
+// Zones de Home Assistant = pieces en lecture seule (aucune gestionPieces : ni creation, ni renommage, ni suppression depuis l'application) ; registre illisible : aucune.
+export async function pieces() { return (await vueFraiche()).zones; }
+// Appareils rangeables (pieces-registre.mjs) : tous les equipements hors elements systeme (rangeablesDe de modele.mjs), depuis la derniere lecture
 export const rangement = {
   nom: 'Home Assistant',
-  appareils: async () => {
-    if (Date.now() - dernier.t > 60000) { try { await borne(() => lister(), 6000); } catch (e) { /* derniere liste connue */ } }
-    return dernier.l.map((d) => ({ id: d.id, nom: d.name, genre: d.type === 'light' ? 'lumiere' : 'prise' }));
-  },
+  appareils: async () => { const v = await vueFraiche(); return rangeablesDe(v.l, v.etats); },
 };
 // V2.1 : equipements de Home Assistant decrits en capacites (vue Equipements, GET /api/equipements). Unite de temperature : /api/config (facultatif).
 // Registre facultatif : son echec (ou Node 20 sans WebSocket) donne une entite = un equipement, sans panne (journal une fois, code seulement). Rendu en memoire seulement (capacites privees comprises).
@@ -44,7 +53,11 @@ export async function equipements() {
   else regSignale = false;
   const u = c.status === 'fulfilled' && c.value && c.value.unit_system && c.value.unit_system.temperature;
   // V2.2 : capacites sans action dans la liste fermee d'ecriture.mjs rendues en lecture seule (aucune commande construite qui serait refusee)
-  return masquer(versEquipements(e.value, r.status === 'fulfilled' ? r.value : null, { uniteTemp: typeof u === 'string' && u ? u.slice(0, 8) : null }));
+  const reg = r.status === 'fulfilled' ? r.value : null;
+  const l = masquer(versEquipements(e.value, reg, { uniteTemp: typeof u === 'string' && u ? u.slice(0, 8) : null }));
+  // V2.5 etape ha-pieces : vue gardee pour lister, pieces et rangement (registre illisible : zones et pieces de la derniere lecture reussie gardees)
+  vue = { ...vue, t: Date.now(), l, etats: e.value, ...(reg ? { zones: zonesDe(reg), parElement: piecesParElement(l) } : {}) };
+  return l;
 }
 export async function relire(d) {
   const e = entiteDe(d.id);
@@ -52,7 +65,7 @@ export async function relire(d) {
   const st = await obtenir('/api/states/' + e, { delai: 6000 });
   if (!retenue(st)) throw erreurCode('HA_REPONSE');
   const r = versModele(st);
-  return r ? { ...r, room: salle()(r.id) } : r;
+  return r ? { ...r, room: salle()(r.id) || vue.parElement.get(r.id) || null } : r;
 }
 // Commande (V2.0 etape 3) : une action de Home Assistant, corps calcule par actionLumiere (modele.mjs : regles et documentation) ; rien a envoyer : rien.
 export async function appliquer(n, st, o) {

@@ -172,7 +172,7 @@
     const f = el("div", "hb-bloc");
     const peutChercher = form.auto ? etat.types.some((x) => !x.bloque && x.recherche && x.champs) : t.recherche;
     if (peutChercher) {
-      f.appendChild(bouton("b-light hb-large", cherche ? "Recherche… (5 secondes)" : "Rechercher sur le réseau", () => {
+      f.appendChild(bouton("b-small hb-large", cherche ? "Recherche… (5 secondes)" : "Rechercher sur le réseau", () => {
         if (cherche) return;
         cherche = true; trouves = null; erreur = ""; rendre();
         APP.api("POST", "/api/hubs/recherche", form.auto ? {} : { type: t.type }, (err, d) => {

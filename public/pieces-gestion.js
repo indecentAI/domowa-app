@@ -225,7 +225,7 @@
   function remplirSuppression(pied) {
     const nh = piece().total;
     pied.appendChild(el("div", "hb-note", "8 secondes pour confirmer."));
-    pied.appendChild(bouton("b-light np-annuler", "Annuler", () => { desarmer(); rendre(); }));
+    pied.appendChild(bouton("b-small np-annuler", "Annuler", () => { desarmer(); rendre(); }));
     const go = bouton("b-main np-go pg-confirme", "Confirmer la suppression", supprimer);
     go.disabled = nh > 0 && !dest;
     pied.appendChild(go);
@@ -238,11 +238,11 @@
       return;
     }
     if (arme === "suppr") { remplirSuppression(pied); return; }
-    const sup = bouton("pg-suppr", "Supprimer…", () => { if (envoi) return; dest = null; erreur = ""; info = ""; armer("suppr"); rendre(); });
+    const sup = bouton("b-danger pg-suppr", "Supprimer…", () => { if (envoi) return; dest = null; erreur = ""; info = ""; armer("suppr"); rendre(); });
     pied.appendChild(sup);
     if (arme === "promo" && v.ok) {
       pied.appendChild(el("div", "hb-note", "« " + v.nom + " » sera créée dans le hub (et son application), avec " + ch.hub + " appareil" + s(ch.hub) + " du hub. Confirmer ?"));
-      pied.appendChild(bouton("b-light np-annuler", "Annuler", () => { desarmer(); rendre(); }));
+      pied.appendChild(bouton("b-small np-annuler", "Annuler", () => { desarmer(); rendre(); }));
       pied.appendChild(bouton("b-main np-go np-arme", "Confirmer", enregistrer));
       return;
     }

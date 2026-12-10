@@ -179,7 +179,7 @@
         : "Créer « " + v.nom + " » dans le hub et y déplacer " + n + " appareil" + s(n) + (m ? ", et y ranger " + m + " appareil" + s(m) + " indépendant" + s(m) : "");
       if (q.length) t += " (" + (q.length === 1 ? "1 quitte " + q[0].piece.nom : q.length + " quittent leur pièce") + ")";
       pied.appendChild(el("div", "hb-note", t + " ?"));
-      pied.appendChild(bouton("b-light np-annuler", "Annuler", () => { desarmer(); rendre(); }));
+      pied.appendChild(bouton("b-small np-annuler", "Annuler", () => { desarmer(); rendre(); }));
       pied.appendChild(bouton("b-main np-go np-arme", "Confirmer la création", envoyer));
       return;
     }
@@ -243,6 +243,7 @@
       APP.lieu("Avec au moins un appareil du hub, la pièce est créée dans le hub lui-même : elle apparaît aussi dans l'application du hub. Sans appareil du hub, elle reste sur cet appareil (pièce locale) et sera créée dans le hub dès qu'un appareil du hub y sera rangé."),
       "Pour renommer, changer l'icône, ranger des appareils ou supprimer une pièce : crayon de sa carte sur l'accueil (ou appui long sur la carte), ou son crayon dans l'écran Pièces.",
       APP.lieu("Hub sans gestion des pièces (Home Assistant, hub simulé) : la pièce est créée sur cet appareil et ses lumières et prises y sont rangées, sans rien changer dans le hub ; ON / OFF de la pièce les commande une par une."),
+      "Home Assistant : chaque zone de Home Assistant est une pièce de l'application, en lecture seule (sans crayon : renommez-la ou supprimez-la dans Home Assistant). Chaque appareil y est d'office ; avec la pastille de sa pièce (dans sa configuration, ou dans le panneau quand vous le choisissez dans une pièce), vous pouvez le ranger dans une pièce de l'application, qui l'emporte. Dans « Ranger », sa zone remplace « Autres » : la choisir le rend à sa zone.",
       "Si le hub ne répond pas, rien n'est créé et un message l'indique.",
       "Si la pièce est créée mais qu'un appareil n'a pas pu y être déplacé, la fenêtre le dit : rien n'est annulé ni renvoyé automatiquement. Rangez-le ensuite avec la pastille de sa pièce (appareil sélectionné).",
       "« Résultat inconnu » : le hub n'a pas répondu à temps. Rouvrez la fenêtre : si la pièce existe déjà, son nom est refusé ; sinon, vous pouvez réessayer.",

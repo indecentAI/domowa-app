@@ -5,17 +5,19 @@
 #viewEquip{gap:32px;align-items:stretch;padding:12px 16px}
 .eq-gauche{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
 .eq-filtres{display:flex;gap:8px;flex:none;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.eq-filtre{min-height:44px;border-radius:22px;padding:0 16px;background:var(--surface-14);border:1px solid var(--line);display:flex;align-items:center;font-size:15px;font-weight:500;color:var(--texte-84-c);gap:6px;white-space:nowrap;flex:none}
+.eq-filtre{min-height:40px;border-radius:var(--r-pilule);padding:0 16px;background:var(--surface-14);border:1px solid var(--line);display:flex;align-items:center;font-size:15px;font-weight:500;color:var(--texte-84-c);gap:6px;white-space:nowrap;flex:none;position:relative}
 .eq-filtre.on{background:var(--accent-24);border-color:var(--accent);color:var(--texte-96-b)}
 .eq-filtre .eq-nb{font-size:13px;font-weight:400;color:var(--muted)}
 .eq-filtre.on .eq-nb{color:inherit}
 .eq-fnouv{width:10px;height:10px;border:0}
-.eq-filtre i{font-style:normal;font-size:12px;background:var(--alerte-71);color:var(--alerte-6);border-radius:9px;padding:1px 7px;font-weight:600}
+.eq-filtre i{font-style:normal;font-size:12px;background:var(--alerte-71);color:var(--alerte-6);border-radius:var(--r-etiquette);padding:1px 7px;font-weight:600}
 .eq-toutvu{margin-left:auto}
 /* V2.4 étape categories-choix : catégorie de l'équipement (configuration) ; choix sur plusieurs lignes */
 .eq-catnom{flex:1;min-width:0;font-size:15px;font-weight:500}
 .eq-cats{display:flex;flex-wrap:wrap;gap:6px}
-.eq-cats .eq-choix{flex:none;padding:0 14px;border:1px solid var(--encre-a7)}
+.eq-cats .eq-choix{flex:none;padding:0 14px;border:1px solid var(--encre-a7);min-height:40px;border-radius:var(--r-pilule);position:relative}
+.eq-cats .eq-choix.sel{background:var(--accent-24);border-color:var(--accent);color:var(--texte-96-b)}
+.eq-filtre::after,.eq-pre::after,.eq-rep::after,.eq-cats .eq-choix::after{content:"";position:absolute;left:-1px;right:-1px;top:-3px;bottom:-3px}
 .eq-categorie .eq-rangee > .eq-action{width:auto;flex:none;padding:0 18px}
 /* V2.5 étape categories-perso : « + Nouvelle catégorie » en pointillés ; rangées Renommer / Supprimer et champ du nom sous les choix */
 .eq-cats .eq-catnouv{border-style:dashed}
@@ -26,10 +28,10 @@
 /* grille (étape tuiles-regles) : colonnes de même largeur, leur nombre d'après le titre le plus large (placer() de equipements.js ; repli avant placement : 200 px) ;
    rangées de 2 px, chaque tuile en couvre sa hauteur et l'écart (maçonnerie, dense) ; marge en haut et à droite (8 px au moins) pour les bulles qui débordent du coin, toutes les vues. .eq-mesure : titres à leur largeur, le temps d'une mesure */
 .eq-grille{--eq-ecart:12px;display:grid;grid-template-columns:repeat(auto-fill,200px);grid-auto-rows:2px;grid-auto-flow:row dense;column-gap:var(--eq-ecart);row-gap:0;align-content:start;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1;padding:10px 10px 6px}
-.eq-tuile{position:relative;align-self:start;min-width:0;box-sizing:border-box;background:var(--carte-fond);box-shadow:var(--carte-ombre);border-radius:18px;padding:10px 12px 10px 14px;display:flex;flex-direction:column;gap:6px;border:2px solid transparent;color:var(--text);font-size:15px}
-.eq-tuile.sel{border-color:var(--sel);box-shadow:var(--carte-ombre),var(--sel-lueur)}
-.eq-tuile.joue{border-color:var(--alerte-64-a85)}
-.eq-tuile.alarme{border-color:var(--danger-59)}
+.eq-tuile{position:relative;align-self:start;min-width:0;box-sizing:border-box;background:var(--carte-fond);box-shadow:var(--carte-ombre);border-radius:var(--r-tuile);padding:11px 13px 11px 15px;display:flex;flex-direction:column;gap:6px;border:1px solid transparent;color:var(--text);font-size:15px}
+.eq-tuile.sel{border-color:var(--sel);box-shadow:var(--sel-anneau),var(--carte-ombre)}
+.eq-tuile.joue{border-color:var(--alerte-64-a85);box-shadow:0 0 0 1px var(--alerte-64-a85),var(--carte-ombre)}
+.eq-tuile.alarme{border-color:var(--danger-59);box-shadow:0 0 0 1px var(--danger-59),var(--carte-ombre)}
 .eq-tuile.hs{opacity:.55}
 /* appui ailleurs que sur l'action : bouton couvrant la tuile, sous les actions */
 .eq-ouvrir{position:absolute;inset:0;z-index:0;width:100%;height:100%;min-height:0;padding:0;margin:0;border:0;border-radius:16px;background:transparent}
@@ -77,7 +79,7 @@
 .eq-pbar{flex:1;height:6px;border-radius:3px;background:var(--surface-16-d);overflow:hidden}
 .eq-pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent-a45),var(--accent-a85))}
 .eq-rng{flex:1;min-width:0;max-width:220px;height:44px;margin:0;accent-color:var(--alerte-77);background:transparent}
-.eq-puce{font-size:12px;border-radius:9px;padding:2px 8px;white-space:nowrap;font-weight:600;flex:none}
+.eq-puce{font-size:12px;border-radius:var(--r-etiquette);padding:2px 8px;white-space:nowrap;font-weight:600;flex:none}
 .eq-neuf{background:var(--alerte-71);color:var(--alerte-6)}
 .eq-simu{background:var(--local-26);color:var(--local-86)}
 /* configuration */
@@ -90,10 +92,10 @@
 .eq-feuille .eq-tete > .pc-unnom{flex-basis:calc(100% - 160px)}
 .eq-tete > .eq-puce,.eq-tete > .pc-pas,.eq-tete > .eq-pp{order:1;max-width:100%}
 .eq-pp{flex:none;max-width:45%;border-radius:22px;background:var(--surface-11-b);border:1px solid var(--trait-21-b);padding:10px 14px;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.eq-aide{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:17px;font-weight:500;flex:none}
+.eq-aide{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid var(--trait-18);background:transparent;color:var(--muted);font-size:17px;font-weight:500;flex:none}
 .eq-raison{font-size:14px;color:var(--danger-91);background:var(--danger-59-a14);border:1px solid var(--danger-59-a45);border-radius:12px;padding:8px 12px}
 .eq-raison.eq-alarme{color:var(--neutre-100);background:var(--danger-59-a30)}
-.eq-carte{background:var(--carte-fond);box-shadow:var(--carte-ombre);border:1px solid var(--carte-bord);border-radius:20px;padding:13px 15px;display:flex;flex-direction:column;gap:10px}
+.eq-carte{background:var(--carte-fond);box-shadow:var(--carte-ombre);border:1px solid var(--carte-bord);border-radius:var(--r-carte);padding:13px 15px;display:flex;flex-direction:column;gap:10px}
 .eq-lbl{font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse);text-transform:uppercase}
 .eq-note{font-size:13px;color:var(--muted)}
 .eq-ligne{display:flex;align-items:baseline;gap:8px;font-size:14px}
@@ -106,18 +108,18 @@
 .eq-posv small{font-size:14px;color:var(--muted);font-weight:400}
 .eq-posrow{display:flex;align-items:center;gap:12px}
 .eq-cible{accent-color:var(--accent);margin:0}
-.eq-aller{height:52px;min-height:52px;border-radius:26px;border:1px solid var(--accent-a60);background:var(--accent-a18);color:var(--accent-81-b);font-size:17px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:10px}
+.eq-aller{height:52px;min-height:52px;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px}
 .eq-aller.stop{border-color:var(--alerte-64-a50);background:var(--alerte-15);color:var(--alerte-77)}
 .eq-pres{display:flex;flex-wrap:wrap;gap:8px}
-.eq-pre{min-width:64px;height:44px;min-height:44px;border-radius:22px;padding:0 14px;border:1px solid var(--ligne-a22);background:var(--surface-16-d);color:var(--text);font-size:15px;font-weight:500}
+.eq-pre{min-width:64px;height:40px;min-height:40px;border-radius:var(--r-pilule);padding:0 14px;border:1px solid var(--ligne-a22);background:var(--surface-16-d);color:var(--text);font-size:15px;font-weight:500;position:relative}
 .eq-pre.sel{border-color:var(--accent);background:var(--accent-24)}
-.eq-pre.arme{border-color:var(--danger-59-a80);background:var(--danger-59-a20);color:var(--danger-91)}
+.eq-pre.arme{border-color:var(--danger-68);background:var(--danger-23);color:var(--danger-91)}
 .eq-pre.suppr{border-color:var(--danger-59-a60);background:var(--danger-59-a16);color:var(--danger-91)}
 .eq-plus{min-width:44px;width:44px;padding:0;border-style:dashed;border-color:var(--ligne-a50);background:transparent;color:var(--texte-84-c);font-size:20px}
 .eq-plus:disabled{opacity:.4}
 /* mesures, informations, codes */
 .eq-mes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.eq-m{background:var(--carte-fond-2);border-radius:12px;padding:6px 10px;display:flex;flex-direction:column;min-width:0}
+.eq-m{background:var(--carte-fond-2);border-radius:var(--r-carte-int);padding:6px 10px;display:flex;flex-direction:column;min-width:0}
 .eq-m span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eq-m b{font-size:17px;font-weight:500;overflow-wrap:anywhere}
 .eq-m.alerte b{color:var(--danger-85)}
@@ -127,30 +129,30 @@
 /* V2.2 ha-localisation : présence (zone « À la maison » en vert), lien « Ouvrir dans Cartes » (geo:) à l'aspect d'un bouton */
 .eq-v2.vert,.eq-grand.vert{color:var(--succes-59)}
 .eq-carte-lien{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--texte-84-c)}
-.eq-bouton{min-height:44px;border-radius:12px;padding:0 14px;background:var(--surface-16-d);border:1px solid var(--line);font-size:14px;font-weight:500;color:var(--text)}
-.eq-bouton.arme{background:var(--alerte-15);border-color:var(--alerte-64-a50);color:var(--alerte-77)}
+.eq-bouton{min-height:44px;padding:0 14px;margin-right:0}
+.eq-bouton.arme{background:var(--accent-32);border-color:var(--sel);color:var(--neutre-100)}
 .eq-aidebox{max-height:100%;min-height:0}
 .eq-aidecorps{display:flex;flex-direction:column;gap:4px;font-size:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
 .eq-aidecorps p{margin:0 0 6px;color:var(--texte-84-c);line-height:1.35}
 /* cartes des familles (equipements-cartes.js) : style des menus du panneau des lumières ; choix actif : fond gris clair seul, sans contour ni lueur */
 .eq-cartes{display:flex;flex-direction:column;gap:10px}
 .eq-cartes.eq-hs{opacity:.5}
-.eq-piste{display:flex;background:var(--surface-7-c);border:1px solid var(--encre-a7);border-radius:30px;padding:3px;gap:2px}
-.eq-choix{flex:1;min-width:0;min-height:44px;border-radius:26px;border:0;background:transparent;color:var(--texte-60);font-size:14px;font-weight:500;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eq-piste{display:flex;background:var(--surface-7-c);border:1px solid var(--encre-a7);border-radius:var(--r-pilule);padding:3px;gap:2px}
+.eq-choix{flex:1;min-width:0;min-height:44px;border-radius:var(--r-pilule);border:0;background:transparent;color:var(--texte-60);font-size:14px;font-weight:500;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eq-choix.sel{background:linear-gradient(var(--surface-26),var(--surface-20));color:var(--neutre-100)}
 .eq-segs{width:180px;margin:0}
 /* V2.2 ha-ouvrants : piste de deux états (serrure, alarme, vanne, sirène) pleine largeur ; segment armé (deux appuis) ; boutons ▲ ■ ▼ d'un ouvrant sans position ; code masqué */
 .eq-segs.eq-segs-l{width:100%}
-.eq-segs .q-seg.arme{background:var(--danger-59-a20);color:var(--danger-91);box-shadow:inset 0 0 0 1px var(--danger-59-a80)}
+.eq-segs .q-seg.arme{background:var(--danger-23);color:var(--danger-91);box-shadow:inset 0 0 0 1px var(--danger-68)}
 .eq-sens > .eq-bouton{flex:1}
-.eq-aller.arme{border-color:var(--danger-59-a80);background:var(--danger-59-a20);color:var(--danger-91)}
+.eq-aller.arme{border-color:var(--danger-68);background:var(--danger-23);color:var(--danger-91)}
 .eq-codesaisi{letter-spacing:.2em}
 .eq-codesaisi::placeholder{letter-spacing:normal}
 .eq-rangee{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .eq-rangee > .eq-l{flex:1}
 .eq-rangee > .eq-piste{flex:none;width:180px}
 .eq-rangee > b{font-size:17px;font-weight:500}
-.eq-action{min-height:44px;border-radius:26px;border:2px solid transparent;background:transparent;box-shadow:var(--relief-ombre),inset 0 1px 0 var(--reflet-a6);color:var(--texte-84-c);font-size:14px;font-weight:500;width:100%}
+.eq-action{min-height:44px;border-radius:var(--r-pilule);border:2px solid transparent;background:transparent;box-shadow:var(--relief-ombre),inset 0 1px 0 var(--reflet-a6);color:var(--texte-84-c);font-size:14px;font-weight:500;width:100%}
 .eq-grand{font-size:26px;font-weight:500;line-height:1.15}
 .eq-grand small{font-size:14px;color:var(--muted);font-weight:400}
 .eq-grand.orange{color:var(--chaud-68)}
@@ -168,7 +170,7 @@
 .eq-chauffe-carte{position:relative}
 .eq-chauffe-carte > :not(.eq-notif){position:relative;z-index:1}
 .eq-chauffe-carte > .eq-lbl{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.eq-thermo-puce{font-size:13px;font-weight:500;padding:3px 12px;border-radius:14px;color:var(--texte-84-c);background:var(--ligne-a12);text-transform:none;letter-spacing:0}
+.eq-thermo-puce{font-size:13px;font-weight:500;padding:3px 12px;border-radius:var(--r-etiquette);color:var(--texte-84-c);background:var(--ligne-a12);text-transform:none;letter-spacing:0}
 .eq-thermo-puce.chaud{color:var(--danger-88);background:var(--danger-59-b-a18)}
 .eq-thermo-puce.froid{color:var(--accent-91-d);background:var(--accent-63-a18)}
 /* Cadran de température (géométrie du cadran de luminosité, panneau.css) */
@@ -204,8 +206,8 @@
 .eq-grandrond{width:56px;height:56px;min-height:56px}
 .eq-media{font-size:16px;font-weight:500;overflow-wrap:anywhere}
 .eq-volv{font-size:14px;color:var(--muted);min-width:44px;text-align:right}
-.eq-rep{position:relative;min-height:44px;border-radius:22px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:14px;font-weight:500;padding:0 16px;align-self:flex-start}
-.eq-rep.sel{background:linear-gradient(var(--surface-26),var(--surface-20));color:var(--neutre-100);border-color:transparent}
+.eq-rep{position:relative;min-height:40px;border-radius:var(--r-pilule);border:1px solid var(--line);background:transparent;color:var(--muted);font-size:14px;font-weight:500;padding:0 16px;align-self:flex-start}
+.eq-rep.sel{background:var(--accent-24);border-color:var(--accent);color:var(--texte-96-b)}
 .eq-un{position:absolute;top:-4px;right:-4px;font-style:normal;font-size:12px;line-height:18px;width:18px;border-radius:50%;background:var(--surface-94);color:var(--texte-5);font-weight:600}
 .eq-lie{display:flex;align-items:center;gap:8px;font-size:15px}
 .eq-lie > .eq-l{font-size:15px;color:var(--text)}
@@ -213,10 +215,11 @@
 .eq-sous{font-size:13px;color:var(--muted);margin-top:4px}
 /* Ajout de lampes à un mode d'une télécommande (V2.1 étape telecommande-lampes) : cases de 44 px, case choisie en fond gris clair comme .eq-choix.sel */
 .eq-lierliste{display:flex;flex-direction:column;gap:6px}
-.eq-liercase{min-height:44px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--text);font-size:15px;text-align:left;padding:0 14px 0 40px;position:relative}
-.eq-liercase::before{content:"";position:absolute;left:14px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:4px;border:2px solid var(--muted)}
-.eq-liercase.sel{background:linear-gradient(var(--surface-26),var(--surface-20));border-color:transparent;color:var(--neutre-100)}
-.eq-liercase.sel::before{background:var(--alerte-77);border-color:var(--alerte-77)}
+.eq-liercase{min-height:44px;border-radius:var(--r-bouton);border:1px solid var(--line);background:transparent;color:var(--text);font-size:15px;text-align:left;padding:0 14px 0 48px;position:relative}
+.eq-liercase::before{content:"";position:absolute;left:14px;top:50%;width:22px;height:22px;margin-top:-11px;box-sizing:border-box;border-radius:var(--r-case);border:2px solid var(--trait-33)}
+.eq-liercase.sel{color:var(--neutre-100)}
+.eq-liercase.sel::before{background:var(--sel);border-color:var(--sel)}
+.eq-liercase.sel::after{content:"✓";position:absolute;left:14px;top:50%;width:22px;margin-top:-11px;line-height:22px;text-align:center;font-size:15px;color:var(--texte-7)}
 .eq-lierbtns{display:flex;gap:8px}
 .eq-cond{display:flex;flex-direction:column;gap:6px}
 .eq-tech.faible{color:var(--chaud-68)}
@@ -234,11 +237,11 @@
 .eq-crayon::after{content:"";position:absolute;left:4px;top:7px;width:8px;height:2px;background:var(--surface-91);transform:rotate(-45deg);border-radius:1px}
 /* feuille « Icône » (icones.js) : fond #121722, rayon 24, croix de 44 px ; thèmes en titres de section, grille d'icônes de 44 px */
 .ic-corps{display:flex;flex-direction:column;gap:8px}
-.ic-defaut{display:flex;align-items:center;gap:10px;min-height:48px;border-radius:24px;border:0;background:var(--surface-7-c);color:var(--texte-84-c);font-size:15px;padding:0 16px}
-.ic-defaut.sel,.ic-ic.sel{background:linear-gradient(var(--surface-26),var(--surface-20));color:var(--neutre-100)}
+.ic-defaut{display:flex;align-items:center;gap:10px;min-height:48px;border-radius:var(--r-bouton);border:1px solid var(--trait-18);background:var(--surface-7);color:var(--texte-84-c);font-size:15px;padding:0 16px}
+.ic-defaut.sel,.ic-ic.sel{border-color:var(--sel);box-shadow:var(--sel-anneau);color:var(--neutre-100)}
 .ic-theme{color:var(--sec-couleur);font-weight:var(--sec-graisse);font-size:var(--sec-taille);letter-spacing:var(--sec-espace);text-transform:uppercase;margin-top:6px}
 .ic-grille{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
-.ic-ic{min-width:44px;height:48px;border:0;border-radius:14px;background:var(--surface-7-c);color:var(--texte-84-c);display:flex;align-items:center;justify-content:center;padding:0}
+.ic-ic{min-width:44px;height:48px;border:1px solid var(--trait-18);border-radius:var(--r-bouton);background:var(--surface-7);color:var(--texte-84-c);display:flex;align-items:center;justify-content:center;padding:0}
 .tel .ic-grille{grid-template-columns:repeat(6,1fr)}
 .eq-fermer{display:none}
 @media (max-height:640px){
@@ -254,8 +257,8 @@
 /* téléphone : tuiles sur toute la largeur (170 px au moins, 2 colonnes à 390 px, 1 à 340 px) ; configuration en feuille (.eq-feuille : téléphone, ou version tablette sous 820 px de large ; empiler est permis en portrait) */
 .tel #viewEquip{flex-direction:column;padding:10px}
 .tel .eq-grille{--eq-ecart:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));padding:10px 8px 6px}
-.tel .eq-tuile{padding:10px 10px 10px 12px}
+.tel .eq-tuile{padding:11px 11px 11px 13px}
 .eq-feuille .eq-detail{display:none}
 .eq-feuille .eq-detail.ouvert{display:flex;position:fixed;left:0;right:0;bottom:0;top:12%;width:auto;z-index:30;background:var(--fenetre-plein);border-radius:22px 22px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));gap:10px;box-shadow:var(--carte-ombre)}
-.eq-feuille .eq-detail.ouvert .eq-fermer{display:block;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface-16-d);color:inherit;font-size:22px;line-height:1;flex:none}
+.eq-feuille .eq-detail.ouvert .eq-fermer{display:block;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:22px;line-height:1;flex:none}
 /* FIN */

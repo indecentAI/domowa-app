@@ -229,7 +229,7 @@
     tx.appendChild(el("div", "horg-note", lisible ? "Glissez la poignée d'une carte, ou touchez ‹ et › pour la placer avant ou après. « Affichage » : ce qui est montré." : "Réglage de l'accueil illisible sur le serveur (accueil.json) : rien ne peut être changé."));
     b.appendChild(tx);
     const g = el("div", "horg-act");
-    const d = el("button", "b-light horg-defaut" + (defautArme ? " horg-arme" : ""), defautArme ? "Confirmer : tout par défaut" : "Par défaut");
+    const d = el("button", "b-small horg-defaut" + (defautArme ? " horg-arme" : ""), defautArme ? "Confirmer : tout par défaut" : "Par défaut");
     d.disabled = !lisible;
     d.onclick = () => {
       if (!defautArme) { defautArme = setTimeout(() => { defautArme = null; APP.homeRafraichir(); }, 8000); APP.homeRafraichir(); focus(".horg-defaut"); return; }
@@ -241,7 +241,7 @@
         APP.homeRafraichir(); focus(".horg-defaut");
       });
     };
-    const v = el("button", "b-light horg-affb", "Affichage…");
+    const v = el("button", "b-small horg-affb", "Affichage…");
     v.disabled = !lisible;
     v.onclick = affichage;
     const a = bouton("horg-aide", "?", "Aide : organiser l'accueil", aide);

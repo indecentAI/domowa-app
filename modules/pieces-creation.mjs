@@ -7,7 +7,7 @@
 // Expose aussi a modules/pieces-gestion.mjs (modification, suppression) : lecture, controles, notes, creation dans le service, verrou commun.
 import { HttpError, describe } from '../core/http.mjs';
 import { log, sleep, withTimeout, borne, lireJson, lireStrict, signalerIllisible, ecrireJson } from '../core/outils.mjs';
-import { charger, gestionsPieces, hubs, invalider, lister } from '../core/appareils.mjs';
+import { charger, gestionsPieces, hubs, invalider, lister, pieces as piecesHubs } from '../core/appareils.mjs';
 import { ID_RE, estOnOff } from '../core/modele.mjs';
 import { lireRegistre, majRegistre, independants, estLocale, nouvelleLocale } from './pieces-registre.mjs';
 
@@ -221,6 +221,10 @@ async function liste() {
   const x = gestionsPieces()[0];
   let hub = [], panne = null;
   if (x) { try { hub = piecesValides(await borne(() => x.a.pieces(), 6000)); } catch (e) { panne = describe(e)[1]; } }
+  // V2.5 etape ha-pieces : sans hub qui gere ses pieces, pieces en lecture seule d'un hub qui les declare seulement (pieces() sans gestionPieces : zones de Home Assistant) ;
+  // marquees lecture (ni crayon ni fenetre « Pièces »), echec : aucune, sans panne
+  let lecture = false;
+  if (!x) { try { hub = piecesValides(await borne(() => piecesHubs(), 6000)); lecture = hub.length > 0; } catch (e) { hub = []; } }
   const reg = lireRegistre(), ind = await independants(), par = {}, autres = [];
   const connues = new Set(hub.map((p) => p.id).concat(reg.locales.map((p) => p.id)));
   for (const d of ind.appareils) {
@@ -228,7 +232,7 @@ async function liste() {
     if (p && connues.has(p)) (par[p] = par[p] || []).push(a);
     else if (!p || estLocale(p) || (x && !panne)) autres.push(a); // sans pièce, ou pièce disparue : « Autres » (hub injoignable : pièce inconnue, non listé)
   }
-  const pieces = hub.map((p) => ({ id: p.id, nom: p.name, icone: p.icone || null, locale: false, independants: par[p.id] || [] }))
+  const pieces = hub.map((p) => ({ id: p.id, nom: p.name, icone: p.icone || null, locale: false, ...(lecture ? { lecture: true } : {}), independants: par[p.id] || [] }))
     .concat(reg.locales.map((p) => ({ id: p.id, nom: p.nom, icone: p.icone, locale: true, independants: par[p.id] || [] })));
   return { pieces, autres, panne, time: new Date().toISOString() };
 }
@@ -247,7 +251,7 @@ async function vue() {
     if (pid && noms.has(pid)) piece = { id: pid, nom: noms.get(pid) };
     else if (pid && !estLocale(pid) && hubInconnu) piece = { id: pid, nom: null }; // piece du hub, hub injoignable : nom inconnu
     if (piece) nb[pid] = (nb[pid] || 0) + 1;
-    return { id: d.id, nom: d.nom, genre: d.genre, origine: d.origine, piece, ...(d.fixe ? { fixe: true } : {}) };
+    return { id: d.id, nom: d.nom, genre: d.genre, origine: d.origine, piece, ...(d.fixe ? { fixe: true } : {}), ...(d.zone ? { zone: d.zone } : {}) }; // zone : V2.5 etape ha-pieces
   });
   for (const x of cibles) for (const p of x.pieces) p.independants = nb[p.id] || 0;
   return {

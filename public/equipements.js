@@ -280,7 +280,9 @@
     // Lampe et prise : pastille de pièce du panneau des lumières (fenêtre « Ranger ») ; autres : pièce en texte
     if (eq.nouveau || neufOuvert === eq.id) h.appendChild(el("span", "eq-puce eq-neuf", "Nouveau")); // étape tuiles-regles : vignette ici seulement (tuile : bulle jaune)
     if (eq.simule) h.appendChild(el("span", "eq-puce eq-simu", "Simulé")); // V2.3 : source simulée ; rangé comme un appareil indépendant (registre local)
-    if (eq.simule && APP.piecesChoix && eq.elements && eq.elements[0]) h.appendChild(APP.piecesChoix.pastille([eq.elements[0]], eq.nom));
+    // V2.5 étape ha-pieces : tout équipement rangeable localement (Home Assistant, source simulée) : pastille « Ranger » (APP.piecesChoix.pastilleEq)
+    const pe = APP.piecesChoix && f !== "lampe" && f !== "prise" ? APP.piecesChoix.pastilleEq(eq) : null;
+    if (pe) h.appendChild(pe);
     else if ((f === "lampe" || f === "prise") && d && APP.piecesChoix) h.appendChild(APP.piecesChoix.pastille([d.id], eq.nom));
     else if (!eq.absent && f !== "hub") h.appendChild(el("span", "eq-pp", (eq.piece && eq.piece.name) || "Autres"));
     const q = el("button", "eq-aide", "?"); q.setAttribute("aria-label", "Aide"); q.onclick = () => { aide = true; rendreDetail(); };
@@ -310,7 +312,7 @@
     if (eq.absent) {
       const c = el("div", "eq-carte");
       c.appendChild(el("div", "eq-note", "Absent du hub depuis le " + date(eq.absent_depuis) + ". Il sera oublié 30 jours après ; son rangement dans les pièces est gardé."));
-      const o = el("button", "eq-bouton eq-oublier adm" + (oubli === eq.id ? " arme" : ""), oubli === eq.id ? "Toucher encore pour oublier" : "Oublier maintenant");
+      const o = el("button", "b-small eq-bouton eq-oublier adm" + (oubli === eq.id ? " arme" : ""), oubli === eq.id ? "Toucher encore pour oublier" : "Oublier maintenant");
       o.onclick = () => oublier(eq.id);
       c.appendChild(o); box.appendChild(c);
       return box;
@@ -498,7 +500,7 @@
       if (C.expose(ov0)) {
         const r0 = el("div", "eq-posrow eq-sens"), ajout = (txt, sens, risque) => {
           const code = C.codeOuverture(ov0, sens); if (!code) return;
-          const b = el("button", "eq-bouton", txt);
+          const b = el("button", "b-small eq-bouton", txt);
           if (!C.peut(ov0)) inactif(b, eq);
           else if (risque && ov0.sensible) C.deuxAppuis(b, eq.id + "|ouvrir", "Confirmer ?", () => C.ecrire(eq, ov0, code, { confirm: true }));
           else b.onclick = () => C.ecrire(eq, ov0, code, ov0.sensible ? { confirm: true } : undefined);
@@ -512,7 +514,7 @@
     const r = el("div", "eq-posrow"), haut = rond("", "▲", "Position visée : monter de 5 %"), bas = rond("", "▼", "Position visée : descendre de 5 %");
     const s = document.createElement("input"); s.type = "range"; s.min = 0; s.max = 100; s.step = 1; s.value = cible(); s.className = "eq-rng eq-cible"; s.setAttribute("aria-label", "Position visée");
     const stop = !!m && C.expose(de(eq, "ouverture")); // « Stop » seulement si l'arrêt est exposé
-    const aller = el("button", "eq-aller" + (stop ? " stop" : ""), "");
+    const aller = el("button", "b-main eq-aller" + (stop ? " stop" : ""), "");
     const peindre = () => { s.value = cible(); aller.innerHTML = stop ? '<span>■</span>Stop' : "<span>▶</span>Aller à " + cible() + " %"; majPre(); };
     const poser = (x) => { cibles[eq.id] = Math.max(0, Math.min(100, Math.round(x))); allerT = 0; aller.classList.remove("arme"); peindre(); };
     haut.onclick = () => poser(Math.ceil(cible() / 5) * 5 - 5);

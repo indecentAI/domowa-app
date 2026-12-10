@@ -17,11 +17,11 @@ header{padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-in
 .menu.open{transform:none;box-shadow:10px 0 24px var(--ombre-a50)}
 .mlabel{text-transform:uppercase;margin:16px 8px 6px;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
 .mitem{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:transparent;color:var(--text);min-height:50px;margin-bottom:2px;font-size:17px;font-weight:400;border:1px solid transparent;border-radius:14px}
-.mitem.sel{background:var(--sel-a9);color:var(--neutre-100);border-color:var(--sel);box-shadow:0 0 0 1px var(--sel),var(--sel-lueur)}
+.mitem.sel{color:var(--neutre-100);border-color:var(--sel);box-shadow:var(--sel-anneau)}
 .mitem:active{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel),var(--sel-lueur)}
 /* V1.6 : menu « ⋯ » de l'en-tête (navigation.js) : Actualiser, Plein écran, Affichage ; ancré sous le bouton, au-dessus des vues */
 .hr{position:relative;display:flex;align-items:center}
-.pmenu{position:absolute;right:0;top:calc(100% + 10px);z-index:30;width:320px;padding:8px;border-radius:18px;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--ligne-a20);box-shadow:var(--flottant-ombre)}
+.pmenu{position:absolute;right:0;top:calc(100% + 10px);z-index:30;width:320px;padding:8px;border-radius:var(--r-carte-int);background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--ligne-a20);box-shadow:var(--flottant-ombre)}
 .pitem{display:flex;align-items:center;width:100%;min-height:48px;margin:0 0 4px;padding:0 14px;border-radius:12px;background:transparent;color:var(--text);font-size:16px;font-weight:400;text-align:left}
 .pitem.hidden{display:none} /* V1.9 : #fsBtn et #apkBtn selon l'APK (sinon display:flex l'emporte sur .hidden) */
 .pitem:active{background:var(--sel-a9)}

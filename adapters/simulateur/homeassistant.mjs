@@ -5,7 +5,7 @@
 // versEquipements, actionLumiere ; ecriture.mjs : actionDe, masquer), sans réseau ni fichier. Entités <domaine>.simu_… (identifiants ha-<domaine>-simu_…) ; équipements simulateur:<device_id ou entité>.
 // Codes fictifs de la serrure (1357) et de l'alarme (2468), dits dans l'aide. Panneau : panneau() et agir(cle, action) (liste fermée ACTIONS).
 import { HttpError } from '../../core/http.mjs';
-import { depuisEtats, versModele, versEquipements, actionLumiere, entiteDe, DOMAINES } from '../homeassistant/modele.mjs';
+import { depuisEtats, versModele, versEquipements, actionLumiere, entiteDe, DOMAINES, rangeablesDe } from '../homeassistant/modele.mjs';
 import { actionDe, masquer } from '../homeassistant/ecriture.mjs';
 
 export const CODE_ALARME = '2468', CODE_SERRURE = '1357';
@@ -328,11 +328,8 @@ export function creerHa(horloge = () => Date.now()) {
     appliquer: async (n, st, o) => { const x = actionLumiere(n, st, o); if (x) service(x.chemin, x.corps); },
     ecrire: async (element, cap, valeur, descripteur, options) => { const x = actionDe(element, cap, valeur, descripteur, options); service(x.chemin, x.corps); },
     equipements: async () => equipementsBruts(),
-    rangeables: () => masquer(versEquipements(copie(etats), reg, {})).filter((e) => !e.systeme).map((e) => {
-      const st = etats.find((x) => x.entity_id === entiteDe(e.elements[0])), d = st ? dom(st.entity_id) : '';
-      // V2.4 etape piece-plan : personne et traceur (presence) fixes, toujours dans « Autres »
-      return { id: e.elements[0], nom: e.nom, genre: d === 'light' ? 'lumiere' : d === 'switch' && st.attributes.device_class === 'outlet' ? 'prise' : d === 'person' || d === 'device_tracker' ? 'traceur' : 'capteur', ...(d === 'person' || d === 'device_tracker' ? { fixe: true } : {}) };
-    }),
+    // V2.4 etape piece-plan : personne et traceur (presence) fixes, toujours dans « Autres » ; V2.5 etape ha-pieces : meme fonction que le vrai adaptateur (rangeablesDe)
+    rangeables: () => rangeablesDe(masquer(versEquipements(copie(etats), reg, {})), etats),
     ids: () => depuisEtats(copie(etats)).map((d) => d.id),
   };
 }

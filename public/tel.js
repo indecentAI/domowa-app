@@ -311,7 +311,7 @@
       g.appendChild(s);
     }
     corps.appendChild(g);
-    const d = el("button", "b-light tf-ong-defaut", "Par défaut");
+    const d = el("button", "b-small tf-ong-defaut", "Par défaut");
     d.setAttribute("data-cle", "defaut");
     d.disabled = reglage.join("|") === ORIGINE.join("|");
     d.onclick = () => { enregistrer(ORIGINE.slice()); remplir(); };
@@ -358,7 +358,7 @@
 
   // Feuille de réglages (V1.6, étape 4 ; V2.4 étape piece-plan) : le panneau des commandes (#panel, panel.js) suit la sélection (ouvert dès qu'une forme est choisie,
   // classe q-ouvert de #viewLights) ; en portrait, il monte du bas sous le plan, poignée en tête : un appui ou un glisser vers le bas la ferme en quittant la sélection
-  // (Retour et Échap de même, APP.modesDessus de panel.js) ; en paysage, colonne de droite.
+  // (Retour et Échap de même, APP.modesDessus de panel.js) ; un geste commencé sur une commande (APP.surCommande de panel.js) ne la ferme jamais ; en paysage, colonne de droite.
   const panel = $("panel"), poignee = el("button", "tf-poignee", "");
   function fermerFeuille() { if (APP.view === "lights" && APP.selVider && (APP.selIds().length || APP.selEqIds().length)) { APP.selVider(); APP.render(); } }
   function ouvrirFeuille() { /* ouverte par la sélection elle-même */ }
@@ -366,7 +366,7 @@
     poignee.setAttribute("aria-label", "Fermer les réglages"); poignee.type = "button";
     poignee.onclick = fermerFeuille;
     let y0 = null;
-    panel.addEventListener("touchstart", (e) => { y0 = panel.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+    panel.addEventListener("touchstart", (e) => { y0 = panel.scrollTop <= 0 && e.touches.length === 1 && !(APP.surCommande && APP.surCommande(e.target)) ? e.touches[0].clientY : null; }, { passive: true });
     panel.addEventListener("touchend", (e) => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 80) fermerFeuille(); y0 = null; }, { passive: true });
     panel.insertBefore(poignee, panel.firstChild);
     APP.telFeuille = { ouvrir: ouvrirFeuille };

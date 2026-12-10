@@ -56,7 +56,9 @@ export async function independants() {
       for (const d of Array.isArray(l) ? l : []) {
         if (!d || typeof d.id !== 'string' || !ID_RE.test(d.id) || vus.has(d.id)) continue;
         vus.add(d.id);
-        appareils.push({ id: d.id, nom: String(d.nom || d.id).slice(0, 60), genre: String(d.genre || '').slice(0, 30), adapter: x.id, origine: String(x.r.nom || x.id).slice(0, 30), vue: typeof d.vue === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(d.vue) ? d.vue : null, ...(d.fixe === true ? { fixe: true } : {}) });
+        appareils.push({ id: d.id, nom: String(d.nom || d.id).slice(0, 60), genre: String(d.genre || '').slice(0, 30), adapter: x.id, origine: String(x.r.nom || x.id).slice(0, 30), vue: typeof d.vue === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(d.vue) ? d.vue : null, ...(d.fixe === true ? { fixe: true } : {}),
+          // V2.5 etape ha-pieces : zone = piece par defaut donnee par le hub (zone de Home Assistant) quand l'appareil n'est pas range a la main
+          ...(d.zone && typeof d.zone.id === 'string' && ID_RE.test(d.zone.id) && typeof d.zone.name === 'string' ? { zone: { id: d.zone.id, name: d.zone.name.slice(0, 60) } } : {}) });
       }
     } catch (e) { pannes.push(String(x.r.nom || x.id).slice(0, 30)); }
   }));

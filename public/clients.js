@@ -252,7 +252,7 @@
     const c = el("div", "hb-note", ""); c.id = "caCompte"; s.appendChild(c);
     box.appendChild(s);
     box.appendChild(el("div", "hb-p", "Sur l'autre appareil, ouvrir " + (d.serveur.url || "l'adresse du serveur") + " dans Chrome, vérifier l'empreinte du certificat, puis taper ce code. Il ne sert qu'une fois."));
-    box.appendChild(bouton("b-light hb-large", "Terminer", () => finCode("")));
+    box.appendChild(bouton("b-small hb-large", "Terminer", () => finCode("")));
   }
   function liste(box) {
     const admin = !d.moi || d.moi.role === "admin"; // V2.3 étape droits : appareil Usage, liste en lecture seule
@@ -272,11 +272,11 @@
         : el("div", "ca-vu", "Dernière visite : " + date(c.vu_le)));
       r.appendChild(t);
       if (!admin) { l.appendChild(r); return; }
-      r.appendChild(bouton("ca-chrole" + (arme === cr ? " arme" : ""), arme === cr ? "Confirmer : " + nomRole(vers) : "Changer le rôle", () => {
+      r.appendChild(bouton("b-small ca-chrole" + (arme === cr ? " arme" : ""), arme === cr ? "Confirmer : " + nomRole(vers) : "Changer le rôle", () => {
         if (arme !== cr) { arme = cr; clearTimeout(armeT); armeT = setTimeout(() => { arme = ""; rendre(); }, 8000); rendre(); return; }
         desarmer(); changerRole(c, vers);
       }));
-      r.appendChild(bouton("ca-rev" + (arme === cle ? " arme" : ""), arme === cle ? "Confirmer" : "Révoquer", () => {
+      r.appendChild(bouton("b-danger ca-rev" + (arme === cle ? " arme" : ""), arme === cle ? "Confirmer" : "Révoquer", () => {
         if (arme !== cle) { arme = cle; clearTimeout(armeT); armeT = setTimeout(() => { arme = ""; rendre(); }, 8000); rendre(); return; }
         desarmer(); revoquer(c);
       }));

@@ -9,7 +9,8 @@
 .onglet{flex:1;min-width:0;min-height:56px;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid transparent;border-radius:14px;background:transparent;color:var(--texte-60);font-size:12px;font-weight:500;box-shadow:none}
 /* V2.3 étape onglets : nom d'un onglet (pièce, catégorie) sur une ligne, coupé par « … » */
 .onglet span{max-width:100%;padding:0 2px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.onglet[aria-current="page"]{color:var(--neutre-100);background:var(--sel-a9);border-color:var(--sel-a35)}
+.onglet[aria-current="page"]{position:relative;color:var(--text);background:var(--surface-7)}
+.onglet[aria-current="page"]::after{content:"";position:absolute;left:18px;right:18px;bottom:3px;border-bottom:2px solid var(--sel)}
 /* Écrans « Appareils » et « Plus » : liste de lignes de 56 px, défilement vertical dans la vue */
 .tf-vue{flex-direction:column;align-items:stretch;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px calc(12px + env(safe-area-inset-right)) 24px calc(12px + env(safe-area-inset-left))}
 .tf-liste{display:flex;flex-direction:column;gap:8px;width:100%;max-width:640px;margin:0 auto}
