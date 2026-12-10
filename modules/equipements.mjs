@@ -8,7 +8,8 @@
 // V2.5 etape categories-perso : categories_perso [{id, nom}] de GET /api/equipements, categorie = cle integree ou id perso ; POST /api/equipements/categories/creer {nom, equipement?},
 // /renommer {id, nom}, /supprimer {id} (Admin ; donnees/categories-perso.json).
 // Alarmes (V2.1 etape alarmes) : GET /api/equipements/alarmes -> {alarmes: [{id, nom, piece, cap, depuis}]}. Presence (V2.2 ha-localisation) : GET /api/equipements/presence ->
-// {presence: [{id, nom, zone, maison}]} (personnes, zone seulement).
+// {presence: [{id, nom, zone, maison}]} (personnes, zone seulement). V2.5 etape capacites-masquees : capacites masquees retirees (modules/capacites-masquees.mjs).
+// V2.5 etape appareils-visibles : appareils masques retires (core/appareils.mjs) ; GET /api/equipements?tous=1 (Admin) : invisibles [equipement] a part (fenetre « Appareils visibles »).
 // Ecriture generique (V2.1 etape ecriture-generique) : POST /api/equipements/:id/capacite {element, cap, valeur?, confirm?, options?} -> {ok, equipement} (core/appareils.mjs ecrireCapacite).
 // Contrats « Capacités » et « Données sensibles » de .claude/rules/equipements.md. Lampes et prises de la vue Lumières : leurs routes (inchangées).
 import fs from 'node:fs';
@@ -16,10 +17,12 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { HttpError } from '../core/http.mjs';
 import { DONNEES, ecrireJson } from '../core/outils.mjs';
-import { equipements, codeAppairage, ecrireCapacite } from '../core/appareils.mjs';
+import { equipements, codeAppairage, ecrireCapacite, masques } from '../core/appareils.mjs';
 import { lireRegistre } from './pieces-registre.mjs';
 import { roleDemande } from '../core/routeur.mjs';
 import { reservee } from '../core/capacites.mjs';
+import { lireMasques, masquerTous } from './capacites-masquees.mjs';
+import { lire as lireVisibles } from './appareils-visibles.mjs';
 
 const FICHIER = 'equipements.json';
 export const MAX_CONNUS = 2000;
@@ -316,7 +319,8 @@ export const routes = [
   // ?frais=1 : sans le cache court (bouton Actualiser de la vue)
   ['GET', '/api/equipements', async (c) => {
     const frais = /[?&]frais=1(&|$)/.test(String(c.req.url || ''));
-    const r = await equipements(frais);
+    // V2.5 etape appareils-visibles : lecture de tous (suivi : un appareil masque n'est jamais « Absent du hub »), masques retires ensuite ; ?tous=1 (Admin) : rendus a part dans invisibles
+    const r = await equipements(frais, true), mv = masques(), cache = (e) => !!mv && mv.equipements.has(e.id);
     const f = lire();
     const s = suivre(f.connus, r.equipements, r.repondu, Date.now(), f.absent);
     let lisible = f.lisible;
@@ -324,25 +328,35 @@ export const routes = [
     const ic = lireIcones().icones, ca = lireCategories().categories, pe = lirePerso(), cat = (id) => pe.equipements[id] || ca[id];
     // V2.5 etape ha-systeme : elements systeme d'un hub (equipement systeme: true, ex. modules complementaires de Home Assistant) a part, dans systeme (fenetre Hubs) : jamais dans
     // equipements (vue Equipements, accueil, pieces, categories) ; suivis comme les autres (suivre : jamais « Absent du hub » parce qu'ils sont a part)
-    const tous = avecPieces(r.equipements).map((e) => ({ ...e, nouveau: f.lisible && s.nouveaux.has(e.id), ...(ic[e.id] ? { icone: ic[e.id] } : {}), ...(cat(e.id) ? { categorie: cat(e.id) } : {}) }));
-    const { liste, systeme } = aPart(tous);
-    for (const a of s.absents) {
-      liste.push({ id: a.id, adapter: a.id.split(':')[0], nom: a.nom || '(sans nom)', absent: true, absent_depuis: a.absent_depuis, joignable: false, piece: { id: null, name: 'Autres' },
-        elements: [], capacites: [], codes: [], inconnues: 0, nouveau: false });
-    }
+    // V2.5 etape capacites-masquees : capacites decochees retirees (masquees annoncees a part pour la fenetre « Capacités »)
+    const mq = lireMasques();
+    const tous = masquerTous(avecPieces(r.equipements), mq.masques).map((e) => ({ ...e, nouveau: f.lisible && s.nouveaux.has(e.id), ...(ic[e.id] ? { icone: ic[e.id] } : {}), ...(cat(e.id) ? { categorie: cat(e.id) } : {}) }));
+    const { liste: tousVisibles, systeme } = aPart(tous);
+    const abs = (a) => ({ id: a.id, adapter: a.id.split(':')[0], nom: a.nom || '(sans nom)', absent: true, absent_depuis: a.absent_depuis, joignable: false, piece: { id: null, name: 'Autres' },
+      elements: [], capacites: [], codes: [], inconnues: 0, nouveau: false });
+    const liste = tousVisibles.filter((e) => !cache(e)), invisibles = tousVisibles.filter(cache);
+    for (const a of s.absents) (cache(a) ? invisibles : liste).push(abs(a));
     // V2.3 etape droits : appareil Usage, position GPS retiree et commandes sensibles ou de securite en lecture (vuUsage)
     const admin = roleDemande(c.req) === 'admin';
-    return { equipements: admin ? liste : liste.map(vuUsage), systeme: admin ? systeme : systeme.map(vuUsage), pannes: r.pannes, lisible, categories_perso: persoPublic(pe), perso_lisible: pe.lisible, distant: !!c.req.distant, time: new Date().toISOString() };
+    const plus = {};
+    if (admin && /[?&]tous=1(&|$)/.test(String(c.req.url || ''))) {
+      // Masque mais ni lu ni absent (hub injoignable) : nom du fichier, sans capacite
+      const vus = new Set(invisibles.map((e) => e.id)), f = lireVisibles();
+      for (const id of mv ? mv.equipements : []) if (!vus.has(id)) invisibles.push({ ...abs({ id, nom: (f.masques[id] || {}).nom }), absent_depuis: null, non_lu: true });
+      plus.invisibles = invisibles;
+      plus.visibles_lisible = f.lisible;
+    }
+    return { equipements: admin ? liste : liste.map(vuUsage), systeme: admin ? systeme : systeme.map(vuUsage), pannes: r.pannes, lisible, categories_perso: persoPublic(pe), perso_lisible: pe.lisible, masques_lisible: mq.lisible, distant: !!c.req.distant, ...plus, time: new Date().toISOString() };
   }],
   // Alarmes en cours (bandeau de toutes les vues, public/alarmes.js) : liste courte, depuis le cache court des equipements
   ['GET', '/api/equipements/alarmes', async () => {
     const r = await equipements(false);
-    return { alarmes: alarmes(avecPieces(r.equipements)), time: new Date().toISOString() };
+    return { alarmes: alarmes(avecPieces(masquerTous(r.equipements, lireMasques().masques))), time: new Date().toISOString() };
   }],
   // Presence (V2.2 ha-localisation) : carte « Présence » de l'accueil, depuis le cache court des equipements ; zone seulement, jamais de coordonnees
   ['GET', '/api/equipements/presence', async () => {
     const r = await equipements(false);
-    return { presence: presence(r.equipements), time: new Date().toISOString() };
+    return { presence: presence(masquerTous(r.equipements, lireMasques().masques)), time: new Date().toISOString() };
   }],
   // Icones (etape icones) : par equipement et par element (une lampe : la meme icone dans les vues Lumieres et Equipements)
   ['GET', '/api/equipements/icones', async () => {

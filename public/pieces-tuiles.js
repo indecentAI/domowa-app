@@ -3,15 +3,16 @@
 // sous le plan en portrait (dans la colonne qui défile). L'utilisateur y met les tuiles qu'il veut, de tout équipement, rangé dans la pièce ou non : sa tuile de la vue
 // Équipements (APP.equipements.tuile : actions rapides, appui = sa configuration) ou son panneau de commande (APP.equipements.commandes, ou APP.equipements.lumiere pour une lampe
 // ou une prise : mêmes cartes et mêmes routes que le panneau du plan) ; une capacité seule (raccourci de la V2.3) reste affichée. Données : GET /api/pieces-vues (à chaque
-// actualisation, crochet 12), équipements lus par plan.js (APP.planEquip). Ajout (Admin) : bouton « + » du titre du plan (#pvAjout) ou de la zone vide -> fenêtre #pvFenetre
-// (tous les équipements, par pièce, celle-ci d'abord ; « Tuile » ou « Panneau »). Ranger (Admin) : mode Organiser du plan (APP.organize) : ‹ › Retirer, glisser ; chaque
+// actualisation, crochet 12), équipements lus par plan.js (APP.planEquip). Étape piece-entete (demande du 10/12) : bouton « Widgets » de la ligne du haut (#pvBouton, Admin)
+// -> fenêtre #pvFenetre (widgets affichés, Retirer ; puis tous les équipements, par pièce, celle-ci d'abord ; « Raccourci » ou « Panneau ») ; titre « Widgets » (s'il y en a)
+// avec « + » (même fenêtre) et son propre crayon (mode Ranger, à part du mode Organiser du plan) : Taille, croix de chaque widget, glisser ; chaque
 // changement = un POST /api/pieces-vues {piece, blocs} (liste complète). Zone refaite seulement si ce qu'elle montre change, jamais pendant un geste ni un réglage en cours.
 // Grille à la manière de l'accueil d'Android (étape piece-widgets) : chaque widget a sa place et sa taille en cases (TAILLES par genre), déplacé et redimensionné
 // en mode Organiser (glisser, poignée, « Taille », flèches du clavier). Genres de bloc (GENRES) : tuile, panneau, capacite ; un futur widget (horloge, météo…) sera un genre de plus, avec son format côté serveur (étape à part).
 (function () {
   const el = APP.el, $ = APP.$;
   let vues = {}, lues = false, lisible = true, motif = "", max = 24, envoi = false, choisi = null, fen = null, liste = null, filtre = "", aideOuverte = false;
-  let signature = "", geste = false, retard = null, instances = [], cote = null;
+  let signature = "", geste = false, retard = null, instances = [], cote = null, ranger = false, rangerPiece = null;
 
   function lire() {
     APP.api("GET", "/api/pieces-vues", null, (err, d) => {
@@ -24,7 +25,7 @@
 
   const pieceAffichee = () => APP.view === "lights" && APP.room && APP.room !== "all" && !APP.cat;
   const equip = () => (APP.planEquip && APP.planEquip()) || null;
-  const org = () => pieceAffichee() && APP.organize && APP.admin();
+  const org = () => pieceAffichee() && ranger && APP.admin(); // mode Ranger des widgets (crayon du titre « Widgets »), jamais avec le mode Organiser du plan
   const C = () => APP.cartes;
   const E = () => APP.equipements;
   const appareil = (id) => (APP.find ? APP.find(APP.devices || [], id) : null);
@@ -37,11 +38,13 @@
   const dessous = () => !!(window.matchMedia && window.matchMedia("(max-width:820px),(orientation:portrait)").matches);
   function montrer(eq) { APP.nav.vue("equip"); if (E() && E().montrer) E().montrer(eq.id); }
 
-  // Bloc -> {b, eq, c?} (affichable) ou {b, absent: true} (équipement ou capacité introuvable)
+  // Bloc -> {b, eq, c?} (affichable) ou {b, absent: true} (équipement ou capacité introuvable) ; V2.5 étape capacites-masquees : capacité masquée -> {b, masque: true}, jamais montré
   function resoudre(b) {
+    if (APP.appareilMasque && APP.appareilMasque(b.id)) return { b: b, masque: true }; // V2.5 étape appareils-visibles : appareil masqué, jamais montré (widget gardé)
     const eq = (equip() || []).filter((e) => e.id === b.id && !e.absent)[0];
     if (!eq) return { b: b, absent: true };
     if (!b.cap) return { b: b, eq: eq };
+    if ((eq.masquees || []).some((m) => m.cap === b.cap && m.element === b.element) || (APP.capMasquee && APP.capMasquee(b.element, b.cap))) return { b: b, masque: true };
     const c = (eq.capacites || []).filter((x) => x.cap === b.cap && x.element === b.element)[0];
     return c && !c.secret && !c.prive ? { b: b, eq: eq, c: c } : { b: b, absent: true };
   }
@@ -183,7 +186,8 @@
     });
   }
   function poser(c, p) { const o = {}; o[c] = p; envoyer(APP.room, placee(APP.room, o)); }
-  function retirer() { envoyer(APP.room, placee(APP.room).filter((b) => cle(b) !== choisi), () => { choisi = null; }); }
+  // Étape widget-croix (demande du 10/12) : croix en haut à droite de chaque widget en mode Ranger (plus de bouton « Retirer » dans la barre)
+  function retirer(c) { envoyer(APP.room, placee(APP.room).filter((b) => cle(b) !== c), () => { if (choisi === c) choisi = null; }); }
   // Tailles possibles du widget choisi (largeur puis hauteur croissantes) qui tiennent à sa place sans chevaucher ; « Taille » passe à la suivante
   function taillesLibres(c) {
     const l = listeDe(APP.room), P = places(l, eqDe), b = l.filter((x) => cle(x) === c)[0];
@@ -253,13 +257,12 @@
   }
   function bouton(cls, txt, lib, fn) { const b = el("button", cls, txt); b.type = "button"; if (lib) b.setAttribute("aria-label", lib); b.onclick = fn; return b; }
   const fois = (l, h) => l + " × " + h;
-  // Barre du mode : nombre, taille du widget choisi (appui : taille suivante qui tient), Retirer
+  // Barre du mode : nombre, taille du widget choisi (appui : taille suivante qui tient)
   function barre(nb) {
     const b = el("div", "pv-barre"), off = envoi || !lisible, P = choisi ? places(listeDe(APP.room), eqDe)[choisi] : null;
     const n = el("span", "pv-nb", nb + "/" + max); n.setAttribute("aria-label", "Widgets : " + nb + " sur " + max); b.appendChild(n);
     const ta = bouton("b-small pv-taille", P ? fois(P.l, P.h) : "Taille", P ? "Taille " + fois(P.l, P.h) + " : passer à la suivante" : "Taille du widget choisi", tailleSuivante);
     ta.disabled = off || !P || taillesLibres(choisi).length < 2; b.appendChild(ta);
-    const re = bouton("b-small pv-retirer", "Retirer", null, retirer); re.disabled = off || !P; b.appendChild(re);
     return b;
   }
   // Petite grille qui montre une taille (choix d'un widget, comme le sélecteur de widgets d'Android)
@@ -276,15 +279,16 @@
   function ouvrirFen() {
     if (fen || !pieceAffichee() || !APP.admin()) return;
     filtre = "";
-    fen = APP.pieces.cadre({ id: "pvFenetre", panneau: "pv-panel", titre: "Ajouter un widget", fermer: fermerFen, fermerCls: "pv-fermer", corps: "pv-corps", aide: ouvrirAide });
+    fen = APP.pieces.cadre({ id: "pvFenetre", panneau: "pv-panel", titre: "Widgets", fermer: fermerFen, fermerCls: "pv-fermer", corps: "pv-corps", aide: ouvrirAide });
     fen.piece = APP.room;
     fen.note = el("p", "hb-note", "");
+    fen.pris = el("div", "pv-pris");
     const f = el("input", "pv-filtre");
-    f.type = "search"; f.placeholder = "Chercher un appareil"; f.setAttribute("aria-label", "Chercher un appareil"); f.autocomplete = "off";
+    f.type = "search"; f.placeholder = "Ajouter : chercher un appareil"; f.setAttribute("aria-label", "Chercher un appareil à ajouter"); f.autocomplete = "off";
     f.oninput = () => { filtre = f.value; rendreFen(); };
     liste = el("div", "pv-liste");
     fen.filtre = f;
-    fen.body.appendChild(fen.note); fen.body.appendChild(f); fen.body.appendChild(liste);
+    fen.body.appendChild(fen.pris); fen.body.appendChild(fen.note); fen.body.appendChild(f); fen.body.appendChild(liste);
     if (APP.planRelire) APP.planRelire();
     rendreFen();
   }
@@ -295,9 +299,26 @@
     const piece = fen.piece, l = listeDe(piece), pris = {}, plein = l.length >= max, eqs = equip();
     l.forEach((b) => { pris[cle(b)] = true; });
     fen.note.textContent = !lisible ? (motif || "Widgets illisibles sur le serveur : rien ne peut être modifié.")
-      : plein ? max + " widgets au plus : retirez-en un (mode Organiser du plan) pour en ajouter un autre."
-      : "Choisissez le raccourci d'un appareil (ses actions rapides) ou son panneau de commande, de cette pièce ou d'une autre. " + l.length + "/" + max + ".";
+      : plein ? max + " widgets au plus : retirez-en un pour en ajouter un autre."
+      : "Ajoutez le raccourci d'un appareil (ses actions rapides) ou son panneau de commande, de cette pièce ou d'une autre.";
     const defil = fen.body.scrollTop;
+    // Widgets affichés (étape piece-entete) : nom, genre, taille, Retirer
+    fen.pris.replaceChildren(el("div", "hb-sec pv-gpris", "Dans cette pièce · " + l.length + "/" + max));
+    if (!l.length) fen.pris.appendChild(el("p", "hb-note", "Aucun widget pour l'instant."));
+    const P = places(l, eqDe);
+    l.forEach((b) => {
+      if (APP.appareilMasque && APP.appareilMasque(b.id)) return; // V2.5 étape appareils-visibles : widget d'un appareil masqué gardé, jamais montré
+      const e = eqDe(b), ok = e && !e.absent, p = P[cle(b)], r = el("div", "pv-eqligne pv-affiche"), ic = el("span", "pv-pic", "");
+      r.setAttribute("data-cle", cle(b));
+      ic.innerHTML = ok && E() && E().dessin ? E().dessin(e) : ""; r.appendChild(ic);
+      r.appendChild(el("span", "pv-eqnom", ok ? e.nom : "Absent du hub"));
+      r.appendChild(el("span", "pv-dim", GENRES[genreDe(b)].libelle + " · " + fois(p.l, p.h)));
+      const re = bouton("b-small pv-oter", "Retirer", (ok ? e.nom : "Widget absent du hub") + " : retirer de la pièce", () => {
+        envoyer(piece, placee(piece).filter((x) => cle(x) !== cle(b)), () => APP.banner((ok ? e.nom : "Widget") + " : retiré de la pièce.", "ok"));
+      });
+      re.disabled = envoi || !lisible; r.appendChild(re);
+      fen.pris.appendChild(r);
+    });
     liste.replaceChildren();
     if (!eqs) { liste.appendChild(el("p", "hb-note", "Lecture des appareils…")); return; }
     const q = sansAccent(filtre).trim();
@@ -340,14 +361,14 @@
   // Aide « ? » (routes et étapes réelles)
   const AIDE = () => [
     { titre: "Widgets de la pièce", lignes: [
-      "À droite du plan (sous le plan en portrait), jusqu'à " + max + " widgets par pièce, de n'importe quel appareil, rangé dans cette pièce ou non.",
+      "À droite du plan (sous le plan en portrait), sous le titre « Widgets », jusqu'à " + max + " widgets par pièce, de n'importe quel appareil, rangé dans cette pièce ou non.",
       "« Raccourci » : l'appareil en petit, comme dans la vue Appareils (ses actions rapides ; un appui ailleurs ouvre sa configuration). « Panneau » : son panneau de commande complet, comme quand on le choisit sur le plan.",
       "Quand vous choisissez une forme du plan, le panneau de commande glisse par-dessus les widgets ; la croix le referme.",
       "Les widgets sont communs à tous les appareils ; seul un appareil Admin peut les changer." ] },
     { titre: "Ajouter, ranger, retirer", lignes: [
-      "Ajouter : bouton « + » à côté du crayon du titre « Plan » (hors du mode Organiser) ; cherchez l'appareil, puis touchez « + Raccourci » ou « + Panneau ». Chaque ajout est enregistré tout de suite sur " + APP.lieu("cet appareil") + ".",
+      "Bouton « Widgets » en haut de la pièce (ou « + » du titre « Widgets ») : cette fenêtre. En haut, les widgets de la pièce (« Retirer » l'enlève) ; dessous, cherchez un appareil, puis touchez « + Raccourci » ou « + Panneau ». Chaque changement est enregistré tout de suite sur " + APP.lieu("cet appareil") + ".",
       "Comme sur l'écran d'accueil d'Android, les widgets sont posés sur une grille de " + COLS + " cases de large : deux widgets de 2 cases se mettent côte à côte. Le choix montre la taille de chacun (petite grille, « 2 × 2 »…) ; un widget ajouté prend la première place libre.",
-      "Ranger : crayon du titre « Plan » (mode Organiser). Touchez un widget pour le choisir, puis faites-le glisser vers une case libre, ou tirez la poignée ronde de son coin pour changer sa taille ; « 2 × 2 » dans la barre passe à la taille suivante qui tient. Un widget lâché sur un autre revient à sa place. Clavier : flèches. Retirer l'enlève. La coche ✓ termine.",
+      "Ranger : crayon du titre « Widgets », ou appui long sur un widget (il ne touche pas au plan, qui a son propre crayon). Touchez un widget pour le choisir, puis faites-le glisser vers une case libre, ou tirez la poignée ronde de son coin pour changer sa taille ; « 2 × 2 » dans la barre passe à la taille suivante qui tient. Un widget lâché sur un autre revient à sa place. Clavier : flèches. La petite croix en haut à droite d'un widget l'enlève. La coche ✓ termine.",
       "Un appareil retiré du hub reste dans la liste, marqué « Absent du hub », pour que vous puissiez le retirer. Les codes d'appairage et les positions GPS ne peuvent jamais devenir des widgets." ] },
     { titre: "Si ça ne marche pas", lignes: [
       "« Réservé à un appareil Admin » : cet appareil est en Usage (écran « Appareils autorisés » du serveur).",
@@ -357,7 +378,7 @@
   function fermerAide() {
     if (!aideOuverte) return;
     aideOuverte = false;
-    if (fen) { fen.body.replaceChildren(fen.note, fen.filtre, liste); rendreFen(); }
+    if (fen) { fen.body.replaceChildren(fen.pris, fen.note, fen.filtre, liste); rendreFen(); }
   }
   function ouvrirAide() {
     if (aideOuverte || !fen) return;
@@ -366,7 +387,18 @@
     fen.body.scrollTop = 0;
   }
   (APP.modesDessus = APP.modesDessus || []).push({ actif: () => !!fen, quitter: () => { fermerAide(); fermerFen(); } });
-  APP.surVue(() => { fermerFen(); fermerAide(); choisi = null; }, 54);
+  APP.surVue(() => { fermerFen(); fermerAide(); choisi = null; ranger = false; }, 54);
+
+  // Crayon du titre « Widgets » : mode Ranger (quitte le mode Organiser du plan)
+  const ICON_CRAYON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  const ICON_OK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+  const ICON_PLUS = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  function basculer() {
+    ranger = !org();
+    if (ranger) { APP.organize = false; APP.banner("Widgets : touchez-en un pour le choisir, faites-le glisser ou tirez sa poignée ; la croix d'un widget l'enlève. La coche ✓ du titre « Widgets » termine.", "ok"); }
+    else APP.banner("", "");
+    choisi = null; signature = ""; APP.render();
+  }
 
   // ---------- rendu ----------
   // Ce qui est montré : signature (zone refaite seulement si elle change : focus et réglages en cours gardés)
@@ -384,6 +416,26 @@
     if (!z) {
       z = el("section", "pv-zone hidden"); z.id = "pvTuiles"; z.setAttribute("aria-label", "Widgets de la pièce");
       z.addEventListener("pointerdown", () => { geste = true; });
+      // Étape appui-long (demande du 10/12) : appui long (0,6 s, annulé au-delà de 10 px) sur un widget = mode Ranger, ce widget choisi (Admin) ;
+      // le clic qui suit le lâcher est absorbé (aucune commande du widget ne part)
+      let t = null, x0 = 0, y0 = 0, fait = false;
+      const stop = () => { clearTimeout(t); t = null; };
+      z.addEventListener("pointerdown", (e) => {
+        fait = false; stop();
+        const k = e.target.closest && e.target.closest(".pv-bloc");
+        if (!k || org() || !APP.admin() || !lisible || !pieceAffichee() || (e.button && e.button !== 0)) return;
+        x0 = e.clientX; y0 = e.clientY;
+        t = setTimeout(() => {
+          t = null; fait = true; geste = false;
+          ranger = true; APP.organize = false; choisi = k.getAttribute("data-cle"); signature = "";
+          APP.banner("Widgets : faites glisser le widget choisi ou tirez sa poignée ; la croix d'un widget l'enlève. La coche ✓ du titre « Widgets » termine.", "ok");
+          APP.render();
+        }, 600);
+      });
+      z.addEventListener("pointermove", (e) => { if (t && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) stop(); });
+      z.addEventListener("pointerup", stop); z.addEventListener("pointercancel", stop);
+      z.addEventListener("contextmenu", (e) => { if (fait || (APP.admin() && e.target.closest && e.target.closest(".pv-bloc"))) e.preventDefault(); });
+      z.addEventListener("click", (e) => { if (fait) { fait = false; e.stopPropagation(); e.preventDefault(); } }, true);
       document.addEventListener("pointerup", () => { geste = false; });
       document.addEventListener("pointercancel", () => { geste = false; });
     }
@@ -398,31 +450,39 @@
   function rendre() {
     const v = $("viewLights");
     if (!v) return;
-    const z = zone(), sous = dessous(), ouverte = pieceAffichee() && lues, admin = APP.admin(), o = org();
+    const z = zone(), sous = dessous(), ouverte = pieceAffichee() && lues, admin = APP.admin();
+    if (APP.organize || !pieceAffichee() || rangerPiece !== APP.room) ranger = false; // le mode Organiser du plan quitte celui des widgets ; changer de pièce aussi
+    rangerPiece = APP.room;
+    const o = org();
     placer(z, sous);
     cote = sous;
     if (!o) choisi = null;
-    const L = ouverte ? listeDe(APP.room) : [], eqs = equip(), x = eqs ? L.map(resoudre) : [], vus = x.filter((y) => !y.absent);
-    // Bouton « + » du titre du plan (Admin, dans une pièce)
-    const aj = $("pvAjout");
-    if (aj) { aj.style.display = ouverte && admin && lisible && !o ? "" : "none"; // mode Organiser : place laissée aux dimensions de la pièce
-      aj.disabled = envoi || L.length >= max; }
-    const plTete = $("plTete"), sansPlan = !plTete || plTete.style.display === "none";
-    // Zone montrée : des tuiles (Admin : même absentes, pour les retirer) ; Admin dans une pièce sans appareil (titre du plan caché) : zone vide avec « + »
-    const montre = ouverte && (admin ? L.length > 0 || (sansPlan && !(APP.tel && !APP.telPlan)) : vus.length > 0);
+    const L = ouverte ? listeDe(APP.room) : [], eqs = equip(), x = eqs ? L.map(resoudre).filter((y) => !y.masque) : [], vus = x.filter((y) => !y.absent);
+    // Bouton « Widgets » de la ligne du haut (Admin, dans une pièce ; classe adm)
+    const bw = $("pvBouton");
+    if (bw) bw.style.display = pieceAffichee() ? "" : "none";
+    // Zone montrée seulement s'il y a des widgets (Admin : même absents, pour les retirer) ; sinon le bouton « Widgets » suffit
+    const montre = ouverte && (admin ? x.length > 0 || (!eqs && L.length > 0) : vus.length > 0);
     v.classList.toggle("pv-cote", montre && !sous);
     v.querySelector(".left").classList.toggle("pv-sous", montre && sous);
-    const s = [APP.room, montre, sous, o, choisi, envoi, lisible, admin, max, !!eqs, sansPlan].join("|") + "|" + JSON.stringify(L) + "|" + sig(o ? x : vus);
+    const s = [APP.room, montre, sous, o, choisi, envoi, lisible, admin, max, !!eqs].join("|") + "|" + JSON.stringify(L) + "|" + sig(o ? x : vus);
     if (s === signature) return;
     if (occupe()) { clearTimeout(retard); retard = setTimeout(() => APP.render(), 700); return; }
     signature = s;
     retirerInstances(); z.replaceChildren();
     z.className = "pv-zone" + (montre ? "" : " hidden") + (o ? " pv-org" : "") + (sous ? " pv-dessous" : "");
     if (!montre) return;
+    // Titre « Widgets » : « + » (fenêtre Widgets) et crayon au bout de la ligne (mode Ranger ; coche pour terminer) ; commandes du mode sous le titre
     const t = el("div", "pv-tete");
     t.appendChild(el("div", "pv-titre", "Widgets"));
-    if (o) t.appendChild(barre(L.length));
+    if (admin) {
+      if (!o && lisible) { const pl = bouton("pl-crayon pv-plus", "", "Ajouter un widget à la pièce", ouvrirFen); pl.innerHTML = ICON_PLUS; pl.title = "Ajouter un widget"; pl.disabled = envoi || L.length >= max; t.appendChild(pl); }
+      const cr = bouton("pl-crayon pv-crayon" + (o ? " sel" : ""), "", o ? "Terminer le rangement des widgets" : "Ranger les widgets", basculer);
+      cr.innerHTML = o ? ICON_OK : ICON_CRAYON; cr.title = o ? "Terminer" : "Ranger les widgets"; cr.setAttribute("aria-pressed", o ? "true" : "false");
+      t.appendChild(cr);
+    }
     z.appendChild(t);
+    if (o) z.appendChild(barre(L.length));
     if (!lisible) z.appendChild(el("div", "pv-motif", motif || "Widgets illisibles sur le serveur : rien ne peut être modifié."));
     const g = el("div", "pv-grille"), P = places(L, eqDe);
     let bas = 0;
@@ -441,6 +501,11 @@
         vo.onkeydown = (e) => clavier(e, c);
         vo.onclick = (e) => { if (e.detail === 0) { choisi = choisi === c ? null : c; signature = ""; APP.render(); } }; // clavier : Entrée ou Espace
         k.appendChild(vo);
+        // Croix (coin haut droit) : retire ce widget, enregistré tout de suite
+        const cx = bouton("pv-croix", "", "Retirer " + (y.eq ? y.eq.nom : "le widget absent du hub"), (e) => { e.stopPropagation(); retirer(c); });
+        cx.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        cx.title = "Retirer"; cx.disabled = envoi || !lisible;
+        k.appendChild(cx);
         // Poignée du widget choisi (coin bas droit) : glisser = redimensionner, entre les tailles de son genre
         if (c === choisi) {
           const po = el("button", "pv-poignee", "");
@@ -459,12 +524,7 @@
         const ca = el("div", "pv-case", ""); ca.style.gridColumn = String(xx + 1); ca.style.gridRow = String(yy + 1); g.insertBefore(ca, g.firstChild);
       }
     }
-    if (!L.length) {
-      const vide = el("div", "pv-vide");
-      vide.appendChild(el("p", "", "Aucun widget dans cette pièce."));
-      if (admin && lisible) vide.appendChild(bouton("b-small pv-ajouter", "+ Ajouter un widget", null, ouvrirFen));
-      g.appendChild(vide);
-    } else if (!eqs) g.appendChild(el("div", "pv-vide", "Lecture des appareils…"));
+    if (!eqs) g.appendChild(el("div", "pv-vide", "Lecture des appareils…"));
     z.appendChild(g);
   }
   APP.onRender(rendre, 29); // avant le plan (30) : la largeur du plan tient compte de la zone (plan.js, mesurer)
@@ -478,7 +538,7 @@
   }, 31);
   // Changement d'orientation : zone replacée (côté ou dessous)
   window.addEventListener("resize", () => { if (pieceAffichee() && cote !== dessous()) APP.render(); });
-  if ($("pvAjout")) $("pvAjout").onclick = ouvrirFen;
-  APP.pieceTuiles = { COLS: COLS, relire: lire, ouvrir: ouvrirFen, aCote: () => !!$("viewLights") && $("viewLights").classList.contains("pv-cote") };
+  if ($("pvBouton")) $("pvBouton").onclick = ouvrirFen;
+  APP.pieceTuiles = { COLS: COLS, relire: lire, ouvrir: ouvrirFen, rangement: () => org(), aCote: () => !!$("viewLights") && $("viewLights").classList.contains("pv-cote") };
 })();
 // FIN

@@ -3,9 +3,20 @@
 .rooms{display:flex;flex-wrap:wrap}
 .chip{background:var(--card2);color:var(--muted);min-height:46px;margin:0 8px 8px 0;font-size:16px;border:1px solid var(--line)}
 .chip.sel{background:var(--accent-24);color:var(--texte-96-b);border-color:var(--accent)}
-.selbar{display:flex;align-items:center;margin-bottom:12px}
+/* Étape piece-entete (demande du 10/12) : ligne du haut d'une pièce : « ← Retour », « Widgets » (pieces-tuiles.js), affichage Plan | Liste (deux segments, piste de 44 px) ;
+   hors d'une pièce : Tout sélectionner, Aucune, compteur ; pièce sans appareil : Retour et Widgets seulement (pl-vide) */
+.selbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.selbar .b-small{margin:0}
 .pl-retour{display:inline-flex;align-items:center;gap:6px;padding:0 14px 0 10px} /* étape piece-retour : « ← Retour » d'une pièce, en tête de la barre */
-.selbar.pl-vide>:not(.pl-retour){display:none}
+.pl-widgets{display:inline-flex;align-items:center;gap:8px;padding:0 16px 0 12px}
+.eq-piste.pl-vue{flex:none;padding:1px}
+.pl-vue .q-seg{position:relative;min-height:40px;padding:0 18px;font-size:14px}
+.pl-vue .q-seg::after{content:"";position:absolute;left:0;right:0;top:-3px;bottom:-3px}
+.selbar.pl-vide>:not(.pl-retour):not(.pl-widgets){display:none}
+/* Commandes du plan, sous son titre (#plCmd) : Tout sélectionner, Aucune, compteur ; mode Organiser : dimensions et Réinitialiser ; liste : sélection multiple */
+.pl-cmd{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:44px;margin:0 4px 6px}
+.pl-cmd .b-small{margin:0}
+.tl-astuce::after{content:"Appui long : sélection multiple";margin-left:auto;font-size:13px;color:var(--muted)}
 .tiles{display:flex;flex-wrap:wrap}
 body.busy .tiles{pointer-events:none}
 .bgloss{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:50%;background:radial-gradient(circle at 30% 22%,var(--reflet-a70) 0,var(--reflet-a0) 32%),radial-gradient(circle at 50% 50%,var(--ombre-a0) 55%,var(--ombre-a40) 100%)}
@@ -27,12 +38,12 @@ body.busy .tiles{pointer-events:none}
 #rooms{display:none}
 .selcount{font-size:13px;color:var(--muted)}
 /* V2.4 étape plan-liste : titre « Plan » au-dessus du plan, petit crayon au bout de la ligne, à droite (Organiser ; coche en mode Organiser) ; en mode Organiser, dimensions de la pièce et Réinitialiser à sa gauche (étape plan-dimensions) */
-.pl-tete{flex:none;display:flex;align-items:center;gap:10px;height:44px;margin:0 4px 6px}
+.pl-tete{flex:none;display:flex;align-items:center;gap:10px;height:44px;margin:0 4px 4px}
 .pl-titre{flex:1;text-transform:uppercase;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
 .pl-crayon{position:relative;flex:none;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-70)}
 .pl-crayon::after{content:"";position:absolute;inset:-7px;border-radius:50%}
 .pl-crayon.sel{border-color:var(--sel);color:var(--neutre-100);box-shadow:var(--sel-anneau)}
-.left{flex:1;min-width:0;margin-right:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;padding:30px;display:flex;flex-direction:column}
+.left{flex:1;min-width:0;margin-right:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;padding:24px 30px;display:flex;flex-direction:column}
 .bname{margin:0 0 4px 4px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:400;color:var(--muted)}
 .bub.sel .bname{color:var(--texte-96-b)}
 .bkind{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;color:var(--texte-91-a50);pointer-events:none}
@@ -58,10 +69,8 @@ body.busy .tiles{pointer-events:none}
    barre de sélection repliée (Plan, ou Tout sélectionner, Aucune, Régler, Terminer en mode sélection). */
 .tel #viewLights{flex-direction:column;padding:0}
 .tel .left{margin:0;padding:12px calc(12px + env(safe-area-inset-right)) 16px calc(12px + env(safe-area-inset-left))}
-.tel .selbar{flex-wrap:wrap;gap:8px;margin-bottom:10px}
-.tel .selbar .b-small{margin:0}
-.tel .selbar.tl-astuce::after{content:"Appui long : sélection multiple";margin-left:auto;font-size:13px;color:var(--muted)}
-.tl-liste{display:flex;flex-direction:column;gap:8px}
+.tel .selbar{margin-bottom:10px}
+.tl-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-content:start;gap:8px} /* étape piece-entete : liste aussi sur la tablette, en colonnes */
 .tl-app{display:flex;align-items:stretch;min-height:60px;border-radius:var(--r-tuile);background:var(--carte-fond);border:1px solid var(--carte-bord);box-shadow:var(--carte-ombre)}
 .tl-app.sel{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
 .tl-app.unreach{opacity:.55}
@@ -90,11 +99,10 @@ body.busy .tiles{pointer-events:none}
 .pl-cadre{display:contents}
 .pl-cadre.pl-ratio{display:block;flex:1 1 auto;min-height:240px;overflow:auto;-webkit-overflow-scrolling:touch}
 .pl-ratio .tiles.abs{flex:none}
-.pl-tete.pl-org{height:auto;min-height:44px;flex-wrap:wrap;row-gap:6px}
-/* V2.4 étape piece-tuiles : tuiles à droite du plan (#viewLights.pv-cote) : titre du mode Organiser resserré (titre « Plan » qui cède sa place, champs plus étroits), sur une ligne en 1024x600 */
-.pl-tete.pl-org .pl-titre{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* V2.4 étape piece-tuiles : widgets à droite du plan (#viewLights.pv-cote) : champs des dimensions plus étroits (commandes du plan sur une ligne en 1024x600) */
 #viewLights.pv-cote .pl-dim{width:60px;padding:0 8px}
 #viewLights.pv-cote .pl-dim::placeholder{font-size:12px}
-#viewLights.pv-cote .pl-tete{gap:8px}
 /* V2.4 étape plan-defilement : feuille du bas sur tout l'écran (portrait, q-plein de panel.js) : la colonne du plan se réduit à rien, sa position de défilement gardée */
-@media (orientation:portrait){#viewLights.q-plein .left{padding-top:0;padding-bottom:0}}
+/* Étape piece-entete (correctif du 10/12) : feuille fermée (height 46 % de la vue, marge −46vh, panneau.css) : la colonne ne dépasse jamais la vue ; sinon
+   son bas passait sous la barre d'onglets du smartphone (46 % de l'en-tête et des onglets) et la fin des widgets restait hors d'atteinte */
+@media (orientation:portrait){#viewLights.q-plein .left{padding-top:0;padding-bottom:0}.left{max-height:100%}}

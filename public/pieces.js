@@ -1,6 +1,6 @@
 // @zone pieces | Fenêtre « Nouvelle pièce » (préfixe np-, allure et classes hb- de la fenêtre Hubs) : carte « + » au bout de la ligne des pièces de l'accueil (APP.homePieces, home.js), crayon et « + » du volet Pièces (APP.nav.outilsPieces, menu.js) ;
 // GET /api/pieces (adaptateurs qui savent créer une pièce, leurs pièces et appareils ON/OFF ; pièces locales et appareils indépendants), nom (1 à 30 caractères, doublon refusé parmi les pièces du hub et locales),
-// icône dessinée ici (clés génériques déclarées par l'adaptateur), appareils du hub et indépendants (au moins un en tout ; sans pièce en premier ; « quittera <pièce> » ; sans appareil du hub : pièce locale),
+// icône dessinée ici (clés génériques déclarées par l'adaptateur), appareils du hub et indépendants (V2.5 étape piece-vide : aucun permis, pièce vide locale ; sans pièce en premier ; « quittera <pièce> » ; sans appareil du hub : pièce locale),
 // confirmation en deux appuis, POST /api/pieces, compte rendu (créée, déplacés, non déplacés : jamais annulé ni renvoyé), aide « ? ». Aucune marque. APP.pieces {ouvrir, svg, nomIcone, dessinees, cle, propre}.
 (function () {
   const el = APP.el;
@@ -61,20 +61,20 @@
   // ---------- état du formulaire ----------
   function verdict() {
     const taille = "1 à " + cible.max + " caractères.";
-    const n = propre(nom), nb = Object.keys(coches).length + Object.keys(cochesL).length;
+    const n = propre(nom);
     if (!n) return { ok: false, nom: "", aide: taille };
     if ([...n].length > cible.max) return { ok: false, nom: n, err: "Nom trop long : " + cible.max + " caractères au plus." };
     const meme = cible.pieces.concat(locales()).find((p) => cle(p.nom) === cle(n));
     if (meme) return { ok: false, nom: n, err: "Une pièce « " + meme.nom + " » existe déjà." };
     if (cle(n) === cle("Autres")) return { ok: false, nom: n, err: "« Autres » est réservé à la pièce par défaut." };
     if (!icone) return { ok: false, nom: n, aide: "Choisissez une icône." };
-    if (!nb) return { ok: false, nom: n, aide: taille, pied: "Cochez au moins un appareil." };
     return { ok: true, nom: n, aide: taille };
   }
   function choisis() { return cible.appareils.filter((a) => coches[a.id]); }
   function choisisL() { return independants().filter((a) => cochesL[a.id]); }
   function quittent() { return choisis().concat(choisisL()).filter((a) => a.piece); }
-  const locale = () => !choisis().length && choisisL().length > 0; // sans appareil du hub : pièce locale (sur la tablette)
+  const locale = () => !choisis().length; // sans appareil du hub (aucun compris, V2.5 étape piece-vide) : pièce locale (sur la tablette)
+  const vide = () => !choisis().length && !choisisL().length; // V2.5 étape piece-vide : pièce créée sans appareil, à remplir plus tard
 
   function rendreForm() {
     const box = el("div", "");
@@ -175,7 +175,8 @@
       return;
     }
     if (arme && v.ok) {
-      let t = loc ? "Créer « " + v.nom + APP.lieu(" » sur cet appareil (pièce locale) et y ranger ") + m + " appareil" + s(m) + (cible.locale ? "" : " indépendant" + s(m))
+      let t = vide() ? "Créer « " + v.nom + APP.lieu(" » sur cet appareil, vide (pièce locale)")
+        : loc ? "Créer « " + v.nom + APP.lieu(" » sur cet appareil (pièce locale) et y ranger ") + m + " appareil" + s(m) + (cible.locale ? "" : " indépendant" + s(m))
         : "Créer « " + v.nom + " » dans le hub et y déplacer " + n + " appareil" + s(n) + (m ? ", et y ranger " + m + " appareil" + s(m) + " indépendant" + s(m) : "");
       if (q.length) t += " (" + (q.length === 1 ? "1 quitte " + q[0].piece.nom : q.length + " quittent leur pièce") + ")";
       pied.appendChild(el("div", "hb-note", t + " ?"));
@@ -183,10 +184,11 @@
       pied.appendChild(bouton("b-main np-go np-arme", "Confirmer la création", envoyer));
       return;
     }
-    let note = v.pied || (cible.locale ? APP.lieu("La pièce est créée sur cet appareil : ses appareils y sont rangés sans changer le hub.")
+    let note = (vide() ? APP.lieu("Aucun appareil coché : la pièce est créée vide, sur cet appareil ; ajoutez-y des appareils plus tard avec son crayon" + (cible.locale ? "." : " (elle sera créée dans le hub dès qu'un appareil du hub y sera rangé)."))
+      : cible.locale ? APP.lieu("La pièce est créée sur cet appareil : ses appareils y sont rangés sans changer le hub.")
       : loc ? APP.lieu("Sans appareil du hub, la pièce reste sur cet appareil ; elle sera créée dans le hub dès qu'un appareil du hub y sera rangé.")
       : "La pièce est créée dans le hub (" + cible.nom + ") : elle apparaît aussi dans son application.");
-    if (!v.pied && q.length) note += " Les appareils cochés quittent leur pièce actuelle.";
+    if (q.length) note += " Les appareils cochés quittent leur pièce actuelle.";
     pied.appendChild(el("div", "hb-note", note));
     const b = bouton("b-main np-go", v.nom ? "Créer « " + v.nom + " »" + (n + m ? " (" + (n + m) + " appareil" + s(n + m) + ")" : "") : "Créer la pièce", () => {
       if (!verdict().ok) return;
@@ -224,6 +226,7 @@
     let t = "Pièce « " + d.piece.nom + " » créée " + (d.piece.locale ? APP.lieu("sur cet appareil (pièce locale)") : "dans le hub") + (d.confirmee ? "" : " (confirmée après vérification)") + ". ";
     if (!d.piece.locale) t += d.deplaces.length ? d.deplaces.length + " appareil" + s(d.deplaces.length) + " déplacé" + s(d.deplaces.length) + (d.echecs.length ? " : " + d.deplaces.map((a) => a.nom).join(", ") : "") + ". " : "Aucun appareil déplacé. ";
     if (r.length) t += r.length + " appareil" + s(r.length) + (c.locale ? "" : " indépendant" + s(r.length)) + " rangé" + s(r.length) + ".";
+    else if (d.piece.locale) t += "Pièce vide : ajoutez-y des appareils avec son crayon (accueil ou écran Pièces)."; // V2.5 étape piece-vide
     box.appendChild(el("div", "hb-ok", t));
     if (d.echecs.length) {
       box.appendChild(el("div", "hb-err", "Non déplacé" + s(d.echecs.length) + " : " + d.echecs.map((a) => a.nom + " (" + String(a.motif).replace(/\.$/, "") + ")").join(", ") +
@@ -236,11 +239,11 @@
     { titre: "Créer une pièce", lignes: [
       "1. Touchez « + » au bout de la ligne des pièces de l'accueil, ou « + Nouvelle pièce » en bas de l'écran Pièces.",
       "2. Tapez le nom (1 à 30 caractères ; un nom déjà pris, même avec d'autres majuscules ou accents, est refusé, comme « Autres », réservé à la pièce par défaut) et touchez une icône.",
-      APP.lieu("3. Cochez au moins un appareil : ceux qui n'ont pas de pièce sont en haut. Un appareil déjà rangé quitte sa pièce actuelle (« quittera … »). Les appareils indépendants (lave-linge, appareils SmartThings, caméras) sont en bas : ils sont rangés sur cet appareil, sans effet sur le hub."),
+      APP.lieu("3. Cochez les appareils à y mettre (ceux qui n'ont pas de pièce sont en haut), ou aucun : la pièce est alors créée vide et vous la remplirez plus tard avec son crayon. Un appareil déjà rangé quitte sa pièce actuelle (« quittera … »). Les appareils indépendants (lave-linge, appareils SmartThings, caméras) sont en bas : ils sont rangés sur cet appareil, sans effet sur le hub."),
       "4. Touchez « Créer », relisez le résumé, puis « Confirmer la création ». La pièce apparaît sur l'accueil.",
     ] },
     { titre: "Ce qu'il faut savoir", lignes: [
-      APP.lieu("Avec au moins un appareil du hub, la pièce est créée dans le hub lui-même : elle apparaît aussi dans l'application du hub. Sans appareil du hub, elle reste sur cet appareil (pièce locale) et sera créée dans le hub dès qu'un appareil du hub y sera rangé."),
+      APP.lieu("Avec au moins un appareil du hub, la pièce est créée dans le hub lui-même : elle apparaît aussi dans l'application du hub. Sans appareil du hub (ou vide), elle reste sur cet appareil (pièce locale) et sera créée dans le hub dès qu'un appareil du hub y sera rangé."),
       "Pour renommer, changer l'icône, ranger des appareils ou supprimer une pièce : crayon de sa carte sur l'accueil (ou appui long sur la carte), ou son crayon dans l'écran Pièces.",
       APP.lieu("Hub sans gestion des pièces (Home Assistant, hub simulé) : la pièce est créée sur cet appareil et ses lumières et prises y sont rangées, sans rien changer dans le hub ; ON / OFF de la pièce les commande une par une."),
       "Home Assistant : chaque zone de Home Assistant est une pièce de l'application, en lecture seule (sans crayon : renommez-la ou supprimez-la dans Home Assistant). Chaque appareil y est d'office ; avec la pastille de sa pièce (dans sa configuration, ou dans le panneau quand vous le choisissez dans une pièce), vous pouvez le ranger dans une pièce de l'application, qui l'emporte. Dans « Ranger », sa zone remplace « Autres » : la choisir le rend à sa zone.",
@@ -262,7 +265,7 @@
     return box;
   }
   const rendreAide = () => aide(AIDE, () => { vue = resultat ? "resultat" : "form"; rendre(); });
-  // Cadre des fenêtres de pièces (Nouvelle pièce, Pièces, Ranger, Ajouter un widget) : étape fenetres-cadre, cadre unique APP.cadre de fenetres.js
+  // Cadre des fenêtres de pièces (Nouvelle pièce, Pièces, Ranger, Widgets) : étape fenetres-cadre, cadre unique APP.cadre de fenetres.js
   // (voile hb-scrim : toucher du fond = o.fermer ; panneau hb-panel o.panneau ; « ? » si o.aide ; « × » de classe o.fermerCls ; corps hb-body + o.corps) -> {root, body}
   function cadre(o) { const c = APP.cadre(o); return { root: c.root, body: c.body }; }
   function rendre() {

@@ -153,19 +153,23 @@
   var sb = [];
   // Carte « Scénarios » (V1.5) : nom et nombre à gauche, un bouton-icône par favori à droite (tous : la carte s'élargit, la ligne défile) ;
   // toucher la carte ouvre l'onglet, toucher une icône applique le scénario (anneau blanc si actif).
+  // V2.5 étape scenes-hub-fav : favoris des scènes du hub (APP.scenesHub de scenes.js : nom, pas de lights) à la suite, lancés par APP.lancerSceneHub (jamais « actifs »).
   function favs() {
     var o = [], i, s;
     for (i = 0; i < (APP.scenes || []).length; i++) { s = APP.scenes[i]; if (s && s.fav === true) o.push(s); }
+    for (i = 0; i < (APP.scenesHub || []).length; i++) { s = APP.scenesHub[i]; if (s && s.fav === true) o.push(s); }
     return o;
   }
+  function nomScene(s) { return s.lights ? s.name : s.nom; }
   function scnSig() {
-    var f = favs(), o = [APP.scenes ? APP.scenes.length : "-"], i;
-    for (i = 0; i < f.length; i++) o.push(f[i].id + ":" + (f[i].icon || "") + ":" + f[i].name);
+    var f = favs(), o = [APP.scenes ? APP.scenes.length : "-", (APP.scenesHub || []).length], i;
+    for (i = 0; i < f.length; i++) o.push(f[i].id + ":" + (f[i].icon || "") + ":" + nomScene(f[i]));
     return o.join("|");
   }
   // Un scénario est actif quand tous ses appareils joignables sont dans l'état enregistré (mêmes tolérances que la vérification des commandes).
   function sceneActive(s) {
     var items = [], i, l, st, d;
+    if (!s.lights) return false; // scène du hub
     for (i = 0; i < s.lights.length; i++) {
       l = s.lights[i]; d = APP.find(APP.devices, l.id);
       if (!d || !d.reachable) continue;
@@ -184,7 +188,7 @@
     for (i = 0; i < sb.length; i++) {
       on = sceneActive(sb[i].s);
       sb[i].b.className = "hpow hscn " + (on ? "on" : "off");
-      sb[i].b.setAttribute("aria-label", sb[i].s.name + (on ? " (actif)" : ""));
+      sb[i].b.setAttribute("aria-label", nomScene(sb[i].s) + (on ? " (actif)" : ""));
     }
   }
   // Carte à favoris (Scénarios ; V1.5 : Animations, APP.homeFavoris) : {nom, compte, ouvrir, favoris: [{icone (svg, sinon étoile), titre, clic}]} -> {w, carte, boutons}
@@ -214,19 +218,20 @@
   }
   APP.homeFavoris = carteFavoris;
   function mkScenes() {
-    var n = APP.scenes ? APP.scenes.length : null, f = favs(), fav = [], j, r;
-    for (j = 0; j < f.length; j++) fav.push({ icone: f[j].icon && APP.sceneIcon(f[j].icon, 20), titre: f[j].name, clic: appliquer(f[j]) });
+    var n = APP.scenes ? APP.scenes.length + (APP.scenesHub || []).length : null, f = favs(), fav = [], j, r;
+    for (j = 0; j < f.length; j++) fav.push({ icone: f[j].icon && APP.sceneIcon(f[j].icon, 20), titre: nomScene(f[j]), clic: appliquer(f[j]) });
     r = carteFavoris({ nom: "Scènes", compte: n === null ? "" : n ? n + (n > 1 ? " scènes" : " scène") : "Aucune scène", ouvrir: APP.nav.scenes, favoris: fav });
     for (j = 0; j < f.length; j++) sb.push({ b: r.boutons[j], s: f[j] });
     return r.w;
   }
-  function appliquer(s) { return function () { APP.applyScene(s); }; }
+  function appliquer(s) { return function () { if (s.lights) APP.applyScene(s); else APP.lancerSceneHub(s); }; }
   function loadFavs() {
     APP.api("GET", "/api/scenarios", null, function (err, d) {
       if (err || !d || !d.scenarios) return;
       APP.scenes = d.scenarios; // signature de l'accueil (scnSig) : reconstruit seulement si les scénarios ont changé
       APP.renderHome();
     });
+    if (APP.chargerScenesHub) APP.chargerScenesHub(); // V2.5 étape scenes-hub-fav : favoris des scènes du hub
   }
   // V2.4 étape categories-accueil : vue Équipements sur la catégorie ; étape tuiles-regles : bulle jaune si elle contient des appareils « Nouveau »
   function mkCat(x) {

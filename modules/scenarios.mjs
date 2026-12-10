@@ -4,9 +4,10 @@
 // V1.5 : un scenario n'a pas d'animation (l'animation porte tout : lampes, etats, favori) ; un champ animation laisse par une version de travail est ignore.
 import { HttpError } from '../core/http.mjs';
 import { lireStrict, signalerIllisible, ecrireJson, nouvelId } from '../core/outils.mjs';
-import { lister, capturerScene, jouerScene, MAX_LIGNES_SCENE, equipements } from '../core/appareils.mjs';
+import { lister, capturerScene, jouerScene, MAX_LIGNES_SCENE, equipements, estMasque } from '../core/appareils.mjs';
 import { pourScene, phaseScene } from '../core/capacites.mjs';
 import { avecPieces } from './equipements.mjs';
+import { lireMasques, masquerTous, estMasquee, parElement } from './capacites-masquees.mjs';
 import { pourClient, reglage, KELVIN_MIN, KELVIN_MAX, ID_RE } from '../core/modele.mjs';
 import { executer, repondre } from './lots.mjs';
 
@@ -49,6 +50,14 @@ export function verifierChoix(ids, equipements) {
   if (!(ids || []).length && !(equipements || []).length) throw new HttpError(400, 'Choisissez au moins un appareil.');
   return { ids: [...new Set(ids || [])], equipements: [...new Set(equipements || [])] };
 }
+// Reglage d'une lampe sans ses capacites masquees (luminosite ; couleur et temperature_couleur : mode retire)
+export function sansMasquees(o, caps) {
+  if (!caps.length) return o;
+  const r = { ...o };
+  if (caps.includes('luminosite')) delete r.level;
+  if ((r.mode === 'color' && caps.includes('couleur')) || (r.mode === 'temperature' && caps.includes('temperature_couleur'))) { delete r.mode; delete r.hue; delete r.sat; delete r.kelvin; }
+  return r;
+}
 function capture(n, seul) {
   const o = { id: n.id, name: n.name, on: n.isOn === true };
   if (seul) return { ...o, seul: true }; // V2.4 etape scenes-editeur : ON/OFF seul (comme l'etat seul d'une entite de Home Assistant)
@@ -70,7 +79,8 @@ export function seulement(lignes) {
 }
 const listeIds = (l, re, msg) => { if (l === undefined) return []; if (!Array.isArray(l) || l.length > 60 || !l.every((i) => typeof i === 'string' && re.test(i))) throw new HttpError(400, msg); return [...new Set(l)]; };
 // Contenu capture maintenant : {lights, equipements} des choix (seuls : ON/OFF seul) ; lampes ou appareils inconnus : 404 (tolerant : ignores, et rien leve si le hub est injoignable)
-async function capturer(choix, seuls = new Set(), tolerant = false) {
+// masquer (scene enregistree seulement ; jamais l'instantane ni le retour, qui remettent tout) : capacites masquees non capturees
+async function capturer(choix, seuls = new Set(), tolerant = false, masquer = false) {
   let lights = [];
   try { lights = pourClient(await lister()); } catch (e) { if (choix.ids.length && !tolerant) throw e; } // equipements seuls : un hub sans lampe ni prise n'empeche rien
   let chosen = choix.ids.map((id) => lights.find((l) => l.id === id));
@@ -78,9 +88,10 @@ async function capturer(choix, seuls = new Set(), tolerant = false) {
   if (chosen.some((x) => !x)) throw new HttpError(404, 'Lumière inconnue.');
   const eq = choix.equipements.length ? await capturerScene(choix.equipements, new Set(lights.map((l) => l.id))) : { lignes: [], absents: [] };
   if (eq.absents.length && !tolerant) throw new HttpError(404, 'Appareil inconnu.');
-  const lignes = [];
-  for (const id of choix.equipements) { const l = eq.lignes.filter((x) => x.id === id); lignes.push(...(seuls.has(id) ? seulement(l) : l)); }
-  return { lights: chosen.map((n) => capture(n, seuls.has(n.id))), equipements: lignes };
+  // V2.5 etape capacites-masquees : capacite masquee jamais capturee (equipement : ligne ; lampe : luminosite, couleur, blanc)
+  const mq = masquer ? lireMasques().masques : {}, pe = parElement(mq), lignes = [];
+  for (const id of choix.equipements) { const l = eq.lignes.filter((x) => x.id === id && !estMasquee(mq, id, x.element, x.cap)); lignes.push(...(seuls.has(id) ? seulement(l) : l)); }
+  return { lights: chosen.map((n) => sansMasquees(capture(n, seuls.has(n.id)), pe[n.id] || [])), equipements: lignes };
 }
 function verifierContenu(t) {
   if (t.equipements.length > MAX_LIGNES_SCENE) throw new HttpError(400, 'Trop de réglages dans une scène (' + MAX_LIGNES_SCENE + ' au plus).');
@@ -150,7 +161,7 @@ export const routes = [
     const ids = new Set(lights.map((l) => l.id));
     const { equipements: eq } = await equipements();
     const appareils = lights.map((l) => ({ id: l.id, nom: l.name, piece: l.room ? l.room.name : 'Autres', genre: 'lumiere' }));
-    for (const e of avecPieces(eq.filter((x) => !x.systeme && (x.capacites || []).some((k) => pourScene(k) && !ids.has(String(k.element))))))
+    for (const e of avecPieces(masquerTous(eq, lireMasques().masques).filter((x) => !x.systeme && (x.capacites || []).some((k) => pourScene(k) && !ids.has(String(k.element))))))
       appareils.push({ id: e.id, nom: e.nom, piece: e.piece ? e.piece.name : 'Autres', genre: 'equipement' });
     return { appareils };
   }],
@@ -162,7 +173,7 @@ export const routes = [
     const seuls = new Set(listeIds(body.seul, /^[A-Za-z0-9_.:-]{1,201}$/, 'Liste « ON/OFF seul » invalide.'));
     const scenes = modifiables();
     if (scenes.length >= 30) throw new HttpError(400, 'Maximum 30 scènes.');
-    const t = await capturer(choix, seuls);
+    const t = await capturer(choix, seuls, false, true);
     verifierContenu(t);
     const scene = avecContenu({ id: nouvelId(), name }, t, transition);
     scenes.push(scene);
@@ -206,10 +217,12 @@ export const routes = [
         const garder = (id, anc, seul) => !tous && !aCapturer.has(id) && anc !== undefined && seul === anc.some((x) => x && x.seul === true);
         const gL = choix.ids.filter((id) => garder(id, anciensL.has(id) ? [anciensL.get(id)] : undefined, seuls.has(id)));
         const gE = choix.equipements.filter((id) => garder(id, anciensE.get(id), seuls.has(id)));
-        const n = await capturer({ ids: choix.ids.filter((id) => !gL.includes(id)), equipements: choix.equipements.filter((id) => !gE.includes(id)) }, seuls);
+        const n = await capturer({ ids: choix.ids.filter((id) => !gL.includes(id)), equipements: choix.equipements.filter((id) => !gE.includes(id)) }, seuls, false, true);
+        // V2.5 etape appareils-visibles : appareil masque (absent de l'editeur) garde tel quel dans la scene, revu s'il redevient visible
+        const mL = [...anciensL.keys()].filter((id) => !choix.ids.includes(id) && estMasque(id)), mE = [...anciensE.keys()].filter((id) => !choix.equipements.includes(id) && estMasque(id));
         const t = {
-          lights: choix.ids.map((id) => (gL.includes(id) ? anciensL.get(id) : n.lights.find((l) => l.id === id))),
-          equipements: choix.equipements.flatMap((id) => (gE.includes(id) ? anciensE.get(id) : n.equipements.filter((l) => l.id === id))),
+          lights: choix.ids.map((id) => (gL.includes(id) ? anciensL.get(id) : n.lights.find((l) => l.id === id))).concat(mL.map((id) => anciensL.get(id))),
+          equipements: choix.equipements.flatMap((id) => (gE.includes(id) ? anciensE.get(id) : n.equipements.filter((l) => l.id === id))).concat(mE.flatMap((id) => anciensE.get(id))),
         };
         verifierContenu(t);
         scenes[idx] = avecContenu({ ...s, name }, t, transition);

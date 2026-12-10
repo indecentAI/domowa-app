@@ -1,7 +1,7 @@
 // @zone appareils | Route Tout OFF {confirm: true} : une commande de piece par piece pour les lumieres, puis appareil par appareil (prises, sans piece, pieces en echec), relue apres 1 s, reprise une fois (core/confirmation.mjs) ; V2.3 file-commune : priorite Tout OFF dans la file de chaque service ; journal "all-off".
 import { HttpError } from '../core/http.mjs';
 import { log } from '../core/outils.mjs';
-import { lister, listerEtat, pannesReelles, appliquer, piece, PRIORITE } from '../core/appareils.mjs';
+import { lister, listerEtat, pannesReelles, appliquer, piece, pieceMasquee, PRIORITE } from '../core/appareils.mjs';
 import { estOnOff, estReel } from '../core/modele.mjs';
 import { confirmer } from '../core/confirmation.mjs';
 import { toutArreter } from './animations-moteur.mjs';
@@ -17,7 +17,8 @@ export const routes = [
     // Lumieres : UNE commande par piece (le hub les applique toutes ensemble : ~90 ms mesure).
     const parPiece = new Map();
     // V2.3 : un appareil simule (estReel faux) n'est jamais couvert par la commande native d'une piece : commande a lui
-    const natif = (t) => t.type === 'light' && t.reachable && t.room && estReel(t);
+    // V2.5 etape appareils-visibles : piece qui contient une lampe masquee (absente de la liste) : un par un, la lampe masquee n'est pas touchee
+  const natif = (t) => t.type === 'light' && t.reachable && t.room && estReel(t) && !pieceMasquee(t);
     for (const t of targets) if (natif(t) && !parPiece.has(t.room.id)) parPiece.set(t.room.id, t);
     const roomOk = {};
     await Promise.all([...parPiece].map(async ([rid, d0]) => {

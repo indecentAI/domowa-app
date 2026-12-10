@@ -2,7 +2,7 @@
 // ON/OFF, lecture fraiche ; V1.4 : pieces locales, appareils independants et leur piece), POST /api/pieces {adapter, nom, icone, appareils, locaux} :
 // lecture fraiche (hub joignable, doublon parmi les pieces du hub et locales, appareils connus ; rien n'est ecrit si elle echoue). Avec au moins un appareil
 // du hub : une creation dans le hub, puis un deplacement, chacun envoye une seule fois (jamais renvoye ni defait), relecture 1 s apres, 201 ou 207 ;
-// sans appareil du hub : piece locale (registre, modules/pieces-registre.mjs), 201. Appareils independants (locaux) ranges dans le registre.
+// sans appareil du hub (V2.5 etape piece-vide : aucun appareil compris, piece vide) : piece locale (registre, modules/pieces-registre.mjs), 201. Appareils independants (locaux) ranges dans le registre.
 // Pieces creees dans le hub notees dans donnees/pieces-creees.json [{id, adapter, nom, cree_le, supprimee_le?}].
 // Expose aussi a modules/pieces-gestion.mjs (modification, suppression) : lecture, controles, notes, creation dans le service, verrou commun.
 import { HttpError, describe } from '../core/http.mjs';
@@ -169,8 +169,7 @@ export function lireCreation(b, gestions) {
   if (!nom) throw new HttpError(400, 'Nom invalide : 1 à ' + MAX_NOM + ' caractères.');
   const ids = listeIds(b.appareils, 'd\'appareils');
   const loc = listeIds(b.locaux, 'd\'appareils indépendants');
-  if (!ids.length && !loc.length) throw new HttpError(400, 'Choisissez au moins un appareil.');
-  // Piece du hub (au moins un appareil du hub) ou piece locale (appareils independants seulement)
+  // Piece du hub (au moins un appareil du hub) ou piece locale (appareils independants seulement, ou aucun : V2.5 etape piece-vide, piece vide a remplir plus tard)
   const x = gestions.find((y) => y.id === b.adapter) || (!ids.length && !b.adapter ? gestions[0] : null);
   if (ids.length && !x) throw new HttpError(404, 'Création de pièce non gérée.');
   const icone = b.icone;

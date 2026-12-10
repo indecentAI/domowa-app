@@ -199,9 +199,38 @@ export async function listerEtat(adapter) {
     noter(x, e);
     if (e) { if (!err) err = e; } else liste.push(...r.value);
   });
-  const l = uniques(liste);
+  const l = sansMasques(uniques(liste));
   return { liste: l, horsLigne: err && !l.some((d) => estOnOff(d) && estReel(d)) ? err : null };
 }
+// V2.5 etape appareils-visibles (regle « Appareils visibles » de .claude/rules/equipements.md) : appareils masques, retires de lister(), listerEtat() et equipements() (donc de
+// /api/devices, Tout OFF, pieces, scenes, animations, vue Appareils...) ; rien n'est change dans les hubs. Source posee par modules/appareils-visibles.mjs (fichier lu la-bas, jamais ici) :
+// () -> {equipements: Set d'ids d'equipements, elements: Set d'ids d'elements notes a l'enregistrement} | null ; s'y ajoutent les elements actuels des equipements masques (cache des equipements).
+// Une piece qui contient un appareil masque n'est jamais commandee par la commande native du hub (pieceMasquee : pieceNative faux, Tout OFF un par un) : l'appareil masque n'est pas touche.
+let sourceMasques = () => null;
+export function poserSourceMasques(fn) { sourceMasques = typeof fn === 'function' ? fn : () => null; }
+export const elementsDe = (e) => [...new Set([...(Array.isArray(e && e.elements) ? e.elements : []), ...(Array.isArray(e && e.capacites) ? e.capacites.map((c) => c && c.element) : [])]
+  .filter((x) => (typeof x === 'string' && x) || typeof x === 'number').map(String))];
+export function masques() {
+  let m = null;
+  try { m = sourceMasques(); } catch (e) { m = null; }
+  if (!m || !(m.equipements instanceof Set) || !m.equipements.size) return null;
+  const elements = new Set(m.elements instanceof Set ? m.elements : []);
+  for (const c of cachesEq.values()) for (const e of c.liste || []) if (m.equipements.has(e.id)) elementsDe(e).forEach((x) => elements.add(x));
+  return { equipements: m.equipements, elements };
+}
+export const estMasque = (id) => { const m = masques(); return !!m && (m.elements.has(String(id)) || m.equipements.has(String(id))); };
+const piecesMasquees = new Map(); // adaptateur -> Set « piece|type » des pieces qui contiennent un appareil masque (derniere lecture)
+export function sansMasques(l) {
+  const m = masques(), vus = new Map();
+  const r = m ? l.filter((d) => {
+    if (!m.elements.has(d.id)) return true;
+    if (d.room && d.room.id) { if (!vus.has(d.adapter)) vus.set(d.adapter, new Set()); vus.get(d.adapter).add(d.room.id + '|' + d.type); }
+    return false;
+  }) : l;
+  for (const a of new Set(l.map((d) => d.adapter))) piecesMasquees.set(a, vus.get(a) || new Set());
+  return r;
+}
+export const pieceMasquee = (d) => !!(d && d.room && d.room.id && (piecesMasquees.get(d.adapter) || new Set()).has(d.room.id + '|' + d.type));
 export async function lister(adapter) {
   const r = await listerEtat(adapter);
   if (r.horsLigne && !r.liste.some(estOnOff)) throw r.horsLigne;
@@ -289,7 +318,8 @@ export async function animer(d, cible, ms) {
 }
 // Commande groupee native d'une piece (d0 = un appareil de la piece) ; leve une erreur si l'adaptateur ne sait pas faire.
 // V2.3 etape simu-remplace : appareil reel dont l'adaptateur a une commande de piece native (sinon : commande un par un, Home Assistant ; modules/pieces.mjs)
-export const pieceNative = (d) => { const x = adaptateurs.find((y) => y.id === (d && d.adapter)); return !!(x && typeof x.a.piece === 'function') && estReel(d); };
+// V2.5 etape appareils-visibles : piece qui contient un appareil masque du meme type : jamais native (l'appareil masque n'est pas touche)
+export const pieceNative = (d) => { const x = adaptateurs.find((y) => y.id === (d && d.adapter)); return !!(x && typeof x.a.piece === 'function') && estReel(d) && !pieceMasquee(d); };
 export async function piece(d0, type, set, priorite = PRIORITE.manuel) {
   const x = deX(d0), a = x.a;
   if (!a.piece) throw new Error('commande de pièce non gérée');
@@ -359,7 +389,8 @@ function composerEquipement(e) {
   return { ...reste, capacites: composer(sansSecret(caps)).map(presenter), codes, inconnues: Array.isArray(inconnues) ? inconnues.length : 0 };
 }
 // -> {equipements, pannes: [{adapter, libelle, motif}], repondu: [ids des adaptateurs qui ont repondu]} ; frais : sans le cache court (actualisation demandee).
-export async function equipements(frais) {
+// V2.5 etape appareils-visibles : equipements masques retires, sauf tous (suivi « Nouveau » et « Absent du hub », fenetre « Appareils visibles »).
+export async function equipements(frais, tous = false) {
   await charger();
   const choisis = adaptateurs.filter((x) => typeof x.a.equipements === 'function' && !retrait(x));
   const res = await Promise.allSettled(choisis.map((x) => equipUn(x, frais)));
@@ -370,7 +401,8 @@ export async function equipements(frais) {
     pannesEq.push(panne(x, r.reason));
   });
   const vus = new Set();
-  const equip = liste.filter((e) => !vus.has(e.id) && vus.add(e.id)).map(composerEquipement);
+  const m = tous ? null : masques();
+  const equip = liste.filter((e) => !vus.has(e.id) && vus.add(e.id) && !(m && m.equipements.has(e.id))).map(composerEquipement);
   return { equipements: equip, pannes: pannesEq, repondu };
 }
 // Code d'appairage d'un element d'un equipement (route sur demande, ecoute locale seulement) : valeur de la capacite secrete, depuis le cache (ou une lecture) ; null s'il n'y en a pas.
@@ -443,7 +475,7 @@ export async function ecrireCapacite(id, element, cap, valeur, confirm, options,
   const o = optionsCommande(options);
   await charger();
   const x = proprietaire(id);
-  if (!x) throw new HttpError(404, 'Appareil inconnu.');
+  if (!x || estMasque(id)) throw new HttpError(404, 'Appareil inconnu.'); // V2.5 etape appareils-visibles : appareil masque, pas commande depuis l'application
   if (typeof x.a.ecrire !== 'function') throw new HttpError(501, 'Commandes pas encore disponibles pour ce hub.');
   const e = (await equipUn(x, false)).find((y) => y.id === id);
   if (!e) throw new HttpError(404, 'Appareil inconnu.');
@@ -505,7 +537,9 @@ export async function jouerScene(lignes) {
   for (const l of lignes) { if (!parEq.has(l.id)) parEq.set(l.id, []); const ls = parEq.get(l.id); if (!ls.some((m) => m.element === l.element && m.cap === l.cap)) ls.push(l); }
   const motif = (err) => (err instanceof HttpError ? err.message : err && err.code === 'FILE_OCCUPEE' ? 'commande non envoyée : file occupée' : 'commande non reçue');
   const trouve = (e, l) => (Array.isArray(e.capacites) ? e.capacites : []).find((k) => k && k.element === l.element && k.cap === l.cap && !(k.secret || secrete(k.cap)));
+  const mq = masques(); // V2.5 etape appareils-visibles : equipement masque saute (ni commande, ni echec), ses lignes gardees dans la scene
   await Promise.all([...parEq].map(async ([id, ls]) => {
+    if (mq && mq.equipements.has(id)) return;
     const x = proprietaire(id);
     if (!x || typeof x.a.ecrire !== 'function') { ls.forEach((l) => echec(l, 'appareil introuvable')); return; }
     let e;
@@ -538,6 +572,6 @@ export async function jouerScene(lignes) {
       if (c && !pareil(c.valeur, s.v)) echec(s.l, 'état non confirmé');
     }
   }
-  return { failed, requested: [...parEq.values()].reduce((n, ls) => n + ls.length, 0) };
+  return { failed, requested: [...parEq].reduce((n, [id, ls]) => n + (mq && mq.equipements.has(id) ? 0 : ls.length), 0) };
 }
 // FIN

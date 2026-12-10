@@ -4,6 +4,7 @@
   const el = APP.el, $ = APP.$;
   const AIDE = [
     ["À quoi sert cet écran ?", "Il montre si l'application est ouverte aux autres appareils de la maison (mode distant) ou seulement à la machine qui la fait tourner (mode local), et quels appareils ont le droit de s'y connecter."],
+    ["À ne pas confondre avec « Appareils visibles »", "Ici : les téléphones, tablettes et ordinateurs qui ont le droit d'ouvrir l'application, et leur rôle. « Appareils visibles » (Réglages, Admin) choisit au contraire quelles lampes, prises et autres appareils de la maison l'application affiche et commande."],
     ["Mode local, mode distant", "Mode local : seule la machine du serveur ouvre l'application, rien n'est ouvert sur le réseau. Mode distant : le serveur accepte aussi les appareils du réseau local (Wi-Fi de la maison), en connexion chiffrée (HTTPS), et seulement ceux que vous avez autorisés ici. Rien n'est ouvert vers Internet."],
     ["Ouvrir aux autres appareils", "Sur la machine du serveur (tablette, smartphone ou ordinateur qui le fait tourner) : « Ouvrir aux autres appareils… », choisir l'adresse de cette machine sur le Wi-Fi (proposée si le système la donne ; sinon : Paramètres > Wi-Fi > réseau connecté > Adresse IP), garder le port 8443, puis toucher deux fois le bouton. Pas besoin de redémarrer : l'adresse à ouvrir et l'empreinte s'affichent aussitôt, avec un premier code. Si l'accès ne peut pas s'ouvrir, rien n'est changé et le motif est affiché. Depuis un autre appareil, le mode ne se change pas."],
     ["Changer d'adresse, revenir au mode local", "« Changer… » à côté du mode : une autre adresse ou un autre port (le certificat est refait si l'adresse change : les appareils devront comparer la nouvelle empreinte), ou « Revenir au mode local » (deux appuis) : les autres appareils ne peuvent plus se connecter, mais restent dans la liste et retrouvent l'accès si vous rouvrez à la même adresse. L'adresse du serveur doit être réservée dans la box : si elle change, l'accès se ferme. Machine sans écran : node scripts/serveur.mjs, serveur arrêté."],
@@ -105,7 +106,7 @@
     ["Usage et Admin : l'usage de la maison", [
       "Lumières et prises : ON / OFF, luminosité, couleur ; pièces et Tout OFF.",
       "Commandes courantes des appareils : volets et stores, chauffage, ventilateurs, purificateurs, enceintes et lecteurs, aspirateurs, lave-linge.",
-      "Scènes : créer, modifier, renommer, lancer, « Revenir à l'état d'avant » ; lancer les scènes du hub.",
+      "Scènes : créer, modifier, renommer, lancer, « Revenir à l'état d'avant » ; lancer les scènes du hub, leur icône et leur favori.",
       "Animations : créer, modifier, lancer, favoris ; ajouter une couleur.",
       "Caméras : voir le direct et les orienter.",
       "Icône d'un appareil."]],
@@ -115,7 +116,7 @@
       "Position GPS des personnes et traceurs : jamais envoyée à un appareil Usage."]],
     ["Admin seulement : réglages communs", [
       "Pièces : créer, renommer, supprimer, ranger ; plan, dimensions et widgets d'une pièce.",
-      "Organisation de l'accueil, thèmes partagés, catégorie d'un appareil, préréglages des stores.",
+      "Organisation de l'accueil, thèmes partagés, catégorie d'un appareil, appareils visibles, préréglages des stores.",
       "Hubs : rechercher, connecter, déconnecter ; compte SmartThings ; renommer une scène de Home Assistant.",
       "Caméras : ajouter, rechercher, renommer, supprimer."]],
     ["Admin seulement : suppressions", [

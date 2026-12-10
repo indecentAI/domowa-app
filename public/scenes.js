@@ -1,5 +1,6 @@
 // @zone scenarios | Onglet Scenarios : liste, appliquer, modifier (V2.4 : éditeur scenes-editeur.js), supprimer, icone (ICONS = SCENE_ICONS de modules/scenarios.mjs ; APP.sceneIcon, APP.pictos et
-// APP.choisirIcone (fenetre d'icone) pour animations.js), favori ; scenes du hub (V2.1 : GET /api/scenes-hub, tuiles « hub », Lancer, Annuler) ;
+// APP.choisirIcone (fenetre d'icone) pour animations.js), favori ; scenes du hub (V2.1 : GET /api/scenes-hub, tuiles « hub », Lancer, Annuler ; V2.5 : icone et favori,
+// APP.scenesHub et APP.lancerSceneHub pour l'accueil) ;
 // V1.5 : un scenario n'a pas d'animation (l'animation porte tout, onglet Animations).
 (function () {
   var $ = APP.$, el = APP.el;
@@ -10,9 +11,9 @@
     var i;
     if (motif) box.appendChild(el("p", "", motif)); // V2.3 étape donnees-durables : scenarios.json illisible sur le serveur
     barreRetour(box);
-    if (!APP.scenes.length && !scenesHub.length) { if (!motif) box.appendChild(el("p", "", "Aucune scène enregistrée.")); return; }
+    if (!APP.scenes.length && !APP.scenesHub.length) { if (!motif) box.appendChild(el("p", "", "Aucune scène enregistrée.")); return; }
     for (i = 0; i < APP.scenes.length; i++) box.appendChild(card(APP.scenes[i]));
-    for (i = 0; i < scenesHub.length; i++) box.appendChild(carteHub(scenesHub[i]));
+    for (i = 0; i < APP.scenesHub.length; i++) box.appendChild(carteHub(APP.scenesHub[i]));
   };
 
   APP.loadScenes = function () {
@@ -55,18 +56,41 @@
   }
 
   // V2.1 étape scenes-hub (cartes §17) : scènes du hub à côté des scénarios de Domo-wa, tuiles marquées « hub » ; Lancer (POST /api/scenes-hub/lancer) ;
-  // pendant le délai d'annulation du hub (annulable, en s), « Annuler · N s » (POST /api/scenes-hub/annuler) ; V2.5 : renommer une scène renommable (crayon, Admin) ; rien d'autre ne se modifie.
-  var scenesHub = [], annulables = {}, lancement = null, fondus = {};
+  // pendant le délai d'annulation du hub (annulable, en s), « Annuler · N s » (POST /api/scenes-hub/annuler) ; V2.5 : renommer une scène renommable (crayon, Admin) ; rien d'autre ne se modifie sur le hub.
+  // V2.5 étape scenes-hub-fav : icône (choisie comme pour une scène de Domowa ; icône du hub par défaut) et favori (étoile ; accueil, carte Scènes), notés par Domowa.
+  APP.scenesHub = [];
+  var annulables = {}, lancement = null, fondus = {};
+  function rendre() { if (APP.scenes) APP.renderScenes(); if (APP.renderHome) APP.renderHome(); } // APP.scenes absent : scénarios pas encore lus (accueil)
+  function prendreHub(d) { if (d && Array.isArray(d.scenes)) { APP.scenesHub = d.scenes; rendre(); } }
   function chargerHub() {
     APP.api("GET", "/api/scenes-hub", null, function (err, d) {
       if (err || !d || !Array.isArray(d.scenes)) return; // serveur ancien ou hub en panne : scénarios seuls
-      scenesHub = d.scenes; APP.renderScenes();
+      prendreHub(d);
+    });
+  }
+  APP.chargerScenesHub = chargerHub;
+  function prefHub(s, route, corps, undo) {
+    rendre();
+    APP.api("POST", "/api/scenes-hub/" + route, corps, function (err, d) {
+      if (err) { undo(); rendre(); APP.banner(err, "err"); return; }
+      prendreHub(d);
+    });
+  }
+  function favHub(s) { var was = s.fav === true; s.fav = !was; prefHub(s, "favori", { id: s.id, fav: !was }, function () { if (was) s.fav = true; else delete s.fav; }); }
+  function iconeHub(s) {
+    choisirIcone("Icône de « " + s.nom + " »", s.icon, function (k) {
+      var was = s.icon;
+      if (k) s.icon = k; else delete s.icon;
+      prefHub(s, "icone", { id: s.id, icon: k || null }, function () { if (was) s.icon = was; else delete s.icon; });
     });
   }
   function carteHub(s) {
-    var c = el("div", "scard shub"), head = el("div", "shead"), ic = el("span", "sslot", "");
+    var c = el("div", "scard shub"), head = el("div", "shead"), ic = el("button", "sslot", "");
     c.setAttribute("data-scene", s.id);
-    ic.innerHTML = ICON_HUB; head.appendChild(ic);
+    ic.innerHTML = (s.icon && iconSvg(s.icon)) || ICON_HUB;
+    ic.title = "Choisir une icône"; ic.setAttribute("aria-label", "Choisir une icône");
+    ic.onclick = function () { iconeHub(s); };
+    head.appendChild(ic);
     var nm = el("div", "sname", s.nom); nm.title = s.nom; head.appendChild(nm);
     head.appendChild(el("span", "shub-puce", "hub"));
     // V2.5 étape scenes-ha-nom : crayon d'une scène renommable (Home Assistant), appareil Admin : petite fenêtre « Renommer la scène »
@@ -76,6 +100,12 @@
       ed.onclick = function () { renommerHub(s); };
       head.appendChild(ed);
     }
+    var star = el("button", "sstar" + (s.fav ? " on" : ""), "");
+    star.innerHTML = ICON_STAR;
+    star.title = s.fav ? "Retirer des favoris" : "Ajouter aux favoris"; star.setAttribute("aria-label", star.title);
+    star.setAttribute("aria-pressed", s.fav ? "true" : "false");
+    star.onclick = function () { favHub(s); };
+    head.appendChild(star);
     c.appendChild(head);
     c.appendChild(el("div", "tsub", s.annulable ? "Scène du hub · annulable " + s.annulable + " s" : "Scène du hub"));
     // V2.4 étape scenes-ha : scène qui déclare fondu (Home Assistant) : bouton « Fondu : … » (Aucun, 3, 10, 30 s ; gardé en mémoire de la page), envoyé avec Lancer
@@ -99,17 +129,19 @@
     return c;
   }
   function libelleLancer(b, charge) { libelleAction(b, charge, "Lancer"); }
+  // b absent : lancée depuis un favori de l'accueil (APP.lancerSceneHub)
   function lancerHub(s, b) {
     if (lancement) return;
-    lancement = s.id; libelleLancer(b, true);
+    lancement = s.id; if (b) libelleLancer(b, true);
     APP.api("POST", "/api/scenes-hub/lancer", s.fondu && fondus[s.id] ? { id: s.id, transition: fondus[s.id] } : { id: s.id }, function (err) {
       lancement = null;
-      if (err) { APP.banner(err, "err"); APP.renderScenes(); return; }
+      if (err) { APP.banner(err, "err"); rendre(); return; }
       if (s.annulable) annulables[s.id] = Date.now() + s.annulable * 1000;
       APP.banner("Scène « " + s.nom + " » lancée.", "ok");
-      APP.renderScenes(); APP.refresh();
+      rendre(); APP.refresh();
     });
   }
+  APP.lancerSceneHub = function (s) { lancerHub(s, null); };
   // V2.5 étape scenes-ha-nom : nom enregistré dans Home Assistant (POST /api/scenes-hub/renommer {id, nom}) ; « Nom d'origine » : nom null
   function renommerHub(s) {
     var envoi = false, f = null;

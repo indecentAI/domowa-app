@@ -199,13 +199,14 @@
 
   // Écran « Plus » : gestion et réglages (contenu de l'ancien menu « ⋯ », plus les fenêtres de gestion ; seul accès des deux versions depuis la V2.3 étape onglets-tablette)
   // Étape retour-fenetres (demande de l'utilisateur) : réglages de l'application et du serveur regroupés dans le sous-écran « Réglages » (vue reglages, rendue dans
-  // #viewPlus) : Réglages de l'application (APK), Serveur (V2.4, Admin), Mises à jour, Appareils autorisés, Compte SmartThings, Simulateur ; « ← Plus » en haut (écran précédent, comme le Retour d'Android)
+  // #viewPlus) : Réglages de l'application (APK), Serveur (V2.4, Admin), Mises à jour, Appareils visibles (V2.5, Admin), Appareils autorisés, Compte SmartThings, Simulateur ; « ← Plus » en haut (écran précédent, comme le Retour d'Android)
   function lignesReglages(adm) {
     const L = [];
     if (APP.apk && APP.apk.present) L.push(ligne("Réglages de l'application", null, () => APP.apk.reglages(), "tf-apk")); // V1.9 : APK seulement
     if (adm && APP.serveur) L.push(ligne("Serveur", null, () => APP.serveur.ouvrir(), "tf-serveur")); // V2.4 étape serveur-etat : état, redémarrage, raccourcis (Admin)
     // V2.3 révision 3 (maj-unique) : « Mises à jour », serveur et application au même endroit ; appareil Usage : dans l'APK seulement (son application), serveur en lecture
     if (APP.maj && (adm || (APP.apk && APP.apk.present))) L.push(ligne("Mises à jour", APP.maj.dispo() ? "●" : null, () => APP.maj.ouvrir(), "tf-maj"));
+    if (adm && APP.appareilsVisibles) L.push(ligne("Appareils visibles", null, () => APP.appareilsVisibles.ouvrir(), "tf-visibles")); // V2.5 étape appareils-visibles : appareils des hubs affichés (Admin)
     if (APP.clients) L.push(ligne("Appareils autorisés", null, () => APP.clients.ouvrir()));
     if (adm && APP.stCompte) L.push(ligne("Compte SmartThings", null, () => APP.stCompte.ouvrir()));
     if (adm && APP.simulateur) L.push(ligne("Simulateur", null, () => APP.simulateur.ouvrir(), "tf-simu")); // V2.3 : source simulée

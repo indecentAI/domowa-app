@@ -19,6 +19,32 @@
 .eq-cats .eq-choix.sel{background:var(--accent-24);border-color:var(--accent);color:var(--texte-96-b)}
 .eq-filtre::after,.eq-pre::after,.eq-rep::after,.eq-cats .eq-choix::after{content:"";position:absolute;left:-1px;right:-1px;top:-3px;bottom:-3px}
 .eq-categorie .eq-rangee > .eq-action{width:auto;flex:none;padding:0 18px}
+/* V2.5 étape capacites-masquees : bouton « Capacités » de la carte « Catégorie » (règle .eq-categorie .eq-rangee > .eq-action) et fenêtre #mqFenetre (capacites-masquees.js ; cadre hb- de fenetres.js) */
+.mq-panel{width:720px}
+.mq-texte{margin:0 0 6px;font-size:13px;color:var(--muted);line-height:1.4}
+.mq-groupe{margin:12px 0 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.mq-liste{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+.mq-case{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border-radius:var(--r-bouton);font-size:15px;cursor:pointer}
+.mq-case input{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-box;width:22px;height:22px;margin:0;border:2px solid var(--trait-33);border-radius:var(--r-case);background:transparent;display:inline-grid;place-content:center;cursor:pointer}
+.mq-case input:checked{background:var(--sel);border-color:var(--sel)}
+.mq-case input:checked::after{content:"✓";font-size:15px;line-height:1;color:var(--texte-7)}
+.mq-lib{min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.mq-lib small{font-size:12px;color:var(--muted)}
+.mq-pied{flex:none;margin:0;padding:10px 18px 16px;border-top:1px solid var(--line)}
+@media (max-width:640px){.mq-liste{grid-template-columns:1fr}}
+/* V2.5 étape appareils-visibles : écran « Appareils visibles » (appareils-visibles.js) */
+.av-entete{margin:0 0 4px;font-size:15px}
+.av-groupe{margin:14px 0 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.av-liste{display:grid;grid-template-columns:1fr 1fr 1fr;column-gap:12px}
+.av-case{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border-radius:var(--r-bouton);font-size:15px;cursor:pointer}
+.av-case input{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-box;width:22px;height:22px;margin:0;border:2px solid var(--trait-33);border-radius:var(--r-case);background:transparent;display:inline-grid;place-content:center;cursor:pointer}
+.av-case input:checked{background:var(--sel);border-color:var(--sel)}
+.av-case input:checked::after{content:"✓";font-size:15px;line-height:1;color:var(--texte-7)}
+.av-lib{min-width:0;display:flex;flex-direction:column;line-height:1.25;overflow-wrap:anywhere}
+.av-lib small{font-size:12px;color:var(--muted)}
+.av-pied{flex:none;margin:0;padding:10px 18px 16px;border-top:1px solid var(--line)}
+@media (max-width:900px){.av-liste{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.av-liste{grid-template-columns:1fr}}
 /* V2.5 étape categories-perso : « + Nouvelle catégorie » en pointillés ; rangées Renommer / Supprimer et champ du nom sous les choix */
 .eq-cats .eq-catnouv{border-style:dashed}
 .eq-catgerer,.eq-catsaisie{margin-top:10px}
@@ -184,10 +210,15 @@
 .eq-thermo-pouce{fill:var(--texte-96-c);stroke-width:4}
 .eq-thermo-centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
 .eq-thermo-num{font-weight:300;font-size:36px;line-height:1.05;color:var(--texte-96-d)}
+.eq-thermo-num.plage{font-size:30px;white-space:nowrap}
 .eq-thermo-u{font-size:13px;color:var(--texte-72)}
 .eq-thermo-mes{font-size:12px;color:var(--muted);margin-top:4px}
 .eq-thermo.inactif .eq-thermo-svg{cursor:default;opacity:.55}
 .eq-thermo.inactif .eq-thermo-num{color:var(--muted)}
+.eq-thermo > .eq-piste{margin-top:8px}
+.eq-valider{display:flex;gap:8px}
+.eq-valider > .b-small{margin-right:0;padding:0 18px;flex:none}
+.eq-valider > .eq-aller{flex:1;min-width:0}
 .eq-qual{display:flex;align-items:center;gap:10px}
 .eq-qual .eq-qa{width:14px;height:14px}
 .eq-mot{font-size:15px;color:var(--texte-84-c)}

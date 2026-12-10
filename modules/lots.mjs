@@ -1,7 +1,7 @@
 // @zone lumieres | Commande groupee POST /api/lights/apply {ids, settings} et executer(items) : envois par la file de chaque service (V2.3 file-commune, core/appareils.mjs), ordre par colonnes puis lignes du plan, verification apres 1 s (core/confirmation.mjs). Utilise aussi par scenarios.mjs.
 import { HttpError } from '../core/http.mjs';
 import { log } from '../core/outils.mjs';
-import { lister, appliquer, PRIORITE } from '../core/appareils.mjs';
+import { lister, appliquer, estMasque, PRIORITE } from '../core/appareils.mjs';
 import { reglage, ID_RE } from '../core/modele.mjs';
 import { confirmer } from '../core/confirmation.mjs';
 import { lireLayout } from './plan.mjs';
@@ -46,6 +46,7 @@ function trier(items, devs) {
 // avec fondu, un OFF n'est pas verifie (la lampe peut rester ON jusqu'a la fin du fondu).
 export async function executer(items, o = {}) {
   const fondu = Number.isInteger(o.transition) && o.transition > 0 ? { transition: o.transition } : undefined;
+  items = items.filter((it) => !estMasque(it.id)); // V2.5 etape appareils-visibles : lampe masquee sautee (scene, lot), ni commande ni echec
   liberer(items.map((it) => it.id)); // V1.5 : lampes retirees des animations en cours
   const devs = await lister();
   items = trier(items, devs);

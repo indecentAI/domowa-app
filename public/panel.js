@@ -18,17 +18,20 @@
 
   // Capacites exposees par des appareils (format client de /api/devices) : null = aucun appareil connu (toutes les sections)
   APP.panneauCaps = function (liste) {
-    var c = ["onoff"], i, d, lum = false, bl = false, co = false, n = 0;
+    var c = [], i, d, lum = false, bl = false, co = false, n = 0, oo = false;
+    var mq = function (d, cap) { return !!(APP.capMasquee && APP.capMasquee(d.id, cap)); }; // V2.5 étape capacites-masquees
     for (i = 0; i < liste.length; i++) {
       d = APP.find(APP.devices, liste[i]);
       if (!d) continue;
       n++;
+      if (!mq(d, "onoff")) oo = true; // V2.5 : ON / OFF masqué (confirmé) pour tous les appareils choisis : section absente
       if (d.kind !== "light") continue;
-      if (d.canDim !== false) lum = true;
-      if (d.canTemp) bl = true;
-      if (d.canColor) co = true;
+      if (d.canDim !== false && !mq(d, "luminosite")) lum = true;
+      if (d.canTemp && !mq(d, "temperature_couleur")) bl = true;
+      if (d.canColor && !mq(d, "couleur")) co = true;
     }
     if (!n) return null;
+    if (oo) c.push("onoff");
     if (lum) c.push("luminosite");
     if (bl) c.push("blanc");
     if (co) c.push("couleur");

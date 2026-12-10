@@ -9,10 +9,12 @@
   let B = null, F = null, vue = "main", cands = null, envoi = false, direct = null, barre = null;
 
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.type = "button"; b.onclick = fn; return b; }
+  // V2.5 étape capacites-masquees : valeur d'une capacité masquée jamais montrée (APP.capMasquee, capacites-masquees.js)
+  const mq = (el, cap) => !!(APP.capMasquee && APP.capMasquee(el, cap));
   function texteLumiere(l) {
     if (!l.on) return "OFF";
     if (l.seul) return "ON";
-    return "ON" + (l.level ? " · " + l.level + " %" : "") + (l.mode === "color" ? " · couleur" : l.mode === "temperature" && l.kelvin ? " · " + l.kelvin + " K" : "");
+    return "ON" + (l.level && !mq(l.id, "luminosite") ? " · " + l.level + " %" : "") + (l.mode === "color" && !mq(l.id, "couleur") ? " · couleur" : l.mode === "temperature" && l.kelvin && !mq(l.id, "temperature_couleur") ? " · " + l.kelvin + " K" : "");
   }
   // Appareils d'une scène enregistrée : lampes et prises (lights), puis équipements (lignes regroupées par appareil, dans l'ordre)
   function depuisScene(s) {
@@ -22,7 +24,9 @@
       if (!e) { e = { id: x.id, genre: "equipement", nom: x.nom || x.id, seul: false, lignes: [] }; a.push(e); }
       e.lignes.push(x); if (x.seul) e.seul = true;
     });
-    a.forEach((e) => { if (e.lignes) e.texte = e.lignes.map((x) => (x.libelle && x.cap !== "onoff" ? x.libelle + " " : "") + (x.texte || "")).join(" · "); });
+    // V2.5 étape appareils-visibles : appareil masqué absent de l'éditeur (le serveur garde ses lignes dans la scène)
+    for (let i = a.length - 1; i >= 0; i--) if (APP.appareilMasque && APP.appareilMasque(a[i].id)) a.splice(i, 1);
+    a.forEach((e) => { if (e.lignes) e.texte = e.lignes.filter((x) => !mq(x.element, x.cap)).map((x) => (x.libelle && x.cap !== "onoff" ? x.libelle + " " : "") + (x.texte || "")).join(" · "); });
     return a;
   }
   function piece(id) { const c = cands && cands.find((x) => x.id === id); return c ? c.piece : ""; }

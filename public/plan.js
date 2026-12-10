@@ -291,9 +291,12 @@
     if (ici !== lieu) { if (lieu) APP.selVider(); lieu = ici; }
     suivre(pieceAffichee());
     var flow = (APP.room === "all" || !!APP.cat), v = elements(APP.room), i, w, bb, pos, p, org = APP.organize && !flow;
+    // Étape piece-entete (demande du 10/12) : ligne du haut « ← Retour », « Widgets » (pieces-tuiles.js), affichage Plan | Liste (deux segments, tablette
+    // comme smartphone) ; titre « Plan » (plan choisi) avec le crayon au bout de la ligne, pour le plan seulement ; commandes du plan sous ce titre (#plCmd) :
+    // Tout sélectionner, Aucune, compteur ; en mode Organiser : dimensions et Réinitialiser à leur place. Liste : commandes de la sélection multiple seulement.
+    var piece = !flow, liste = flow ? !!APP.tel : !APP.telPlan;
+    if (liste || !piece) org = false;
     box.className = "tiles " + (flow ? "flow" : "abs") + (org ? " org" : "");
-    // V2.4 étape plan-liste : titre « Plan » au-dessus du plan, petit crayon à droite (Organiser) ; en mode Organiser : coche (Terminer) et Réinitialiser
-    $("plTete").style.display = flow || !v.length ? "none" : "";
     $("orgBtn").innerHTML = org ? ICON_OK : ICON_CRAYON;
     $("orgBtn").classList.toggle("sel", !!org);
     $("orgBtn").title = org ? "Terminer" : "Organiser le plan";
@@ -304,24 +307,22 @@
     dimsPiece = org ? APP.room : null;
     $("plDims").style.display = org ? "" : "none";
     $("plDimLibre").style.display = ratioPiece(APP.room) ? "" : "none";
+    $("plTete").style.display = piece && v.length && !liste ? "" : "none";
     $("plTete").classList.toggle("pl-org", !!org);
-    // Étape piece-retour (demande du 06/12) : dans une pièce, bouton « ← Retour » en tête de la barre (écran précédent de la pile, comme le Retour d'Android,
-    // sinon l'accueil) ; la barre reste montrée dans une pièce sans appareil, réduite à ce bouton (classe pl-vide)
-    var bar = document.querySelector(".selbar");
+    // Étape piece-retour (demande du 06/12) : « ← Retour » (écran précédent de la pile, comme le Retour d'Android, sinon l'accueil) ; la barre reste montrée
+    // dans une pièce sans appareil, réduite à ce bouton et à « Widgets » (classe pl-vide)
+    var bar = document.querySelector(".selbar"), cmd = $("plCmd");
     $("plRetour").style.display = flow ? "none" : "";
     bar.style.display = v.length || !flow ? "" : "none";
     bar.classList.toggle("pl-vide", !v.length);
-    if (!v.length) bar.classList.remove("tl-astuce");
+    majBarre(flow, liste, org, v.length > 0);
     if (!v.length) {
       // Pièce sans aucun appareil : pas de plan vide
       if (!flow) box.className = "tiles flow";
       box.appendChild(el("p", "", flow ? "Aucun appareil à afficher." : "Aucun appareil dans cette pièce."));
       return;
     }
-    if (APP.tel) {
-      majBarreTel(flow);
-      if (flow || !APP.telPlan) { box.className = "tiles tl-liste"; $("plTete").style.display = "none"; listeTel(box, flow ? visible() : v); return; }
-    }
+    if (liste) { box.className = "tiles tl-liste"; listeTel(box, flow ? visible() : v); return; }
     if (!flow) mesurer(box, v.length);
     pos = flow ? null : posList(APP.room, v);
     for (i = 0; i < v.length; i++) {
@@ -348,13 +349,13 @@
   // V1.6, smartphone (APP.tel) : liste des appareils par défaut (une ligne de 56 px : type, nom, état, interrupteur ON/OFF à droite) ; bouton Liste / Plan
   // dans une pièce (le plan à bulles et Organiser restent) ; toucher une ligne : cet appareil seul est sélectionné et la feuille de réglages s'ouvre
   // (APP.telFeuille, tel.js) ; appui long (0,6 s, annulé au-delà de 10 px de glissement) : mode sélection (cases, Tout sélectionner, Aucune, Régler, Terminer).
-  APP.telPlan = true; APP.telSel = false; // V2.4 étape piece-plan : le plan d'abord (bouton « Liste » en secours)
+  APP.telPlan = true; APP.telSel = false; // V2.4 étape piece-plan : le plan d'abord ; étape piece-entete : affichage Plan | Liste d'une pièce, aussi sur la tablette
   var ICON_CRAYON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   var ICON_OK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
   function etatTel(d) {
     if (!d.reachable) return "Injoignable";
     if (d.isOn !== true) return "OFF";
-    return d.kind === "light" && d.level !== null && d.level !== undefined ? "ON · " + Math.round(d.level) + " %" : "ON";
+    return d.kind === "light" && d.level !== null && d.level !== undefined && !(APP.capMasquee && APP.capMasquee(d.id, "luminosite")) ? "ON · " + Math.round(d.level) + " %" : "ON";
   }
   function ligneTel(d) {
     var on = d.isOn === true, isLight = d.kind === "light", sel = !!APP.sel[d.id];
@@ -443,25 +444,27 @@
     var i;
     for (i = 0; i < v.length; i++) box.appendChild(v[i].type === "e" ? ligneEq(v[i].eq) : v[i].type === "i" ? ligneInd(v[i].a) : ligneTel(v[i].d || v[i]));
   }
-  var telVue = null, telRegler = null, telFin = null;
-  function majBarreTel(flow) {
-    var bar = document.querySelector(".selbar"), n = APP.selIds().length, liste = flow || !APP.telPlan;
-    if (!telVue) {
-      telVue = el("button", "b-small tl-vue", ""); telVue.onclick = function () { APP.telPlan = !APP.telPlan; APP.telSel = false; APP.organize = false; APP.render(); };
-      telRegler = el("button", "b-small b-main tl-regler", ""); telRegler.onclick = function () { if (APP.telFeuille) APP.telFeuille.ouvrir(); };
-      telFin = el("button", "b-small tl-fin", "Terminer"); telFin.onclick = function () { APP.telSel = false; APP.render(); };
-      bar.insertBefore(telVue, $("plRetour").nextSibling); bar.appendChild(telRegler); bar.appendChild(telFin);
-    }
-    telVue.style.display = flow ? "none" : "";
-    telVue.textContent = APP.telPlan ? "Liste" : "Plan";
-    telVue.setAttribute("aria-label", APP.telPlan ? "Afficher la liste" : "Afficher le plan");
-    $("selAll").style.display = liste && !APP.telSel ? "none" : "";
-    $("selNone").style.display = liste && !APP.telSel ? "none" : "";
+  // Commandes de la sélection : dans la ligne du haut hors d'une pièce, sous le titre « Plan » (#plCmd) dans une pièce ; liste : Tout sélectionner et Aucune
+  // en mode sélection seulement (appui long), avec Terminer ; sinon l'astuce « Appui long : sélection multiple »
+  var telFin = null;
+  function majBarre(flow, liste, org, nb) {
+    var bar = document.querySelector(".selbar"), cmd = $("plCmd"), ici = flow ? bar : cmd, i, k;
+    if (!telFin) { telFin = el("button", "b-small tl-fin", "Terminer"); telFin.type = "button"; telFin.onclick = function () { APP.telSel = false; APP.render(); }; }
+    k = [$("selAll"), $("selNone"), $("selCount"), telFin];
+    for (i = 0; i < k.length; i++) if (k[i].parentNode !== ici) ici.appendChild(k[i]);
+    $("plVue").style.display = flow || !nb ? "none" : "";
+    $("plVuePlan").className = "q-seg" + (liste ? "" : " sel off"); $("plVuePlan").setAttribute("aria-pressed", liste ? "false" : "true");
+    $("plVueListe").className = "q-seg" + (liste ? " sel off" : ""); $("plVueListe").setAttribute("aria-pressed", liste ? "true" : "false");
+    $("selAll").style.display = $("selNone").style.display = org || (liste && !APP.telSel) ? "none" : "";
+    $("selCount").style.display = org ? "none" : "";
     telFin.style.display = liste && APP.telSel ? "" : "none";
-    telRegler.style.display = "none"; // V2.4 étape piece-plan : le panneau s'ouvre de lui-même à la sélection
-    telRegler.textContent = "Régler (" + n + ")";
-    bar.classList.toggle("tl-astuce", liste && !APP.telSel);
+    bar.classList.toggle("tl-astuce", flow && liste && !APP.telSel && nb);
+    cmd.classList.toggle("tl-astuce", !flow && liste && !APP.telSel);
+    cmd.style.display = flow || !nb ? "none" : "";
   }
+  function choisirVue(plan) { if (APP.telPlan === plan) return; APP.telPlan = plan; APP.telSel = false; APP.organize = false; APP.banner("", ""); APP.render(); }
+  $("plVuePlan").onclick = function () { choisirVue(true); };
+  $("plVueListe").onclick = function () { choisirVue(false); };
 
   // V2.4 étape plan-dimensions : dimensions de la pièce dans le titre du plan, en mode Organiser : deux valeurs sans unité (largeur × hauteur), seul leur
   // rapport est gardé par le serveur (POST /api/plans, Admin ; 55 × 11 revient en 5 × 1) ; « Libre » : plan sur toute la place
@@ -488,10 +491,25 @@
   $("plLarg").onkeydown = $("plHaut").onkeydown = function (e) { if (e.key === "Enter") envoyerDims(false); };
   $("orgBtn").onclick = function () {
     APP.organize = !APP.organize;
-    if (APP.organize) APP.banner("Mode Organiser : faites glisser les bulles où vous voulez" + (document.querySelector(".pv-zone:not(.hidden)") ? " ; rangez ou retirez les widgets" : "") + ", puis touchez la coche ✓ du titre « Plan ».", "ok");
+    if (APP.organize) APP.banner("Mode Organiser : faites glisser les bulles où vous voulez, puis touchez la coche ✓ du titre « Plan ».", "ok");
     else APP.banner("", "");
     APP.render();
   };
+  // Étape appui-long (demande du 10/12) : appui long (0,6 s, annulé au-delà de 10 px) sur une zone vide du plan d'une pièce = mode Organiser (Admin), comme le crayon
+  (function () {
+    var box = $("tiles"), t = null, x0 = 0, y0 = 0, fait = false;
+    function stop() { clearTimeout(t); t = null; }
+    function vide(e) { return !APP.organize && APP.admin() && box.classList.contains("abs") && !box.classList.contains("org") && !(e.target.closest && e.target.closest(".bub")); }
+    box.addEventListener("pointerdown", function (e) {
+      fait = false; stop(); if (!vide(e) || (e.button && e.button !== 0)) return;
+      x0 = e.clientX; y0 = e.clientY;
+      t = setTimeout(function () { t = null; fait = true; if (!APP.organize) $("orgBtn").onclick(); }, 600);
+    });
+    box.addEventListener("pointermove", function (e) { if (t && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) stop(); });
+    box.addEventListener("pointerup", stop); box.addEventListener("pointercancel", stop); box.addEventListener("pointerleave", stop);
+    box.addEventListener("contextmenu", function (e) { if (fait || vide(e)) e.preventDefault(); });
+    box.addEventListener("click", function (e) { if (fait) { fait = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  })();
   $("orgReset").onclick = function () {
     var piece = APP.room;
     APP.confirmer({ titre: "Disposition automatique", texte: "Remettre les bulles de cette pièce en disposition automatique ?", ok: "Remettre" }, function () {
