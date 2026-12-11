@@ -1,0 +1,293 @@
+// @zone guide | Guide de l'application (étape guide-socle ; règle « Guide » de .claude/rules/guide.md) : textes de guide-textes.js, chargés au premier usage (APP.guide.charger) ;
+// écran « Guide » de Plus › Réglages (APP.guide.ecran, cadre APP.cadre en écran, parent Réglages) ; fenêtre du guide au-dessus de l'écran ou de la fenêtre en cours
+// (APP.guide.ouvrir(id?) : « En savoir plus » d'une aide, « Que faire ? » d'une erreur ; « ← Retour » revient en arrière dans le guide, puis le Retour d'Android le ferme) ;
+// aide « ? » courte commune des écrans (APP.guide.aide(body, fenetre, retour) : textes courts des rubriques essentielles, titres des autres, « Ouvrir le guide ») ;
+// recherche hors ligne (APP.guide.moteur : normaliser, indexer, chercher : score par champ pondéré (titre 6, mots clés 4, court 2, texte 1), occurrences saturées, rareté du mot, début de mot, synonymes ; résultats
+// classés, score non affiché). Rien n'est lu au chargement du fichier (essais unitaires dans node:vm). APP.guide {charger, ecran, ouvrir, aide, echec, rubriqueDe, ids, rubrique, variable, moteur} ; echec(texte, cls, fenetre, regles?) : message d'échec et « Que faire ? » (étape guide-depannage).
+(function () {
+  "use strict";
+  const el = APP.el;
+
+  // --- Moteur de recherche (fonctions pures) ---
+  const VIDES = new Set(("le la les un une des de du et ou au aux en dans sur pour par avec sans ce cet cette ces qui que quoi est sont se sa son ses " +
+    "vos votre mon ma mes il elle ils elles ne pas je tu nous vous comment quand pourquoi ca faut quel quelle quels quelles y").split(" "));
+  const sansAccent = (s) => String(s == null ? "" : s).toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const racine = (m) => (m.length > 3 && /[sx]$/.test(m) && !/ss$/.test(m) ? m.slice(0, -1) : m); // pluriels simples
+  function normaliser(s) {
+    return sansAccent(s).split(/[^a-z0-9]+/).filter((m) => m && !VIDES.has(m) && (m.length > 1 || /\d/.test(m))).map(racine);
+  }
+  const POIDS = { titre: 6, mots: 4, court: 2, texte: 1 }; // titre devant les mots clés : à égalité, la rubrique qui porte le mot dans son titre l'emporte
+  // Index : un document par rubrique, ses champs normalisés ; df : nombre de rubriques qui contiennent chaque mot
+  function indexer(rubriques, synonymes) {
+    const syn = {};
+    for (const k of Object.keys(synonymes || {})) syn[racine(sansAccent(k))] = (synonymes[k] || []).map((a) => racine(sansAccent(a)));
+    const docs = rubriques.map((r) => ({ r, champs: [[normaliser(r.titre), POIDS.titre], [normaliser((r.mots || []).join(" ")), POIDS.mots],
+      [normaliser(r.court), POIDS.court], [normaliser((r.texte || []).join(" ")), POIDS.texte]] }));
+    const df = {};
+    for (const d of docs) for (const t of new Set([].concat(...d.champs.map((c) => c[0])))) df[t] = (df[t] || 0) + 1;
+    return { docs, df, syn };
+  }
+  // Termes cherchés : chacun avec ses variantes [mot, poids] (synonymes à 0,7)
+  function variantes(I, q) {
+    return [...new Set(normaliser(q))].map((t) => [[t, 1]].concat((I.syn[t] || []).map((a) => [a, 0.7])));
+  }
+  // Score : pour chaque terme, somme sur les champs de poids × x / (x + 1) × rareté (x = occurrences exactes + 0,5 × débuts de mot, mots de 3 lettres ou plus) ;
+  // tous les termes trouvés : × 1,5. Résultats : {r, score, occ}, score décroissant, puis ordre du guide.
+  function chercher(I, q) {
+    const T = variantes(I, q);
+    if (!T.length) return [];
+    const N = I.docs.length, rare = (a) => Math.log(1 + N / (1 + (I.df[a] || 0)));
+    const res = [];
+    I.docs.forEach((d, rang) => {
+      let s = 0, trouves = 0, occ = 0;
+      for (const alts of T) {
+        let st = 0;
+        for (const [a, p] of alts) for (const [toks, w] of d.champs) {
+          let e = 0, pre = 0;
+          for (const k of toks) { if (k === a) e++; else if (a.length >= 3 && k.startsWith(a)) pre++; }
+          const x = e + 0.5 * pre;
+          if (x) { st += p * w * (x / (x + 1)) * rare(a); occ += e + pre; }
+        }
+        if (st) trouves++;
+        s += st;
+      }
+      if (s > 0) res.push({ r: d.r, score: T.length > 1 && trouves === T.length ? s * 1.5 : s, occ, rang });
+    });
+    return res.sort((a, b) => b.score - a.score || a.rang - b.rang).map((x) => ({ r: x.r, score: x.score, occ: x.occ }));
+  }
+  // Rubrique d'un message d'échec (étape guide-depannage) : rubrique de l'écran dont un texte `erreurs` figure dans le message, le plus long l'emporte ; "" sinon
+  function trouver(R, texte, fenetre) {
+    let id = "", n = 0;
+    for (const x of R) if ((x.fenetres || []).indexOf(fenetre) >= 0) for (const e of x.erreurs || []) if (e.length > n && String(texte).indexOf(e) >= 0) { id = x.id; n = e.length; }
+    return id;
+  }
+  // Morceaux d'un texte, mots cherchés marqués : [[texte, marqué]]
+  function marquer(I, texte, q) {
+    const T = [].concat(...variantes(I, q)).map((x) => x[0]);
+    return String(texte).split(/([\p{L}\p{N}]+)/u).filter((x) => x !== "").map((m) => {
+      const n = racine(sansAccent(m));
+      return [m, /[\p{L}\p{N}]/u.test(m) && T.some((a) => n === a || (a.length >= 3 && n.startsWith(a)))];
+    });
+  }
+
+  // --- Données ---
+  let D = null, I = null, attente = null;
+  const vars = {};
+  const remplir = (s) => String(s || "").replace(/\{(\w+)\}/g, (x, k) => (k in vars ? vars[k] : x));
+  function visible(r) {
+    const h = typeof document !== "undefined" ? document.documentElement.classList : null;
+    switch (r.si) {
+      case "admin": return !APP.admin || APP.admin();
+      case "distant": return !!APP.distant;
+      case "local": return !APP.distant;
+      case "tel": return !!h && h.contains("tel");
+      case "tab": return !h || !h.contains("tel");
+      case "apk": return !!(APP.apk && APP.apk.present);
+      default: return true;
+    }
+  }
+  // Aide propre à chaque type de hub (contrat « Hubs » : sections {titre, court?, lignes, essentiel?, depannage?} de GET /api/hubs, aucune marque ici) : rubriques
+  // ajoutées au chapitre Hubs (ou Dépannage), citées par le « ? » de l'écran Hubs ; textes passés par APP.lieu (« cet appareil » -> « le serveur » depuis un autre appareil)
+  let extras = [], hubsLus = false;
+  function depuisHubs(d) {
+    const L = [];
+    for (const t of (d && d.types) || []) (t.aide || []).forEach((s, i) => {
+      const lignes = (s.lignes || []).filter(Boolean);
+      if (!s.titre || !(s.court || lignes.length)) return;
+      L.push({ id: "hub-" + t.type + "-" + (i + 1), chap: s.depannage ? "depannage" : "hubs", titre: s.titre, court: s.court || lignes[0], texte: s.court ? lignes : lignes.slice(1),
+        fenetres: ["hubs"], essentiel: !!s.essentiel, mots: [t.nom], erreurs: s.erreurs || [], lieu: true });
+    });
+    return L;
+  }
+  function pret(T) {
+    const lieu = (r, x) => (r.lieu && APP.lieu ? APP.lieu(x) : x);
+    const R = (T.rubriques || []).concat(extras).map((r) => ({ ...r, titre: remplir(r.titre), court: lieu(r, remplir(r.court)), texte: (r.texte || []).map((x) => lieu(r, remplir(x))) }));
+    D = { chapitres: T.chapitres || [], rubriques: R, par: {} };
+    for (const r of R) D.par[r.id] = r;
+    I = indexer(R, T.synonymes);
+  }
+  // Textes chargés une fois (script guide-textes.js inséré au premier usage), puis l'aide des hubs (GET /api/hubs, une fois réussie) ; fn() appelée quand tout est prêt
+  // (aussi rendu en promesse ; sans serveur, le guide reste servi sans l'aide des hubs)
+  function charger(fn) {
+    return new Promise((ok) => {
+      const fin = () => { if (fn) fn(); ok(); };
+      if (!D && APP.GUIDE_TEXTES) pret(APP.GUIDE_TEXTES);
+      if (D && (hubsLus || !APP.api)) { fin(); return; }
+      const lancer = !attente;
+      if (lancer) attente = [];
+      attente.push(fin);
+      if (!lancer) return;
+      const finir = () => { const L = attente; attente = null; L.forEach((f) => f()); };
+      const hubs = () => {
+        if (!D || !APP.api) { finir(); return; }
+        APP.api("GET", "/api/hubs", null, (e, d) => { if (!e && d) { hubsLus = true; extras = depuisHubs(d); pret(APP.GUIDE_TEXTES); } finir(); });
+      };
+      if (D) { hubs(); return; }
+      const s = document.createElement("script");
+      s.src = "guide-textes.js";
+      s.onload = () => { if (APP.GUIDE_TEXTES) pret(APP.GUIDE_TEXTES); hubs(); };
+      s.onerror = () => { s.remove(); finir(); }; // D reste vide : « Guide indisponible », nouvel essai au prochain usage
+      document.head.appendChild(s);
+    });
+  }
+  const rubriques = () => (D ? D.rubriques.filter(visible) : []);
+  const chapitres = () => (D ? D.chapitres.filter((c) => rubriques().some((r) => r.chap === c.id)) : []);
+  const nomChap = (id) => { const c = D && D.chapitres.find((x) => x.id === id); return c ? c.titre : ""; };
+
+  // --- Fenêtre ou écran du guide ---
+  let G = null; // {root, body, ecran, q, chap, rub, pile, champ, zone}
+  const tel = () => document.documentElement.classList.contains("tel");
+  function fermer() { if (!G) return; G.root.remove(); G = null; }
+  function etat() { return { q: G.q, chap: G.chap, rub: G.rub }; }
+  function aller(e) { G.pile.push(etat()); Object.assign(G, { q: "", chap: null, rub: null }, e); G.champ.value = G.q; rendreZone(true); }
+  function revenir() { const e = G.pile.pop(); if (!e) return; Object.assign(G, e); G.champ.value = G.q; rendreZone(true); }
+  function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; return b; }
+  function morceaux(box, texte) {
+    if (!G.q) { box.textContent = texte; return; }
+    for (const [m, k] of marquer(I, texte, G.q)) box.appendChild(k ? el("mark", "gd-mark", m) : document.createTextNode(m));
+  }
+  // Entrée de liste : titre, chapitre (résultats), texte court ; mots cherchés marqués
+  function entree(r, avecChap) {
+    const b = bouton("b-small gd-ent", "", () => aller({ rub: r.id, chap: r.chap }));
+    b.setAttribute("data-id", r.id);
+    const t = el("span", "gd-et"); morceaux(t, r.titre); b.appendChild(t);
+    if (avecChap) b.appendChild(el("span", "gd-ec", nomChap(r.chap)));
+    const c = el("span", "gd-ex"); morceaux(c, r.court); b.appendChild(c);
+    return b;
+  }
+  function rendreZone(haut) {
+    const z = G.zone;
+    z.replaceChildren();
+    if (!D) { z.appendChild(el("p", "hb-p", "Guide indisponible : le serveur ne répond pas. Réessayez dans un instant.")); return; }
+    const accueil = !G.q && !G.rub && !G.chap;
+    if (accueil && !tel()) G.chap = (chapitres()[0] || {}).id || null;
+    if (G.pile.length) z.appendChild(bouton("b-small hb-retour gd-retour", "← Retour", revenir));
+    const cols = el("div", "gd-cols" + (accueil ? " gd-accueil" : ""));
+    const nav = el("nav", "gd-nav"); nav.setAttribute("aria-label", "Chapitres");
+    for (const c of chapitres()) {
+      const b = bouton("b-small gd-chap" + (!G.q && G.chap === c.id ? " gd-actif" : ""), c.titre, () => aller({ chap: c.id }));
+      if (!G.q && G.chap === c.id) b.setAttribute("aria-current", "true");
+      nav.appendChild(b);
+    }
+    const art = el("div", "gd-art");
+    if (G.q) {
+      const L = chercher(I, G.q).filter((x) => visible(x.r));
+      art.appendChild(el("div", "hb-sec gd-nb", L.length ? L.length + (L.length > 1 ? " rubriques" : " rubrique") : "Aucune rubrique"));
+      if (!L.length) art.appendChild(el("p", "hb-p", "Essayez un autre mot, ou parcourez les chapitres."));
+      for (const x of L) art.appendChild(entree(x.r, true));
+    } else if (G.rub && D.par[G.rub]) {
+      const r = D.par[G.rub];
+      art.appendChild(el("div", "hb-sec", nomChap(r.chap)));
+      art.appendChild(el("h3", "gd-titre", r.titre));
+      art.appendChild(el("p", "hb-p gd-court", r.court));
+      for (const p of r.texte) art.appendChild(el("p", "hb-p", p));
+      const voir = (r.voir || []).map((id) => D.par[id]).filter((v) => v && visible(v));
+      if (voir.length) {
+        art.appendChild(el("div", "hb-sec", "Voir aussi"));
+        const l = el("div", "gd-liens");
+        for (const v of voir) l.appendChild(bouton("b-small gd-lien", v.titre, () => aller({ rub: v.id, chap: v.chap })));
+        art.appendChild(l);
+      }
+    } else if (G.chap) {
+      art.appendChild(el("div", "hb-sec", nomChap(G.chap)));
+      for (const r of rubriques().filter((x) => x.chap === G.chap)) art.appendChild(entree(r, false));
+    }
+    cols.appendChild(nav); cols.appendChild(art); z.appendChild(cols);
+    if (haut) { G.body.scrollTop = 0; art.scrollTop = 0; }
+  }
+  function construire(ecran, id) {
+    fermer();
+    const f = APP.cadre({ id: "gdFenetre", titre: "Guide", panneau: "gd-panel", corps: "gd-body", large: !ecran, fermer,
+      ...(ecran ? { ecran: { nom: "Réglages", vue: "reglages" } } : {}) });
+    G = { root: f.root, body: f.body, ecran, q: "", chap: null, rub: null, pile: [] };
+    const champ = el("input", "hb-in gd-q");
+    champ.type = "search"; champ.placeholder = "Rechercher dans le guide"; champ.setAttribute("aria-label", "Rechercher dans le guide");
+    champ.autocomplete = "off"; champ.spellcheck = false;
+    champ.oninput = () => {
+      const q = champ.value.trim();
+      if (q && !G.q) G.pile.push(etat()); // une seule étape de retour pour toute une recherche
+      if (!q && G.q && G.pile.length) { const e = G.pile.pop(); Object.assign(G, e, { q: "" }); }
+      else G.q = q;
+      rendreZone(true);
+    };
+    G.champ = champ; G.zone = el("div", "gd-zone");
+    f.body.appendChild(champ); f.body.appendChild(G.zone);
+    G.zone.appendChild(el("p", "hb-p", "Chargement…"));
+    charger(() => {
+      if (!G || G.root !== f.root) return;
+      const r = id && D && D.par[id];
+      if (r && visible(r)) { G.rub = r.id; G.chap = r.chap; }
+      rendreZone(true);
+    });
+  }
+  // Écran « Guide » (Plus › Réglages) ; fenêtre du guide, sur une rubrique ou non (un guide déjà ouvert y va)
+  function ecran() { construire(true, null); }
+  function ouvrir(id) {
+    if (G && id) { charger(() => { if (G && D && D.par[id]) aller({ rub: id, chap: D.par[id].chap }); }); return; }
+    if (G && !id) return;
+    construire(false, id);
+  }
+  APP.surVue(() => { if (G && !G.ecran) fermer(); }, 3); // changement de vue : la fenêtre du guide se ferme (l'écran : fermerEcrans de fenetres.js, ordre 4)
+
+  // --- Aide « ? » courte d'un écran ---
+  function aide(body, fenetre, retour) {
+    const tete = el("div", "gd-atete");
+    tete.appendChild(bouton("b-small hb-retour", "← Retour", retour));
+    tete.appendChild(bouton("b-small gd-ouvrir", "Ouvrir le guide", () => ouvrir()));
+    body.appendChild(tete);
+    const z = el("div", "gd-aide");
+    z.appendChild(el("p", "hb-p", "Chargement…"));
+    body.appendChild(z);
+    charger(() => Promise.resolve().then(() => { // après la tâche en cours : un écran peut attacher body après l'appel (hubs.js, rendreAide)
+      if (!z.isConnected) return;
+      z.replaceChildren();
+      if (!D) { z.appendChild(el("p", "hb-p", "Aide indisponible : le serveur ne répond pas. Réessayez dans un instant.")); return; }
+      const L = rubriques().filter((r) => (r.fenetres || []).indexOf(fenetre) >= 0);
+      for (const r of L.filter((x) => x.essentiel)) {
+        const b = bouton("b-small gd-carte", "", () => ouvrir(r.id));
+        b.setAttribute("data-id", r.id);
+        const t = el("span", "gd-ct"); // titre et « En savoir plus » sur une ligne : l'aide tient sans défilement en 1024x600
+        t.appendChild(el("span", "gd-et", r.titre)); t.appendChild(el("span", "gd-plus", "En savoir plus ›"));
+        b.appendChild(t);
+        b.appendChild(el("span", "gd-ex", r.court));
+        z.appendChild(b);
+      }
+      const autres = L.filter((x) => !x.essentiel);
+      if (autres.length) {
+        z.appendChild(el("div", "hb-sec", "Autres questions"));
+        const l = el("div", "gd-liens");
+        for (const r of autres) { const b = bouton("b-small gd-lien", r.titre, () => ouvrir(r.id)); b.setAttribute("data-id", r.id); l.appendChild(b); }
+        z.appendChild(l);
+      }
+    }));
+  }
+
+  // Étape guide-depannage : rubrique d'un échec affiché par un écran : d'abord la table de l'écran ([expression, id]), sinon la rubrique de cet écran
+  // dont un des textes `erreurs` figure dans le message (le plus long l'emporte ; rubriques des hubs comprises : section `erreurs` de l'adaptateur)
+  function rubriqueDe(texte, fenetre, regles) {
+    const t = String(texte || "");
+    const r = (regles || []).find((x) => x[0].test(t));
+    if (r) return r[1];
+    return trouver(rubriques(), t, fenetre);
+  }
+  // Message d'échec (div de classe cls) suivi de « Que faire ? » (.gd-quefaire) quand une rubrique y répond ; le guide est chargé au besoin
+  function echec(texte, cls, fenetre, regles) {
+    const e = el("div", (cls || "hb-err") + " gd-echec");
+    e.appendChild(el("span", "gd-echtxt", texte));
+    charger(() => {
+      const id = D ? rubriqueDe(texte, fenetre, regles) : "";
+      if (id && !e.querySelector(".gd-quefaire")) e.appendChild(bouton("b-small gd-quefaire", "Que faire ?", () => ouvrir(id)));
+    });
+    return e;
+  }
+
+  APP.guide = {
+    charger, ecran, ouvrir, aide, echec, rubriqueDe,
+    ids: () => (D ? D.rubriques.map((r) => r.id) : []),
+    rubrique: (id) => (D && D.par[id]) || null,
+    variable: (k, v) => { vars[k] = v; if (D && APP.GUIDE_TEXTES) pret(APP.GUIDE_TEXTES); },
+    ouvert: () => !!G,
+    moteur: { normaliser, indexer, chercher, marquer, trouver }
+  };
+})();
+// FIN

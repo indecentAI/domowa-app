@@ -1,7 +1,7 @@
 // @zone equipements | Icônes des équipements (V2.1 étape icones ; cartes du 21/11, section 4) : pack Équipements (32 icônes en traits, rangées par thèmes : portes et fenêtres,
 // éclairage, appareils, divers ; mêmes noms et même ordre que ICONES_EQUIPEMENTS de modules/equipements.mjs), icônes choisies (GET /api/equipements/icones : par équipement et par élément,
 // une lampe a la même icône dans les vues Lumières et Équipements), feuille « Icône » (« Icône par défaut », puis la grille par thèmes ; toucher une icône l'applique aussitôt et
-// ferme la feuille : POST /api/equipements/icone). Icônes des pièces et des scénarios : leurs propres packs (pieces.js, scenes.js), inchangés ici.
+// ferme la feuille : POST /api/equipements/icone ; V2.5 étape equipement-nom : avec o.nom, fenêtre « Icône et nom », choix puis « Enregistrer »). Icônes des pièces et des scénarios : leurs propres packs (pieces.js, scenes.js), inchangés ici.
 (function () {
   const el = APP.el;
   const PACK = [
@@ -67,15 +67,36 @@
   }
   // Feuille « Icône » : titre, icône par défaut (dessin), icône actuelle (nom | null) ; choisir(nom | null) appelé au toucher (la feuille se ferme aussitôt)
   // Étape fenetres-cadre : cadre unique APP.cadre (fenetres.js ; « × », Retour d'Android, Échap, toucher du fond ; plein écran sur le smartphone) ; repères ic-fond, ic-feuille, ic-corps
-  let feuille = null;
-  function fermer() { if (feuille) { document.body.removeChild(feuille); feuille = null; } }
+  // V2.5 étape equipement-nom : o.nom = {valeur, origine?, note?, enregistrer(nom | null, cb(err))} : fenêtre « Icône et nom » ; champ du nom en tête (ic-nom ; « Nom d'origine » ic-orig
+  // si origine), toucher une icône la choisit seulement (sel), « Enregistrer » (ic-ok, pied ic-pied toujours visible) envoie le nom s'il a changé, puis l'icône si elle a changé ; erreur dans ic-err.
+  let feuille = null, envoi = false;
+  function fermer() { if (envoi) return; if (feuille) { document.body.removeChild(feuille); feuille = null; } }
   function ouvrir(o) {
-    fermer();
-    const c = APP.cadre({ titre: "Icône : " + o.titre, voile: "ic-fond", panneau: "ic-feuille", corps: "ic-corps", fermer, fermerCls: "ic-fermer" });
+    envoi = false; fermer();
+    const N = o.nom || null;
+    const c = APP.cadre({ titre: (N ? "Icône et nom : " : "Icône : ") + o.titre, voile: "ic-fond", panneau: "ic-feuille", corps: "ic-corps", fermer, fermerCls: "ic-fermer" });
     const corps = c.body;
+    let choix = o.actuelle || null, inp = null, err = null, origine = false;
+    const boutons = [];
+    const marquer = () => boutons.forEach((x) => x[0].classList.toggle("sel", x[1] === choix));
+    if (N) {
+      corps.appendChild(el("div", "ic-theme", "Nom"));
+      inp = el("input", "hb-in ic-nom");
+      inp.type = "text"; inp.maxLength = 60; inp.value = N.valeur || ""; inp.setAttribute("aria-label", "Nom de l'appareil");
+      inp.oninput = () => { origine = false; };
+      corps.appendChild(inp);
+      if (N.origine) {
+        const b = el("button", "b-small ic-orig", "Nom d'origine : " + N.origine);
+        b.onclick = () => { inp.value = N.origine; origine = true; };
+        corps.appendChild(b);
+      }
+      if (N.note) corps.appendChild(el("p", "hb-note", N.note));
+      corps.appendChild(el("div", "ic-theme", "Icône"));
+    }
     const def = el("button", "ic-defaut" + (o.actuelle ? "" : " sel"), "");
     def.innerHTML = o.defaut || ""; def.appendChild(el("span", "", "Icône par défaut"));
-    def.onclick = () => { fermer(); if (o.actuelle) o.choisir(null); };
+    def.onclick = () => { if (N) { choix = null; marquer(); return; } fermer(); if (o.actuelle) o.choisir(null); };
+    boutons.push([def, null]);
     corps.appendChild(def);
     PACK.forEach((t) => {
       corps.appendChild(el("div", "ic-theme", t[0]));
@@ -83,12 +104,35 @@
       t[1].forEach((ic) => {
         const b = el("button", "ic-ic" + (ic[0] === o.actuelle ? " sel" : ""), "");
         b.innerHTML = svg(ic[0], 26); b.title = ic[1]; b.setAttribute("aria-label", ic[1]); b.setAttribute("data-icone", ic[0]);
-        b.onclick = () => { fermer(); if (ic[0] !== o.actuelle) o.choisir(ic[0]); };
+        b.onclick = () => { if (N) { choix = ic[0]; marquer(); return; } fermer(); if (ic[0] !== o.actuelle) o.choisir(ic[0]); };
+        boutons.push([b, ic[0]]);
         g.appendChild(b);
       });
       corps.appendChild(g);
     });
-    feuille = c.root;
+    if (N) {
+      err = el("p", "hb-err ic-err", ""); err.hidden = true;
+      const pied = el("div", "fc-pied ic-pied"), non = el("button", "b-small fc-non", "Annuler"), oui = el("button", "b-main fc-oui ic-ok", "Enregistrer");
+      const dire = (t) => { err.textContent = t || ""; err.hidden = !t; };
+      non.onclick = fermer;
+      oui.onclick = () => {
+        if (envoi) return;
+        const v = inp.value.replace(/\s+/g, " ").trim();
+        if (!v) { dire("Tapez un nom."); return; }
+        const nom = origine ? null : v, changeNom = origine || v !== N.valeur, changeIc = choix !== (o.actuelle || null);
+        const fin = () => { envoi = false; fermer(); };
+        const icone = () => { if (!changeIc) { fin(); return; } envoi = false; fermer(); o.choisir(choix); };
+        if (!changeNom) { icone(); return; }
+        envoi = true; oui.disabled = non.disabled = true; dire("");
+        N.enregistrer(nom, (e) => {
+          if (e) { envoi = false; oui.disabled = non.disabled = false; dire(e); return; }
+          icone();
+        });
+      };
+      pied.appendChild(non); pied.appendChild(oui);
+      c.panel.appendChild(err); c.panel.appendChild(pied);
+    }
+    feuille = c.root; // pas de focus d'office sur le nom : le clavier couvrirait la grille sur la tablette
   }
   // Pose (ou retire) l'icône d'un équipement ; cb(err) ; les deux vues sont relues
   function poser(id, nom, cb) {

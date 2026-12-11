@@ -301,38 +301,11 @@
     });
   }
 
-  const AIDE = [
-    { titre: "Ranger un appareil", lignes: [
-      "Chaque appareil montre sa pièce : pastille dans le panneau de commande (bulle sélectionnée), à côté du titre de sa fenêtre (lave-linge, SmartThings), sous son nom dans « Tous » et les catégories.",
-      "Touchez la pastille : choisissez une pièce, puis « Ranger dans … ». Plusieurs bulles sélectionnées se rangent ensemble.",
-      "« Autres » : pièce par défaut des appareils sans pièce (nom réservé). Un appareil du hub déjà rangé ne peut aller que dans une autre pièce.",
-      "Le dessin de chaque appareil indique son type (lumière, prise, lave-linge, traceur…) ; la fenêtre « Ranger » indique aussi son origine (hub ou SmartThings).",
-    ] },
-    { titre: "Modifier une pièce", lignes: [
-      "1. Sur l'accueil, touchez le crayon d'une carte de pièce (ou faites un appui long sur la carte) ; ou le crayon de la pièce dans l'écran Pièces.",
-      APP.lieu("2. À gauche, la liste de toutes les pièces : touchez-en une. « locale » : pièce gardée sur cet appareil seulement."),
-      "3. Changez le nom ou l'icône, cochez les appareils à y ranger, puis touchez « Enregistrer ».",
-      "Un appareil du hub déjà dans la pièce porte un cadenas : pour le retirer, rangez-le dans une autre pièce (le hub ne permet pas de retirer un appareil de sa pièce).",
-      APP.lieu("Les appareils indépendants (lave-linge, appareils SmartThings, caméras) se rangent sur cet appareil seulement : rien n'est envoyé au hub. Décochez-les pour les retirer."),
-      "Cocher un appareil du hub dans une pièce locale crée la pièce dans le hub (confirmation demandée).",
-    ] },
-    { titre: "Supprimer une pièce", lignes: [
-      "Touchez « Supprimer… », relisez le résumé et choisissez où vont ses appareils, puis « Confirmer la suppression » (8 secondes pour confirmer).",
-      "Les appareils du hub ne peuvent aller que dans une autre pièce du hub : ils y sont rangés d'abord ; la pièce n'est supprimée que vide. S'il en reste, rien n'est supprimé et la fenêtre le dit.",
-      "Les appareils indépendants suivent la pièce choisie, ou vont dans « Autres ».",
-      "Une pièce du hub supprimée disparaît aussi de l'application du hub ; son plan est oublié.",
-    ] },
-    { titre: "Si quelque chose ne va pas", lignes: [
-      "Hub injoignable : rien n'est modifié ni supprimé, un message l'indique.",
-      "Chaque demande part une seule fois : si le hub ne répond pas, la fenêtre relit les pièces pour savoir ce qui a été fait, sans jamais renvoyer.",
-      "« Résultat inconnu » : rouvrez la fenêtre et vérifiez la pièce avant de recommencer.",
-    ] },
-  ];
-  const rendreAide = () => APP.pieces.aide(AIDE, () => { vue = "form"; rendre(); }); // aide commune (pieces.js)
+  const rendreAide = () => APP.pieces.aide("pieces-gestion", () => { vue = "form"; rendre(); }); // aide commune (pieces.js) : rubriques du guide (étape guide-maison)
   function rendre() {
     if (!root) return;
     body.replaceChildren(vue === "aide" ? rendreAide() : rendreForm());
-    if (erreur && vue === "form") body.appendChild(el("div", "hb-err", erreur));
+    if (erreur && vue === "form") body.appendChild(APP.guide.echec(erreur, "hb-err", "pieces-gestion")); // étape guide-depannage : « Que faire ? »
     const f = root.querySelector(".pg-fermer");
     if (f) f.disabled = !!envoi;
   }

@@ -97,48 +97,10 @@
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; return b; }
 
   // --- Aide « ? »
-  const AIDE = [
-    { titre: "Principe", lignes: [
-      "Une animation est une suite d'étapes. Chaque étape fait glisser des lampes choisies vers une couleur ou un blanc et une luminosité, pendant une durée : c'est la lampe qui fait le fondu.",
-      "Il n'y a pas de valeur fixe : une étape part toujours de l'état où la lampe se trouve. Pour garder une couleur un moment, faites une étape plus longue.",
-    ] },
-    { titre: "Étapes", lignes: [
-      "Départ « après la précédente » : l'étape commence quand la précédente est finie (toutes ses lampes). « Avec la précédente » : elle commence en même temps. Le délai s'ajoute dans les deux cas.",
-      "« OFF » (sur la ligne Luminosité) : la lampe passe OFF, avec le fondu de la lampe. Une étape suivante la repasse ON (à sa dernière luminosité), puis la fait glisser. Pour une extinction lente : une étape vers 1 %, puis une étape OFF.",
-      "Courbe : linéaire (fondu de la lampe), accélérée (lente puis rapide), ralentie (rapide puis lente), douce (lente au début et à la fin). Les courbes autres que linéaire se font en 2 à 4 petits glissements : elles comptent plusieurs commandes.",
-    ] },
-    { titre: "Sur le téléphone", lignes: [
-      "En portrait, l'éditeur a trois volets : Étapes (frise et liste des étapes), Étape (l'étape choisie : lampes, luminosité, couleur, départ, durée, décalage, courbe) et Animation (nom, icône, En boucle, Retour au départ). Toucher une étape, ou en ajouter une, ouvre le volet Étape. Essayer et Enregistrer restent en bas.",
-      "En paysage, l'éditeur est comme sur la tablette : étapes à gauche, étape choisie à droite. Tourner le téléphone garde le brouillon."
-    ] },
-    { titre: "Vagues (décalage)", lignes: [
-      "Le décalage fait démarrer chaque lampe un peu après la précédente, dans l'ordre où vous les avez choisies (les numéros dans la liste des lampes). Exemple : 8 lampes en cercle, bleu en 0,5 s puis blanc en 0,5 s avec la précédente + 0,5 s, décalage 0,5 s, en boucle : le bleu fait le tour.",
-    ] },
-    { titre: "Limites (pour le hub et pour les yeux)", lignes: [
-      "4 commandes par seconde au plus en tout, et 0,5 s au moins entre deux changements d'une même lampe (pas de clignotement). Le bandeau du haut de l'éditeur indique le pic et dit ce qui dépasse.",
-      "Le hub n'applique qu'une valeur par commande : changer la luminosité et la couleur (ou le blanc) d'une lampe en même temps fait deux commandes, envoyées l'une juste après l'autre (les deux fondus avancent ensemble). Passer une lampe ON en ajoute une. Avec plusieurs lampes, un petit décalage ou le bouton « Inchangée » de la luminosité laisse plus de place.",
-      "Au-delà de 4 lampes, un changement simultané dépasse le plafond : ajoutez un petit décalage (les modèles le font d'eux-mêmes).",
-      "3 animations au plus en même temps ; une lampe n'est animée que par une seule.",
-    ] },
-    { titre: "Lancer et arrêter", lignes: [
-      "« Essayer » lance l'animation sans l'enregistrer. « Lancer » sur une carte lance une animation enregistrée.",
-      "Arrêt : bouton « Arrêter », ou fin d'une animation sans boucle. Avec « retour au départ », les lampes reviennent en 1 s à leur état du lancement.",
-      "Tout OFF arrête toutes les animations. Une commande donnée depuis l'application à une lampe animée la retire de l'animation ; une lampe passée OFF hors de l'application aussi. Une lampe injoignable est ignorée ; si le hub ne répond plus, l'animation est suspendue puis reprend (arrêtée après 5 min).",
-      APP.distant ? "Après un redémarrage du serveur, aucune animation ne reprend." : "Après un redémarrage du serveur (ou de cet appareil), aucune animation ne reprend.",
-    ] },
-    { titre: "Favorites et accueil", lignes: [
-      "Touchez l'étoile d'une animation pour en faire une favorite : son icône apparaît dans la carte « Animations » de l'accueil, comme les scènes favorites dans la carte « Scènes ».",
-      "Sur l'accueil, toucher l'icône lance l'animation ; elle s'entoure de blanc tant que l'animation tourne, et la toucher à nouveau l'arrête. Toucher le reste de la carte ouvre l'onglet Animations.",
-    ] },
-  ];
+  // Aide « ? » : fenêtre, aide courte du guide (étape guide-maison, fenêtre « animations ») ; « ← Retour » la ferme
   function aide() {
     const f = fenetre("Aide : animations");
-    AIDE.forEach((s) => {
-      f.body.appendChild(el("div", "hb-sec", s.titre));
-      const b = el("div", "hb-bloc");
-      s.lignes.forEach((l) => b.appendChild(el("p", "hb-p", l)));
-      f.body.appendChild(b);
-    });
+    APP.guide.aide(f.body, "animations", () => f.fermer());
   }
 
   // --- Choix ordonne des lampes (ordre = ordre du decalage)

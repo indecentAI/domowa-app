@@ -30,34 +30,29 @@ export const hub = {
   },
   rechercher,
   // Aide de la fenetre « Hubs » (a tenir a jour avec appairage.mjs et les routes /api/hubs/*).
+  // Aide (étape guide-reglages) : rubriques du guide, chapitre Hubs (ou Dépannage si depannage), court = texte de l'aide « ? » de l'écran Hubs si essentiel.
   aide: [
-    { titre: 'Connecter le hub IKEA DIRIGERA', lignes: [
-      '1. Cet appareil et le hub doivent être sur le même réseau (le Wi-Fi de la box).',
-      '2. Appuyez sur « Connecter un hub » (ou « Changer de hub »), puis sur « Rechercher sur le réseau » : le hub trouvé est choisi d\'office (touchez-en un autre s\'il y en a plusieurs). Sinon, tapez son adresse : la box l\'affiche dans la liste des appareils connectés (conseil : réservez-la dans la box).',
-      '3. Appuyez sur Connecter. Quand le compte à rebours s\'affiche, appuyez une fois, brièvement, sur le bouton sous le hub (60 secondes au plus).',
-      '4. L\'état passe à « Connecté » : les lumières et les prises apparaissent, avec les appareils (vue Appareils).',
-    ] },
-    { titre: 'Reconnecter', lignes: [
-      'Quand l\'état indique « Déconnecté » ou « Jeton refusé par le hub » (hub réinitialisé, par exemple) : Reconnecter, puis le bouton sous le hub. L\'adresse est gardée.',
-    ] },
-    { titre: 'Changer de hub', lignes: [
-      'Même parcours avec la nouvelle adresse. Le hub actuel reste utilisé si l\'appairage échoue ou est annulé.',
-    ] },
-    { titre: 'Déconnecter', lignes: [
-      'Efface le jeton de cet appareil (confirmation demandée) ; l\'adresse est gardée. Lumières et prises disparaissent jusqu\'à la reconnexion.',
-    ] },
-    { titre: 'Sécurité', lignes: [
-      'Connexion chiffrée et vérifiée : seul un appareil portant un certificat IKEA est accepté.',
-      'Le jeton reste sur cet appareil (donnees/dirigera-token.txt) : jamais affiché, jamais gardé par le navigateur.',
-      'Recherche et saisie limitées aux adresses privées du réseau local.',
-    ] },
-    { titre: 'En cas de problème', lignes: [
-      '« Bouton non appuyé dans les 60 secondes » : recommencez et appuyez une seule fois, brièvement.',
-      '« Hub inaccessible » : vérifiez l\'adresse, le Wi-Fi et que le hub est allumé.',
-      '« Erreur de certificat TLS » : l\'appareil à cette adresse n\'est pas un hub IKEA ; vérifiez l\'adresse.',
-      'Recherche sans résultat : Android bloque parfois la recherche sur le réseau ; tapez l\'adresse à la main.',
-      '« Configuration du hub illisible » : donnees/dirigera.json est abîmé et n\'est jamais réécrit ; serveur arrêté, restaurez-le depuis sauvegardes/ ou supprimez-le, puis connectez le hub.',
-    ] },
+    { titre: 'Connecter le hub IKEA DIRIGERA', essentiel: true,
+      court: 'Le hub et cet appareil sur le même Wi-Fi : « Connecter un hub », puis appuyez une fois sur le bouton sous le hub pendant le compte à rebours.',
+      lignes: [
+        '« Rechercher sur le réseau » choisit le hub trouvé. Sinon, tapez son adresse : la box l\'affiche parmi les appareils connectés (réservez-la dans la box).',
+        'Au compte à rebours (60 secondes), un appui bref sur le bouton sous le hub. L\'état passe à « Connecté » : lumières et prises apparaissent.',
+      ] },
+    { titre: 'Reconnecter, changer ou déconnecter le hub', court: 'Reconnecter si l\'état indique « Déconnecté » ou « Jeton refusé » ; Changer de hub avec la nouvelle adresse ; Déconnecter efface la connexion, l\'adresse est gardée.',
+      lignes: [
+        'Reconnecter : même parcours, avec le bouton sous le hub (après une réinitialisation du hub, par exemple).',
+        'Changer de hub : le hub actuel reste utilisé si l\'appairage échoue ou est annulé.',
+        'Déconnecter (confirmation demandée) : lumières et prises disparaissent jusqu\'à la reconnexion.',
+      ] },
+    { titre: 'Sécurité du hub DIRIGERA', court: 'Connexion chiffrée, acceptée seulement d\'un appareil portant un certificat IKEA. La clé d\'accès reste sur cet appareil, jamais affichée.',
+      lignes: ['Recherche et adresses limitées au réseau local.'] },
+    { titre: 'Le hub DIRIGERA ne se connecte pas', depannage: true, erreurs: ['Bouton non appuyé', 'Hub inaccessible', 'certificat TLS', 'Configuration du hub illisible', 'Jeton refusé par le hub'], court: 'Vérifiez l\'adresse, le Wi-Fi et que le hub est sous tension, puis recommencez avec un seul appui bref sur le bouton.',
+      lignes: [
+        '« Bouton non appuyé dans les 60 secondes » : recommencez, un appui bref.',
+        '« Erreur de certificat TLS » : l\'appareil à cette adresse n\'est pas un hub IKEA.',
+        'Recherche sans résultat : Android bloque parfois la recherche ; tapez l\'adresse.',
+        '« Configuration du hub illisible » : donnees/dirigera.json est abîmé et n\'est jamais réécrit ; serveur arrêté, restaurez-le depuis sauvegardes/ ou supprimez-le, puis connectez le hub.',
+      ] },
   ],
   appairage: { champs, verifier, appairer },
   async deconnecter(id) {

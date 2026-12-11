@@ -66,7 +66,7 @@ export const hub = {
   utilise: () => { const r = reglage().sources; return SOURCES.some((s) => r[s.id]); },
   adresses: () => [],
   etat: async () => actifs().map(([id, h]) => ({ id: 'simulateur-' + id, nom: SOURCES.find((s) => s.id === id).nom, etat: h.joignable() ? 'connecte' : 'erreur', motif: h.joignable() ? null : 'Hub simulé injoignable (fenêtre « Simulateur »).', equipement: EQUIP_HUB[id] || null })),
-  aide: [{ titre: 'Hubs simulés', lignes: ['Un hub simulé actif (Plus › Simulateur) apparaît ici comme un hub connecté, marqué « Simulé ». Il s\'active, se désactive et se met hors ligne dans la fenêtre « Simulateur » ; pendant la simulation, il remplace le vrai hub (« En pause », ses appareils masqués, de retour à l\'arrêt) et ne bloque jamais sa connexion.'] }],
+  aide: [{ titre: 'Hubs simulés', court: 'Un hub simulé actif apparaît ici, marqué « Simulé ». Il remplace le vrai hub pendant la simulation (« En pause ») et ne bloque jamais sa connexion.', lignes: ['Il s\'active, se désactive et se met hors ligne dans Plus › Simulateur.'] }],
 };
 export const rangement = { nom: 'Simulé', appareils: () => actifs().flatMap(([, h]) => h.rangeables()) };
 export async function relire(d) { const x = hubDe(d.id); if (!x) throw absent(); return x[1].relire(d.id, await salles([d.id])); }
@@ -74,6 +74,8 @@ export async function appliquer(d, set, o) { const x = hubDe(d.id); if (!x) thro
 // Écriture générique (contrat « Capacités ») : par le code d'écriture de la marque, sur le hub simulé
 export async function ecrire(element, cap, valeur, descripteur, options) { const x = hubDe(element); if (!x) throw absent(); await x[1].ecrire(element, cap, valeur, descripteur, options); }
 export async function equipements() { return (await Promise.all(actifs().map(([, h]) => h.equipements()))).flat(); }
+// V2.5 etape equipement-nom : renommer un equipement simule, par le code de la marque (DIRIGERA : renommerAvec ; Home Assistant : name_by_user du registre simule)
+export async function renommerEquipement(idNatif, nom, e) { const x = hubDe(e && Array.isArray(e.elements) ? e.elements[0] : null); if (!x) throw absent(); await x[1].renommerEquipement(idNatif, nom, e); }
 // V2.4 etape scenes-ha : scenes du Home Assistant simule, par le vrai code de l'adaptateur (scenesDepuisEtats, lancerScene de adapters/homeassistant/modele.mjs)
 const haSimu = () => { const x = actifs().find(([id]) => id === 'homeassistant'); return x ? x[1] : null; };
 export const scenesHub = {

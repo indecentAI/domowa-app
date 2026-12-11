@@ -152,7 +152,7 @@
     d.appendChild(liste);
     grille.appendChild(g); grille.appendChild(d); box.appendChild(grille);
     // Pied : note, confirmation en deux appuis
-    const pied = el("div", "np-pied");
+    const pied = el("div", "np-pied np-bas");
     pied.id = "npPied";
     box.appendChild(pied);
     remplirPied(pied, v);
@@ -184,18 +184,19 @@
       pied.appendChild(bouton("b-main np-go np-arme", "Confirmer la création", envoyer));
       return;
     }
-    let note = (vide() ? APP.lieu("Aucun appareil coché : la pièce est créée vide, sur cet appareil ; ajoutez-y des appareils plus tard avec son crayon" + (cible.locale ? "." : " (elle sera créée dans le hub dès qu'un appareil du hub y sera rangé)."))
-      : cible.locale ? APP.lieu("La pièce est créée sur cet appareil : ses appareils y sont rangés sans changer le hub.")
-      : loc ? APP.lieu("Sans appareil du hub, la pièce reste sur cet appareil ; elle sera créée dans le hub dès qu'un appareil du hub y sera rangé.")
-      : "La pièce est créée dans le hub (" + cible.nom + ") : elle apparaît aussi dans son application.");
-    if (q.length) note += " Les appareils cochés quittent leur pièce actuelle.";
-    pied.appendChild(el("div", "hb-note", note));
+    // Demande du 11/12/2026 : note courte, sous le bouton (le détail est dans l'aide « ? »)
+    let note = (vide() ? "Aucun appareil sélectionné."
+      : cible.locale ? "Les appareils y sont rangés sans modifier le hub."
+      : loc ? APP.lieu("Pièce locale : reste sur cet appareil jusqu'au premier appareil du hub.")
+      : "Pièce créée aussi dans le hub (" + cible.nom + ").");
+    if (q.length) note += " Les cochés quittent leur pièce.";
     const b = bouton("b-main np-go", v.nom ? "Créer « " + v.nom + " »" + (n + m ? " (" + (n + m) + " appareil" + s(n + m) + ")" : "") : "Créer la pièce", () => {
       if (!verdict().ok) return;
       arme = true; clearTimeout(armeT); armeT = setTimeout(() => { arme = false; if (root && vue === "form") rendre(); }, 8000); rendre();
     });
     b.disabled = !v.ok;
     pied.appendChild(b);
+    pied.appendChild(el("div", "hb-note", note));
   }
 
   function envoyer() {
@@ -235,43 +236,20 @@
     return box;
   }
 
-  const AIDE = [
-    { titre: "Créer une pièce", lignes: [
-      "1. Touchez « + » au bout de la ligne des pièces de l'accueil, ou « + Nouvelle pièce » en bas de l'écran Pièces.",
-      "2. Tapez le nom (1 à 30 caractères ; un nom déjà pris, même avec d'autres majuscules ou accents, est refusé, comme « Autres », réservé à la pièce par défaut) et touchez une icône.",
-      APP.lieu("3. Cochez les appareils à y mettre (ceux qui n'ont pas de pièce sont en haut), ou aucun : la pièce est alors créée vide et vous la remplirez plus tard avec son crayon. Un appareil déjà rangé quitte sa pièce actuelle (« quittera … »). Les appareils indépendants (lave-linge, appareils SmartThings, caméras) sont en bas : ils sont rangés sur cet appareil, sans effet sur le hub."),
-      "4. Touchez « Créer », relisez le résumé, puis « Confirmer la création ». La pièce apparaît sur l'accueil.",
-    ] },
-    { titre: "Ce qu'il faut savoir", lignes: [
-      APP.lieu("Avec au moins un appareil du hub, la pièce est créée dans le hub lui-même : elle apparaît aussi dans l'application du hub. Sans appareil du hub (ou vide), elle reste sur cet appareil (pièce locale) et sera créée dans le hub dès qu'un appareil du hub y sera rangé."),
-      "Pour renommer, changer l'icône, ranger des appareils ou supprimer une pièce : crayon de sa carte sur l'accueil (ou appui long sur la carte), ou son crayon dans l'écran Pièces.",
-      APP.lieu("Hub sans gestion des pièces (Home Assistant, hub simulé) : la pièce est créée sur cet appareil et ses lumières et prises y sont rangées, sans rien changer dans le hub ; ON / OFF de la pièce les commande une par une."),
-      "Home Assistant : chaque zone de Home Assistant est une pièce de l'application, en lecture seule (sans crayon : renommez-la ou supprimez-la dans Home Assistant). Chaque appareil y est d'office ; avec la pastille de sa pièce (dans sa configuration, ou dans le panneau quand vous le choisissez dans une pièce), vous pouvez le ranger dans une pièce de l'application, qui l'emporte. Dans « Ranger », sa zone remplace « Autres » : la choisir le rend à sa zone.",
-      "Si le hub ne répond pas, rien n'est créé et un message l'indique.",
-      "Si la pièce est créée mais qu'un appareil n'a pas pu y être déplacé, la fenêtre le dit : rien n'est annulé ni renvoyé automatiquement. Rangez-le ensuite avec la pastille de sa pièce (appareil sélectionné).",
-      "« Résultat inconnu » : le hub n'a pas répondu à temps. Rouvrez la fenêtre : si la pièce existe déjà, son nom est refusé ; sinon, vous pouvez réessayer.",
-    ] },
-  ];
-  // Aide « ? » commune aux fenêtres de pièces : « ← Retour » (retour()), puis une section hb-sec / hb-bloc par entrée
-  function aide(sections, retour) {
+  // Aide « ? » commune aux fenêtres de pièces (étape guide-maison) : aide courte du guide pour la fenêtre nommée (guide-textes.js), « ← Retour » (retour())
+  function aide(fenetre, retour) {
     const box = el("div", "");
-    box.appendChild(bouton("b-small hb-retour", "← Retour", retour));
-    sections.forEach((s) => {
-      box.appendChild(el("div", "hb-sec", s.titre));
-      const b = el("div", "hb-bloc");
-      s.lignes.forEach((l) => b.appendChild(el("p", "hb-p", l)));
-      box.appendChild(b);
-    });
+    APP.guide.aide(box, fenetre, retour);
     return box;
   }
-  const rendreAide = () => aide(AIDE, () => { vue = resultat ? "resultat" : "form"; rendre(); });
+  const rendreAide = () => aide("pieces-creer", () => { vue = resultat ? "resultat" : "form"; rendre(); });
   // Cadre des fenêtres de pièces (Nouvelle pièce, Pièces, Ranger, Widgets) : étape fenetres-cadre, cadre unique APP.cadre de fenetres.js
   // (voile hb-scrim : toucher du fond = o.fermer ; panneau hb-panel o.panneau ; « ? » si o.aide ; « × » de classe o.fermerCls ; corps hb-body + o.corps) -> {root, body}
   function cadre(o) { const c = APP.cadre(o); return { root: c.root, body: c.body }; }
   function rendre() {
     if (!root) return;
     body.replaceChildren(vue === "aide" ? rendreAide() : vue === "resultat" ? rendreResultat() : rendreForm());
-    if (erreur && vue === "form") body.appendChild(el("div", "hb-err", erreur));
+    if (erreur && vue === "form") body.appendChild(APP.guide.echec(erreur, "hb-err", "pieces-creer")); // étape guide-depannage : « Que faire ? »
     const f = root.querySelector(".np-fermer");
     if (f) f.disabled = envoi;
   }

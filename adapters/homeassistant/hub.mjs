@@ -60,35 +60,31 @@ export const hub = {
   },
   rechercher,
   // Aide de la fenetre « Hubs » (a tenir a jour avec ce fichier et les routes /api/hubs/*).
+  // Aide (étape guide-reglages) : rubriques du guide, chapitre Hubs (ou Dépannage si depannage), court = texte de l'aide « ? » de l'écran Hubs si essentiel.
   aide: [
-    { titre: 'Connecter Home Assistant', lignes: [
-      '1. Dans Home Assistant : votre profil (en bas à gauche), onglet Sécurité, « Jetons d\'accès longue durée », Créer un jeton (nom : Domowa). Copiez-le : il ne sera plus affiché.',
-      '2. Ici : « Connecter un hub », puis « Rechercher sur le réseau » : Home Assistant est proposé en premier. Sinon, tapez son adresse et Connecter. Les champs Port et Jeton paraissent ensuite.',
-      '3. Port : laissez vide pour 8123 (port habituel). Collez le jeton, puis Connecter.',
-      '4. L\'état passe à « Connecté » : les lumières et les prises de Home Assistant apparaissent, avec les autres appareils (vue Appareils).',
-    ] },
-    { titre: 'Ce qui est pris en charge', lignes: [
-      'Vue Lumières : lumières (sauf les groupes de lumières) et interrupteurs déclarés comme prises (classe « outlet ») ; ON, OFF, luminosité, couleur et blanc des lumières ; ON et OFF des prises (Tout OFF compris).',
-      'Vue Appareils : les autres entités (capteurs, volets, thermostats, médias…), avec les commandes que l\'application sait envoyer ; les autres en lecture seule.',
-      'Chaque commande est envoyée une seule fois : si Home Assistant ne répond pas, l\'état est relu, jamais renvoyé.',
-      'Les pièces (zones) de Home Assistant sont reprises dans la vue Appareils ; dans la vue Lumières, les appareils sont dans « Autres ».',
-    ] },
-    { titre: 'Un seul hub à la fois', lignes: [
-      'L\'application utilise soit le hub IKEA DIRIGERA, soit Home Assistant. Pour changer, déconnectez d\'abord l\'un, puis connectez l\'autre.',
-    ] },
-    { titre: 'Sécurité', lignes: [
-      'Liaison en HTTP sur le réseau local seulement (adresse privée) : le jeton circule sans chiffrement sur le Wi-Fi de la maison.',
-      'Le jeton reste sur cet appareil (donnees/homeassistant-token.txt) : jamais affiché, jamais gardé par le navigateur.',
-      'Pour retirer l\'accès : Déconnecter ici, et supprimez le jeton dans votre profil Home Assistant.',
-    ] },
-    { titre: 'En cas de problème', lignes: [
-      '« Jeton refusé » : le jeton a été supprimé ou mal collé ; créez-en un nouveau.',
-      '« Home Assistant injoignable » : vérifiez l\'adresse, le port et le Wi-Fi.',
-      '« Redirection refusée » ou « Réponse illisible » : l\'adresse ne mène pas à l\'interface de Home Assistant (port, ou HTTPS seulement).',
-      'Recherche sans résultat : Android bloque parfois la recherche sur le réseau ; tapez l\'adresse à la main.',
-      '« Configuration de Home Assistant illisible » : donnees/homeassistant.json est abîmé et n\'est jamais réécrit ; serveur arrêté, restaurez-le depuis sauvegardes/ ou supprimez-le, puis connectez Home Assistant.',
-      'Appareil mal lu : dans Home Assistant, Outils de développement > Modèle, collez le contenu de scripts/homeassistant-diagnostic.txt et transmettez le résultat (sans nom ni valeur).',
-    ] },
+    { titre: 'Connecter Home Assistant', essentiel: true,
+      court: 'Créez un jeton d\'accès longue durée dans votre profil Home Assistant, puis « Connecter un hub » ici et collez-le.',
+      lignes: [
+        'Dans Home Assistant : profil (en bas à gauche), onglet Sécurité, « Jetons d\'accès longue durée », Créer un jeton. Copiez-le : il ne sera plus affiché.',
+        'Ici : « Rechercher sur le réseau » propose Home Assistant ; sinon tapez son adresse. Port vide = 8123. Collez le jeton, puis Connecter.',
+      ] },
+    { titre: 'Ce que Home Assistant apporte', court: 'Lumières et prises dans la vue Lumières (ON, OFF, luminosité, couleur), les autres entités dans la vue Appareils.',
+      lignes: [
+        'Les groupes de lumières ne sont pas repris ; une prise est un interrupteur de classe « outlet ».',
+        'Entités que l\'application ne sait pas commander : en lecture seule.',
+        'Chaque commande est envoyée une seule fois : sans réponse, l\'état est relu, jamais renvoyé.',
+        'Les zones de Home Assistant deviennent les pièces de la vue Appareils.',
+      ] },
+    { titre: 'Sécurité de Home Assistant', court: 'Liaison en HTTP sur le réseau local : le jeton circule sans chiffrement sur le Wi-Fi de la maison. Il reste sur cet appareil, jamais affiché.',
+      lignes: ['Pour retirer l\'accès : Déconnecter ici, puis supprimez le jeton dans votre profil Home Assistant.'] },
+    { titre: 'Home Assistant ne se connecte pas', depannage: true, erreurs: ['Jeton refusé', 'Jeton absent', 'injoignable', 'Redirection refusée', 'Réponse illisible', 'Port refusé', 'Configuration de Home Assistant illisible'], court: 'Vérifiez l\'adresse, le port et le Wi-Fi ; « Jeton refusé » : créez un nouveau jeton et collez-le en entier.',
+      lignes: [
+        '« Redirection refusée » ou « Réponse illisible » : l\'adresse ne mène pas à Home Assistant (mauvais port, ou HTTPS seulement).',
+        'Recherche sans résultat : Android bloque parfois la recherche ; tapez l\'adresse.',
+        '« Configuration de Home Assistant illisible » : donnees/homeassistant.json est abîmé et n\'est jamais réécrit ; serveur arrêté, restaurez-le depuis sauvegardes/ ou supprimez-le, puis connectez Home Assistant.',
+      ] },
+    { titre: 'Un appareil Home Assistant est mal lu', depannage: true, court: 'Dans Home Assistant, Outils de développement › Modèle : collez scripts/homeassistant-diagnostic.txt et transmettez le résultat, sans nom ni valeur.',
+      lignes: [] },
   ],
   appairage: { champs, verifier, appairer },
   async deconnecter(id) {

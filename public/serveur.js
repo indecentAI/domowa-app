@@ -1,7 +1,7 @@
 // @zone serveur | Fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, cadre hb- de hubs.css, serveur.css ; Admin seulement : ligne .tf-serveur du sous-écran Plus › Réglages, tel.js) :
 // état (GET /api/serveur/etat : version, durée de marche, mode, mémoire, espace libre ; GET /api/hubs : hubs configurés, simulés, en panne ; jamais d'adresse ni de port), « Redémarrer le serveur »
 // en deux appuis (8 s ; POST /api/serveur/redemarrer, attente : GET /api/serveur/etat toutes les 2 s jusqu'à un nouveau demarre_le, 90 s au plus), raccourcis vers les fenêtres existantes
-// (Mises à jour, Appareils autorisés, Simulateur, Compte SmartThings ; celle-ci se ferme d'abord). Aide « ? » (AIDE). APP.serveur {ouvrir}.
+// (Mises à jour, Appareils autorisés, Simulateur, Compte SmartThings ; celle-ci se ferme d'abord). Aide « ? » (rubriques « serveur » du guide, APP.guide.aide). APP.serveur {ouvrir}.
 // V2.4 étape serveur-sauvegardes : vue « Sauvegardes » (bouton de la colonne Actions) : GET /api/serveur/sauvegardes (10 dernières, dernière restauration), « Sauvegarder maintenant »
 // (POST /api/serveur/sauvegardes), « Télécharger » (lien vers GET /api/serveur/sauvegardes/<nom> ; navigateur seulement : l'application Android ne télécharge pas), « Restaurer » en deux appuis
 // (POST /api/serveur/sauvegardes/restaurer : sauvegarde « avant restauration » faite par le serveur, redémarrage suivi comme ci-dessus, puis page rechargée et bandeau « Sauvegarde restaurée. »).
@@ -17,23 +17,7 @@
 (function () {
   "use strict";
   const el = APP.el;
-  const AIDE = [
-    ["À quoi sert cet écran ?", "À voir l'état du serveur et à le gérer. Il est réservé aux appareils Admin (Plus › Réglages › Serveur)."],
-    ["État", "Version installée, temps écoulé depuis le dernier démarrage, mode (local : cet appareil seulement ; distant : aussi les appareils autorisés), mémoire utilisée par le serveur, mémoire et espace libres de cet appareil, état de chaque hub."],
-    ["Redémarrer le serveur", "Arrête puis relance le serveur (une sauvegarde des réglages est faite au passage). Les animations en cours s'arrêtent. Comptez une quinzaine de secondes ; l'écran suit le redémarrage. Impossible pendant une mise à jour, un appairage de hub ou une opération sur les pièces."],
-    ["« Serveur lancé à la main »", "Le serveur a été lancé par node server.mjs dans un terminal : seul ce terminal peut le relancer. Arrêtez-le, puis lancez ./start.sh."],
-    ["Le serveur ne revient pas", "Relancez-le sur sa machine (raccourci Maison ou ./start.sh), puis rechargez la page."],
-    ["Sauvegardes", "Les réglages de l'application (scènes, animations, pièces, plan, accueil, thèmes, caméras sans leurs mots de passe…) sont sauvegardés d'office (« Auto - redémarrage serveur », « Auto - mise à jour », « Auto - restauration », « Auto - réinitialisation usine ») et à la demande. Les 10 dernières automatiques sont gardées sur cet appareil, les plus anciennes s'effacent seules ; les manuelles restent jusqu'à leur suppression (50 au plus). Jamais les jetons ni les mots de passe : un hub ou un compte n'a pas à être reconnecté après une restauration."],
-    ["Sauvegarder maintenant", "Nom proposé : « Manuelle - 1 », « Manuelle - 2 »… dans la journée ; il se remplace en tapant, la croix l'efface d'un appui. La date et l'heure restent affichées sous le nom."],
-    ["Supprimer une sauvegarde", "Corbeille, puis « Supprimer » dans les 8 secondes pour confirmer. Le fichier est effacé de cet appareil, sans retour possible."],
-    ["Restaurer une sauvegarde", "Remet les réglages tels qu'ils étaient à cette date, puis redémarre le serveur. Avant, l'état actuel est sauvegardé (« avant restauration ») : pour annuler, restaurez celle-ci. Les réglages créés après la date choisie disparaissent."],
-    ["Télécharger une sauvegarde", "Depuis un navigateur seulement (l'application Android ne télécharge pas de fichier) : le fichier .tgz se range dans les téléchargements, pour le garder ailleurs."],
-    ["Réglages d'usine", "Efface les réglages de l'application (scènes, animations, pièces locales et rangements, plan, couleurs, accueil, thèmes, caméras, catégories et icônes choisies, raccourcis des pièces, simulateur) et les connexions aux hubs DIRIGERA et Home Assistant, avec les mots de passe des caméras. Gardés : le compte SmartThings et son interrupteur, les appareils autorisés et le mode du serveur, les pièces du hub. Avant, l'état actuel est sauvegardé (« avant réinitialisation ») : la restaurer dans Sauvegardes remet les réglages ; les connexions, jamais sauvegardées, sont à refaire (appairage du hub, mots de passe des caméras). Les réglages propres à chaque appareil (thème choisi, onglets, affichage) ne changent pas."],
-    ["Journaux", "Les dernières lignes du journal du serveur (300 au plus), pour comprendre un problème ou me les copier. Adresses, liens, identifiants d'appareil, jetons, codes et positions y sont masqués avant l'affichage. « Copier » les met dans le presse-papiers. Journal détaillé : ajoute une ligne par demande reçue (chemin sans identifiant, réponse, durée) ; à laisser sur OFF hors diagnostic, le journal tourne plus vite (1 Mo, puis l'ancien est gardé une fois)."],
-    ["Sources", "Les hubs que le serveur lit et commande. Couper un hub (interrupteur sur OFF) le met en pause : ni lu ni commandé, ses appareils disparaissent de l'application, sa connexion est gardée ; le remettre sur ON le reprend aussitôt. Cadence : nombre de commandes envoyées par seconde au plus, à baisser si le hub sature (lampes qui répondent en retard pendant une animation) ; jamais au-dessus de ce que le hub supporte. Délai de lecture : temps laissé à chaque hub pour répondre avant d'être signalé en panne (10 s d'office ; plus long pour un hub lent ou un Wi-Fi faible). Tout s'applique sans redémarrage ; les réglages d'usine remettent les valeurs d'office."],
-    ["Démarrage", "Démarrer avec l'appareil : le serveur se lance seul quand la tablette (ou le smartphone) redémarre, sans ouvrir d'onglet. Il faut Termux:Boot, de F-Droid comme Termux, ouvert une fois après son installation ; c'est le même réglage que celui de l'application Android. Garder l'écran allumé : réglage propre à l'appareil qui affiche la page, tant que Domowa est au premier plan ; non pris en charge par l'application Android (régler alors la mise en veille dans les paramètres d'Android, Affichage)."],
-    ["Autres réglages", "Raccourcis vers les écrans Mises à jour, Appareils autorisés, Simulateur et Compte SmartThings, aussi présents dans Réglages (« ← Réglages » y ramène)."]
-  ];
+  // Aide « ? » : rubriques du guide (étape guide-socle, guide-textes.js, fenêtre « serveur »)
   let dm = null, dmErreur = "", dmOk = "";
   let jr = null, jrErreur = "", jrOk = "", so = null, soErreur = "", soOk = "";
   let root = null, body = null, aide = false, d = null, hubs = null, erreur = "", arme = false, armeT = 0, attente = null;
@@ -161,8 +145,7 @@
     if (!root) return;
     body.replaceChildren();
     if (aide) {
-      body.appendChild(bouton("b-small hb-retour", "← Retour", () => { aide = false; rendre(); }));
-      AIDE.forEach((a) => { body.appendChild(el("div", "hb-sec", a[0])); body.appendChild(el("div", "hb-p", APP.lieu(a[1]))); });
+      APP.guide.aide(body, "serveur", () => { aide = false; rendre(); });
       return;
     }
     if (attente) {
@@ -232,7 +215,7 @@
     go.disabled = occupe; tete.appendChild(go);
     body.appendChild(tete);
     if (svOk) body.appendChild(el("div", "hb-ok sv-msg", svOk));
-    if (svErreur) body.appendChild(el("div", "hb-err sv-msg", svErreur));
+    if (svErreur) body.appendChild(APP.guide.echec(svErreur, "hb-err sv-msg", "serveur"));
     const der = sv && sv.derniere_restauration;
     if (der && !svOk && !svErreur) body.appendChild(el("div", (der.ok ? "hb-ok" : "hb-err") + " sv-msg", der.ok ? (der.quoi === "reinitialisation" ? "Derniers réglages d'usine remis" : "Dernière restauration réussie") + (der.le ? " (" + quand(der.le) + ")" : "") + "." : "Dernière restauration refusée : " + (der.motif || "motif inconnu") + " Rien n'a été changé."));
     if (!sv) { body.appendChild(el("div", "hb-p", svErreur ? "" : "Lecture…")); return; }
@@ -300,7 +283,7 @@
     maj();
     rang.appendChild(inp); rang.appendChild(go);
     body.appendChild(lab); body.appendChild(rang);
-    if (svErreur) body.appendChild(el("div", "hb-err sv-msg", svErreur));
+    if (svErreur) body.appendChild(APP.guide.echec(svErreur, "hb-err sv-msg", "serveur"));
   }
 
   // Vue « Journaux » (lignes masquées par le serveur, jamais retouchées ici)
@@ -345,7 +328,7 @@
     tete.appendChild(act);
     body.appendChild(tete);
     if (jr && jr.lisible === false) body.appendChild(el("div", "hb-note", "Réglage du journal illisible (donnees/journal.json) : niveau normal, rien n'est réécrit."));
-    if (jrErreur) body.appendChild(el("div", "hb-err sv-msg", jrErreur));
+    if (jrErreur) body.appendChild(APP.guide.echec(jrErreur, "hb-err sv-msg", "serveur"));
     else if (jrOk) body.appendChild(el("div", "hb-ok sv-msg", jrOk));
     const l = el("div", "sv-journal");
     l.setAttribute("tabindex", "0"); l.setAttribute("aria-label", "Journal du serveur");
@@ -409,7 +392,7 @@
     dl.appendChild(pd);
     l.appendChild(dl);
     body.appendChild(l);
-    if (soErreur) body.appendChild(el("div", "hb-err sv-msg", soErreur));
+    if (soErreur) body.appendChild(APP.guide.echec(soErreur, "hb-err sv-msg", "serveur"));
     else if (soOk) body.appendChild(el("div", "hb-ok sv-msg", soOk));
     body.appendChild(el("div", "hb-note", "Appliqué sans redémarrage. Compte SmartThings et Simulateur ont leur propre interrupteur (Autres réglages)."));
   }
@@ -465,7 +448,7 @@
         dmOk = ec ? "Écran : veille normale." : "Écran gardé allumé."; dmErreur = ""; rendre();
       })));
     body.appendChild(l);
-    if (dmErreur) body.appendChild(el("div", "hb-err sv-msg", dmErreur));
+    if (dmErreur) body.appendChild(APP.guide.echec(dmErreur, "hb-err sv-msg", "serveur"));
     else if (dmOk) body.appendChild(el("div", "hb-ok sv-msg", dmOk));
   }
 

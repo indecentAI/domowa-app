@@ -131,7 +131,7 @@ export function versModele(d) {
 
 // Equipements (conception v2.1 §3) : appareils regroupes par relationId (produit physique) et le hub. Ordre stable (nom puis id).
 // Scenes du hub : hors de la vue Equipements (cartes du 21/11, section 17 ; vue Scenarios : etape scenes-hub).
-// Equipement : {id, hub: 'dirigera', idNatif, nom, type, piece, joignable, vu_le, elements, capacites, inconnues, lies?}
+// Equipement : {id, hub: 'dirigera', idNatif, nom, type, piece, joignable, vu_le, elements, capacites, inconnues, lies?, renommable? (V2.5)}
 // lies (V2.1, lecture) : appareils du hub dont remoteLinks nomme un element de l'equipement (lampes d'une telecommande, d'un capteur de mouvement) [{element, nom, par}]
 // heures (V2.1 etape evenements, facultatif) : heures(idAppareil) -> {isOpen: {depuis}, waterLeakDetected: {depuis}, isDetected: {derniere}} retenues par evenements.mjs ;
 // posees en champs propres : ouvert.depuis, fuite.depuis, presence.derniere (ISO ; null ou absent : inconnues, jamais inventees)
@@ -168,6 +168,8 @@ export function versEquipements(appareils, hub, heures) {
       ...(({ lies: li, caps: lc }) => { capacites.push(...lc); return li ? { lies: li } : {}; })(lies(appareils, l)),
       // V2.1 : famille « hub » posee pour l'equipement du hub lui-meme (tuile et configuration du hub de la vue Equipements) ; les autres familles se deduisent des capacites
       ...(hub && hub.id && l.some((d) => d.id === hub.id) ? { famille: 'hub' } : {}),
+      // V2.5 etape equipement-nom : renommable si chacun de ses appareils accepte customName (capabilities.canReceive), jamais le hub lui-meme
+      ...(!(hub && hub.id && l.some((d) => d.id === hub.id)) && l.every((d) => d.capabilities && Array.isArray(d.capabilities.canReceive) && d.capabilities.canReceive.includes('customName')) ? { renommable: true } : {}),
     });
   }
   return liste.sort((x, y) => x.nom.localeCompare(y.nom, 'fr') || x.id.localeCompare(y.id));

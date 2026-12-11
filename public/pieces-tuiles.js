@@ -359,21 +359,6 @@
     fen.body.scrollTop = defil;
   }
   // Aide « ? » (routes et étapes réelles)
-  const AIDE = () => [
-    { titre: "Widgets de la pièce", lignes: [
-      "À droite du plan (sous le plan en portrait), sous le titre « Widgets », jusqu'à " + max + " widgets par pièce, de n'importe quel appareil, rangé dans cette pièce ou non.",
-      "« Raccourci » : l'appareil en petit, comme dans la vue Appareils (ses actions rapides ; un appui ailleurs ouvre sa configuration). « Panneau » : son panneau de commande complet, comme quand on le choisit sur le plan.",
-      "Quand vous choisissez une forme du plan, le panneau de commande glisse par-dessus les widgets ; la croix le referme.",
-      "Les widgets sont communs à tous les appareils ; seul un appareil Admin peut les changer." ] },
-    { titre: "Ajouter, ranger, retirer", lignes: [
-      "Bouton « Widgets » en haut de la pièce (ou « + » du titre « Widgets ») : cette fenêtre. En haut, les widgets de la pièce (« Retirer » l'enlève) ; dessous, cherchez un appareil, puis touchez « + Raccourci » ou « + Panneau ». Chaque changement est enregistré tout de suite sur " + APP.lieu("cet appareil") + ".",
-      "Comme sur l'écran d'accueil d'Android, les widgets sont posés sur une grille de " + COLS + " cases de large : deux widgets de 2 cases se mettent côte à côte. Le choix montre la taille de chacun (petite grille, « 2 × 2 »…) ; un widget ajouté prend la première place libre.",
-      "Ranger : crayon du titre « Widgets », ou appui long sur un widget (il ne touche pas au plan, qui a son propre crayon). Touchez un widget pour le choisir, puis faites-le glisser vers une case libre, ou tirez la poignée ronde de son coin pour changer sa taille ; « 2 × 2 » dans la barre passe à la taille suivante qui tient. Un widget lâché sur un autre revient à sa place. Clavier : flèches. La petite croix en haut à droite d'un widget l'enlève. La coche ✓ termine.",
-      "Un appareil retiré du hub reste dans la liste, marqué « Absent du hub », pour que vous puissiez le retirer. Les codes d'appairage et les positions GPS ne peuvent jamais devenir des widgets." ] },
-    { titre: "Si ça ne marche pas", lignes: [
-      "« Réservé à un appareil Admin » : cet appareil est en Usage (écran « Appareils autorisés » du serveur).",
-      "« pieces-vues.json illisible » : le fichier des widgets est abîmé ; rien n'est modifié tant qu'il n'est pas restauré (Serveur › Sauvegardes)." ] },
-  ];
   // Étape fenetres-cadre (une fenêtre n'en ouvre jamais une autre) : l'aide « ? » est un sous-écran de la fenêtre (« ← Retour » .hb-retour : retour à la liste)
   function fermerAide() {
     if (!aideOuverte) return;
@@ -383,7 +368,7 @@
   function ouvrirAide() {
     if (aideOuverte || !fen) return;
     aideOuverte = true;
-    fen.body.replaceChildren(APP.pieces.aide(AIDE(), fermerAide));
+    fen.body.replaceChildren(APP.pieces.aide("widgets", fermerAide)); // rubriques du guide (étape guide-maison)
     fen.body.scrollTop = 0;
   }
   (APP.modesDessus = APP.modesDessus || []).push({ actif: () => !!fen, quitter: () => { fermerAide(); fermerFen(); } });

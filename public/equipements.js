@@ -263,19 +263,34 @@
   // ---------- configuration ----------
   // Icône : celle choisie (pack Équipements, icones.js), sinon celle de la famille
   const dessin = (eq, f) => (eq.icone && APP.icones && APP.icones.svg(eq.icone, 22)) || ICONES[f] || ICONES.repli;
+  const CRAYON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  // V2.5 étape equipement-nom : POST /api/equipements/:id/nom {nom | null} (Admin) ; cb(message d'erreur | null) ; liste relue
+  function renommer(eq, nom, cb) {
+    APP.api("POST", "/api/equipements/" + encodeURIComponent(eq.id) + "/nom", { nom: nom }, (err, d) => {
+      if (err) { cb(err); return; }
+      const x = liste.filter((y) => y.id === eq.id)[0], n = d && d.equipement;
+      if (x && n) { x.nom = n.nom; if (n.nomOrigine) x.nomOrigine = n.nomOrigine; else delete x.nomOrigine; }
+      cb(null); rendre(); charger(true);
+    });
+  }
   function entete(eq, f) {
     const h = el("div", "pc-un eq-tete");
-    // Bouton d'icône (44 px, petit crayon) : feuille « Icône » ; toucher une icône l'applique aussitôt (absent : icône seule)
-    const ic = el(eq.absent || !APP.icones ? "span" : "button", eq.absent || !APP.icones ? "pc-type" : "pc-type eq-icbtn", "");
+    // V2.5 étape equipement-nom (demande du 10/12) : icône (48 px) et nom dans un même bouton, petit crayon à droite de l'ensemble : fenêtre « Icône et nom »
+    // (nom : équipement renommable, appareil Admin ; sinon fenêtre « Icône » seule) ; absent : icône et nom seuls
+    const actif = !eq.absent && !!APP.icones;
+    const bt = el(actif ? "button" : "div", "eq-icbtn", "");
+    const ic = el("span", "pc-type eq-ident", "");
     ic.innerHTML = dessin(eq, f);
-    if (!eq.absent && APP.icones) {
-      ic.setAttribute("aria-label", "Changer l'icône de " + eq.nom);
-      ic.appendChild(el("i", "eq-crayon", ""));
-      ic.onclick = () => APP.icones.ouvrir({ titre: eq.nom, defaut: ICONES[f] || ICONES.repli, actuelle: eq.icone || null,
+    bt.appendChild(ic); bt.appendChild(el("span", "pc-unnom", eq.nom));
+    if (actif) {
+      const nomable = !!eq.renommable && APP.admin();
+      bt.setAttribute("aria-label", (nomable ? "Changer l'icône et le nom de " : "Changer l'icône de ") + eq.nom);
+      const cr = el("i", "eq-crayon", ""); cr.innerHTML = CRAYON; bt.appendChild(cr);
+      bt.onclick = () => APP.icones.ouvrir({ titre: eq.nom, defaut: ICONES[f] || ICONES.repli, actuelle: eq.icone || null,
+        nom: nomable ? { valeur: eq.nom, origine: eq.nomOrigine || null, note: "Le nom est enregistré dans le hub (" + (eq.origine || "hub") + ") : il change aussi dans son application.", enregistrer: (nom, cb) => renommer(eq, nom, cb) } : null,
         choisir: (nom) => APP.icones.poser(eq.id, nom, (err) => { if (err) return; const x = liste.filter((y) => y.id === eq.id)[0]; if (x) { if (nom) x.icone = nom; else delete x.icone; } rendre(); }) });
     }
-    h.appendChild(ic);
-    h.appendChild(el("span", "pc-unnom", eq.nom));
+    h.appendChild(bt);
     const d = appareil(eq);
     // Lampe et prise : pastille de pièce du panneau des lumières (fenêtre « Ranger ») ; autres : pièce en texte
     if (eq.nouveau || neufOuvert === eq.id) h.appendChild(el("span", "eq-puce eq-neuf", "Nouveau")); // étape tuiles-regles : vignette ici seulement (tuile : bulle jaune)
@@ -601,8 +616,9 @@
   }
   function oublier(id) {
     if (oubli !== id) { oubli = id; if (oubliT) clearTimeout(oubliT); oubliT = setTimeout(() => { oubli = null; rendreDetail(); }, 5000); rendreDetail(); return; }
-    oubli = null;
-    APP.api("POST", "/api/equipements/oublier", { id: id, confirm: true }, (err) => { if (err) APP.banner(err, "warn"); selId = null; charger(); });
+    oubli = null; if (oubliT) { clearTimeout(oubliT); oubliT = null; }
+    // Étape feuille-vide (bug du 10/12) : appareil oublié = feuille fermée aussitôt, jamais vide en attendant la relecture
+    APP.api("POST", "/api/equipements/oublier", { id: id, confirm: true }, (err) => { if (err) APP.banner(err, "warn"); selId = null; if (feuille()) selOuvert = false; rendre(); charger(); });
   }
 
   // ---------- sélection et « Nouveau » ----------
@@ -633,32 +649,13 @@
   }
 
   // ---------- aide ----------
-  const AIDE = [
-    ["Tuiles", "Une tuile par appareil de votre hub : en haut le nom, jamais coupé (le nombre de colonnes suit le nom le plus long ; plus large que l'écran, il défile doucement) ; au milieu, sur leur ligne, les boutons d'action (lampe, prise : ⏻ suivi de son état, ON ou OFF ; store ▲ ▼ ; enceinte ⏯ et volume) ; en bas les états et valeurs (« ON · 80 % », pile de batterie et son niveau, « À jour » en vert…), sur deux lignes s'il le faut. Dans « Tous », les tuiles sont groupées par catégorie, colonne après colonne. Un appui ailleurs que sur un bouton ouvre la configuration. Capteurs, télécommandes et hub : pas de bouton, tuile basse."],
-    ["Catégories", "En haut, une puce par catégorie avec son nombre d'appareils : Éclairage, Prises, Ouvrants (stores, portes et fenêtres, serrures, vannes), Climat (chauffage, capteurs d'air, purificateurs), Sécurité (alarmes, sirènes, mouvement, présence), Multimédia, Robots, Autres (télécommandes, hub, divers). Seules les catégories présentes s'affichent ; la ligne défile du doigt. « Tous » montre tout."],
-    ["Pastille rouge", "Mise à jour disponible, batterie sous 20 %, problème signalé par le hub, filtre à changer, air mauvais ou alarme : la configuration dit pourquoi. Bordure rouge : alarme (fuite, fumée, CO). Bordure ambre : enceinte qui joue."],
-    ["Qualité de l'air", "Mot précédé d'une pastille : vert « bon », blanc « moyen », orange « mauvais ». Seuils : PM2,5 35 et 85 µg/m³, COV 150 et 250, CO₂ 1 000 et 1 600 ppm. La tuile donne le mot de la mesure la moins bonne."],
-    ["Configuration", "Lampe et prise : le panneau des lumières, avec seulement ce que l'appareil sait faire, puis la consommation (prise à mesure) et les options. Store : position visée (curseur, ▲ ▼ par 5 %, préréglages communs à tous les stores, gardés sur cet appareil ; « + » ajoute, appui long supprime). Autres appareils : seulement ce que le hub expose. En bas : la batterie."],
-    ["Commandes", "Store (▲ ▼, « Aller à N % », Stop), enceinte (lecture, piste, volume, muet, aléatoire), purificateur (ON / OFF, mode, vitesse), options (au retour du courant, verrou enfant, voyant, Identifier), compteur d'une prise (deux appuis), capteur de mouvement (durée, programmation, début et fin), mode de commande d'un bouton, groupe d'une télécommande (ON / OFF, luminosité, blanc), lampes ajoutées à un mode, mise à jour du hub (deux appuis : le hub redémarre). Une commande à la fois par appareil, relue une seconde après ; grisée si le hub ne la permet pas. Par POST /api/equipements/<id>/capacite."],
-    ["Home Assistant", "Commandés depuis cette vue (V2.2) : interrupteurs, entrées (ON / OFF, nombre, liste, texte, bouton), nombres, listes, textes, dates et heures, boutons (dont Identifier), scripts et mises à jour (les scènes : onglet Scènes, V2.5). Nombre : − et + choisissent sans rien envoyer, « Appliquer » envoie une fois. Texte, date, heure : saisissez puis « Envoyer ». Script et mise à jour : deux appuis (« Confirmer »). Texte masqué (mot de passe) : jamais affiché ni modifié ici. Chauffage : cadran de 0 à 40 °C, du bleu au rouge (jaune de 19 à 21 °C) ; la consigne reste dans les bornes que l'appareil déclare (souvent 7 à 30 °C), le curseur s'y arrête ; chauffe-eau : ses propres bornes ; glissez ou appuyez sur − et + : rien n'est envoyé tant que vous n'appuyez pas sur « Appliquer » ; climatiseur à plage : même cadran avec deux curseurs, « Mini » et « Maxi » (− et + règlent celui qui est choisi, le doigt prend le plus proche) ; impossible en mode OFF ; le point blanc marque la température mesurée. Halo rouge quand ça chauffe, bleu quand ça refroidit, plus lumineux quand l'écart avec la consigne est grand ; « Mode chauffe » ou « Mode clim » quand Home Assistant ne dit pas ce que fait l'appareil (déduit du mode et de l'écart). Mode et préréglage se choisissent aussi sans envoi ; « Appliquer » envoie tout ce qui a changé (mode, puis préréglage, puis consigne ; avec le mode OFF, la consigne n'est pas envoyée), « Annuler » rend les valeurs de l'appareil ; un radiateur sans mode OFF a un bouton ⏻ comme les lumières. Humidificateur, ventilateur : commandes par type. Personnes et traceurs : zone (« À la maison », « Absent », nom de zone) ; « Afficher la position » (deux appuis, effacée après 30 s, jamais enregistrée) puis « Ouvrir dans Cartes » passe la position à l'application de cartes de l'appareil. Les personnes apparaissent aussi dans la carte « Présence » de l'accueil. Jamais dans Tout OFF ni les pièces. Lecteur (comme une enceinte) : lecture, pause, piste, volume, muet, ON / OFF, source, mode sonore, répétition et aléatoire selon ce qu'il déclare. Télécommande de Home Assistant : ON / OFF et activité. Aspirateur, tondeuse : état et boutons (Démarrer, Pause, Arrêt, Retour à la base…, un appui), vitesse d'aspiration. Par POST /api/equipements/<id>/capacite, une action de Home Assistant par commande."],
-    ["Volets, serrures, alarmes, vannes, sirènes", "Volet et store : comme un store (▲ ▼, « Aller à N % », Stop, préréglages) ; inclinaison des lamelles : − et + puis « Appliquer ». Porte de garage ou portail : la tuile ferme d'un appui (▼, ou ■ pendant un mouvement si l'arrêt existe) ; ouvrir se fait dans la configuration, en deux appuis (« Confirmer ? »), comme « Aller à ». Serrure, alarme, vanne, sirène : deux états comme un ON / OFF ; le sens risqué demande deux appuis (déverrouiller, désarmer, ouvrir la vanne, déclencher la sirène), l'autre un seul. Alarme à plusieurs modes : touchez le mode d'armement voulu. Code : tapé à chaque commande dans le champ masqué, envoyé une fois à Home Assistant (en clair sur le réseau local, comme le jeton), jamais enregistré ; effacé 30 secondes après la dernière frappe ou en changeant d'appareil. Sirène : ton, volume et durée (s'ils existent) partent avec le prochain ON. Ouvrir la porte depuis la serrure et déclencher l'alarme : non proposés. Jamais dans Tout OFF, les pièces, les scènes ni les animations."],
-    ["Icône", "Touchez l'icône en haut de la configuration (petit crayon) : choisissez une icône du pack, ou « Icône par défaut ». Une lampe garde la même icône dans la vue Lumières."],
-    ["Alarme", "Fuite, fumée, CO ou gaz : un bandeau rouge reste en haut de toutes les vues tant que l'alarme dure. Le toucher ouvre l'appareil ; la croix le ferme, il revient à l'alarme suivante."],
-    ["Depuis…", "Ouverture, fuite : « depuis 12 min » ou « depuis 08:15 » ; mouvement : « vu à 08:15 ». Hub IKEA : ces heures viennent des événements du hub, retenues par le serveur ; elles sont perdues à son redémarrage (valeur affichée sans heure jusqu'au changement suivant). Home Assistant : heure du dernier changement tenue par Home Assistant (remise à l'heure de son redémarrage quand il redémarre) ; boutons, scènes et scripts : heure du dernier appui, de la dernière activation ou du dernier lancement."],
-    ["Télécommande et capteur de mouvement", "Les lampes liées sont listées : ⏻ commande la lampe, › ouvre sa configuration. Télécommande à plusieurs modes : une carte par mode. Si les lampes d'un mode sont rangées dans un même groupe du hub : ON / OFF, luminosité et blanc du groupe. « Ajouter des lampes… » : cochez des lumières ou des prises, puis « Ajouter » (quelques secondes par lampe ; une lampe rangée dans un groupe du hub y reste). Retirer une lampe d'un mode : application IKEA."],
-    ["Catégorie", "La carte « Catégorie » de la configuration dit dans quelle catégorie l'appareil est rangé : automatique (d'après ce qu'il sait faire) ou choisie. « Changer » (appareil Admin) : choisissez une autre catégorie, ou « Automatique ». « + Nouvelle catégorie » : tapez un nom (30 caractères au plus, 20 catégories au plus), « Créer » ; l'appareil y est rangé aussitôt et la catégorie apparaît dans l'accueil et l'écran Appareils dès qu'elle contient un appareil. Votre catégorie choisie : « Renommer » ou « Supprimer la catégorie » (deux appuis ; ses appareils reprennent leur catégorie automatique). Le choix vaut pour tous les appareils."],
-    ["Capacités", "Bouton « Capacités » de la carte « Catégorie », en bas de la configuration (appareil Admin) : la liste de ce que l'appareil sait faire et mesurer, tout coché par défaut. Décochez une capacité puis « Enregistrer » : elle n'est plus affichée nulle part (tuile, configuration, widgets et raccourcis des pièces, panneau des lumières, scènes enregistrées ensuite) ; l'appareil est rangé comme s'il ne l'avait pas. ON / OFF d'une lampe ou d'une prise et alarmes (fuite, fumée, CO, gaz) : une confirmation dit d'abord le risque (plus de commande ON / OFF à l'écran ; alarme plus signalée, bandeau compris). Commun à tous les appareils (POST /api/equipements/masquer, donnees/capacites-masquees.json). « Tout cocher » rend tout."],
-    ["Nouveau et absent", "Nouvel appareil : bulle jaune en haut à droite de sa tuile, et sur les catégories qui le contiennent ; rubrique « Nouveaux » de l'écran Appareils, filtre « Nouveaux » ici (« Tout marquer comme vu »). La bulle disparaît quand vous ouvrez l'appareil ; sa configuration affiche alors « Nouveau » tant qu'il reste sélectionné. Retiré du hub : grisé « Absent depuis … », dans la rubrique « Absents » de l'écran Appareils, oublié après 30 jours ou par « Oublier maintenant » (deux appuis) ; son rangement est gardé."],
-    ["Hub", "Logiciel, soleil et heure, localisation (position sur demande : deux appuis, jamais enregistrée). Code d'appairage : « Afficher », puis un second appui, sur cet appareil seulement, effacé après 30 secondes. Les mêmes informations s'affichent dans la fenêtre « Hubs » (toucher l'état en haut de l'écran)."],
-    ["En cas de panne", "Hub injoignable : signalé en tête de la vue. Appareil injoignable : grisé, dernières valeurs, aucune commande. Lecture GET /api/equipements toutes les 15 secondes, vue ouverte ; commandes des lampes et prises par POST /api/lights/apply."],
-  ];
+  // Aide « ? » : rubriques du guide (étape guide-maison, guide-textes.js, fenêtre « equipements ») ; « ← Retour » revient à la configuration
   function rendreAide(box) {
     const p = el("div", "eq-carte eq-aidebox");
     const t = el("div", "pc-un eq-tete"); t.appendChild(el("span", "pc-unnom", "Aide : Appareils"));
-    const f = el("button", "eq-aide", "×"); f.setAttribute("aria-label", "Fermer l'aide"); f.onclick = () => { aide = false; rendreDetail(); };
-    t.appendChild(f); p.appendChild(t);
+    p.appendChild(t);
     const c = el("div", "eq-aidecorps");
-    AIDE.forEach((x) => { c.appendChild(el("div", "eq-lbl", x[0])); c.appendChild(el("p", "", APP.lieu(x[1]))); });
+    APP.guide.aide(c, "equipements", () => { aide = false; rendreDetail(); });
     p.appendChild(c);
     box.appendChild(p);
   }
@@ -697,7 +694,8 @@
     montrerFiltre = false;
   }
   function visibles() {
-    if (filtre === "nouveaux") return liste.filter((e) => e.nouveau);
+    // Étape feuille-vide (bug du 10/12) : l'appareil ouvert depuis « Nouveaux » y reste tant qu'il est sélectionné (vu() lui retire « Nouveau » à l'ouverture)
+    if (filtre === "nouveaux") return liste.filter((e) => e.nouveau || (e.id === neufOuvert && e.id === selId && (selOuvert || !feuille())));
     if (filtre === "absents") return liste.filter((e) => e.absent);
     if (estCat(filtre)) return liste.filter((e) => "cat:" + categorie(e) === filtre);
     // « Tous » : groupées par catégorie, dans l'ordre des catégories (ordre de la liste gardé dans chacune), absents à la fin
@@ -784,15 +782,26 @@
     if (aide) rendreAide(d);
     else {
       const eq = liste.filter((e) => e.id === selId)[0];
-      if (eq) d.appendChild(APP.composer(eq));
+      // Étape feuille-vide : une configuration qui ne se dessine pas (erreur, appareil disparu) ne laisse jamais la feuille vide et sans « × » : carte de repli
+      let c = null, echec = !eq;
+      if (eq) { try { c = APP.composer(eq); } catch (e) { echec = true; if (window.console) console.error("Configuration de l'appareil :", e); } }
+      if (c) d.appendChild(c);
+      else if (echec && selOuvert) d.appendChild(repli(eq));
     }
-    // Étape retour-fenetres : « × » en haut de la feuille, au bout de la tête de la configuration (masqué hors feuille) ; l'aide garde son « × » (retour à la configuration)
+    // Étape retour-fenetres : « × » en haut de la feuille, au bout de la tête de la configuration (masqué hors feuille) ; l'aide a son « ← Retour » (retour à la configuration, étape guide-maison)
     const tete = aide ? null : d.querySelector(".eq-tete");
     if (tete) { const fermer = el("button", "eq-fermer", "×"); fermer.title = "Fermer"; fermer.setAttribute("aria-label", "Fermer"); fermer.onclick = fermerFeuille; tete.appendChild(fermer); }
     d.scrollTop = defil;
   }
+  // Carte de repli (étape feuille-vide) : nom et motif, la tête reçoit le « × » comme une configuration
+  function repli(eq) {
+    const p = el("div", "eq-carte"), t = el("div", "pc-un eq-tete");
+    t.appendChild(el("span", "pc-unnom", eq ? eq.nom : "Appareil")); p.appendChild(t);
+    p.appendChild(el("p", "eq-vide", eq ? "Configuration impossible à afficher pour cet appareil. Fermez puis réessayez." : "Cet appareil n'est plus dans la liste."));
+    return p;
+  }
   // Configuration en feuille (V2.3 étape equipements-etroit) : smartphone, ou version tablette sous 820 px de large ; jamais d'équipement ouvert d'office
-  function fermerFeuille() { selOuvert = false; aide = false; rendreDetail(); }
+  function fermerFeuille() { selOuvert = false; aide = false; rendre(); } // rendre : grille comprise (« Nouveaux » : l'appareil vu en sort)
   // Étape retour-fenetres : feuille ouverte = mode d'écran (APP.modesDessus de navigation.js) : Retour d'Android et Échap ferment l'aide, puis la feuille
   const feuilleOuverte = () => !!(vue && selOuvert && $("viewEquip").classList.contains("eq-feuille"));
   (APP.modesDessus = APP.modesDessus || []).push({ actif: feuilleOuverte, quitter: () => { if (aide) { aide = false; rendreDetail(); } else fermerFeuille(); } });
@@ -803,7 +812,7 @@
     if (!vue) return;
     const v = visibles(), f = feuille();
     $("viewEquip").classList.toggle("eq-feuille", f);
-    if (!v.some((e) => e.id === selId)) selId = f ? null : v.length ? v[0].id : null;
+    if (!v.some((e) => e.id === selId)) { selId = f ? null : v.length ? v[0].id : null; if (f) selOuvert = false; } // étape feuille-vide : jamais de feuille ouverte sans appareil
     rendreGrille(); rendreDetail(auto === true);
   }
 

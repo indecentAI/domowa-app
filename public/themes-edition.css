@@ -70,3 +70,4 @@
 }
 @media (max-width:560px){.th-polices{grid-template-columns:minmax(0,1fr)}.th-coul .th-lib{white-space:normal;line-height:1.2}}
 /* FIN */
+.th-plus{margin-left:6px;vertical-align:middle}

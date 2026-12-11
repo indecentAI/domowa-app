@@ -1059,7 +1059,8 @@
     const r = el("div", "eq-thermo" + (actif ? "" : " inactif")), rang = el("div", "eq-thermo-rang");
     const moins = rond("−", lib + " : moins"), plus = rond("+", lib + " : plus"), boite = el("div", "eq-thermo-cadran");
     const fid = "eqth" + (++numCadran), svg = sv("svg", { viewBox: "0 0 200 200", "class": "eq-thermo-svg", role: "slider", "aria-label": lib, tabindex: actif ? "0" : "-1" });
-    const defs = sv("defs", {}), flt = sv("filter", { id: fid, x: "-50%", y: "-50%", width: "200%", height: "200%" });
+    const defs = sv("defs", {}), flt = sv("filter", { id: fid, filterUnits: "userSpaceOnUse", x: -30, y: -30, width: 260, height: 260 });
+    // V2.5 étape halo-cadran (10/12) : zone du flou dans le repère du cadran (200 x 200 et 30 de marge), jamais relative à la boîte de l'arc rempli : un arc court (consigne basse) rognait le halo sur ses côtés
     flt.appendChild(sv("feGaussianBlur", { stdDeviation: "7" })); defs.appendChild(flt); svg.appendChild(defs);
     const piste = sv("g", { "class": "eq-thermo-piste" });
     for (let i = 0; i < N; i++) piste.appendChild(sv("path", { d: arcD(i / N, Math.min(1, (i + 1) / N + 0.004)), stroke: teinte((i + 0.5) / N, E.propre) }));

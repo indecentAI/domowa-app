@@ -3,8 +3,8 @@
 // droit d'administration ; champs : helpers/device_registry.py dict_repr, helpers/area_registry.py json_fragment). Documentation de l'API WebSocket (contributors.home-assistant.io,
 // core/internals/websocket-api, lue le 19/11/2026) : /api/websocket, auth_required -> {type: 'auth', access_token} -> auth_ok | auth_invalid, puis commandes {id croissant, type} -> {id, type: 'result', success, result}.
 // Toujours avec jeton (cible() de connexion.mjs : sans jeton, aucune connexion) ; auth est le premier message envoye. Une connexion a la fois (appels simultanes : meme reponse), delai court
-// (6 s), message de 8 Mo au plus, ferme apres les trois reponses. V2.5 etape scenes-ha-nom : une seule ecriture, renommer une entite (config/entity_registry/update {entity_id, name},
-// lu dans le code de HA components/config/entity_registry.py le 09/12/2026 : require_admin, entite absente du registre -> not_found, name null -> nom d'origine) : renommerEntite. Erreurs : codes HA_* sans message d'origine (jamais le jeton ni l'adresse). WebSocket global (Node 22) ; absent (Node 20) : null.
+// (6 s), message de 8 Mo au plus, ferme apres les trois reponses. V2.5 etape scenes-ha-nom : deux ecritures seulement, renommer une entite (config/entity_registry/update {entity_id, name},
+// lu dans le code de HA components/config/entity_registry.py le 09/12/2026 : require_admin, entite absente du registre -> not_found, name null -> nom d'origine) : renommerEntite ; etape equipement-nom : renommer un appareil (config/device_registry/update) : renommerAppareil. Erreurs : codes HA_* sans message d'origine (jamais le jeton ni l'adresse). WebSocket global (Node 22) ; absent (Node 20) : null.
 import { cible, portValide, erreurCode } from './connexion.mjs';
 import { privee } from '../../core/reseau.mjs';
 
@@ -74,5 +74,16 @@ export function renommerEntite(entite, nom, opts = {}) {
   const url = opts.url || 'ws://' + t.adresse + ':' + t.port + '/api/websocket', jeton = opts.url ? opts.jeton : t.jeton;
   const code = (m) => { const k = m && m.error && m.error.code; return k === 'not_found' ? 'HA_HORS_REGISTRE' : k === 'unauthorized' ? 'HA_ADMIN' : 'HA_REFUS'; };
   return seance(url, jeton, [{ id: 1, cle: 'maj', msg: { type: 'config/entity_registry/update', entity_id: entite, name: nom } }], (c, m) => erreurCode(code(m)), opts).then((r) => r.maj);
+}
+// V2.5 etape equipement-nom : renommer un appareil du registre (config/device_registry/update {device_id, name_by_user} ; nom : texte, ou null = nom d'origine), lu dans le code de HA
+// components/config/device_registry.py le 10/12/2026 : require_admin, device_id seul obligatoire, name_by_user texte ou null ; appareil absent -> not_found, appareil composite -> not_allowed.
+// Billet developers.home-assistant.io/blog/2026/08/19/device-registry-websocket-api-changes : aussi pour un appareil enfant. Refus : not_found -> HA_APPAREIL_ABSENT, unauthorized -> HA_ADMIN, autre -> HA_REFUS.
+export function renommerAppareil(appareil, nom, opts = {}) {
+  if (typeof (opts.WS || globalThis.WebSocket) !== 'function') return Promise.reject(erreurCode('HA_WEBSOCKET'));
+  const t = opts.url ? null : cible();
+  if (t && (!privee(t.adresse) || !portValide(t.port))) return Promise.reject(erreurCode('HA_ADRESSE'));
+  const url = opts.url || 'ws://' + t.adresse + ':' + t.port + '/api/websocket', jeton = opts.url ? opts.jeton : t.jeton;
+  const code = (m) => { const k = m && m.error && m.error.code; return k === 'not_found' ? 'HA_APPAREIL_ABSENT' : k === 'unauthorized' ? 'HA_ADMIN' : 'HA_REFUS'; };
+  return seance(url, jeton, [{ id: 1, cle: 'maj', msg: { type: 'config/device_registry/update', device_id: appareil, name_by_user: nom } }], (c, m) => erreurCode(code(m)), opts).then((r) => r.maj);
 }
 // FIN

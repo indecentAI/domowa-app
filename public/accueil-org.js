@@ -302,20 +302,11 @@
     remplir();
   }
 
-  const AIDE = [
-    { titre: "Organiser l'accueil", lignes: ["Onglet Plus › Organiser l'accueil. Chaque carte montre une poignée et deux flèches ; elle ne s'ouvre plus et ses boutons ne commandent plus rien tant que le mode est ouvert ; les favoris des cartes Scènes et Animations sont cachés, pour que toutes les cartes aient la même taille.", "Terminé, Retour ou Échap : retour à l'accueil normal. Changer d'écran quitte aussi le mode."] },
-    { titre: "Déplacer une carte", lignes: ["Glissez la poignée (six points) : la carte se place sous votre doigt ; près du bord, la ligne (ou la page) défile.", "Sans glisser : ‹ place la carte avant sa voisine, › après. Les cartes restent dans leur rubrique.", "La carte « + » reste au bout des pièces."] },
-    { titre: "Choisir ce qui s'affiche", lignes: ["« Affichage… » : ordre des rubriques (▲ ▼), et pour chaque rubrique, la colonne des caméras et chaque carte : Affichée ou Masquée.", "Une carte masquée reste visible, grisée et marquée « Masquée », en mode Organiser : rien n'est jamais perdu.", "Si tout est masqué, l'accueil le dit et rappelle où réafficher. Tout OFF et les menus restent toujours là. Les favoris des cartes Scènes et Animations se choisissent par l'étoile, dans leur onglet."] },
-    { titre: "Enregistrement", lignes: ["Chaque changement est enregistré aussitôt dans les données de cet appareil, pour tous les appareils (smartphone, tablette, mode distant).", "Une nouvelle pièce, catégorie ou carte d'action arrive au bout de sa rubrique, affichée. Une pièce supprimée sort de l'ordre ; pendant une panne (hub ou cloud injoignable), sa place est gardée."] },
-    { titre: "Par défaut", lignes: ["« Par défaut », puis « Confirmer » dans les 8 secondes : ordre d'origine des rubriques et des cartes, tout réaffiché."] },
-  ];
+  // Aide « ? » : fenêtre à voile (APP.stCompte.fenetre), aide courte du guide (étape guide-maison, fenêtre « accueil-org ») ; « ← Retour » la ferme
   function aide() {
     if (!APP.stCompte || !APP.stCompte.fenetre) return;
     const f = APP.stCompte.fenetre("Aide : organiser l'accueil", null);
-    AIDE.forEach((s) => {
-      f.corps.appendChild(el("div", "sc-sec", s.titre));
-      s.lignes.forEach((t) => f.corps.appendChild(el("p", "horg-aidel", APP.lieu(t))));
-    });
+    APP.guide.aide(f.corps, "accueil-org", () => f.fermer());
   }
 
   function ouvrir() {

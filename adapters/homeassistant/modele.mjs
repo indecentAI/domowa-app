@@ -196,7 +196,7 @@ export function piecesParElement(equipements) {
 // groupes de lumieres, entites d'un appareil desactive (les entites desactivees ne sont ni dans /api/states ni dans list_for_display). Entite de categorie config ou diagnostic (ec) :
 // ses capacites vont en 35x/6xx de son appareil (configuration, diagnostic, capacite d'origine dans nature, sauf si elle y est deja), jamais une carte (sans appareil : ecartee).
 // registre : {entites: resultat de config/entity_registry/list_for_display, appareils: config/device_registry/list, zones: config/area_registry/list} | null. Ordre stable (nom puis id).
-// Equipement : {id, hub: 'homeassistant', idNatif, nom, type, piece, joignable, vu_le, elements, capacites, inconnues, systeme? (V2.5 : true, appareil de type service, estSysteme)}. En memoire seulement (capacites privees comprises : jamais journalise).
+// Equipement : {id, hub: 'homeassistant', idNatif, nom, type, piece, joignable, vu_le, elements, capacites, inconnues, systeme? (V2.5 : true, appareil de type service, estSysteme), renommable?, nomOrigine? (V2.5 etape equipement-nom)}. En memoire seulement (capacites privees comprises : jamais journalise).
 export function versEquipements(etats, registre, ctx = {}) {
   const R = objet(registre), RE = objet(R.entites);
   const cat = objet(RE.entity_categories);
@@ -266,6 +266,8 @@ export function versEquipements(etats, registre, ctx = {}) {
       piece: zone ? { id: zone, name: zones.get(zone) || zone } : null,
       joignable: (principaux.length ? principaux : membres).every((m) => m.st.state !== 'unavailable'), vu_le: vu,
       elements: membres.map((m) => m.id), capacites, inconnues, ...(estSysteme(dev) ? { systeme: true } : {}),
+      // V2.5 etape equipement-nom : appareil du registre (hors systeme) renommable (name_by_user) ; nom d'origine (name) annonce quand un nom choisi le remplace
+      ...(dev && !estSysteme(dev) ? { renommable: true, ...(tx(dev.name_by_user) && tx(dev.name) && dev.name_by_user !== dev.name ? { nomOrigine: dev.name } : {}) } : {}),
     });
   }
   return liste.sort((x, y) => x.nom.localeCompare(y.nom, 'fr') || x.id.localeCompare(y.id));

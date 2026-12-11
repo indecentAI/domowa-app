@@ -33,6 +33,7 @@ import { composer, sansSecret, secrete, definition, groupe, ENVELOPPES, valider,
  * @property {() => Promise<Record<string, any>[]>} [equipements] V2.1, contrat « Capacités »
  * @property {(element: string, cap: string, valeur: unknown, descripteur: object, options?: object) => Promise<unknown>} [ecrire] V2.1, ecriture generique
  * @property {{lister: () => Promise<any[]>, lancer: (id: string) => Promise<unknown>, annuler?: (id: string) => Promise<unknown>}} [scenesHub] contrat « Scènes du hub »
+ * @property {(idNatif: string, nom: string | null, equipement: Record<string, any>) => Promise<unknown>} [renommerEquipement] V2.5 etape equipement-nom : nom de l'appareil dans le hub (equipement marque renommable)
  * @property {(e: any) => [number, string] | null} [erreur] traduction d'une erreur en [statut, message]
  * @property {Route[]} [routes] routes propres
  * @property {Record<string, any>} [hub] contrat « Hubs »
@@ -364,10 +365,26 @@ function equipUn(x, frais) {
   if (c.vol) return c.vol;
   const origine = String((x.a.hub && typeof x.a.hub.nom === 'string' && x.a.hub.nom) || x.m.libelle || x.id).slice(0, 40); // nom affiche (puce de la tuile)
   const p = borne(() => x.a.equipements(), DELAI).then((l) => {
-    const r = (Array.isArray(l) ? l : []).filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && ID_ADAPTE.test(e.id) && e.id.startsWith(x.id + ':')).map((e) => ({ ...e, adapter: x.id, origine: origine, ...(x.m.simule === true ? { simule: true } : {}) }));
+    const r = (Array.isArray(l) ? l : []).filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && ID_ADAPTE.test(e.id) && e.id.startsWith(x.id + ':')).map((e) => ({ ...e, adapter: x.id, origine: origine, ...(x.m.simule === true ? { simule: true } : {}) })).map((e) => renommable(x, e));
     c.liste = r; c.t = Date.now(); return r;
   });
   return enVol(c, p);
+}
+// V2.5 etape equipement-nom (contrat « Renommer un équipement » de .claude/rules/equipements.md) : renommable garde seulement si l'adaptateur exporte renommerEquipement ;
+// nomOrigine (texte, 60 au plus) seulement pour un equipement renommable (nom d'origine du hub, rendu par un nom null).
+function renommable(x, e) {
+  const { renommable: r, nomOrigine: o, ...reste } = e;
+  if (r !== true || typeof x.a.renommerEquipement !== 'function') return reste;
+  return { ...reste, renommable: true, ...(typeof o === 'string' && o.trim() ? { nomOrigine: o.trim().slice(0, 60) } : {}) };
+}
+// Nom d'equipement saisi : texte sans caractere de controle, espaces repliees, 1 a 60 caracteres ; null = nom d'origine. Pur (banc/unitaires/equipement-nom.test.mjs).
+export const NOM_MAX = 60;
+export function nomEquipement(n) {
+  if (n === null) return null;
+  if (typeof n !== 'string' || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(n)) throw new HttpError(400, 'Nom invalide.');
+  const t = n.replace(/\s+/g, ' ').trim();
+  if (!t || [...t].length > NOM_MAX) throw new HttpError(400, 'Nom invalide : 1 à ' + NOM_MAX + ' caractères.');
+  return t;
 }
 // V2.3 : cache court d'un adaptateur oublie (source simulee : action du panneau vue aussitot par la lecture suivante)
 export function invaliderEquipements(id) { const c = cachesEq.get(id); if (c) c.t = 0; }
@@ -488,6 +505,30 @@ export async function ecrireCapacite(id, element, cap, valeur, confirm, options,
   enCours.add(id);
   try {
     await envoyer(x, id, PRIORITE.manuel, () => borne(() => x.a.ecrire(element, cap, v, c, o), DELAI)); // V2.3 file-commune : file du service
+    await sleep(RELECTURE_MS);
+    const apres = (await equipUn(x, true)).find((y) => y.id === id);
+    return apres ? composerEquipement(apres) : null;
+  } finally { enCours.delete(id); }
+}
+// V2.5 etape equipement-nom : renommer un equipement dans son hub (renommerEquipement(idNatif, nom, equipement brut) de l'adaptateur ; nom valide par nomEquipement, null = nom d'origine,
+// seulement si l'equipement en a un) ; equipement masque ou absent 404, adaptateur sans renommage 501, equipement non renommable 409 ; meme nom : rien n'est envoye. Par la file du service
+// (priorite manuelle), une commande a la fois par equipement (comme ecrireCapacite) ; listes invalidees (vue Lumieres comprise) puis equipement relu 1 s apres -> equipement compose, ou null.
+export async function renommerEquipement(id, nom) {
+  const n = nomEquipement(nom);
+  await charger();
+  const x = proprietaire(id);
+  if (!x || estMasque(id)) throw new HttpError(404, 'Appareil inconnu.');
+  if (typeof x.a.renommerEquipement !== 'function') throw new HttpError(501, 'Ce hub ne permet pas de renommer ses appareils depuis Domowa.');
+  const e = (await equipUn(x, false)).find((y) => y.id === id);
+  if (!e) throw new HttpError(404, 'Appareil inconnu.');
+  if (e.renommable !== true) throw new HttpError(409, 'Cet appareil se renomme dans l\'application de son hub.');
+  if (n === null && !e.nomOrigine) throw new HttpError(400, 'Pas de nom d\'origine pour cet appareil.');
+  if (n !== null && n === e.nom) return composerEquipement(e);
+  if (enCours.has(id)) throw new HttpError(409, 'Une commande est déjà en cours : attendez sa réponse.');
+  enCours.add(id);
+  try {
+    await envoyer(x, id, PRIORITE.manuel, () => borne(() => x.a.renommerEquipement(e.idNatif, n, e), DELAI));
+    invalider();
     await sleep(RELECTURE_MS);
     const apres = (await equipUn(x, true)).find((y) => y.id === id);
     return apres ? composerEquipement(apres) : null;

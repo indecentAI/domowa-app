@@ -55,6 +55,7 @@ html.role-usage #status::after{content:none}
 .fc-panel{width:440px;max-width:100%;max-height:100%}
 .fc-texte{margin:4px 0 6px;font-size:16px;line-height:1.45;word-break:break-word}
 .fc-pied{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:18px}
+.fc-pied[hidden]{display:none} /* pied masqué (aide « ? » de Appareils visibles) : display:flex ne l'emporte pas sur hidden */
 .fc-pied .b-small{margin-right:0}
 .fc-pied button{min-width:110px;min-height:46px;padding:0 18px}
 /* Étape plus-ecrans : même cadre rendu en écran (APP.cadre o.ecran, fenetres.js) : à la place des vues (inséré avant elles, qui sont masquées), barre d'onglets visible,

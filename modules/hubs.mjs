@@ -32,10 +32,10 @@ function champsDe(x) {
   if (!a || typeof a.appairer !== 'function' || typeof a.verifier !== 'function' || !Array.isArray(a.champs)) return null;
   return a.champs.filter((c) => c && /^[a-z_]{1,30}$/.test(c.cle) && TYPES_CHAMP.includes(c.type)).map((c) => ({ cle: c.cle, libelle: texte(c.libelle, 60) || c.cle, type: c.type, court: c.court === true }));
 }
-// Aide propre au type (fenetre « Hubs », aide « ? ») : [{titre, lignes}] ; 10 sections, 12 lignes de 400 caracteres au plus.
+// Aide propre au type (rubriques du guide, étape guide-reglages ; contrat « Hubs ») : [{titre, court?, lignes, essentiel?, depannage?, erreurs?}] ; 10 sections, 12 lignes de 400 caracteres, court de 300 au plus ; erreurs (etape guide-depannage) : 10 extraits de messages de 80 caracteres, « Que faire ? » de l'ecran Hubs.
 function aideDe(x) {
   const a = Array.isArray(x.hub.aide) ? x.hub.aide : [];
-  return a.slice(0, 10).filter((s) => s && texte(s.titre, 80) && Array.isArray(s.lignes)).map((s) => ({ titre: texte(s.titre, 80), lignes: s.lignes.slice(0, 12).map((l) => texte(l, 400)).filter(Boolean) }));
+  return a.slice(0, 10).filter((s) => s && texte(s.titre, 80) && Array.isArray(s.lignes)).map((s) => ({ titre: texte(s.titre, 80), ...(texte(s.court, 300) ? { court: texte(s.court, 300) } : {}), lignes: s.lignes.slice(0, 12).map((l) => texte(l, 400)).filter(Boolean), ...(s.essentiel === true ? { essentiel: true } : {}), ...(s.depannage === true ? { depannage: true } : {}), ...(Array.isArray(s.erreurs) ? { erreurs: s.erreurs.slice(0, 10).map((e) => texte(e, 80)).filter(Boolean) } : {}) }));
 }
 const typeDe = (t) => hubs().find((x) => x.id === t) || null;
 // V2.0 : ordre des types = priorite declaree par l'adaptateur (hub.priorite, petit d'abord, 9 par defaut), puis ordre de chargement ; types libres = non bloques.

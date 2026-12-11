@@ -22,14 +22,7 @@
 
   const ALARMES = ["fuite", "fumee", "monoxyde", "gaz"];
   const alarme = (e) => (e.capacites || []).some((c) => ALARMES.indexOf(c.cap) >= 0);
-  const AIDE = [
-    ["À quoi sert cet écran ?", "Choisir les appareils de la maison que l'application affiche. Un appareil coché apparaît dans l'application ; décoché, il n'apparaît plus nulle part : accueil, pièces et leurs widgets, vue Appareils et catégories, panneau des lumières, plan, scènes, animations. Par défaut, tout est coché. Utile pour retirer les appareils qui n'ont pas à être commandés d'ici (prise du réfrigérateur, appareil d'un voisin, élément en double…)."],
-    ["Ce qui ne change pas", "Rien n'est modifié dans les hubs : l'appareil y reste, avec ses réglages, ses automatisations et sa télécommande. Recochez-le : il revient partout, avec sa pièce, sa place sur le plan, ses widgets et ses lignes dans les scènes."],
-    ["Commandes", "Un appareil décoché n'est plus commandé par l'application : ni Tout OFF, ni ON / OFF d'une pièce (une pièce qui le contient est alors commandée appareil par appareil, sans lui), ni scènes (ses lignes sont gardées mais sautées), ni animations. Détecteur de fuite, de fumée, de CO ou de gaz : son alarme ne serait plus signalée ; une confirmation le rappelle avant de le décocher."],
-    ["Commun à tous les appareils", "Le choix vaut pour tous les téléphones et tablettes qui ouvrent l'application ; seul un appareil Admin peut le changer. Il est gardé sur le serveur (donnees/appareils-masques.json, dans les sauvegardes)."],
-    ["À ne pas confondre avec « Appareils autorisés »", "« Appareils autorisés » (Réglages) dit quels téléphones, tablettes ou ordinateurs ont le droit d'ouvrir l'application, et avec quel rôle. Ici, ce sont les lampes, prises, capteurs et autres appareils des hubs que l'application affiche."],
-    ["Absents de la liste", "Le hub lui-même et les éléments système de Home Assistant (écran Hubs) ne sont jamais listés. Caméras et appareils SmartThings : leurs propres écrans."],
-  ];
+  // Aide « ? » : rubriques du guide (étape guide-reglages, guide-textes.js, fenêtre « visibles »)
 
   function ouvrir() {
     if (f) return;
@@ -57,8 +50,7 @@
       f.body.replaceChildren();
       pied.hidden = aide || !d;
       if (aide) {
-        f.body.appendChild(Object.assign(el("button", "b-small hb-retour", "← Retour"), { onclick: () => { aide = false; rendre(); } }));
-        AIDE.forEach((a) => { f.body.appendChild(el("div", "hb-sec", a[0])); f.body.appendChild(el("div", "hb-p", a[1])); });
+        APP.guide.aide(f.body, "visibles", () => { aide = false; rendre(); });
         return;
       }
       if (!d) { f.body.appendChild(el("div", erreur ? "hb-err" : "hb-note", erreur || "Lecture des appareils…")); return; }

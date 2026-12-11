@@ -87,6 +87,12 @@ export async function ecrireAvec(x, element, cap, valeur, descripteur) {
   if (cap === 'duree_allumage' && (!Number.isInteger(valeur) || valeur < 60 || valeur % 60)) throw new HttpError(400, 'Durée en minutes entières attendue.');
   await f(element, valeur, descripteur);
 }
+// V2.5 etape equipement-nom : nom d'un equipement = customName de chacun de ses appareils (devices.setCustomName de la bibliotheque, api/devices.js lu le 10/12/2026 :
+// PATCH devices/:id [{attributes: {customName}}], comme l'application IKEA ; jamais renvoye par got) ; le hub n'a pas de nom d'origine (null : 400). Element du hub lui-meme : jamais (versEquipements).
+export async function renommerAvec(x, elements, nom) {
+  if (typeof nom !== 'string' || !nom) throw new HttpError(400, 'Le hub DIRIGERA n\'a pas de nom d\'origine : choisissez un nom.');
+  for (const id of elements) await x.auHub((c) => c.devices.setCustomName({ id, customName: nom }));
+}
 // Commande d'une lumiere ou d'une prise (format ancien, core/appareils.mjs appliquer) : ON puis niveau puis couleur ou temperature ; x : executant comme ci-dessus.
 // V2.4 etape scenes-modele : o.transition (s, entier > 0) = transitionTime (ms) de setLightLevel, setLightColor, setLightTemperature (api/lights.js de la bibliotheque) ;
 // setIsOn n'en a pas : ON/OFF immediat.

@@ -261,27 +261,10 @@
     box.appendChild(f);
     return box;
   }
-  const AIDE = [
-    { titre: "Hubs", lignes: [
-      "Cet écran s'ouvre par Plus › Hubs, ou en touchant l'état, en haut de l'écran ou du rail (« Connecté » ou « Hors ligne ») ; « ← Plus » ou Retour le referme.",
-      "Elle montre chaque hub connu de cet appareil et son état, et permet de le connecter, de le reconnecter, d'en changer ou de le déconnecter.",
-      "La connexion d'un hub suit les étapes affichées (par exemple, appuyer sur un bouton du hub pendant un compte à rebours). Annuler est possible à tout moment.",
-      "Un seul hub à la fois : tant qu'un hub est connecté (ou en erreur), aucun autre ne peut être connecté (seul le hub utilisé est montré). Déconnectez-le d'abord.",
-      "« Connecter un hub » trouve seul le type du hub : la recherche choisit d'office le hub trouvé (le prioritaire s'il y en a plusieurs) ; une adresse tapée est reconnue à la connexion.",
-      "« Éléments système » (Home Assistant) : ce que le hub déclare comme service et non comme appareil (modules complémentaires comme Mosquitto broker, Home Assistant Core, Supervisor, système, Soleil, Météo…). Ils ne sont ni dans l'onglet Appareils, ni dans les pièces, ni dans les scènes ; ici, leur version, une mise à jour à installer (deux appuis), leurs réglages et mesures.",
-      "Hub connecté : son logiciel (à jour ou mise à jour disponible), le prochain coucher et lever du soleil, le fuseau, la localisation en texte (à l'écran seulement) et le code d'appairage (« Afficher », puis un second appui ; effacé après 30 secondes ou à la fermeture), comme dans la vue Appareils. Rechercher une mise à jour ; Installer en deux appuis (le hub redémarre : ne pas le débrancher) ; Identifier.",
-    ] },
-  ];
+  // Aide « ? » : rubriques du guide (étape guide-reglages, fenêtre « hubs ») ; celles de chaque type de hub viennent de son adaptateur (GET /api/hubs, contrat « Hubs »)
   function rendreAide() {
     const box = el("div", "");
-    box.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = form ? "form" : "main"; rendre(); }));
-    const secs = AIDE.concat(...((etat && etat.types) || []).map((t) => t.aide || []));
-    secs.forEach((s) => {
-      box.appendChild(el("div", "hb-sec", s.titre));
-      const b = el("div", "hb-bloc");
-      s.lignes.forEach((l) => b.appendChild(el("p", "hb-p", APP.lieu(l)))); // V1.8 : « cet appareil » -> « le serveur » depuis un autre appareil
-      box.appendChild(b);
-    });
+    APP.guide.aide(box, "hubs", () => { vue = form ? "form" : "main"; rendre(); });
     return box;
   }
   function rendre() {
@@ -289,7 +272,7 @@
     if (vue !== "session") clearInterval(tic);
     body.replaceChildren(vue === "aide" ? rendreAide() : vue === "form" ? rendreForm() : vue === "session" ? rendreSession() : vue === "systeme" ? rendreSysteme() : rendreMain());
     if (info && vue === "main") body.appendChild(el("div", "hb-ok", info));
-    if (erreur && vue !== "aide") body.appendChild(el("div", "hb-err", erreur));
+    if (erreur && vue !== "aide") body.appendChild(APP.guide.echec(erreur, "hb-err", "hubs")); // étape guide-depannage : « Que faire ? »
   }
   function fermer() {
     if (!root) return;

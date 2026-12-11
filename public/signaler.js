@@ -18,13 +18,8 @@
     ["Connexion", ["Hub DIRIGERA", "Home Assistant", "Compte SmartThings", "Accès depuis un autre appareil"]],
     ["Autre", null]
   ];
-  const AIDE = [
-    ["À quoi sert cet écran ?", "À signaler un problème ou à proposer une amélioration. Il prépare un message guidé, que vous envoyez vous-même depuis votre application mail, à l'adresse " + ADRESSE + "."],
-    ["Qu'est-ce qui est envoyé ?", "Seulement ce que montre l'aperçu, et seulement quand vous appuyez sur Envoyer dans votre application mail. Domowa n'envoie rien lui-même."],
-    ["Infos techniques", "La version, le type d'appareil (tablette, téléphone, application Android), le navigateur, le mode (local ou distant), les types de hubs, la taille de l'écran et le thème. Elles aident à reproduire le problème. Décochez la case pour ne pas les joindre. Jamais de nom d'appareil ou de pièce, d'adresse, de code ni de position."],
-    ["L'application mail ne s'ouvre pas", "« Copier le texte » met le message complet (objet compris) dans le presse-papiers : collez-le dans un mail à " + ADRESSE + ", depuis n'importe quel appareil."],
-    ["Réponse", "La réponse arrive à l'adresse mail qui a envoyé le message."]
-  ];
+  // Aide « ? » : rubriques du guide (étape guide-socle, guide-textes.js, fenêtre « signaler » ; adresse : variable {adresse})
+  if (APP.guide) APP.guide.variable("adresse", ADRESSE);
   let root = null, body = null, aide = false;
   // f : {type: bug | evolution, theme, precision, texte, sujets: [], infos: bool, tech: [[libellé, valeur]] | null, etape, copie}
   let f = null;
@@ -109,8 +104,7 @@
     if (!body) return;
     body.replaceChildren();
     if (aide) {
-      body.appendChild(retour(() => { aide = false; rendre(); }));
-      for (const r of AIDE) { body.appendChild(el("div", "hb-sec", r[0])); body.appendChild(el("p", "hb-p", r[1])); }
+      APP.guide.aide(body, "signaler", () => { aide = false; rendre(); });
       return;
     }
     const e = f.etape;

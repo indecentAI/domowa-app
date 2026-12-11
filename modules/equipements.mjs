@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { HttpError } from '../core/http.mjs';
 import { DONNEES, ecrireJson } from '../core/outils.mjs';
-import { equipements, codeAppairage, ecrireCapacite, masques } from '../core/appareils.mjs';
+import { equipements, codeAppairage, ecrireCapacite, masques, renommerEquipement } from '../core/appareils.mjs';
 import { lireRegistre } from './pieces-registre.mjs';
 import { roleDemande } from '../core/routeur.mjs';
 import { reservee } from '../core/capacites.mjs';
@@ -462,6 +462,15 @@ export const routes = [
     const e = await ecrireCapacite(id, b.element, b.cap, b.valeur === undefined ? null : b.valeur, b.confirm === true, b.options, roleDemande(c.req) === 'admin'); // V2.3 etape droits : sensible ou securite reservee a un appareil Admin (403 avant tout envoi)
     return { ok: true, equipement: e, time: new Date().toISOString() };
   }, { droit: 'usage' }],
+  // V2.5 etape equipement-nom : {nom: texte 1-60 | null (nom d'origine)} : nom de l'appareil dans son hub (renommerEquipement de core/appareils.mjs) ; Admin (change le hub, comme renommer une scene du hub)
+  ['POST', /^\/api\/equipements\/([^/]{1,220})\/nom$/, async (c) => {
+    let id;
+    try { id = decodeURIComponent(c.m[1]); } catch (e) { throw new HttpError(400, 'Appareil invalide.'); }
+    const b = await c.corps();
+    if (!CLE_RE.test(id) || !b || !('nom' in b)) throw new HttpError(400, 'Nom invalide.');
+    const e = await renommerEquipement(id, b.nom);
+    return { ok: true, equipement: e, time: new Date().toISOString() };
+  }, { droit: 'admin' }],
   // {id, element, cap} : code d'appairage (capacite secrete) d'un element, sur demande ; ecoute locale seulement (contrat « Mode distant » : req.distant pose par server.mjs) ;
   // une capacite a la fois ; jamais journalise ni garde (reponse no-store de core/http.mjs) ; refuse en mode distant meme pour un appareil autorise.
   ['POST', '/api/equipements/code', async (c) => {

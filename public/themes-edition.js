@@ -5,7 +5,7 @@
   const NOMS = { fond: "Fond", carte: "Cartes", texte: "Texte", attenue: "Texte atténué", accent: "Accent", succes: "ON, succès", alerte: "Alerte", danger: "Danger, Tout OFF", chaud: "Chaud", local: "Pièces locales" };
   const LUES = { fond: "--bg", carte: "--card", texte: "--text", attenue: "--muted" }; // variable lue pour chaque couleur (les autres : --<clé>)
   const POL = TH.POLICES, famille = (id) => (POL.find((p) => p.id === id) || POL[0]).famille + ",sans-serif", nomPolice = (id) => (POL.find((p) => p.id === id) || POL[0]).nom;
-  const AIDE = "Choisissez le thème de cet appareil ; « Modifier » ouvre deux onglets, Couleurs et Police, qui changent le thème pour tous les appareils (« Annuler » abandonne). Le thème Sombre d'origine ne se modifie pas : « Copier » en fait un nouveau thème. Texte et texte atténué doivent rester lisibles sur le fond et sur les cartes (contraste 4,5:1 au moins). Les couleurs des lampes restent leurs vraies couleurs.";
+  const AIDE = "Choisissez le thème de cet appareil ; « Modifier » change ses couleurs et sa police pour tous les appareils."; // détail : rubrique « themes » du guide (étape guide-maison)
   let root = null, panel = null, body = null, pied = null, vue = "liste", ed = null, erreur = "", info = "", occupe = false, arme = "", armeT = null, maxi = 20;
 
   // Couleurs lues dans la page (variables résolues par une sonde) : rgb(), rgba() ou color(srgb r g b) -> #rrggbb
@@ -65,7 +65,9 @@
   // Vue « liste » : choix de cet appareil, Modifier / Copier, Nouveau thème
   function vueListe(box) {
     const choix = TH.choix;
-    box.appendChild(el("div", "th-aide", AIDE));
+    const a = el("div", "th-aide", AIDE + " ");
+    if (APP.guide) { const b = el("button", "b-small gd-lien th-plus", "En savoir plus ›"); b.onclick = () => APP.guide.ouvrir("themes"); a.appendChild(b); }
+    box.appendChild(a);
     box.appendChild(el("div", "hb-sec", "Thème de cet appareil"));
     const l = el("div", "th-liste");
     const auto = el("div", "th-ligne" + (choix === "auto" ? " sel" : ""));

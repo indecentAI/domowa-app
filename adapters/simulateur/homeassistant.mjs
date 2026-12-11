@@ -323,6 +323,8 @@ export function creerHa(horloge = () => Date.now()) {
     panneau, agir, service, etats: () => copie(etats), joignable: () => joint,
     // V2.5 etape scenes-ha-nom : config/entity_registry/update {name} simule (nom choisi, null = nom d'origine)
     renommer: (e, nom) => { accessible(); const st = trouver(e); if (!origines.has(e)) origines.set(e, st.attributes.friendly_name); st.attributes.friendly_name = nom === null ? origines.get(e) : nom; st.last_updated = iso(); },
+    // V2.5 etape equipement-nom : config/device_registry/update {name_by_user} simule (null = nom d'origine) ; appareil absent du registre : 404 comme not_found
+    renommerEquipement: (idNatif, nom) => { accessible(); const d = reg.appareils.find((x) => x.id === idNatif); if (!d) throw new HttpError(404, 'Appareil introuvable dans le registre de Home Assistant.'); d.name_by_user = nom; },
     lister: async (salle) => depuisEtats(lire()).map((d) => ({ ...d, room: salle ? salle(d.id) : null })),
     relire: async (id, salle) => { accessible(); return { ...versModele(copie(trouver(entiteDe(id)))), room: salle ? salle(id) : null }; },
     appliquer: async (n, st, o) => { const x = actionLumiere(n, st, o); if (x) service(x.chemin, x.corps); },

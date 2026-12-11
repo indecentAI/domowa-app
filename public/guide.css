@@ -1,0 +1,39 @@
+/* @zone guide */
+/* guide.css : guide de l'application (étape guide-socle, guide.js, préfixe gd-) : écran ou fenêtre du guide (recherche, chapitres à gauche et rubrique à droite sur la tablette,
+   une colonne sur le smartphone) et aide « ? » courte des écrans (cartes des rubriques essentielles, titres des autres). Cadre hb- de hubs.css. */
+.gd-panel{height:92%}
+.gd-body{display:flex;flex-direction:column;overflow:hidden}
+.gd-q{flex:none;margin:4px 0 10px}
+.gd-zone{flex:1;min-height:0;display:flex;flex-direction:column}
+.gd-retour{flex:none;align-self:flex-start;margin-bottom:8px}
+.gd-cols{flex:1;min-height:0;display:flex;gap:16px}
+.gd-nav{flex:none;width:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px;padding:2px}
+.gd-chap{margin:0;text-align:left;justify-content:flex-start;padding:0 14px}
+.gd-chap.gd-actif{border-color:var(--sel);box-shadow:var(--sel-anneau)}
+.gd-art{flex:1;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 4px 16px}
+.gd-titre{margin:4px 4px 6px;font-size:21px;font-weight:500}
+.gd-court{font-weight:500}
+.gd-ent,.gd-carte{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;margin:0 0 8px;padding:10px 14px;text-align:left;border-radius:var(--r-carte-int)}
+.gd-et{font-size:16px;font-weight:500}
+.gd-ec{font-size:12px;color:var(--muted)}
+.gd-ex{font-size:14px;font-weight:400;line-height:1.4;color:var(--muted)}
+.gd-ct{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:12px}
+.gd-plus{flex:none;font-size:14px;color:var(--accent)}
+.gd-mark{background:var(--accent-24);color:var(--text);border-radius:var(--r-case);padding:0 2px} /* mot cherché retrouvé (rayon : petite marque dans le texte, comme une case) */
+.gd-liens{display:flex;flex-wrap:wrap;gap:8px}
+.gd-lien{margin:0}
+.gd-atete{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.gd-ouvrir{margin:0}
+.gd-aide .hb-sec{margin-top:6px}
+.tel .gd-body{display:block;overflow-y:auto}
+.tel .gd-cols{display:block}
+.tel .gd-nav{display:none;width:auto;overflow:visible}
+.tel .gd-accueil .gd-nav{display:flex}
+.tel .gd-accueil .gd-art{display:none}
+.tel .gd-art{overflow:visible;padding:2px 0 16px}
+.gd-art .hb-p{margin:6px 4px}
+/* Étape guide-depannage : message d'échec et « Que faire ? » (APP.guide.echec), compact, zone de 44 px par ::after */
+.gd-echec{display:flex;align-items:center;gap:10px}
+.gd-echtxt{flex:1;min-width:0}
+.gd-quefaire{position:relative;flex:none;min-height:32px;height:32px;margin:0;padding:0 12px;font-size:14px}
+.gd-quefaire::after{content:"";position:absolute;inset:-6px -2px}

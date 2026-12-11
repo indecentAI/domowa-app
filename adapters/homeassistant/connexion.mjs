@@ -162,6 +162,7 @@ export function erreur(e) {
   if (code === 'HA_REFUS') return [502, e.statut ? 'Home Assistant a refusé la commande (code ' + e.statut + ').' : 'Home Assistant a refusé la commande.'];
   // V2.5 etape scenes-ha-nom : renommer une scene (registre.mjs, renommerEntite)
   if (code === 'HA_HORS_REGISTRE') return [409, 'Cette scène n\'a pas d\'identifiant unique dans Home Assistant : renommez-la dans Home Assistant.'];
+  if (code === 'HA_APPAREIL_ABSENT') return [404, 'Appareil introuvable dans le registre de Home Assistant.'];
   if (code === 'HA_ADMIN') return [502, 'Home Assistant refuse : le jeton doit être celui d\'un utilisateur administrateur.'];
   if (code === 'HA_WEBSOCKET') return [501, 'Renommer demande Node 22 sur cet appareil.'];
   if (code === 'HA_REPONSE') return [502, 'Réponse illisible : est-ce bien Home Assistant ?'];

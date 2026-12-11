@@ -7,7 +7,7 @@ import { suivre, constater, heures } from './evenements.mjs';
 export { erreur };
 export { hub } from './hub.mjs';
 export { gestionPieces } from './pieces.mjs';
-export { ecrire } from './ecriture.mjs'; // V2.1 etape ecriture-generique : POST /api/equipements/:id/capacite
+export { ecrire, renommerEquipement } from './ecriture.mjs'; // V2.5 etape equipement-nom : renommerEquipement ; V2.1 etape ecriture-generique : POST /api/equipements/:id/capacite
 import { appliquerHub } from './ecriture.mjs';
 // Scenes du hub (V2.1 etape scenes-hub ; contrat « Scènes du hub » de .claude/rules/hubs.md) : liste (scenes.list), lancer (scenes.trigger), annuler (scenes.undo) ;
 // POST jamais renvoye par got ; aucune modification de scene (application IKEA).

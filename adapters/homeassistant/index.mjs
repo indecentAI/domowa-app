@@ -4,7 +4,7 @@ import { log, borne } from '../../core/outils.mjs';
 import { lireRegistre as lirePieces } from '../../modules/pieces-registre.mjs';
 import { obtenir, envoyer, erreur, erreurCode } from './connexion.mjs';
 import { depuisEtats, versModele, versEquipements, retenue, entiteDe, actionLumiere, MAX_APPAREILS, scenesDepuisEtats, lancerScene, SCENE_ENTITE, nomScene, zonesDe, rangeablesDe, piecesParElement } from './modele.mjs';
-import { lireRegistre, renommerEntite } from './registre.mjs';
+import { lireRegistre, renommerEntite, renommerAppareil } from './registre.mjs';
 import { masquer } from './ecriture.mjs';
 export { erreur };
 export { ecrire } from './ecriture.mjs'; // V2.2 etape ha-ecriture : POST /api/equipements/:id/capacite (liste fermee, ecriture.mjs)
@@ -58,6 +58,12 @@ export async function equipements() {
   // V2.5 etape ha-pieces : vue gardee pour lister, pieces et rangement (registre illisible : zones et pieces de la derniere lecture reussie gardees)
   vue = { ...vue, t: Date.now(), l, etats: e.value, ...(reg ? { zones: zonesDe(reg), parElement: piecesParElement(l) } : {}) };
   return l;
+}
+// V2.5 etape equipement-nom (contrat « Renommer un équipement ») : nom de l'appareil du registre (name_by_user ; null = nom d'origine), jamais celui d'une entite ;
+// equipement sans appareil (une entite seule) : jamais renommable (versEquipements). Equipements relus ensuite par le coeur.
+export async function renommerEquipement(idNatif, nom, e) {
+  if (!e || e.renommable !== true || typeof idNatif !== 'string' || idNatif.includes('.')) throw new HttpError(409, 'Cet appareil se renomme dans Home Assistant.');
+  await renommerAppareil(idNatif, nom);
 }
 export async function relire(d) {
   const e = entiteDe(d.id);

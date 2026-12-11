@@ -2,28 +2,10 @@
 (function () {
   "use strict";
   const el = APP.el, $ = APP.$;
-  const AIDE = [
-    ["À quoi sert cet écran ?", "Il montre si l'application est ouverte aux autres appareils de la maison (mode distant) ou seulement à la machine qui la fait tourner (mode local), et quels appareils ont le droit de s'y connecter."],
-    ["À ne pas confondre avec « Appareils visibles »", "Ici : les téléphones, tablettes et ordinateurs qui ont le droit d'ouvrir l'application, et leur rôle. « Appareils visibles » (Réglages, Admin) choisit au contraire quelles lampes, prises et autres appareils de la maison l'application affiche et commande."],
-    ["Mode local, mode distant", "Mode local : seule la machine du serveur ouvre l'application, rien n'est ouvert sur le réseau. Mode distant : le serveur accepte aussi les appareils du réseau local (Wi-Fi de la maison), en connexion chiffrée (HTTPS), et seulement ceux que vous avez autorisés ici. Rien n'est ouvert vers Internet."],
-    ["Ouvrir aux autres appareils", "Sur la machine du serveur (tablette, smartphone ou ordinateur qui le fait tourner) : « Ouvrir aux autres appareils… », choisir l'adresse de cette machine sur le Wi-Fi (proposée si le système la donne ; sinon : Paramètres > Wi-Fi > réseau connecté > Adresse IP), garder le port 8443, puis toucher deux fois le bouton. Pas besoin de redémarrer : l'adresse à ouvrir et l'empreinte s'affichent aussitôt, avec un premier code. Si l'accès ne peut pas s'ouvrir, rien n'est changé et le motif est affiché. Depuis un autre appareil, le mode ne se change pas."],
-    ["Changer d'adresse, revenir au mode local", "« Changer… » à côté du mode : une autre adresse ou un autre port (le certificat est refait si l'adresse change : les appareils devront comparer la nouvelle empreinte), ou « Revenir au mode local » (deux appuis) : les autres appareils ne peuvent plus se connecter, mais restent dans la liste et retrouvent l'accès si vous rouvrez à la même adresse. L'adresse du serveur doit être réservée dans la box : si elle change, l'accès se ferme. Machine sans écran : node scripts/serveur.mjs, serveur arrêté."],
-    ["Accès réseau fermé, ouverture refusée", "« pas celle de cette machine » : l'adresse n'est pas (ou plus) celle du Wi-Fi de cette machine : Wi-Fi coupé, autre réseau, faute de frappe, ou adresse changée par la box. Au démarrage, le serveur réessaie seul toutes les 30 s ; si l'adresse a changé, « Changer… » avec la nouvelle (et la réserver dans la box). « port déjà pris » : un autre programme utilise ce port ; en choisir un autre (de 1024 à 65535). « certificat » : openssl manque (Termux : pkg install openssl-tool). Un changement refusé ne change rien."],
-    ["Réglage du mode refusé", "Adresse refusée : il faut l'adresse privée de cette machine sur le Wi-Fi (exemple 192.168.1.20), pas une adresse Internet. Port refusé : un nombre de 1024 à 65535 (8443 par défaut). « déjà ouvert à cette adresse » ou « déjà réservé à cette machine » : rien à faire. « depuis un autre appareil » : le mode ne se change que sur la machine du serveur (sécurité). « déjà en cours » ou « pas prêt » : attendre un instant et réessayer."],
-    ["Écriture impossible", "Le serveur n'a pas pu enregistrer la liste des appareils autorisés (donnees/clients.json) : place insuffisante ou droits du dossier donnees/. Rien n'a été changé. Libérer de la place sur la machine du serveur, puis réessayer ; server.log donne le détail."],
-    ["Liste illisible", "Le fichier des appareils autorisés (donnees/clients.json) est illisible : par sécurité, aucun appareil ne peut se connecter et le fichier n'est jamais réécrit. Sur la machine du serveur, serveur arrêté : renommer donnees/clients.json (par exemple en clients.json.ancien), puis redémarrer : la liste repart vide, autorisez de nouveau chaque appareil."],
-    ["Autoriser un appareil", "1. Choisissez le rôle du nouvel appareil (Usage proposé d'office, Admin pour tous les droits), puis touchez « Autoriser un appareil » : un code à 8 chiffres s'affiche, valable 5 minutes, une seule fois. 2. Sur l'autre appareil, ouvrez dans Chrome l'adresse affichée (elle commence par https). 3. Tapez le code et donnez un nom à l'appareil. Il reste autorisé un an, sans mot de passe à retenir."],
-    ["L'avertissement de certificat", "Le serveur crée lui-même son certificat : le navigateur ne le connaît pas et affiche un avertissement à la première visite. Avant de continuer, ouvrez le détail du certificat dans le navigateur et comparez son empreinte SHA-256 avec celle de cette fenêtre : si elles sont identiques, vous parlez bien à votre serveur."],
-    ["L'autre appareil n'arrive pas à ouvrir l'adresse", "Il doit être sur le même Wi-Fi que le serveur, et pas sur un réseau invité : beaucoup de box isolent les appareils de ce réseau (option « AP isolé » ou « isolation des clients »). Android 17 et plus : le navigateur doit avoir l'autorisation « Appareils à proximité » (Paramètres > Applications > Chrome > Autorisations) ; sans elle, Chrome dit seulement « Ce site est inaccessible ». Si l'accès réseau est fermé (motif dans cette fenêtre) : Wi-Fi coupé au démarrage (le serveur réessaie seul toutes les 30 s), adresse changée (relancer node scripts/serveur.mjs distant), ou openssl absent (Termux : pkg install openssl-tool)."],
-    ["Révoquer", "« Révoquer » (deux appuis) retire aussitôt le droit d'un appareil : perdu, prêté ou remplacé. Pour le remettre, il suffit de l'autoriser de nouveau. Dix appareils au plus."],
-    ["Rôles Admin et Usage", "Chaque appareil autorisé a un rôle. Admin : tous les droits. Usage : l'usage courant de la maison (lumières, prises, pièces, Tout OFF, scènes et animations, caméras, volets et stores, chauffage, lave-linge), sans les réglages (pièces, plan, accueil, thèmes communs, hubs, caméras, mise à jour, appareils autorisés) ni les commandes sensibles (serrure, alarme, sirène, vanne, porte de garage, portail, script, mise à jour d'un appareil) ni les suppressions ; la position GPS ne lui est jamais envoyée. Le serveur le vérifie à chaque demande : un appareil Usage qui essaie quand même reçoit « Réservé à un appareil Admin. ». Le rôle se choisit avant « Autoriser un appareil » (Usage proposé d'office ; le « ? » à côté du choix détaille toutes les différences) et se change ici, par « Changer le rôle » (deux appuis), sans reconnexion. Les appareils autorisés avant cette version sont Admin. La machine du serveur est toujours Admin : on ne peut jamais se retrouver sans Admin, même en passant cet appareil en Usage."],
-    ["Code refusé", "Un code dure 5 minutes et ne sert qu'une fois : passé ce délai, en demander un nouveau. Sur l'autre appareil, recopier les 8 chiffres sans erreur. Après 5 codes faux, le code est annulé et il faut attendre 5 minutes avant d'en demander un autre."],
-    ["Machine sans écran", "Sur la machine du serveur, en terminal : node scripts/appairage.mjs affiche l'adresse, l'empreinte et un code."],
-    ["Application Android Domowa", "Elle trouve le serveur sur le Wi-Fi et affiche son empreinte : comparez-la avec celle de cet écran (groupes 1 et 4), puis entrez le code d'« Autoriser un appareil ». Elle apparaît ici comme les autres appareils autorisés."]
-  ];
+  // Aide « ? » et « Que faire ? » : rubriques du guide (étape guide-reglages, guide-textes.js, fenêtre « clients »)
   let d = null, root = null, body = null, vue = "main", erreur = "", info = "", occupe = false, arme = "", armeT = null, code = null, tic = null, sonde = null, nb0 = 0;
   let roleNouveau = "usage"; // V2.3 étape droits : rôle du prochain appareil autorisé (Usage proposé d'office)
-  let saisie = null, armeCible = "", cible = ""; // cible : rubrique de l'aide à montrer (« Que faire ? ») // vue « mode » : {adresse, port} saisis (le temps de la fenêtre) ; adresse:port de la confirmation en attente
+  let saisie = null, armeCible = ""; // vue « mode » : {adresse, port} saisis (le temps de la fenêtre) ; adresse:port de la confirmation en attente
 
   const date = (iso) => { const t = new Date(iso); return !iso || isNaN(t) ? "jamais" : t.toLocaleDateString("fr-FR") + " " + t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
   const empreinte = (e) => { const p = String(e || "").split(":"), r = []; for (let i = 0; i < p.length; i += 8) r.push(p.slice(i, i + 8).join(":")); return r; }; // 4 groupes de 8 octets (2 par ligne sur la tablette, 1 sur le téléphone)
@@ -38,22 +20,22 @@
     ({ root, body } = APP.cadre({ id: "caFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Appareils autorisés", panneau: "ca-panel", corps: "ca-body", fermer, aide: () => { vue = vue === "aide" ? "main" : "aide"; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     d = null; rendre(); lire();
   }
-  // V1.9 révision 2 : chaque échec affiché a sa rubrique d'aide (« Que faire ? ») ; messages du serveur : modules/appairage.mjs, core/acces.mjs, core/serveur.mjs
+  // V1.9 révision 2 : chaque échec affiché a sa rubrique d'aide (« Que faire ? » : rubrique du guide, étape guide-reglages) ; messages du serveur : modules/appairage.mjs, core/acces.mjs, core/serveur.mjs
   const RUBRIQUES = [
-    [/pas celle de cette machine|port (choisi )?(est )?déjà pris|Ce port est déjà pris|certificat|accès réseau|Accès réseau/i, "Accès réseau fermé, ouverture refusée"],
-    [/Code refusé|codes refusés|a expiré|n'est plus valable/, "Code refusé"],
-    [/appareils sont déjà autorisés|Appareil inconnu/, "Révoquer"],
-    [/illisible/, "Liste illisible"],
-    [/Rôle inconnu|Réservé à un appareil Admin/, "Rôles Admin et Usage"],
-    [/écriture impossible|non enregistrée/, "Écriture impossible"],
-    [/Mode local : aucun autre appareil/, "Ouvrir aux autres appareils"],
-    [/Adresse refusée|Port refusé|déjà ouvert à cette adresse|déjà réservé à cette machine|autre appareil|déjà en cours|pas prêt|Mode inconnu|Confirmation requise|machine du serveur|Rien n'a été changé/, "Réglage du mode refusé"]
+    [/pas celle de cette machine|port (choisi )?(est )?déjà pris|Ce port est déjà pris|certificat|accès réseau|Accès réseau/i, "clients-acces"],
+    [/Code refusé|codes refusés|a expiré|n'est plus valable/, "clients-code"],
+    [/appareils sont déjà autorisés|Appareil inconnu/, "clients-revoquer"],
+    [/illisible/, "clients-illisible"],
+    [/Rôle inconnu|Réservé à un appareil Admin/, "clients-roles"],
+    [/écriture impossible|non enregistrée/, "clients-ecriture"],
+    [/Mode local : aucun autre appareil/, "clients-ouvrir"],
+    [/Adresse refusée|Port refusé|déjà ouvert à cette adresse|déjà réservé à cette machine|autre appareil|déjà en cours|pas prêt|Mode inconnu|Confirmation requise|machine du serveur|Rien n'a été changé/, "clients-reglage"]
   ];
   function rubrique(texte) { const r = RUBRIQUES.find((x) => x[0].test(texte || "")); return r ? r[1] : ""; }
   function echec(box, texte) {
     const e = el("div", "hb-err ca-echec"); e.appendChild(el("span", "ca-echtxt", texte));
     const r = rubrique(texte);
-    if (r) { const b = el("button", "b-small ca-quefaire", "Que faire ?"); b.onclick = () => { cible = r; vue = "aide"; rendre(); }; e.appendChild(b); }
+    if (r) { const b = el("button", "b-small ca-quefaire", "Que faire ?"); b.onclick = () => APP.guide.ouvrir(r); e.appendChild(b); }
     box.appendChild(e);
   }
   function ligne(lib, val, cls) { const l = el("div", "hb-ligne"); l.appendChild(el("span", "hb-lib", lib)); l.appendChild(el("span", "hb-val" + (cls ? " " + cls : ""), val)); return l; }
@@ -291,10 +273,7 @@
     const haut = body.querySelector(".ca-liste"), y = haut ? haut.scrollTop : 0;
     body.innerHTML = "";
     if (vue === "aide") {
-      body.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = "main"; rendre(); }));
-      AIDE.forEach((a) => { const s = el("div", "hb-sec" + (a[0] === cible ? " ca-cible" : ""), a[0]); body.appendChild(s); body.appendChild(el("div", "hb-p" + (a[0] === cible ? " ca-cible" : ""), a[1])); });
-      const c = body.querySelector(".hb-sec.ca-cible"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start" });
-      cible = "";
+      APP.guide.aide(body, "clients", () => { vue = "main"; rendre(); });
       return;
     }
     if (vue === "roles") { vueRoles(); return; }
@@ -314,7 +293,7 @@
     majCompte();
   }
 
-  APP.clients = { ouvrir: ouvrir, rubrique: rubrique, rubriques: () => AIDE.map((a) => a[0]) }; // rubrique, rubriques : essais (chaque échec a sa rubrique)
+  APP.clients = { ouvrir: ouvrir, rubrique: rubrique, rubriques: () => APP.guide.ids() }; // rubrique, rubriques : essais (chaque échec a sa rubrique du guide ; ids après APP.guide.charger)
   const m = $("clientsBtn"); if (m) m.onclick = ouvrir;
 })();
 // FIN

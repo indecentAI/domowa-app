@@ -6,7 +6,7 @@
 // Mouvements simulés à la lecture (horloge) : store 10 %/s vers sa position visée, mise à jour du logiciel du hub en 20 s. Panneau : panneau() et agir(cle, action) (ACTIONS, liste fermée).
 import { HttpError } from '../../core/http.mjs';
 import { versModele, versEquipements } from '../dirigera/modele.mjs';
-import { ecrireAvec, appliquerAvec } from '../dirigera/traductions.mjs';
+import { ecrireAvec, appliquerAvec, renommerAvec } from '../dirigera/traductions.mjs';
 
 const P = 'simu-dg-';
 const IKEA = 'IKEA of Sweden';
@@ -142,6 +142,7 @@ export function creerHub(horloge = () => Date.now()) {
       list: async () => { avancer(); return copie(appareils); },
       get: async ({ id }) => { avancer(); return copie(trouver(id)); },
       setAttributes: async ({ id, attributes }) => set(id, attributes),
+      setCustomName: async ({ id, customName }) => set(id, { customName }), // V2.5 etape equipement-nom (api/devices.js : PATCH [{attributes: {customName}}])
       startIdentifying: async ({ id }) => poser(trouver(id), { identifyStarted: iso(), identifyPeriod: 30 }, true),
       stopIdentifying: async ({ id }) => poser(trouver(id), { identifyPeriod: 0 }, true),
     },
@@ -275,6 +276,7 @@ export function creerHub(horloge = () => Date.now()) {
     relire: async (id, salle) => ({ ...versModele(await X.auHub((c) => c.devices.get({ id }))), room: salle ? salle(id) : null }),
     appliquer: (n, st, o) => appliquerAvec(X, n, st, o),
     ecrire: (element, cap, valeur, descripteur) => ecrireAvec(X, element, cap, valeur, descripteur),
+    renommerEquipement: (idNatif, nom, e) => renommerAvec(X, e.elements, nom),
     // Équipements (versEquipements de l'adaptateur DIRIGERA), identifiants simulateur:… ; heures des capteurs tenues par le hub simulé
     equipements: async () => {
       const l = await X.auHub((c) => c.devices.list()), h = await X.auHub((c) => c.hub.status());

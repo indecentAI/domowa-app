@@ -2,25 +2,7 @@
 (function () {
   "use strict";
   const el = APP.el, $ = APP.$;
-  const AIDE = [
-    ["À quoi sert cet écran ?", "Il réunit les deux mises à jour : à gauche le serveur, à droite l'application de cet appareil. Pour chacun : la version installée et, s'il y en a une, la version plus récente publiée. Rien ne s'installe tout seul : c'est vous qui lancez la mise à jour."],
-    ["Serveur ou application ?", "Le serveur fait tourner Domowa et garde les données (pièces, scènes, réglages) : sa mise à jour vaut pour tous les appareils. L'application est ce qui l'affiche : l'application Android se met à jour sur chaque appareil, à part. Dans un navigateur, l'application vient du serveur et se met à jour avec lui."],
-    ["D'où vient la nouvelle version ?", "Du dépôt public de l'application, sur GitHub. Seule cette lecture sort de la maison : aucune donnée, aucun mot de passe n'est envoyé. Chaque version publiée est signée ; une version dont la signature est fausse est refusée."],
-    ["Que se passe-t-il pendant la mise à jour ?", "Les animations en cours sont arrêtées, les données sont sauvegardées, la nouvelle version est installée puis contrôlée, et le serveur redémarre (moins d'une minute). La page se recharge seule. Les réglages, pièces, scènes et comptes ne sont pas touchés."],
-    ["Et si la nouvelle version ne marche pas ?", "Si le contrôle échoue, la version précédente est remise automatiquement. Vous pouvez aussi revenir vous-même en arrière avec « Revenir à … »."],
-    ["La vérification dit « Dépôt injoignable »", "Il faut Internet pour lire le dépôt. L'application continue de fonctionner sans mise à jour."],
-    ["Signature refusée", "La version publiée n'a pas une signature valide pour la clé de la version installée : elle n'est peut-être pas authentique, elle est refusée et rien n'est changé. Attendez une nouvelle publication ; ne l'installez pas par un autre moyen."],
-    ["Fichiers modifiés à la main", "Un fichier du serveur a été modifié sur cette machine (ancien correctif tapé à la main, par exemple) : la mise à jour depuis l'application est refusée pour ne rien écraser. En terminal, sur la machine du serveur : ./maj.sh (il montre les fichiers et propose de les remettre), ou ./maj.sh retour."],
-    ["Version publiée qui ne suit pas", "La dernière version publiée ne prolonge pas la version installée (installation faite depuis un autre dépôt, ou version d'essai plus récente) : rien n'est proposé. En terminal : ./maj.sh etat donne le détail."],
-    ["Installation mise à jour ailleurs", "Cette installation n'est pas un clone du dépôt (paquet copié à la main) ou elle est gérée par Home Assistant : elle se met à jour par ce moyen-là, pas depuis cet écran."],
-    ["Une opération est en cours", "Une mise à jour, un appairage de hub ou une opération sur les pièces est déjà en cours : attendez qu'elle se termine (une minute au plus), puis réessayez."],
-    ["La version proposée a changé", "Une nouvelle version a été publiée pendant que l'écran était ouvert : « Vérifier maintenant », relisez les nouveautés, puis recommencez."],
-    ["La mise à jour a échoué", "Rien n'a été changé. Le détail est dans sauvegardes/maj-dernier.txt sur la machine du serveur. Causes fréquentes : Internet coupé pendant le téléchargement, place insuffisante. Réessayez ; en terminal : ./maj.sh."],
-    ["En terminal", "Les mêmes opérations existent en terminal : ./maj.sh, ./maj.sh etat, ./maj.sh retour."],
-    ["Mettre à jour l'application Android", "« Télécharger » ouvre la page de la version dans le navigateur. Ouvrez le fichier .apk, puis « Mettre à jour » : Android vérifie qu'il vient du même auteur, et les réglages de l'application (serveur enregistré) sont gardés. L'application vérifie au plus une fois par jour (« Vérifier maintenant » : tout de suite) ; seule la page des versions publiées sur github.com est lue, rien n'est envoyé. Revenir en arrière : désinstaller, puis installer le fichier .apk de la version précédente ; il faut alors refaire « Se connecter à un serveur »."],
-    ["Ancienne application Android", "Une application Android plus ancienne ne se met pas à jour depuis cet écran : « Réglages de l'application » ouvre ses réglages, rubrique À propos (« Vérifier les mises à jour », puis « Télécharger »). Une fois à jour, elle apparaît ici."],
-    ["Appareil Usage", "Seul un appareil Admin met à jour le serveur : la colonne Serveur est en lecture seule. L'application de cet appareil se met à jour quel que soit son rôle."]
-  ];
+  // Aide « ? » et « Que faire ? » : rubriques du guide (étape guide-socle, guide-textes.js, fenêtre « maj »)
   let d = null, root = null, body = null, vue = "main", erreur = "", occupe = false, arme = "", armeT = null, attente = null, relectures = 0;
 
   const heure = (iso) => { const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleDateString("fr-FR") + " " + t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
@@ -61,24 +43,23 @@
       desarmer(); fn();
     });
   }
-  // V1.9 révision 2 : chaque échec affiché a sa rubrique d'aide (« Que faire ? ») ; messages du serveur : modules/maj.mjs (motifs, refus, dernier résultat)
-  let cible = "";
+  // V1.9 révision 2 : chaque échec affiché a sa rubrique d'aide (« Que faire ? » : rubrique du guide, étape guide-socle) ; messages du serveur : modules/maj.mjs (motifs, refus, dernier résultat)
   const RUBRIQUES = [
-    [/Dépôt injoignable/, "La vérification dit « Dépôt injoignable »"],
-    [/[Ss]ignature/, "Signature refusée"],
-    [/modifiés à la main/, "Fichiers modifiés à la main"],
-    [/ne prolonge pas/, "Version publiée qui ne suit pas"],
-    [/Home Assistant|pas un clone|ne se met pas à jour depuis l'application/, "Installation mise à jour ailleurs"],
-    [/déjà en cours|appairage de hub|opération sur les pièces/, "Une opération est en cours"],
-    [/plus celle affichée|Aucune version disponible/, "La version proposée a changé"],
-    [/n'a pas passé le contrôle|Aucune version précédente/, "Et si la nouvelle version ne marche pas ?"],
-    [/a échoué|Lancement impossible|Confirmation requise/, "La mise à jour a échoué"]
+    [/Dépôt injoignable/, "maj-depot"],
+    [/[Ss]ignature/, "maj-signature"],
+    [/modifiés à la main/, "maj-modifies"],
+    [/ne prolonge pas/, "maj-suite"],
+    [/Home Assistant|pas un clone|ne se met pas à jour depuis l'application/, "maj-ailleurs"],
+    [/déjà en cours|appairage de hub|opération sur les pièces/, "maj-occupe"],
+    [/plus celle affichée|Aucune version disponible/, "maj-change"],
+    [/n'a pas passé le contrôle|Aucune version précédente/, "maj-deroulement"],
+    [/a échoué|Lancement impossible|Confirmation requise/, "maj-echec"]
   ];
   function rubrique(texte) { const r = RUBRIQUES.find((x) => x[0].test(texte || "")); return r ? r[1] : ""; }
   function echec(box, texte, cls) {
     const e = el("div", (cls || "hb-err") + " mj-echec"); e.appendChild(el("span", "mj-echtxt", texte));
     const r = rubrique(texte);
-    if (r) { const b = el("button", "b-small mj-quefaire", "Que faire ?"); b.onclick = () => { cible = r; vue = "aide"; rendre(); }; e.appendChild(b); }
+    if (r) { const b = el("button", "b-small mj-quefaire", "Que faire ?"); b.onclick = () => APP.guide.ouvrir(r); e.appendChild(b); }
     box.appendChild(e);
   }
   function resultat(box) {
@@ -95,13 +76,7 @@
   function rendre() {
     if (!root) return;
     body.innerHTML = "";
-    if (vue === "aide") {
-      body.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = "main"; rendre(); }));
-      AIDE.forEach((a) => { body.appendChild(el("div", "hb-sec" + (a[0] === cible ? " mj-cible" : ""), a[0])); body.appendChild(el("div", "hb-p" + (a[0] === cible ? " mj-cible" : ""), a[1])); });
-      const c = body.querySelector(".hb-sec.mj-cible"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start" });
-      cible = "";
-      return;
-    }
+    if (vue === "aide") { APP.guide.aide(body, "maj", () => { vue = "main"; rendre(); }); return; }
     if (attente) {
       body.appendChild(el("div", "hb-sec", attente.quoi === "retour" ? "Retour à la version précédente" : "Mise à jour en cours"));
       body.appendChild(el("div", "hb-p mj-attente", attente.perdu ? (APP.distant ? "Le serveur ne répond pas. Le relancer sur sa machine, puis recharger la page." : "Le serveur ne répond pas. Le relancer (raccourci Maison, ou ./start.sh), puis recharger la page.") : "Le serveur redémarre… La page se rechargera seule (moins d'une minute)."));
@@ -217,7 +192,7 @@
     setTimeout(tour, 2000);
   }
 
-  APP.maj = { ouvrir: ouvrir, etat: () => d, dispo: unDispo, rubrique: rubrique, rubriques: () => AIDE.map((a) => a[0]) }; // rubrique, rubriques : essais (chaque échec a sa rubrique)
+  APP.maj = { ouvrir: ouvrir, etat: () => d, dispo: unDispo, rubrique: rubrique, rubriques: () => APP.guide.ids() }; // rubrique, rubriques : essais (chaque échec a sa rubrique du guide ; ids après APP.guide.charger)
   const m = $("majBtn"); if (m) m.onclick = ouvrir;
   try { const f = sessionStorage.getItem("majFaite"); if (f) { sessionStorage.removeItem("majFaite"); setTimeout(() => APP.banner("Mise à jour faite : " + f + ".", "ok"), 1500); } } catch (e) { /* rien */ }
   APP.surRole(() => point(), 50); // V2.3 étape droits : rôle lu ou changé

@@ -114,8 +114,12 @@
 /* en-tête de la configuration (demande du 05/12 : jamais plus large que l'écran, croix toujours visible) : ligne 1 icône, nom entier (retour à la ligne s'il le faut), « ? », « × » ;
    ligne 2 vignettes (Nouveau, Simulé) et pièce */
 .eq-tete{margin:0 2px;flex-wrap:wrap;row-gap:6px}
+/* V2.5 étape equipement-nom : icône (48 px) et nom dans un même bouton .eq-icbtn, crayon à droite de l'ensemble (div si absent) ; repli de la tête d'aide : nom seul */
 .eq-tete > .pc-unnom{flex:1 1 calc(100% - 108px);white-space:normal;overflow-wrap:anywhere}
-.eq-feuille .eq-tete > .pc-unnom{flex-basis:calc(100% - 160px)}
+.eq-tete .eq-icbtn > .pc-unnom{flex:0 1 auto;white-space:normal;overflow-wrap:anywhere;font-size:17px;font-weight:600}
+.eq-tete .eq-ident{width:48px;height:48px}
+.eq-tete .eq-ident svg{width:28px;height:28px}
+.eq-feuille .eq-tete > .pc-unnom,.eq-feuille .eq-tete > .eq-icbtn{flex-basis:calc(100% - 160px)}
 .eq-tete > .eq-puce,.eq-tete > .pc-pas,.eq-tete > .eq-pp{order:1;max-width:100%}
 .eq-pp{flex:none;max-width:45%;border-radius:22px;background:var(--surface-11-b);border:1px solid var(--trait-21-b);padding:10px 14px;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eq-aide{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid var(--trait-18);background:transparent;color:var(--muted);font-size:17px;font-weight:500;flex:none}
@@ -263,9 +267,12 @@
 .al-texte{flex:1;min-width:0;min-height:44px;border:0;background:transparent;color:inherit;font-size:15px;font-weight:500;text-align:left;padding:10px 4px 10px 16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .al-fermer{position:relative;flex:none;width:44px;min-height:44px;border:0;background:transparent;color:inherit}
 .al-fermer::after{content:"\00d7";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;opacity:.85}
-.eq-icbtn{position:relative;width:44px;height:44px;min-width:44px;border:0;border-radius:50%;background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;padding:0}
-.eq-crayon{position:absolute;right:2px;bottom:2px;width:16px;height:16px;border-radius:50%;background:var(--surface-20);border:1px solid var(--encre-a18)}
-.eq-crayon::after{content:"";position:absolute;left:4px;top:7px;width:8px;height:2px;background:var(--surface-91);transform:rotate(-45deg);border-radius:1px}
+.eq-icbtn{flex:1 1 calc(100% - 108px);min-width:0;min-height:52px;border:0;border-radius:14px;background:transparent;color:inherit;font:inherit;text-align:left;display:flex;align-items:center;gap:10px;padding:2px 6px 2px 0}
+.eq-crayon{flex:none;width:32px;height:32px;border-radius:50%;background:var(--surface-20);border:1px solid var(--encre-a18);color:var(--texte-84-c);display:flex;align-items:center;justify-content:center}
+.ic-err{margin:4px 18px 0}
+.ic-pied{margin:0;padding:10px 18px 16px;border-top:1px solid var(--trait-18)}
+.ic-orig{align-self:flex-start;min-height:44px}
+.ic-nom{flex:none}
 /* feuille « Icône » (icones.js) : fond #121722, rayon 24, croix de 44 px ; thèmes en titres de section, grille d'icônes de 44 px */
 .ic-corps{display:flex;flex-direction:column;gap:8px}
 .ic-defaut{display:flex;align-items:center;gap:10px;min-height:48px;border-radius:var(--r-bouton);border:1px solid var(--trait-18);background:var(--surface-7);color:var(--texte-84-c);font-size:15px;padding:0 16px}
