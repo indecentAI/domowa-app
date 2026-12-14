@@ -1,0 +1,27 @@
+/* @zone ajout | Écran « Ajouter un appareil » et fenêtre d'assistant (ajout.js ; cadre hb- de fenetres.js, préfixe aj-) : deux colonnes en paysage, empilées en portrait ; tuiles par type ;
+   choix d'usage (Lampe, Prise, Autre appareil) ; fenêtre Zigbee (zigbee.js, aj-z-) ; configuration d'un appareil ajouté (vue Appareils). Cibles de 44 px, texte atténué var(--muted). */
+.aj-grille{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 24px;align-items:start}
+.aj-col{min-width:0}
+.aj-trouve{min-height:62px}
+.aj-tx{display:flex;flex-direction:column;min-width:0;padding:6px 0}
+.aj-nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aj-sous{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aj-ajouter{flex:none;min-height:44px;padding:0 18px;margin-left:12px}
+.aj-deja{flex:none;margin-left:12px;font-size:14px;color:var(--muted)}
+.aj-relancer{display:block;min-height:44px;margin-top:10px;padding:0 16px}
+.aj-tuiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.aj-tuile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:76px;padding:10px 14px;border-radius:14px;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--text);text-align:left;font-size:16px}
+.aj-ttitre{font-weight:600}
+.aj-tsous{margin-top:2px;font-size:13px;font-weight:400;color:var(--muted)}
+.aj-usages{display:flex;gap:8px}
+.aj-usage{flex:1;min-height:44px;border-radius:var(--r-pilule);border:1px solid var(--trait-18);background:var(--surface-7);color:var(--text);font-size:15px;padding:0 8px}
+.aj-usage.sel{background:var(--accent-24);border-color:var(--accent)}
+.aj-retirer{display:block;min-height:44px;margin-top:12px;padding:0 16px;color:var(--danger-85)}
+.aj-retirer.arme{border-color:var(--danger-77)}
+.aj-confiance{display:block;min-height:44px;margin-top:10px;padding:0 16px}
+.aj-pem{height:auto;min-height:120px;padding:10px 14px;font-family:monospace;font-size:12px;resize:vertical}
+.aj-z-arreter,.aj-z-desactiver{display:block;min-height:44px;margin-top:12px;padding:0 16px}
+.aj-z-ouvert{font-variant-numeric:tabular-nums}
+.tel .aj-grille{grid-template-columns:minmax(0,1fr)}
+@media (orientation:portrait){.aj-grille{grid-template-columns:minmax(0,1fr)}}
+/* FIN */

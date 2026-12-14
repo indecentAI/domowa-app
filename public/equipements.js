@@ -360,6 +360,8 @@
     const i = C.infos(eq);
     if (i) box.appendChild(i);
     box.appendChild(carteCategorie(eq));
+    const aj = APP.ajout ? APP.ajout.config(eq) : null; // étape ajout-socle : carte « Appareil ajouté » (usage des sorties, « Retirer de Domowa » ; Admin, ajout.js)
+    if (aj) box.appendChild(aj);
     return box;
   };
   // Catégorie de l'équipement (V2.4 étape categories-choix) : automatique (d'après ses capacités) ou choisie ; « Changer » (Admin) : Automatique, les 8 catégories et les catégories

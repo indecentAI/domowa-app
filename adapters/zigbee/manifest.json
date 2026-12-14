@@ -1,0 +1,9 @@
+{
+  "id": "zigbee",
+  "nom": "Zigbee par Zigbee2MQTT (courtier MQTT local 127.0.0.1:1883, sujet zigbee2mqtt ; coordinateur Zigbee reseau ; donnees/zigbee.json ; activation et appairage depuis l'ecran « Ajouter un appareil »)",
+  "module": "index.mjs",
+  "types": ["light", "outlet"],
+  "zone": "zigbee",
+  "libelle": "Zigbee",
+  "cadence": 10
+}

@@ -1,0 +1,9 @@
+{
+  "id": "wifi",
+  "nom": "Wi-Fi local : Tasmota, ESPHome (web_server), WLED (HTTP local sur le port 80, adresses IPv4 privees ; donnees/wifi.json, identifiants dans donnees/wifi-secrets/ ; ajout depuis l'ecran « Ajouter un appareil »)",
+  "module": "index.mjs",
+  "types": ["light", "outlet"],
+  "zone": "wifi",
+  "libelle": "Wi-Fi",
+  "cadence": 10
+}

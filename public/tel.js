@@ -164,6 +164,8 @@
     if (md.cats.length || md.ext.length) l.appendChild(el("div", "tf-sec", "Catégories"));
     md.cats.forEach((c) => l.appendChild(ligne(c.label, c.count, () => APP.nav.cat(c.key), "", c.nouveaux > 0)));
     md.ext.forEach((c) => l.appendChild(ligne(c.label, c.count, () => APP.nav.vue(c.key))));
+    // Étape ajout-socle : « + Ajouter un appareil » (Admin), écran de ajout.js, comme « + Nouvelle pièce » de l'écran Pièces
+    if (APP.admin() && APP.ajout) { const n = ligne("+ Ajouter un appareil", null, () => APP.ajout.ouvrir(), "tf-piece-nouv tf-ajout adm"); n.id = "tfAjout"; l.appendChild(n); }
     box.appendChild(l);
   }
   // Étape barre-onglets : écran « Pièces » (rubrique principale, même conteneur #viewAppareils) : chaque pièce et son nombre d'appareils ; toucher : la pièce
@@ -245,6 +247,7 @@
     // Étape plus-ecrans : plus de ligne « Pièces » ici (doublon) : un seul écran Pièces (onglet, ou raccourci en tête de cet écran), crayon de chaque pièce = fenêtre « Pièces »
     if (adm && APP.camerasOpen) l.appendChild(ligne("Caméras", null, () => APP.camerasOpen()));
     if (adm && APP.hubs) l.appendChild(ligne("Hubs", null, () => APP.hubs.ouvrir()));
+    if (adm && APP.ajout) l.appendChild(ligne("Ajouter un appareil", null, () => APP.ajout.ouvrir(), "tf-ajout-plus")); // étape ajout-socle
     // Étape retour-fenetres : « Réglages » (sous-écran) ; point de mise à jour repris de sa ligne « Mises à jour »
     const lr = lignesReglages(adm);
     if (lr.length) l.appendChild(ligne("Réglages", lr.some((x) => x.classList.contains("tf-maj") && /●/.test(x.textContent)) ? "●" : null, () => APP.nav.vue("reglages"), "tf-reglages"));

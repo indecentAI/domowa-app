@@ -333,6 +333,8 @@ export const gestionsPieces = () => adaptateurs.filter((x) => x.a.gestionPieces 
 // Adaptateurs dont les appareils (hors modele ON/OFF : lave-linge, cameras, familles...) se rangent localement dans les pieces (V1.4) :
 // rangement = {nom (origine affichee), appareils() -> [{id, nom, genre}] (depuis son cache, jamais bloquant)}.
 export const rangeables = () => adaptateurs.filter((x) => x.a.rangement && typeof x.a.rangement.appareils === 'function' && !retrait(x)).map((x) => ({ id: x.id, m: x.m, r: x.a.rangement })); // V2.3 etape simu-remplace : adaptateur en retrait (Home Assistant) jamais interroge
+// Etape ajout-socle (contrat « Ajout d'appareils » de .claude/rules/ajout.md) : adaptateurs qui exportent ajout {nom, identifier, ajouter, retirer, rechercher?, usage?, usages?, parAdresse?, retrait?} (étape zigbee : parAdresse false = famille sans adresse, sans identifier ni ajouter, ajoutée par sa propre fenêtre ; retrait = libellé du bouton de retrait), hors retrait, dans l'ordre de chargement.
+export const ajouts = () => adaptateurs.filter((x) => x.a.ajout && typeof x.a.ajout === 'object' && typeof x.a.ajout.retirer === 'function' && (x.a.ajout.parAdresse === false || (typeof x.a.ajout.identifier === 'function' && typeof x.a.ajout.ajouter === 'function')) && !retrait(x)).map((x) => ({ id: x.id, m: x.m, a: x.a.ajout }));
 // Pieces de tous les adaptateurs : DELAI ms au plus chacun, comme lister() ; un adaptateur en echec est ignore (journal), l'erreur n'est levee
 // que si tous echouent.
 export async function pieces() {
