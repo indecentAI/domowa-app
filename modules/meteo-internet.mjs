@@ -1,11 +1,13 @@
 // @zone meteo | Météo par Internet (exception « Météo » de CLAUDE.md, règle « Météo » de .claude/rules/meteo.md) : client du service public Open-Meteo (gratuit, sans clé ni compte,
 // données CC BY 4.0, à citer), hôte unique api.open-meteo.com, HTTPS strict (rejectUnauthorized par défaut), GET seul, aucun en-tête d'identité ; seules données envoyées : latitude et
 // longitude arrondies à 0,01° (environ 1 km). Fonctions pures (adresse, analyser, libelleCode) et requete(lat, lon) bornée (10 s, 256 Ko). Rien de journalisé qui contienne la position.
+// Recherche de ville (étape meteo-lieux, demande du 17/12) : second hôte du même service, geocoding-api.open-meteo.com, GET /v1/search ; seule donnée envoyée : le nom tapé (chercher).
 import https from 'node:https';
 import http from 'node:http';
 
-export const HOTE = 'api.open-meteo.com';
-export const ATTRIBUTION = 'Données météo : Open-Meteo.com (licence CC BY 4.0)';
+export const HOTE = 'api.open-meteo.com', HOTE_VILLES = 'geocoding-api.open-meteo.com';
+export const ATTRIBUTION = 'Données météo : Open-Meteo.com (licence CC BY 4.0)', ATTRIBUTION_VILLES = 'Recherche de villes : Open-Meteo.com, données GeoNames (geonames.org)';
+export const VILLES_MAX = 8, NOM_MAX = 60;
 export const DELAI = 10000, TAILLE_MAX = 262144, HEURES = 12, JOURS = 3;
 // Arrondi de la position envoyée (0,01° : environ 1 km) ; null si hors bornes
 export const arrondi = (x) => Math.round(x * 100) / 100;
@@ -55,14 +57,41 @@ export function analyser(j) {
   })).filter((x) => x.date);
   return { actuel, heures, jours };
 }
+// Nom de ville tapé -> texte envoyé (espaces réduits, 60 caractères au plus) ; '' si moins de 2 caractères (le service ne rend alors rien)
+export function nomRecherche(q) {
+  const n = typeof q === 'string' ? q.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, NOM_MAX) : '';
+  return n.length >= 2 ? n : '';
+}
+// Chemin de la recherche (documentation officielle : open-meteo.com/en/docs/geocoding-api, /v1/search ; name, count 1..100, language, format)
+export function cheminVilles(q) {
+  const n = nomRecherche(q);
+  if (!n) throw new Error('nom invalide');
+  return '/v1/search?name=' + encodeURIComponent(n) + '&count=' + VILLES_MAX + '&language=fr&format=json';
+}
+// Réponse {results?: [{name, latitude, longitude, admin1?, country?, country_code?, …}]} (results absent : aucun résultat) -> [{nom, detail, lat, lon}] arrondis, sans doublon
+export function analyserVilles(j) {
+  if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('réponse illisible');
+  const r = Array.isArray(j.results) ? j.results : [], vus = new Set(), l = [];
+  for (const x of r) {
+    if (!x || typeof x.name !== 'string' || !latValide(x.latitude) || !lonValide(x.longitude)) continue;
+    const v = { nom: x.name.trim().slice(0, 40), detail: [x.admin1, x.country].filter((y) => typeof y === 'string' && y.trim()).map((y) => y.trim()).join(', ').slice(0, 80), lat: arrondi(x.latitude), lon: arrondi(x.longitude) };
+    const k = v.nom + '|' + v.lat + ',' + v.lon;
+    if (!v.nom || vus.has(k)) continue;
+    vus.add(k); l.push(v);
+    if (l.length >= VILLES_MAX) break;
+  }
+  return l;
+}
 // Banc seulement : DOMOWA_METEO_ESSAI = http://127.0.0.1:<port> (faux service, boucle locale exclusivement ; toute autre valeur ignorée)
-function cible() {
+function cible(hote) {
   const e = process.env.DOMOWA_METEO_ESSAI, m = /^http:\/\/127\.0\.0\.1:(\d{2,5})$/.exec(e || '');
-  return m ? { mod: http, hostname: '127.0.0.1', port: Number(m[1]) } : { mod: https, hostname: HOTE, port: 443 };
+  return m ? { mod: http, hostname: '127.0.0.1', port: Number(m[1]) } : { mod: https, hostname: hote, port: 443 };
 }
 // GET borné -> objet analysé ; erreurs : messages courts sans position ni adresse (journal sûr)
-export function requete(lat, lon, o = {}) {
-  const c = o.cible || cible(), p = chemin(lat, lon);
+export const requete = (lat, lon, o = {}) => obtenir(o.cible || cible(HOTE), chemin(lat, lon), analyser, 'service météo', o);
+// Recherche de ville -> [{nom, detail, lat, lon}] ; erreurs sans le nom cherché
+export const chercher = (q, o = {}) => obtenir(o.cible || cible(HOTE_VILLES), cheminVilles(q), analyserVilles, 'recherche de ville', o);
+function obtenir(c, p, analyse, quoi, o) {
   return new Promise((res, rej) => {
     let fini = false;
     const fin = (e, v) => { if (fini) return; fini = true; clearTimeout(t); e ? rej(e) : res(v); };
@@ -70,13 +99,13 @@ export function requete(lat, lon, o = {}) {
       let n = 0; const morceaux = [];
       r.on('data', (x) => { n += x.length; if (n > TAILLE_MAX) { req.destroy(); fin(new Error('réponse trop longue')); } else morceaux.push(x); });
       r.on('end', () => {
-        if (r.statusCode !== 200) return fin(new Error('service météo : réponse ' + r.statusCode));
-        try { fin(null, analyser(JSON.parse(Buffer.concat(morceaux).toString('utf8')))); } catch (e) { fin(new Error('service météo : réponse illisible')); }
+        if (r.statusCode !== 200) return fin(new Error(quoi + ' : réponse ' + r.statusCode));
+        try { fin(null, analyse(JSON.parse(Buffer.concat(morceaux).toString('utf8')))); } catch (e) { fin(new Error(quoi + ' : réponse illisible')); }
       });
-      r.on('error', () => fin(new Error('service météo injoignable')));
+      r.on('error', () => fin(new Error(quoi + ' injoignable')));
     });
-    const t = setTimeout(() => { req.destroy(); fin(new Error('service météo : délai dépassé')); }, o.delai || DELAI);
-    req.on('error', (e) => fin(new Error(e && /CERT|SSL|TLS/i.test(String(e.code || '')) ? 'service météo : certificat refusé' : 'service météo injoignable')));
+    const t = setTimeout(() => { req.destroy(); fin(new Error(quoi + ' : délai dépassé')); }, o.delai || DELAI);
+    req.on('error', (e) => fin(new Error(e && /CERT|SSL|TLS/i.test(String(e.code || '')) ? quoi + ' : certificat refusé' : quoi + ' injoignable')));
     req.end();
   });
 }

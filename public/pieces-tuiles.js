@@ -8,7 +8,7 @@
 // avec « + » (même fenêtre) et son propre crayon (mode Ranger, à part du mode Organiser du plan) : Taille, croix de chaque widget, glisser ; chaque
 // changement = un POST /api/pieces-vues {piece, blocs} (liste complète). Zone refaite seulement si ce qu'elle montre change, jamais pendant un geste ni un réglage en cours.
 // Grille à la manière de l'accueil d'Android (étape piece-widgets) : chaque widget a sa place et sa taille en cases (TAILLES par genre), déplacé et redimensionné
-// en mode Organiser (glisser, poignée, « Taille », flèches du clavier). Genres de bloc (GENRES) : tuile, panneau, capacite ; un futur widget (horloge, météo…) sera un genre de plus, avec son format côté serveur (étape à part).
+// en mode Organiser (glisser, poignée, « Taille », flèches du clavier). Genres de bloc (GENRES) : tuile, panneau, capacite ; étape meteo-widget : meteo-complet, meteo-compact, meteo-tres-compact (bloc {widget: 'meteo', format}, rendu par APP.meteo.widget de meteo.js).
 (function () {
   const el = APP.el, $ = APP.$;
   let vues = {}, lues = false, lisible = true, motif = "", max = 24, envoi = false, choisi = null, fen = null, liste = null, filtre = "", aideOuverte = false;
@@ -29,9 +29,13 @@
   const C = () => APP.cartes;
   const E = () => APP.equipements;
   const appareil = (id) => (APP.find ? APP.find(APP.devices || [], id) : null);
-  const cle = (b) => b.id + "|" + (b.element || "") + "|" + (b.cap || "") + (b.panneau ? "|p" : "");
+  const cle = (b) => (b.widget ? "w|" + b.widget + "|" + b.format + "|" + (b.lieu || "") : b.id + "|" + (b.element || "") + "|" + (b.cap || "") + (b.panneau ? "|p" : ""));
   const listeDe = (piece) => ((vues[piece] && vues[piece].blocs) || []).slice();
-  const genreDe = (b) => (b.panneau ? "panneau" : b.cap ? "capacite" : "tuile");
+  const genreDe = (b) => (b.widget ? b.widget + "-" + b.format : b.panneau ? "panneau" : b.cap ? "capacite" : "tuile");
+  // Étape meteo-widget : widget sans équipement (météo) : nom montré (fenêtre, voile, croix)
+  // étape meteo-lieux : nom du lieu (b.lieu) entre les deux
+  const nomLieu = (id) => { const l = id && APP.meteo && APP.meteo.lieux ? APP.meteo.lieux().filter((x) => x.id === id)[0] : null; return l ? l.nom : id ? "lieu retiré" : ""; };
+  const nomWidget = (b) => "Météo · " + (b.lieu ? nomLieu(b.lieu) + " · " : "") + ((APP.meteo && APP.meteo.FORMATS[b.format]) || b.format);
   const famille = (eq) => (C() ? C().famille(eq) : "repli");
   const aPanneau = (eq) => !!eq && !eq.absent && (["lampe", "prise"].indexOf(famille(eq)) >= 0 || (E() && E().configurable(eq)));
   // Paysage : à droite du plan ; portrait (ou 820 px de large au plus) : sous le plan (même règle que la colonne de #viewLights, base.css)
@@ -40,6 +44,7 @@
 
   // Bloc -> {b, eq, c?} (affichable) ou {b, absent: true} (équipement ou capacité introuvable) ; V2.5 étape capacites-masquees : capacité masquée -> {b, masque: true}, jamais montré
   function resoudre(b) {
+    if (b.widget) return APP.meteo ? { b: b, widget: true } : { b: b, absent: true }; // étape meteo-widget
     if (APP.appareilMasque && APP.appareilMasque(b.id)) return { b: b, masque: true }; // V2.5 étape appareils-visibles : appareil masqué, jamais montré (widget gardé)
     const eq = (equip() || []).filter((e) => e.id === b.id && !e.absent)[0];
     if (!eq) return { b: b, absent: true };
@@ -105,13 +110,17 @@
     tuile: { libelle: "Raccourci", rendre: (x) => (E() && E().tuile ? E().tuile(x.eq, montrer) : el("div", "", x.eq.nom)) },
     panneau: { libelle: "Panneau", rendre: (x, compact) => blocPanneau(x.eq, compact) },
     capacite: { libelle: "Valeur", rendre: (x) => blocCap(x.eq, x.c) },
+    // Étape meteo-widget (demande du 17/12) : trois formats du widget « Météo » (meteo.js)
+    "meteo-complet": { libelle: "Météo complet", rendre: (x) => APP.meteo.widget("complet", x.b.lieu) },
+    "meteo-compact": { libelle: "Météo compact", rendre: (x) => APP.meteo.widget("compact", x.b.lieu) },
+    "meteo-tres-compact": { libelle: "Météo très compact", rendre: (x) => APP.meteo.widget("tres-compact", x.b.lieu) },
   };
   function bloc(x, compact) {
     const g = genreDe(x.b), k = el("div", "pv-bloc pv-" + g);
-    k.setAttribute("data-id", x.b.id); k.setAttribute("data-genre", g); k.setAttribute("data-cle", cle(x.b));
+    k.setAttribute("data-id", x.b.id || ""); k.setAttribute("data-genre", g); k.setAttribute("data-cle", cle(x.b));
     if (x.absent) {
       const t = el("div", "pv-cap pv-absent");
-      t.appendChild(el("div", "pv-lib", x.b.cap ? x.b.cap : GENRES[g].libelle));
+      t.appendChild(el("div", "pv-lib", x.b.cap ? x.b.cap : GENRES[g] ? GENRES[g].libelle : "Widget"));
       const l2 = el("div", "pv-l2"); l2.appendChild(el("span", "pv-val eteint", "Absent du hub")); t.appendChild(l2);
       k.appendChild(t);
     } else k.appendChild(GENRES[g].rendre(x, compact));
@@ -121,11 +130,14 @@
   // ---------- grille (V2.4 étape piece-widgets, demande du 05/12 : « interface de widget équivalente à l'accueil d'Android ; une grille avec une taille max
   // en largeur, deux widgets accolés s'ils tiennent ») : COLS colonnes (largeur de la zone), rangs de RANG px ; chaque widget couvre l × h cases à sa place (x, y) ;
   // taille par genre entre min et max (TAILLES) ; sans place enregistrée (ou en chevauchement) : première place libre, ligne après ligne, à sa taille par défaut
-  const COLS = 4, RANGS = 60, RANG = 72, ECART = 8;
+  const COLS = 4, RANGS = 60, RANG = 72, ECART = 8, ESSENTIEL = 8; // ESSENTIEL : hauteur au plus d'un panneau ajouté (8 rangs, 632 px : un écran de smartphone en portrait)
   const TAILLES = {
     tuile: { min: [2, 1], max: [4, 3], defaut: () => [2, 2] },
     capacite: { min: [2, 1], max: [4, 2], defaut: () => [2, 1] },
     panneau: { min: [4, 2], max: [4, 12], defaut: (eq) => [4, hauteurPanneau(eq)] },
+    "meteo-complet": { min: [4, 4], max: [4, 6], defaut: () => [4, 4] },
+    "meteo-compact": { min: [3, 2], max: [4, 3], defaut: () => [4, 2] },
+    "meteo-tres-compact": { min: [2, 1], max: [4, 1], defaut: () => [2, 1] },
   };
   // Hauteur par défaut d'un panneau (rangs), selon ce qu'il montre ; son contenu défile dans le widget s'il dépasse
   function hauteurPanneau(eq) {
@@ -137,6 +149,27 @@
     return 3;
   }
   const borne = (v, a, b) => Math.max(a, Math.min(b, v));
+  // Étape widgets-hauteur (demande du 17/12, audit S1) : hauteur d'un panneau tirée de son contenu, mesuré hors écran à la largeur de la grille
+  // (6 px de marge : un contenu qui suit la hauteur de sa case) (zone cachée : montrée invisible le temps de la mesure, sans dessin) ; à l'ajout et par « Ajuster » du mode Ranger ; table de hauteurPanneau en secours
+  function largeurGrille() {
+    const z = zone(), cache = z.classList.contains("hidden");
+    if (cache) { z.style.visibility = "hidden"; z.classList.remove("hidden"); }
+    const s = getComputedStyle(z), w = z.clientWidth - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0) - 10;
+    if (cache) { z.classList.add("hidden"); z.style.visibility = ""; }
+    return w;
+  }
+  function rangsPanneau(eq) {
+    const w = eq ? largeurGrille() : 0;
+    if (!(w > 100)) return null;
+    const n0 = instances.length, m = el("div", "pv-grille"), k = el("div", "pv-bloc pv-panneau"), s = blocPanneau(eq, false);
+    m.style.cssText = "position:absolute;left:-10000px;top:0;visibility:hidden;width:" + (w + 10) + "px;grid-auto-rows:auto";
+    s.style.overflow = "visible"; k.style.gridColumn = "1 / span " + COLS;
+    k.appendChild(s); m.appendChild(k); document.body.appendChild(m);
+    const h = k.getBoundingClientRect().height; // bloc entier (il porte aussi la classe pv-panneau : bord et marges comptés deux fois)
+    document.body.removeChild(m);
+    instances.splice(n0).forEach((R) => { if (APP.reglagesRetirer) APP.reglagesRetirer(R); });
+    return h > 0 ? borne(Math.ceil((h + ECART + 6) / (RANG + ECART)), TAILLES.panneau.min[1], ESSENTIEL) : null;
+  }
   function tailleDe(b, eq) {
     const t = TAILLES[genreDe(b)], d = t.defaut(eq);
     return [borne(d[0], t.min[0], t.max[0]), borne(d[1], t.min[1], t.max[1])];
@@ -198,6 +231,15 @@
       if (libre(q, autres)) r.push(q);
     }
     return r.map((q) => ({ q: q, cour: q.l === p.l && q.h === p.h }));
+  }
+  function ajuster() {
+    const l = listeDe(APP.room), P = places(l, eqDe), b = l.filter((x) => cle(x) === choisi)[0], p = b && P[choisi], eq = b && eqDe(b);
+    const n = p && eq && !eq.absent ? rangsPanneau(eq) : null;
+    if (!n) { APP.banner("Hauteur du contenu introuvable : panneau laissé tel quel.", "warn"); return; }
+    if (n === p.h) { APP.banner(eq.nom + " : déjà à la hauteur de son contenu (" + fois(p.l, n) + ").", "ok"); return; }
+    const q = { x: p.x, y: p.y, l: p.l, h: n };
+    if (!libre(q, Object.keys(P).filter((k) => k !== choisi).map((k) => P[k]))) { APP.banner("Pas assez de place sous ce panneau pour " + fois(p.l, n) + " : déplacez-le ou libérez la place.", "warn"); return; }
+    poser(choisi, q);
   }
   function tailleSuivante() {
     const l = taillesLibres(choisi), i = l.findIndex((x) => x.cour);
@@ -263,6 +305,11 @@
     const n = el("span", "pv-nb", nb + "/" + max); n.setAttribute("aria-label", "Widgets : " + nb + " sur " + max); b.appendChild(n);
     const ta = bouton("b-small pv-taille", P ? fois(P.l, P.h) : "Taille", P ? "Taille " + fois(P.l, P.h) + " : passer à la suivante" : "Taille du widget choisi", tailleSuivante);
     ta.disabled = off || !P || taillesLibres(choisi).length < 2; b.appendChild(ta);
+    // Panneau choisi : « Ajuster » = hauteur de son contenu, s'il y a la place sous lui
+    if (P && /\|p$/.test(choisi)) {
+      const aj = bouton("b-small pv-ajuster", "Ajuster", "Ajuster la hauteur du panneau à son contenu", ajuster);
+      aj.disabled = off; b.appendChild(aj);
+    }
     return b;
   }
   // Petite grille qui montre une taille (choix d'un widget, comme le sélecteur de widgets d'Android)
@@ -300,7 +347,7 @@
     l.forEach((b) => { pris[cle(b)] = true; });
     fen.note.textContent = !lisible ? (motif || "Widgets illisibles sur le serveur : rien ne peut être modifié.")
       : plein ? max + " widgets au plus : retirez-en un pour en ajouter un autre."
-      : "Ajoutez le raccourci d'un appareil (ses actions rapides) ou son panneau de commande, de cette pièce ou d'une autre.";
+      : "Ajoutez la météo, le raccourci d'un appareil (ses actions rapides) ou son panneau de commande, de cette pièce ou d'une autre.";
     const defil = fen.body.scrollTop;
     // Widgets affichés (étape piece-entete) : nom, genre, taille, Retirer
     fen.pris.replaceChildren(el("div", "hb-sec pv-gpris", "Dans cette pièce · " + l.length + "/" + max));
@@ -308,18 +355,32 @@
     const P = places(l, eqDe);
     l.forEach((b) => {
       if (APP.appareilMasque && APP.appareilMasque(b.id)) return; // V2.5 étape appareils-visibles : widget d'un appareil masqué gardé, jamais montré
-      const e = eqDe(b), ok = e && !e.absent, p = P[cle(b)], r = el("div", "pv-eqligne pv-affiche"), ic = el("span", "pv-pic", "");
+      const w = !!b.widget, e = w ? null : eqDe(b), ok = w || (e && !e.absent), p = P[cle(b)], r = el("div", "pv-eqligne pv-affiche"), ic = el("span", "pv-pic", "");
+      const nom = w ? nomWidget(b) : ok ? e.nom : "Absent du hub";
       r.setAttribute("data-cle", cle(b));
-      ic.innerHTML = ok && E() && E().dessin ? E().dessin(e) : ""; r.appendChild(ic);
-      r.appendChild(el("span", "pv-eqnom", ok ? e.nom : "Absent du hub"));
-      r.appendChild(el("span", "pv-dim", GENRES[genreDe(b)].libelle + " · " + fois(p.l, p.h)));
-      const re = bouton("b-small pv-oter", "Retirer", (ok ? e.nom : "Widget absent du hub") + " : retirer de la pièce", () => {
-        envoyer(piece, placee(piece).filter((x) => cle(x) !== cle(b)), () => APP.banner((ok ? e.nom : "Widget") + " : retiré de la pièce.", "ok"));
+      ic.innerHTML = w ? (APP.meteo ? APP.meteo.icone(null, null, 22) : "") : ok && E() && E().dessin ? E().dessin(e) : ""; r.appendChild(ic);
+      r.appendChild(el("span", "pv-eqnom", nom));
+      r.appendChild(el("span", "pv-dim", (w ? "Widget" : (GENRES[genreDe(b)] || { libelle: "Widget" }).libelle) + " · " + fois(p.l, p.h)));
+      const re = bouton("b-small pv-oter", "Retirer", (ok ? nom : "Widget absent du hub") + " : retirer de la pièce", () => {
+        envoyer(piece, placee(piece).filter((x) => cle(x) !== cle(b)), () => APP.banner((ok ? nom : "Widget") + " : retiré de la pièce.", "ok"));
       });
       re.disabled = envoi || !lisible; r.appendChild(re);
       fen.pris.appendChild(r);
     });
     liste.replaceChildren();
+    // Étape meteo-widget : widgets sans appareil (météo : trois formats), avant les appareils ; masqués par une recherche qui ne les nomme pas.
+    // Étape meteo-lieux : une ligne par lieu (lieu principal « Maison », puis les lieux réglés dans Réglages › Météo)
+    const fq = sansAccent(filtre).trim();
+    const lw = APP.meteo ? [{ id: null, nom: "Maison" }].concat(APP.meteo.lieux ? APP.meteo.lieux() : []).filter((l) => !fq || "meteo".indexOf(fq) >= 0 || fq.indexOf("meteo") >= 0 || sansAccent(l.nom).indexOf(fq) >= 0) : [];
+    if (lw.length) liste.appendChild(el("div", "hb-sec pv-gwidget", "Météo"));
+    lw.forEach((l) => {
+      const r = el("div", "pv-eqligne pv-wchoix pv-meteo"), ic = el("span", "pv-pic", ""), aj = el("div", "pv-ajouts"), nom = "Météo · " + l.nom;
+      if (l.id) r.setAttribute("data-lieu", l.id);
+      ic.innerHTML = APP.meteo.icone(null, null, 22); r.appendChild(ic);
+      r.appendChild(el("span", "pv-eqnom", l.nom)); r.appendChild(aj);
+      Object.keys(APP.meteo.FORMATS).forEach((f) => ajoutWidget(aj, l.id ? { widget: "meteo", format: f, lieu: l.id } : { widget: "meteo", format: f }, APP.meteo.FORMATS[f], nom, piece, pris, plein));
+      liste.appendChild(r);
+    });
     if (!eqs) { liste.appendChild(el("p", "hb-note", "Lecture des appareils…")); return; }
     const q = sansAccent(filtre).trim();
     const choix = eqs.filter((e) => !e.absent && famille(e) !== "hub" && (!q || sansAccent(e.nom).indexOf(q) >= 0 || sansAccent(e.piece && e.piece.name).indexOf(q) >= 0));
@@ -332,10 +393,11 @@
       const g = groupes[k];
       liste.appendChild(el("div", "hb-sec pv-gpiece", k === piece ? g.nom + " (cette pièce)" : g.nom));
       g.l.sort((a, b) => String(a.nom).localeCompare(String(b.nom), "fr")).forEach((e) => {
-        const r = el("div", "pv-eqligne"), ic = el("span", "pv-pic", "");
+        // Étape widgets-portrait (demande du 17/12) : « + Raccourci » et « + Panneau » ensemble (.pv-ajouts), sous le nom quand la fenêtre est étroite (pieces.css)
+        const r = el("div", "pv-eqligne pv-eqchoix"), ic = el("span", "pv-pic", ""), aj = el("div", "pv-ajouts");
         r.setAttribute("data-id", e.id);
         ic.innerHTML = E() && E().dessin ? E().dessin(e) : ""; r.appendChild(ic);
-        r.appendChild(el("span", "pv-eqnom", e.nom));
+        r.appendChild(el("span", "pv-eqnom", e.nom)); r.appendChild(aj);
         // Choix : genre et taille par défaut (petite grille et « l × h », comme le sélecteur de widgets d'Android) ; ajouté à la première place libre
         const ajout = (b, txt) => {
           const t = tailleDe(b, e), k2 = el("button", "pv-puce" + (pris[cle(b)] ? " pris" : ""), "");
@@ -345,11 +407,12 @@
           k2.setAttribute("data-genre", genreDe(b)); k2.setAttribute("data-taille", t[0] + "x" + t[1]);
           k2.disabled = envoi || plein || !!pris[cle(b)] || !lisible;
           k2.onclick = () => {
+            if (b.panneau) { const n = rangsPanneau(e); if (n) t[1] = n; }
             const l0 = placee(piece), p = premiereLibre(t[0], t[1], l0);
             if (!p) { APP.banner("Plus de place pour ce widget : retirez-en un.", "warn"); return; }
             envoyer(piece, l0.concat([avecPlace(b, p)]), () => APP.banner(e.nom + " : " + txt.toLowerCase() + " ajouté (" + fois(t[0], t[1]) + ").", "ok"));
           };
-          r.appendChild(k2);
+          aj.appendChild(k2);
         };
         ajout({ id: e.id }, "Raccourci");
         if (aPanneau(e)) ajout({ id: e.id, panneau: true }, "Panneau");
@@ -357,6 +420,21 @@
       });
     });
     fen.body.scrollTop = defil;
+  }
+  // Choix d'un widget sans appareil (météo) : même puce que « + Raccourci » (petite grille, « l × h »), posé à la première place libre
+  function ajoutWidget(aj, b, txt, nom, piece, pris, plein) {
+    const t = tailleDe(b, null), k2 = el("button", "pv-puce" + (pris[cle(b)] ? " pris" : ""), "");
+    k2.appendChild(el("span", "pv-ptxt", (pris[cle(b)] ? "✓ " : "+ ") + txt));
+    k2.appendChild(glyphe(t[0], t[1])); k2.appendChild(el("span", "pv-dim", fois(t[0], t[1])));
+    k2.type = "button"; k2.setAttribute("aria-label", nom + " : " + txt.toLowerCase() + ", " + t[0] + " cases sur " + t[1] + (pris[cle(b)] ? " (déjà dans la pièce)" : ""));
+    k2.setAttribute("data-genre", genreDe(b)); k2.setAttribute("data-taille", t[0] + "x" + t[1]);
+    k2.disabled = envoi || plein || !!pris[cle(b)] || !lisible;
+    k2.onclick = () => {
+      const l0 = placee(piece), p = premiereLibre(t[0], t[1], l0);
+      if (!p) { APP.banner("Plus de place pour ce widget : retirez-en un.", "warn"); return; }
+      envoyer(piece, l0.concat([avecPlace(b, p)]), () => APP.banner(nom + " " + txt.toLowerCase() + " : ajouté (" + fois(t[0], t[1]) + ").", "ok"));
+    };
+    aj.appendChild(k2);
   }
   // Aide « ? » (routes et étapes réelles)
   // Étape fenetres-cadre (une fenêtre n'en ouvre jamais une autre) : l'aide « ? » est un sous-écran de la fenêtre (« ← Retour » .hb-retour : retour à la liste)
@@ -390,6 +468,7 @@
   function sig(l) {
     return JSON.stringify(l.map((x) => {
       if (x.absent) return [cle(x.b), 0];
+      if (x.widget) return [cle(x.b), APP.meteo ? APP.meteo.signature() : ""];
       const d = (x.eq.elements || []).map(appareil).filter(Boolean).map((a) => [a.isOn, a.level, a.reachable, a.hue, a.sat, a.temp, a.colorMode]);
       return [cle(x.b), x.eq.nom, x.eq.joignable, x.eq.capacites, x.eq.piece, d];
     }));
@@ -451,7 +530,7 @@
     v.classList.toggle("pv-cote", montre && !sous);
     v.querySelector(".left").classList.toggle("pv-sous", montre && sous);
     const s = [APP.room, montre, sous, o, choisi, envoi, lisible, admin, max, !!eqs].join("|") + "|" + JSON.stringify(L) + "|" + sig(o ? x : vus);
-    if (s === signature) return;
+    if (s === signature) { if (!o) z.querySelectorAll(".pv-bloc.pv-panneau > .pv-panneau").forEach(essentiel); return; } // un panneau qui a grandi sur place (lampe : Blanc -> Couleur) est réduit de nouveau
     if (occupe()) { clearTimeout(retard); retard = setTimeout(() => APP.render(), 700); return; }
     signature = s;
     retirerInstances(); z.replaceChildren();
@@ -480,21 +559,21 @@
         // Voile : widget inerte, appui = choix, glisser = déplacer case par case ; flèches du clavier sur le widget choisi
         const vo = el("button", "pv-voile", "");
         vo.type = "button";
-        vo.setAttribute("aria-label", (y.eq ? y.eq.nom + " · " + GENRES[genreDe(y.b)].libelle : "Absent du hub") + " " + fois(p.l, p.h) + (c === choisi ? " : choisi (flèches : déplacer)" : " : choisir"));
+        vo.setAttribute("aria-label", (y.widget ? nomWidget(y.b) : y.eq ? y.eq.nom + " · " + GENRES[genreDe(y.b)].libelle : "Absent du hub") + " " + fois(p.l, p.h) + (c === choisi ? " : choisi (flèches : déplacer)" : " : choisir"));
         vo.setAttribute("aria-pressed", c === choisi ? "true" : "false");
         vo.addEventListener("pointerdown", (e) => tenir(e, k, c, "place"));
         vo.onkeydown = (e) => clavier(e, c);
         vo.onclick = (e) => { if (e.detail === 0) { choisi = choisi === c ? null : c; signature = ""; APP.render(); } }; // clavier : Entrée ou Espace
         k.appendChild(vo);
         // Croix (coin haut droit) : retire ce widget, enregistré tout de suite
-        const cx = bouton("pv-croix", "", "Retirer " + (y.eq ? y.eq.nom : "le widget absent du hub"), (e) => { e.stopPropagation(); retirer(c); });
+        const cx = bouton("pv-croix", "", "Retirer " + (y.widget ? nomWidget(y.b) : y.eq ? y.eq.nom : "le widget absent du hub"), (e) => { e.stopPropagation(); retirer(c); });
         cx.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
         cx.title = "Retirer"; cx.disabled = envoi || !lisible;
         k.appendChild(cx);
         // Poignée du widget choisi (coin bas droit) : glisser = redimensionner, entre les tailles de son genre
         if (c === choisi) {
           const po = el("button", "pv-poignee", "");
-          po.type = "button"; po.setAttribute("aria-label", "Redimensionner " + (y.eq ? y.eq.nom : "le widget") + " (glisser)");
+          po.type = "button"; po.setAttribute("aria-label", "Redimensionner " + (y.widget ? nomWidget(y.b) : y.eq ? y.eq.nom : "le widget") + " (glisser)");
           po.addEventListener("pointerdown", (e) => tenir(e, k, c, "taille"));
           k.appendChild(po);
         }
@@ -511,6 +590,27 @@
     }
     if (!eqs) g.appendChild(el("div", "pv-vide", "Lecture des appareils…"));
     z.appendChild(g);
+    if (!o) g.querySelectorAll(".pv-bloc.pv-panneau > .pv-panneau").forEach(essentiel);
+  }
+  // Étape widgets-essentiel (demande du 17/12, audit S3 : « on doit pouvoir les afficher sans avoir à scroller dedans ») : un panneau plus haut que sa case
+  // cache ses dernières cartes, puis ses dernières lignes, jusqu'à tenir, puis remontre dans l'ordre ce qui tient encore ; titre et commande principale de la première carte
+  // toujours montrés ; une autre carte réduite à son titre est cachée entière ;
+  // « Tous les réglages › » (.pv-tout, une fois) ouvre sa configuration. Rien n'est caché d'un panneau qui tient ; repris à chaque rendu. Hauteur d'un nouveau panneau bornée à ESSENTIEL rangs.
+  function essentiel(sec) {
+    if (sec.scrollHeight <= sec.clientHeight + 1) return;
+    const k = sec.parentNode, eq = eqDe({ id: k.getAttribute("data-id") });
+    if (!eq) return;
+    if (!sec.querySelector(".pv-tout")) sec.appendChild(bouton("pv-tout", "Tous les réglages ›", eq.nom + " : tous les réglages", () => montrer(eq)));
+    const cartes = [...sec.querySelectorAll(".q-card, .eq-carte")].filter((c) => !c.parentNode.closest(".q-card, .eq-carte")), trop = () => sec.scrollHeight > sec.clientHeight + 1;
+    const lignes = []; // lignes des cartes, sauf les deux premières de la première (titre et commande principale : toujours montrées)
+    cartes.forEach((c, i) => [...c.children].forEach((x, j) => { if (i || j > 1) lignes.push(x); }));
+    const essayer = (x) => { x.classList.remove("pv-cache"); if (trop()) x.classList.add("pv-cache"); };
+    // Cartes entières depuis la dernière (jamais la première), puis lignes depuis la dernière ; ensuite, dans l'ordre, ce qui tient encore est remontré
+    for (let i = cartes.length - 1; i > 0 && trop(); i--) cartes[i].classList.add("pv-cache");
+    for (let i = lignes.length - 1; i >= 0 && trop(); i--) lignes[i].classList.add("pv-cache");
+    cartes.slice(1).filter((c) => c.classList.contains("pv-cache")).forEach(essayer);
+    lignes.filter((x) => x.classList.contains("pv-cache")).forEach(essayer);
+    cartes.slice(1).forEach((c) => { if (c.children.length > 1 && [...c.children].filter((x) => !x.classList.contains("pv-cache")).length <= 1) c.classList.add("pv-cache"); });
   }
   APP.onRender(rendre, 29); // avant le plan (30) : la largeur du plan tient compte de la zone (plan.js, mesurer)
   // Paysage : titre « Tuiles » à la hauteur du titre « Plan », une fois le plan dessiné (sa barre de sélection peut changer de hauteur)

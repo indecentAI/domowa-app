@@ -1,4 +1,4 @@
-// @zone pieces | Vue personnalisée des pièces (V2.3 étape pieces-vues-donnees ; V2.4 étape piece-tuiles : tuiles de la pièce) : donnees/pieces-vues.json {v: 1, pieces: {pieceId: {blocs: [{id, element?, cap?, panneau?, x?, y?, l?, h?}]}}} (tuiles de la vue d'une pièce, de tout équipement, de la pièce ou non : sa tuile, son panneau de commande (panneau: true) ou une capacité seule ; commun à tous les appareils ; sans secret) ; GET /api/pieces-vues (Usage), POST /api/pieces-vues {piece, blocs} (Admin ; blocs vides = entrée retirée) ; oublierVue (pièce supprimée) et deplacerVue (pièce locale créée dans le hub) pour modules/pieces-gestion.mjs ; analyser et valider purs (essais banc/unitaires/pieces-vues.test.mjs).
+// @zone pieces | Vue personnalisée des pièces (V2.3 étape pieces-vues-donnees ; V2.4 étape piece-tuiles : tuiles de la pièce) : donnees/pieces-vues.json {v: 1, pieces: {pieceId: {blocs: [{id, element?, cap?, panneau?, x?, y?, l?, h?} | {widget: 'meteo', format, x?, y?, l?, h?}]}}} (tuiles de la vue d'une pièce, de tout équipement, de la pièce ou non : sa tuile, son panneau de commande (panneau: true) ou une capacité seule ; commun à tous les appareils ; sans secret) ; GET /api/pieces-vues (Usage), POST /api/pieces-vues {piece, blocs} (Admin ; blocs vides = entrée retirée) ; oublierVue (pièce supprimée) et deplacerVue (pièce locale créée dans le hub) pour modules/pieces-gestion.mjs ; analyser et valider purs (essais banc/unitaires/pieces-vues.test.mjs).
 import { HttpError } from '../core/http.mjs';
 import { log, lireStrict, signalerIllisible, ecrireJson } from '../core/outils.mjs';
 import { ID_RE } from '../core/modele.mjs';
@@ -24,7 +24,16 @@ export const ILLISIBLE = 'Widgets des pièces illisibles sur le serveur (pieces-
 
 // Bloc -> {id} (tuile de l'équipement), {id, panneau: true} (son panneau de commande), {id, element, cap} (capacité seule) ou null ; capacité secrète (code d'appairage)
 // ou privée (localisation, GPS) : jamais en tuile (règle « Données sensibles ») ; panneau avec une capacité : invalide. Bloc d'un autre genre (widget à venir : horloge…) : null ici.
+// Étape meteo-widget (demande du 17/12 : « 3 différents : 1 complet, 1 compact, et 1 très compact ») : widget sans équipement {widget: 'meteo', format} (WIDGETS ;
+// lu par meteo() de modules/meteo.mjs, rien de plus côté serveur) ; ignoré (perdu s'il réécrit le fichier) par une version précédente.
+export const WIDGETS = Object.freeze({ meteo: Object.freeze(['complet', 'compact', 'tres-compact']) });
 function bloc(b) {
+  if (objet(b) && b.widget !== undefined) {
+    const f = Object.prototype.hasOwnProperty.call(WIDGETS, b.widget) ? WIDGETS[b.widget] : null;
+    // lieu? (étape meteo-lieux) : identifiant d'un lieu météo (ID_LIEU de modules/meteo.mjs), absent = lieu principal ; lieu supprimé : le client l'affiche « introuvable »
+    const lieu = b.lieu === undefined ? null : b.widget === 'meteo' && typeof b.lieu === 'string' && /^l[a-z0-9]{3,11}$/.test(b.lieu) ? b.lieu : false;
+    return f && f.includes(b.format) && lieu !== false && b.id === undefined && b.cap === undefined && b.element === undefined && b.panneau === undefined ? { widget: b.widget, format: b.format, ...(lieu ? { lieu } : {}) } : null;
+  }
   if (!objet(b) || typeof b.id !== 'string' || !EQ_RE.test(b.id)) return null;
   const aCap = b.cap !== undefined && b.cap !== null, aEl = b.element !== undefined && b.element !== null, aPan = b.panneau !== undefined && b.panneau !== null && b.panneau !== false;
   if (aPan) return b.panneau === true && !aCap && !aEl ? { id: b.id, panneau: true } : null;
@@ -48,7 +57,7 @@ function blocPlace(b) {
   const p = place(b);
   return p ? Object.assign(r, p) : r;
 }
-const cleBloc = (b) => b.id + '\u0001' + (b.element || '') + '\u0001' + (b.cap || '') + (b.panneau ? '\u0001p' : '');
+const cleBloc = (b) => (b.widget ? '\u0002' + b.widget + '\u0001' + b.format + '\u0001' + (b.lieu || '') : b.id + '\u0001' + (b.element || '') + '\u0001' + (b.cap || '') + (b.panneau ? '\u0001p' : ''));
 // Liste de blocs lue avec tolérance : invalides et doublons ignorés, MAX_BLOCS au plus
 function blocs(l) {
   const r = [], vu = new Set();
@@ -84,7 +93,7 @@ export function valider(corps) {
   if (corps.blocs.length > MAX_BLOCS) throw new HttpError(400, MAX_BLOCS + ' widgets au plus par pièce.');
   const vu = new Set(), l = [];
   for (const x of corps.blocs) {
-    if (objet(x)) for (const k of Object.keys(x)) if (!['id', 'element', 'cap', 'panneau'].concat(PLACE).includes(k)) throw new HttpError(400, 'Widget invalide.');
+    if (objet(x)) for (const k of Object.keys(x)) if (!['id', 'element', 'cap', 'panneau', 'widget', 'format', 'lieu'].concat(PLACE).includes(k)) throw new HttpError(400, 'Widget invalide.');
     if (objet(x) && typeof x.cap === 'string' && (secrete(x.cap) || privee(x.cap))) throw new HttpError(400, 'Cette capacité ne peut pas devenir un widget (donnée sensible).');
     const b = bloc(x);
     if (!b) throw new HttpError(400, 'Widget invalide.');

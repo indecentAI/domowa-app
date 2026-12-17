@@ -42,3 +42,42 @@
 .tel .me-heures{grid-template-columns:repeat(6,minmax(0,1fr))}
 @media (max-width:760px){.me-reg{grid-template-columns:minmax(0,1fr)}.me-heures{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .tel .me-mesures{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Étape meteo-widget : widgets « Météo » d'une pièce (pieces-tuiles.js : complet 4 × 4, compact 4 × 2, très compact 2 × 1), dessin d'une tuile, contenu tenu dans sa case */
+.me-w{box-sizing:border-box;width:100%;height:100%;margin:0;overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:8px 12px;border-radius:var(--r-tuile);background:var(--carte-fond);box-shadow:var(--carte-ombre);border:1px solid transparent;color:var(--text);text-align:left;font:inherit}
+.me-wi{display:flex;flex:none;color:var(--text)}
+.me-wtete{display:flex;align-items:center;gap:10px;min-width:0}
+.me-wtx{display:flex;flex-direction:column;min-width:0}
+.me-wt{display:block;font-size:24px;font-weight:600;line-height:1.1;white-space:nowrap}
+.me-wsub,.me-wsrc{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.me-wvide{display:block;font-size:13px;color:var(--muted);align-self:center}
+.me-wmes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+.me-wm{display:flex;min-width:0;justify-content:space-between;gap:6px}
+.me-wml{display:block;font-size:12px;color:var(--muted);white-space:nowrap}
+.me-wmv{display:block;font-size:13px;font-weight:500;white-space:nowrap}
+.me-wheures,.me-wjours{display:grid;gap:4px}
+.me-wheures{grid-template-columns:repeat(6,minmax(0,1fr))}
+.me-wjours{grid-template-columns:repeat(3,minmax(0,1fr))}
+.me-wh,.me-wj{display:flex;min-width:0;flex-direction:column;align-items:center;gap:1px;padding:3px 0;border-radius:10px;background:var(--carte-fond-2)}
+.me-w-tres-compact{flex-direction:row;align-items:center;gap:8px;padding:6px 10px}
+.me-w-tres-compact .me-wt{font-size:20px}
+.me-w-compact{justify-content:space-between}
+.me-w-compact .me-wt{font-size:22px}
+/* Étape meteo-position : boutons « Position de cet appareil » et « Position du hub » sous les champs */
+.me-posb{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.me-posb button{min-height:44px;margin:0}
+.me-hub.sel{box-shadow:inset 0 0 0 1px var(--succes-33);border-color:var(--succes-33)}
+.me-geonote{margin:6px 0 0}
+/* Étape meteo-lieux : choix du lieu dans le détail, autres lieux du réglage (puces, recherche de ville, résultats) */
+.me-lieux{display:flex;flex-wrap:wrap;width:max-content;max-width:100%;margin:0 0 12px}
+.me-lieux .q-seg{flex:0 1 auto;min-height:44px;padding:0 14px}
+.me-lsec{margin-top:14px}
+.me-lchips,.me-lres{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.me-lchips button,.me-lres button{min-height:44px;margin:0}
+.me-lieu::after{content:" ×";margin-left:2px}
+.me-lform{display:flex;gap:8px;margin:0}
+.me-lform .me-lq{flex:1 1 auto;min-width:0;margin:0}
+.me-lform button{min-height:44px;margin:0}
+.me-lajout{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;padding:4px 12px}
+.me-ldet{font-size:12px;color:var(--muted);font-weight:400}
+.me-lerr{margin:6px 0 0}
+.me-lres{margin-top:8px}

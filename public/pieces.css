@@ -112,8 +112,10 @@
 .pv-zone{flex:none;width:360px;margin-right:14px;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px 4px 24px 0;box-sizing:border-box;transition:margin .28s ease,transform .28s ease,visibility 0s linear 0s}
 #viewLights.q-ouvert .pv-zone{margin-right:-360px;transform:translateX(100%);visibility:hidden;transition:margin .28s ease,transform .28s ease,visibility 0s linear .28s}
 @media (prefers-reduced-motion:reduce){.pv-zone,#viewLights.q-ouvert .pv-zone{transition:none}}
-.pv-zone.pv-dessous{width:auto;margin:14px 0 0;padding:0;overflow:visible;transform:none;visibility:visible}
-#viewLights.q-ouvert .pv-zone.pv-dessous{margin:14px 0 0;transform:none;visibility:visible}
+/* Étape widgets-largeur (demande du 17/12, audit S4) : portrait, zone élargie sur la marge de la colonne (12 px) : widgets à 8 px des bords (grille de 374 px sur 390 au lieu de 356), contour du mode Ranger gardé dans la colonne */
+.pv-zone.pv-dessous{width:auto;margin:14px -9px 0;padding:0;overflow:visible;transform:none;visibility:visible}
+#viewLights.q-ouvert .pv-zone.pv-dessous{margin:14px -9px 0;transform:none;visibility:visible}
+.pv-dessous .pv-tete{margin:0 13px 6px}
 .left.pv-sous .tiles.abs{min-height:max(240px,58%)}
 .pv-tete{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:44px;margin:0 4px 6px}
 .pv-titre{flex:1;min-width:0;text-transform:uppercase;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
@@ -123,10 +125,19 @@
 .pv-bloc{position:relative;min-width:0;min-height:0;display:flex}
 .pv-bloc > :not(.pv-voile):not(.pv-poignee){flex:1 1 auto;min-width:0;min-height:0}
 .pv-bloc .eq-tuile{width:100%;height:100%;overflow:hidden}
+/* Étape widgets-noms (demande du 17/12, audit S5) : raccourci de 2 rangs ou plus, nom sur deux lignes au plus au lieu d'être coupé (ni défilement ni « … » sur une ligne) */
+.pv-bloc:not([data-taille$="x1"]) .eq-l1{align-items:flex-start}
+.pv-bloc:not([data-taille$="x1"]) .eq-tnom{white-space:normal;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.pv-bloc:not([data-taille$="x1"]) .eq-tnom > .eq-tnomt{animation:none;display:inline}
 .pv-vide,.pv-motif{grid-column:1/-1;grid-row:span 2}
-.pv-panneau{overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;border-radius:var(--r-carte);background:var(--carte-fond);box-shadow:var(--carte-ombre);border:1px solid var(--carte-bord);padding:4px 10px 10px}
-.pv-panneau .q-card,.pv-panneau .eq-carte{background:var(--carte-fond-2);box-shadow:none;border-radius:var(--r-carte-int)}
-.pv-ptete{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 2px;margin:0 0 4px;border:0;background:transparent;color:var(--text);text-align:left;font-weight:500;font-size:15px}
+.pv-panneau{overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;border-radius:var(--r-carte);background:var(--carte-fond);box-shadow:var(--carte-ombre);border:1px solid var(--carte-bord);padding:2px 10px 6px}
+/* Étape widgets-marges (demande du 17/12, audit S2) : cartes d'un panneau de la grille resserrées (une prise ou une lampe ON / OFF tient en 2 rangs sans défiler) */
+.pv-panneau .q-card,.pv-panneau .eq-carte{background:var(--carte-fond-2);box-shadow:none;border-radius:var(--r-carte-int);padding:7px 12px;gap:8px}
+.pv-panneau .q-root > :last-child,.pv-panneau .eq-commandes > :last-child{margin-bottom:0}
+/* Étape widgets-essentiel : lignes cachées d'un panneau trop haut pour sa case, lien vers tous ses réglages */
+.pv-panneau .pv-cache{display:none}
+.pv-tout{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin:4px 0 0;padding:0 8px;border:0;border-radius:var(--r-carte-int);background:transparent;color:var(--accent);font-size:14px;font-weight:500}
+.pv-ptete{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 2px;margin:0;border:0;background:transparent;color:var(--text);text-align:left;font-weight:500;font-size:15px}
 .pv-pic{display:flex;flex:none;color:var(--texte-84-c)}
 .pv-pnom{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pv-ppiece{flex:none;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:400;color:var(--muted)}
@@ -169,6 +180,14 @@
 .pv-eqnom{flex:1;min-width:120px;font-size:15px;font-weight:500}
 .pv-puce{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:var(--r-pilule);border:1px solid var(--ligne-a22);background:var(--surface-14);color:var(--text);font-size:14px;position:relative}
 .pv-puce.pris{border-color:var(--sel);color:var(--muted)}
+/* Étape widgets-portrait (demande du 17/12) : choix d'un appareil ; fenêtre étroite (smartphone en portrait) : « + Raccourci » et « + Panneau » alignés sous le nom (deuxième colonne de la ligne) */
+.pv-ajouts{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:560px){
+ .pv-eqchoix,.pv-wchoix{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:6px}
+ .pv-eqchoix .pv-eqnom,.pv-wchoix .pv-eqnom{min-width:0}
+ .pv-eqchoix .pv-ajouts,.pv-wchoix .pv-ajouts{grid-column:2}
+ .pv-eqchoix .pv-puce,.pv-wchoix .pv-puce{padding:0 10px}
+}
 /* Taille d'un widget dans le choix (petite grille de 4 colonnes et « l × h ») */
 .pv-glyphe{display:inline-flex}
 .pv-glyphe svg{height:20px;width:auto;max-width:26px}
