@@ -1,4 +1,4 @@
-// @zone apk | Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). Dans l'APK (User-Agent « Domowa-APK/ », APP_VERSION.apk de version.js) : reçoit le canal du pont (message « domowa-pont » portant un MessagePort, envoyé par l'application après chaque chargement ; le dernier reçu est adopté, comme dans l'assistant) et expose APP.apk {present, geo, mail (V2.3 révision 8 (apk-mail) : « mail » dans le User-Agent, liens mailto: vers l'adresse de support), reglages(), retour(peut), video(etat)} (geo, V2.2 apk-geo : l'APK ouvre les liens geo:, « (geo) » dans le User-Agent). Requêtes {id, op, args} sur la liste fermée de l'application (reglages {version, theme} : ouvrir les réglages de l'application, avec la version du serveur lue dans GET /api/clients (serveur.version ; 1,5 s au plus, sinon null) et, V2.3 étape theme-apk, la palette du thème affiché (null pour le Sombre d'origine) ; retour {peut} : la page sait traiter le bouton Retour ; video {joue, l, h} (étape apk-pip) : une caméra est en direct, dimensions de son image, envoyé quand cela change, de nouveau sur un canal neuf) ; une requête sans canal attend le canal, le dernier état de retour seul est gardé. Messages reçus de l'application : {evt: "bandeau"} (après le chemin A), texte fixe écrit ici ; {evt: "pip", actif} (étape apk-pip : image dans l'image, booléen strict -> APP.camPip) ; V2.3 révision 3 (maj-unique) : APP.apk.maj {capable (« maj » annoncé dans le User-Agent), version (version installée, d'après le User-Agent), etat(), verifier(demandee), telecharger(), surEtat(fn)} : requêtes majApk {demandee} et telechargerApk, réponse par {evt: "majApk", etat, etiquette, le, verifiee, installee} (champs revérifiés, noms de version écrits ici). Aucune adresse, aucun secret.
+// @zone apk | Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). Dans l'APK (User-Agent « Domowa-APK/ », APP_VERSION.apk de version.js) : reçoit le canal du pont (message « domowa-pont » portant un MessagePort, envoyé par l'application après chaque chargement ; le dernier reçu est adopté, comme dans l'assistant) et expose APP.apk {present, geo, mail (V2.3 révision 8 (apk-mail) : « mail » dans le User-Agent, liens mailto: vers l'adresse de support), reglages(), retour(peut), video(etat)} (geo, V2.2 apk-geo : l'APK ouvre les liens geo:, « (geo) » dans le User-Agent). Requêtes {id, op, args} sur la liste fermée de l'application (reglages {version, theme} : ouvrir les réglages de l'application, avec la version du serveur lue dans GET /api/clients (serveur.version ; 1,5 s au plus, sinon null) et, V2.3 étape theme-apk, la palette du thème affiché (null pour le Sombre d'origine) ; retour {peut} : la page sait traiter le bouton Retour ; video {joue, l, h} (étape apk-pip) : une caméra est en direct, dimensions de son image, envoyé quand cela change, de nouveau sur un canal neuf) ; une requête sans canal attend le canal, le dernier état de retour seul est gardé. Messages reçus de l'application : {evt: "bandeau"} (après le chemin A), texte fixe écrit ici ; {evt: "pip", actif} (étape apk-pip : image dans l'image, booléen strict -> APP.camPip) ; V2.3 révision 3 (maj-unique) : APP.apk.maj {capable (« maj » annoncé dans le User-Agent), version (version installée, d'après le User-Agent), rang et rangDe(v) (V2.5 révision 7 : rang comparable d'une version vX.Y-N, 0 sinon), etat() (rang compris), verifier(demandee), telecharger(), surEtat(fn)} : requêtes majApk {demandee} et telechargerApk, réponse par {evt: "majApk", etat, etiquette, le, verifiee, installee} (champs revérifiés, noms de version écrits ici). Aucune adresse, aucun secret.
 (function () {
   "use strict";
   const present = !!(window.APP_VERSION && window.APP_VERSION.apk);
@@ -12,13 +12,16 @@
   const ETIQ = /^v([0-9]{1,2})\.([0-9]{1,2})-([0-9]{1,2})$/;
   // Noms affichés comme ceux du serveur (« V2.3 », « V2.3 révision 2 »)
   const nomEtiquette = (e) => { const m = ETIQ.exec(e || ""); return m ? "V" + m[1] + "." + m[2] + (Number(m[3]) > 1 ? " révision " + Number(m[3]) : "") : null; };
+  // V2.5 révision 7 (apk-obsolete) : rang comparable d'une version (10000 x majeur + 100 x mineur + révision, comme le versionCode de l'APK) ; « vX.Y-N » ou « X.Y-N », sinon 0 (version d'essai : jamais comparée)
+  const rang = (v) => { const m = /^v?([0-9]{1,2})\.([0-9]{1,2})-([0-9]{1,2})$/.exec(v || ""); return m ? 10000 * Number(m[1]) + 100 * Number(m[2]) + Number(m[3]) : 0; };
+  const rangUA = (() => { const m = /Domowa-APK\/(\S+)/.exec(navigator.userAgent || ""); return m ? rang(m[1]) : 0; })();
   const versionUA = (() => {
     const m = /Domowa-APK\/(\S+)/.exec(navigator.userAgent || ""), v = m ? m[1] : "";
     const r = /^([0-9]{1,2})\.([0-9]{1,2})(?:-([0-9]{1,2}))?$/.exec(v);
     if (r) return "V" + r[1] + "." + r[2] + (r[3] && Number(r[3]) > 1 ? " révision " + Number(r[3]) : "");
     return /^[0-9][0-9A-Za-z.-]{0,24}$/.test(v) ? v : null;
   })();
-  const majVide = { present: false, capable: false, version: null, etat() { return null; }, verifier() {}, telecharger() {}, surEtat() {} };
+  const majVide = { present: false, capable: false, version: null, rang: 0, rangDe: rang, etat() { return null; }, verifier() {}, telecharger() {}, surEtat() {} };
   if (!present) { APP.apk = { present: false, geo: false, mail: false, maj: majVide, reglages() {}, retour() {}, video() {} }; return; }
   let majEtat = null, majAttente = false, majT = null; const majFns = [];
   const ETATS = ["a_jour", "disponible", "aucune", "injoignable"];
@@ -30,7 +33,8 @@
       disponible: etat === "disponible" && et ? nomEtiquette(et) : null,
       le: Number.isFinite(r.le) && r.le > 0 ? r.le : null,
       verifiee: r.verifiee === true,
-      installee: (typeof r.installee === "string" && nomEtiquette(r.installee)) || versionUA
+      installee: (typeof r.installee === "string" && nomEtiquette(r.installee)) || versionUA,
+      rang: (typeof r.installee === "string" && rang(r.installee)) || rangUA // V2.5 révision 7 : version installée, comparable à celle du serveur
     };
     majAttente = false; clearTimeout(majT);
     majFns.forEach((f) => { try { f(majEtat); } catch (x) { console.error(x); } });
@@ -67,7 +71,7 @@
   }
   const notifier = () => majFns.forEach((f) => { try { f(majEtat); } catch (x) { console.error(x); } });
   const maj = {
-    present: true, capable, version: versionUA,
+    present: true, capable, version: versionUA, rang: rangUA, rangDe: rang,
     etat: () => (majAttente ? Object.assign({}, majEtat || {}, { attente: true }) : majEtat),
     // demandee : bouton « Vérifier maintenant » (une par 30 s côté application) ; sinon une par 24 h au plus, dernier résultat en dessous ; 40 s sans réponse : fin de l'attente
     verifier(demandee) {

@@ -5,7 +5,7 @@ import { HttpError } from '../core/http.mjs';
 import { DIR, lireStrict, ecrireJson, journalDetaille, log } from '../core/outils.mjs';
 
 export const FICHIER = 'journal.json';
-export const NIVEAUX = ['normal', 'detaille'];
+const NIVEAUX = ['normal', 'detaille'];
 export const MAX_LIGNES = 300, MAX_CAR = 400, LECTURE = 262144; // lignes rendues, caracteres par ligne, octets lus a la fin de chaque fichier
 
 // Domaines d'entites Home Assistant (entity_id : domaine.nom, qui peut nommer une piece ou un appareil)
@@ -45,7 +45,7 @@ function fin(f) {
   } catch { return []; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* deja ferme */ } }
 }
 
-export function lireNiveau() {
+function lireNiveau() {
   const r = lireStrict(FICHIER);
   if (r.etat === 'absent') return { niveau: 'normal', lisible: true };
   const v = r.valeur;

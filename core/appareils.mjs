@@ -521,7 +521,8 @@ export async function renommerEquipement(id, nom) {
   const x = proprietaire(id);
   if (!x || estMasque(id)) throw new HttpError(404, 'Appareil inconnu.');
   if (typeof x.a.renommerEquipement !== 'function') throw new HttpError(501, 'Ce hub ne permet pas de renommer ses appareils depuis Domowa.');
-  const e = (await equipUn(x, false)).find((y) => y.id === id);
+  // absent du cache : relu une fois (appareil tout juste ajouté par sa famille, ex. appairage Matter ou Zigbee, étape matter-socle)
+  const e = (await equipUn(x, false)).find((y) => y.id === id) || (await equipUn(x, true)).find((y) => y.id === id);
   if (!e) throw new HttpError(404, 'Appareil inconnu.');
   if (e.renommable !== true) throw new HttpError(409, 'Cet appareil se renomme dans l\'application de son hub.');
   if (n === null && !e.nomOrigine) throw new HttpError(400, 'Pas de nom d\'origine pour cet appareil.');

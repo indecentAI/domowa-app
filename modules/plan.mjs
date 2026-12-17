@@ -47,7 +47,7 @@ export function ratioDe(l, h) {
   return Math.round(Math.min(RATIO_MAX, Math.max(RATIO_MIN, l / h)) * 100) / 100;
 }
 const PLANS_ILLISIBLE = 'Dimensions des pièces illisibles sur le serveur (plans.json) : rien n\'a été enregistré.';
-export function lirePlans() {
+function lirePlans() {
   const r = lireStrict('plans.json');
   if (r.etat === 'absent') return { pieces: {}, lisible: true };
   const v = r.valeur;

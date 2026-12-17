@@ -9,8 +9,8 @@
 import { HttpError } from '../core/http.mjs';
 import { lireStrict, signalerIllisible, ecrireJson } from '../core/outils.mjs';
 
-export const FICHIER_MASQUES = 'capacites-masquees.json';
-export const MAX_EQUIPEMENTS = 2000, MAX_PAR_EQUIPEMENT = 200;
+const FICHIER_MASQUES = 'capacites-masquees.json';
+const MAX_EQUIPEMENTS = 2000, MAX_PAR_EQUIPEMENT = 200;
 // Corps de POST masquer : pire cas = 200 paires d'un element de 200 caracteres et d'une cap de 40 (verifie par l'essai unitaire)
 export const CORPS_MASQUER = 64 * 1024;
 const CLE_RE = /^[a-z0-9_-]{1,40}:[A-Za-z0-9_.:-]{1,160}$/; // identifiant d'equipement (meme que modules/equipements.mjs)

@@ -9,7 +9,7 @@ import { liberer } from './animations-moteur.mjs';
 
 const TOL = 2.5;
 
-export function verifierIds(ids) {
+function verifierIds(ids) {
   if (!Array.isArray(ids) || ids.length < 1 || ids.length > 30 || !ids.every((i) => typeof i === 'string' && ID_RE.test(i))) {
     throw new HttpError(400, 'Liste de lumières invalide.');
   }

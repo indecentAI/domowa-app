@@ -1,15 +1,16 @@
 // @zone ajout | Essai Matter (étape matter-preuve, barrière avant le socle Matter) : vérifie sur l'appareil du serveur que matter.js (bibliothèque libre du projet
-// project-chip, installée à part par l'utilisateur, hors du projet : npm install @matter/main@0.18.2 @project-chip/matter.js@0.18.2 dans ~/matter-essai) se charge, crée
+// project-chip, installée à part par l'utilisateur, hors du projet : npm install @matter/main@0.18.2 @project-chip/matter.js@0.18.2 dans ~/domowa-matter, le module Matter de Domowa) se charge, crée
 // sa structure de contrôleur (clés, chiffrement) et voit les appareils Matter en mode appairage du réseau local (DNS-SD _matterc._udp, multicast). API lue dans les fichiers
 // .d.ts du paquet 0.18.2 (CommissioningController : start, discoverCommissionableDevices, close ; API dite « legacy », retirée en 0.19 : suffisante pour un essai).
 // N'appaire rien, n'écrit rien dans donnees/ (stockage temporaire effacé à la fin), aucun accès Internet. Sortie masquée : ni identifiant, ni adresse, ni discriminateur ;
-// seulement des nombres et des étapes (MATTER_JOURNAL=1 : journal détaillé de matter.js, non masqué, à ne pas coller). Usage : node scripts/matter-essai.mjs [dossier de matter.js, défaut ~/matter-essai] ; durée de recherche : 20 s.
+// seulement des nombres et des étapes (MATTER_JOURNAL=1 : journal détaillé de matter.js, non masqué, à ne pas coller). Usage : node scripts/matter-essai.mjs [dossier de matter.js, défaut ~/domowa-matter, le module Matter de Domowa, sinon ~/matter-essai] ; durée de recherche : 20 s.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const dossier = path.resolve(process.argv[2] || path.join(os.homedir(), 'matter-essai'));
+const defaut = () => { const d = path.join(os.homedir(), 'domowa-matter'); return fs.existsSync(d) ? d : path.join(os.homedir(), 'matter-essai'); };
+const dossier = path.resolve(process.argv[2] || defaut());
 const etape = (n, t) => console.log('[' + n + '] ' + t);
 const fin = (ok, t) => { console.log(ok ? 'RESULTAT : OK' : 'RESULTAT : ECHEC (' + t + ')'); process.exit(ok ? 0 : 1); };
 // Cause la plus profonde (matter.js chaîne ses erreurs) ; causes connues dites en clair
@@ -36,7 +37,7 @@ try {
   etape(2, 'matter.js ' + v + ' chargé depuis ' + (dossier.startsWith(os.homedir()) ? '~' + dossier.slice(os.homedir().length) : 'le dossier donné'));
 } catch (e) {
   etape(2, 'matter.js introuvable : ' + masque(e));
-  fin(false, 'installer : mkdir -p ~/matter-essai && cd ~/matter-essai && npm init -y && npm install @matter/main@0.18.2 @project-chip/matter.js@0.18.2');
+  fin(false, 'installer : mkdir -p ~/domowa-matter && cd ~/domowa-matter && npm init -y && npm install @matter/main@0.18.2 @project-chip/matter.js@0.18.2');
 }
 
 const stockage = fs.mkdtempSync(path.join(os.tmpdir(), 'matter-essai-'));

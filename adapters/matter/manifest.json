@@ -1,0 +1,9 @@
+{
+  "id": "matter",
+  "nom": "Matter (controleur de Domowa par matter.js 0.18.2, installe a part dans ~/domowa-matter ; reseau IP seulement ; donnees/matter.json et donnees/matter/ ; activation et appairage depuis l'ecran « Ajouter un appareil »)",
+  "module": "index.mjs",
+  "types": ["light", "outlet"],
+  "zone": "matter",
+  "libelle": "Matter",
+  "cadence": 10
+}

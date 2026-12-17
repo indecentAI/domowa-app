@@ -35,7 +35,7 @@ function cleanName(v) {
   return n;
 }
 // Fondu d'une scene : absent ou 0 = aucun ; entier de 1 a 600 s (champ transition de Home Assistant, transitionTime de DIRIGERA)
-export const TRANSITION_MAX = 600;
+const TRANSITION_MAX = 600;
 export function transitionDe(v) {
   if (v === undefined || v === null || v === 0) return 0;
   if (!Number.isInteger(v) || v < 0 || v > TRANSITION_MAX) throw new HttpError(400, 'Fondu invalide (0 à ' + TRANSITION_MAX + ' s).');
@@ -108,7 +108,7 @@ const avecContenu = (s, t, transition) => {
 // perdu au redemarrage) ; POST /api/scenarios/retour le rejoue (sans fondu) et l'efface ; GET /api/scenarios et la reponse d'un apply le donnent (retour: {scene, nom, le, expire} ; GET : absent sans retour).
 export const RETOUR_MS = 10 * 60 * 1000;
 let retour = null;
-export const retourPublic = (t = Date.now()) => (retour && retour.expire > t ? { scene: retour.scene, nom: retour.nom, le: new Date(retour.le).toISOString(), expire: new Date(retour.expire).toISOString() } : null);
+const retourPublic = (t = Date.now()) => (retour && retour.expire > t ? { scene: retour.scene, nom: retour.nom, le: new Date(retour.le).toISOString(), expire: new Date(retour.expire).toISOString() } : null);
 async function noterRetour(s) {
   const ids = [...new Set((Array.isArray(s.lights) ? s.lights : []).map((l) => l && l.id).filter((id) => typeof id === 'string' && ID_RE.test(id)))];
   const eqs = [...new Set((Array.isArray(s.equipements) ? s.equipements : []).map((l) => l && l.id).filter((id) => typeof id === 'string' && ID_EQUIP.test(id)))];

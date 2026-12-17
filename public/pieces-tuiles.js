@@ -524,6 +524,5 @@
   // Changement d'orientation : zone replacée (côté ou dessous)
   window.addEventListener("resize", () => { if (pieceAffichee() && cote !== dessous()) APP.render(); });
   if ($("pvBouton")) $("pvBouton").onclick = ouvrirFen;
-  APP.pieceTuiles = { COLS: COLS, relire: lire, ouvrir: ouvrirFen, rangement: () => org(), aCote: () => !!$("viewLights") && $("viewLights").classList.contains("pv-cote") };
 })();
 // FIN

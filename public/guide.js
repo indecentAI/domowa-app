@@ -3,7 +3,7 @@
 // (APP.guide.ouvrir(id?) : « En savoir plus » d'une aide, « Que faire ? » d'une erreur ; « ← Retour » revient en arrière dans le guide, puis le Retour d'Android le ferme) ;
 // aide « ? » courte commune des écrans (APP.guide.aide(body, fenetre, retour) : textes courts des rubriques essentielles, titres des autres, « Ouvrir le guide ») ;
 // recherche hors ligne (APP.guide.moteur : normaliser, indexer, chercher : score par champ pondéré (titre 6, mots clés 4, court 2, texte 1), occurrences saturées, rareté du mot, début de mot, synonymes ; résultats
-// classés, score non affiché). Rien n'est lu au chargement du fichier (essais unitaires dans node:vm). APP.guide {charger, ecran, ouvrir, aide, echec, rubriqueDe, ids, rubrique, variable, moteur} ; echec(texte, cls, fenetre, regles?) : message d'échec et « Que faire ? » (étape guide-depannage).
+// classés, score non affiché). Rien n'est lu au chargement du fichier (essais unitaires dans node:vm). APP.guide {charger, ecran, ouvrir, aide, echec, rubriqueDe, copier, commande ({t, c} -> bloc de commande à copier, champ commandes d'une rubrique), ids, rubrique, variable, moteur} ; echec(texte, cls, fenetre, regles?) : message d'échec et « Que faire ? » (étape guide-depannage).
 (function () {
   "use strict";
   const el = APP.el;
@@ -54,6 +54,25 @@
       if (s > 0) res.push({ r: d.r, score: T.length > 1 && trouves === T.length ? s * 1.5 : s, occ, rang });
     });
     return res.sort((a, b) => b.score - a.score || a.rang - b.rang).map((x) => ({ r: x.r, score: x.score, occ: x.occ }));
+  }
+  // Copie dans le presse-papiers (navigator.clipboard, repli execCommand) ; fn(ok)
+  function copier(t, fn) {
+    const repli = () => {
+      const z = document.createElement("textarea"); z.value = t; z.setAttribute("readonly", ""); z.style.position = "fixed"; z.style.opacity = "0"; document.body.appendChild(z); z.select();
+      let ok = false; try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(z); fn(ok);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => fn(true), repli); else repli();
+  }
+  // Bloc de commande {t: légende, c: commande} : texte à sélectionner et « Copier »
+  function commande(k) {
+    const b = document.createElement("div"); b.className = "gd-cmd";
+    if (k.t) { const t = document.createElement("div"); t.className = "gd-cmd-t"; t.textContent = k.t; b.appendChild(t); }
+    const c = document.createElement("code"); c.className = "gd-cmd-c"; c.textContent = k.c; b.appendChild(c);
+    const x = document.createElement("button"); x.className = "b-small gd-copier"; x.type = "button"; x.textContent = "Copier";
+    x.onclick = () => copier(k.c, (ok) => { x.textContent = ok ? "Copié" : "Sélectionnez le texte"; setTimeout(() => { x.textContent = "Copier"; }, 2500); });
+    b.appendChild(x);
+    return b;
   }
   // Rubrique d'un message d'échec (étape guide-depannage) : rubrique de l'écran dont un texte `erreurs` figure dans le message, le plus long l'emporte ; "" sinon
   function trouver(R, texte, fenetre) {
@@ -135,12 +154,16 @@
   const nomChap = (id) => { const c = D && D.chapitres.find((x) => x.id === id); return c ? c.titre : ""; };
 
   // --- Fenêtre ou écran du guide ---
-  let G = null; // {root, body, ecran, q, chap, rub, pile, champ, zone}
+  let G = null; // {root, body, ecran, q, chap, rub, avant, champ, zone}
   const tel = () => document.documentElement.classList.contains("tel");
+  // Étape guide-portrait : en portrait (tablette ou smartphone) et sur le smartphone, chapitres en accordéon : le contenu s'ouvre sous le bouton du chapitre ; tablette en paysage inchangée
+  const mqPortrait = typeof matchMedia === "function" ? matchMedia("(orientation: portrait)") : null; // absent hors navigateur (essais unitaires)
+  const accordeon = () => tel() || !!(mqPortrait && mqPortrait.matches);
+  if (mqPortrait && mqPortrait.addEventListener) mqPortrait.addEventListener("change", () => { if (G && G.zone && D) rendreZone(false); });
   function fermer() { if (!G) return; G.root.remove(); G = null; }
   function etat() { return { q: G.q, chap: G.chap, rub: G.rub }; }
-  function aller(e) { G.pile.push(etat()); Object.assign(G, { q: "", chap: null, rub: null }, e); G.champ.value = G.q; rendreZone(true); }
-  function revenir() { const e = G.pile.pop(); if (!e) return; Object.assign(G, e); G.champ.value = G.q; rendreZone(true); }
+  // Pas de « ← Retour » (étape guide-portrait, demande du 14/12/2026) : les chapitres restent à portée, le chapitre ouvert se referme d'un appui ; Retour d'Android et Échap ferment le guide
+  function aller(e) { G.avant = null; Object.assign(G, { q: "", chap: null, rub: null }, e); G.champ.value = G.q; rendreZone(true); }
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; return b; }
   function morceaux(box, texte) {
     if (!G.q) { box.textContent = texte; return; }
@@ -159,14 +182,19 @@
     const z = G.zone;
     z.replaceChildren();
     if (!D) { z.appendChild(el("p", "hb-p", "Guide indisponible : le serveur ne répond pas. Réessayez dans un instant.")); return; }
+    const acc = accordeon();
     const accueil = !G.q && !G.rub && !G.chap;
-    if (accueil && !tel()) G.chap = (chapitres()[0] || {}).id || null;
-    if (G.pile.length) z.appendChild(bouton("b-small hb-retour gd-retour", "← Retour", revenir));
-    const cols = el("div", "gd-cols" + (accueil ? " gd-accueil" : ""));
+    if (accueil && !acc) G.chap = (chapitres()[0] || {}).id || null;
+    const cols = el("div", "gd-cols" + (accueil ? " gd-accueil" : "") + (acc ? " gd-acc" + (G.q ? " gd-rech" : "") : ""));
+    G.body.classList.toggle("gd-accb", acc);
     const nav = el("nav", "gd-nav"); nav.setAttribute("aria-label", "Chapitres");
+    let ouvert = null;
     for (const c of chapitres()) {
-      const b = bouton("b-small gd-chap" + (!G.q && G.chap === c.id ? " gd-actif" : ""), c.titre, () => aller({ chap: c.id }));
-      if (!G.q && G.chap === c.id) b.setAttribute("aria-current", "true");
+      const actif = !G.q && G.chap === c.id;
+      // accordéon : toucher le chapitre ouvert le referme
+      const b = bouton("b-small gd-chap" + (actif ? " gd-actif" : ""), c.titre, () => aller(acc && actif ? {} : { chap: c.id }));
+      if (actif) { b.setAttribute("aria-current", "true"); ouvert = b; }
+      if (acc) { b.setAttribute("aria-expanded", actif ? "true" : "false"); b.appendChild(el("span", "gd-chev")); }
       nav.appendChild(b);
     }
     const art = el("div", "gd-art");
@@ -177,10 +205,11 @@
       for (const x of L) art.appendChild(entree(x.r, true));
     } else if (G.rub && D.par[G.rub]) {
       const r = D.par[G.rub];
-      art.appendChild(el("div", "hb-sec", nomChap(r.chap)));
+      if (!acc) art.appendChild(el("div", "hb-sec", nomChap(r.chap)));
       art.appendChild(el("h3", "gd-titre", r.titre));
       art.appendChild(el("p", "hb-p gd-court", r.court));
       for (const p of r.texte) art.appendChild(el("p", "hb-p", p));
+      for (const k of r.commandes || []) art.appendChild(commande(k)); // demande du 16/12 : installation complète dans le guide, commandes à copier
       const voir = (r.voir || []).map((id) => D.par[id]).filter((v) => v && visible(v));
       if (voir.length) {
         art.appendChild(el("div", "hb-sec", "Voir aussi"));
@@ -189,24 +218,29 @@
         art.appendChild(l);
       }
     } else if (G.chap) {
-      art.appendChild(el("div", "hb-sec", nomChap(G.chap)));
+      if (!acc) art.appendChild(el("div", "hb-sec", nomChap(G.chap)));
       for (const r of rubriques().filter((x) => x.chap === G.chap)) art.appendChild(entree(r, false));
     }
-    cols.appendChild(nav); cols.appendChild(art); z.appendChild(cols);
-    if (haut) { G.body.scrollTop = 0; art.scrollTop = 0; }
+    if (acc && ouvert) { ouvert.after(art); cols.appendChild(nav); } // accordéon : contenu sous le bouton du chapitre ouvert
+    else { cols.appendChild(nav); if (!acc || G.q) cols.appendChild(art); }
+    z.appendChild(cols);
+    if (haut) {
+      G.body.scrollTop = 0; art.scrollTop = 0;
+      if (acc && ouvert) G.body.scrollTop = Math.max(0, ouvert.getBoundingClientRect().top - G.body.getBoundingClientRect().top - 8); // accordéon : chapitre ouvert en haut
+    }
   }
   function construire(ecran, id) {
     fermer();
     const f = APP.cadre({ id: "gdFenetre", titre: "Guide", panneau: "gd-panel", corps: "gd-body", large: !ecran, fermer,
       ...(ecran ? { ecran: { nom: "Réglages", vue: "reglages" } } : {}) });
-    G = { root: f.root, body: f.body, ecran, q: "", chap: null, rub: null, pile: [] };
+    G = { root: f.root, body: f.body, ecran, q: "", chap: null, rub: null, avant: null };
     const champ = el("input", "hb-in gd-q");
     champ.type = "search"; champ.placeholder = "Rechercher dans le guide"; champ.setAttribute("aria-label", "Rechercher dans le guide");
     champ.autocomplete = "off"; champ.spellcheck = false;
     champ.oninput = () => {
       const q = champ.value.trim();
-      if (q && !G.q) G.pile.push(etat()); // une seule étape de retour pour toute une recherche
-      if (!q && G.q && G.pile.length) { const e = G.pile.pop(); Object.assign(G, e, { q: "" }); }
+      if (q && !G.q) G.avant = etat(); // champ vidé : page d'avant la recherche
+      if (!q && G.q && G.avant) { Object.assign(G, G.avant, { q: "" }); G.avant = null; }
       else G.q = q;
       rendreZone(true);
     };
@@ -282,7 +316,7 @@
   }
 
   APP.guide = {
-    charger, ecran, ouvrir, aide, echec, rubriqueDe,
+    charger, ecran, ouvrir, aide, echec, rubriqueDe, copier, commande,
     ids: () => (D ? D.rubriques.map((r) => r.id) : []),
     rubrique: (id) => (D && D.par[id]) || null,
     variable: (k, v) => { vars[k] = v; if (D && APP.GUIDE_TEXTES) pret(APP.GUIDE_TEXTES); },

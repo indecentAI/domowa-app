@@ -82,17 +82,23 @@ var APP = window.APP = {
     b.classList.remove("show");
     bannerHide = setTimeout(function () { bannerHide = null; b.className = "banner hidden"; b.textContent = ""; }, 280);
   }
-  APP.banner = function (msg, kind) {
-    var b = $("banner"), vis;
+  // V2.5 révision 7 (apk-obsolete) : action facultative {texte, fn, duree} : bouton-lien sous le message (fn puis fermeture) ; ailleurs, un appui ferme le bandeau
+  APP.banner = function (msg, kind, action) {
+    var b = $("banner"), vis, a;
     if (!msg) { if (!b.classList.contains("hidden")) bannerClose(); return; }
     if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; }
     if (bannerHide) { clearTimeout(bannerHide); bannerHide = null; }
     vis = b.classList.contains("show");
     b.onclick = bannerClose;
     b.textContent = msg; b.className = "banner " + kind + (vis ? " show" : "");
+    if (action && action.texte && typeof action.fn === "function") {
+      a = document.createElement("button"); a.type = "button"; a.className = "banner-lien"; a.textContent = action.texte;
+      a.onclick = function (e) { e.stopPropagation(); bannerClose(); action.fn(); };
+      b.appendChild(a);
+    }
     if (!vis) { void b.offsetWidth; b.classList.add("show"); }
     APP.bannerMsg = msg;
-    bannerTimer = setTimeout(bannerClose, kind === "ok" ? 4000 : 8000);
+    bannerTimer = setTimeout(bannerClose, action && action.duree > 0 ? action.duree : kind === "ok" ? 4000 : 8000);
   };
   // Plein écran d'une carte (caméra) : seul cet élément est visible, le bandeau s'y installe puis revient dans la page à la sortie.
   function bannerPlace() {

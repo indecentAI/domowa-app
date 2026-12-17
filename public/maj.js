@@ -1,4 +1,4 @@
-// @zone distribution | Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique) : serveur et application côte à côte). Serveur : version installée, version disponible et nouveautés (GET /api/maj), « Mettre à jour » et « Revenir à … » en deux appuis (Admin), attente du redémarrage du serveur puis rechargement de la page. Application : APK (APP.apk.maj : version installée, disponible, « Télécharger »), ancien APK (vers ses réglages) ou navigateur (servie par le serveur). « Vérifier maintenant » pour les deux. Point vert sur l'onglet « Plus » quand l'un a une version disponible. APP.maj {ouvrir, etat, dispo}.
+// @zone distribution | Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique) : serveur et application côte à côte). Serveur : version installée, version disponible et nouveautés (GET /api/maj), « Mettre à jour » et « Revenir à … » en deux appuis (Admin), attente du redémarrage du serveur puis rechargement de la page. Application : APK (APP.apk.maj : version installée, disponible, « Télécharger »), ancien APK (vers ses réglages) ou navigateur (servie par le serveur). « Vérifier maintenant » pour les deux. V2.5 révision 7 (apk-obsolete) : bandeau « Application Android obsolète » au démarrage de l'APK. Point vert sur l'onglet « Plus » quand l'un a une version disponible. APP.maj {ouvrir, etat, dispo}.
 (function () {
   "use strict";
   const el = APP.el, $ = APP.$;
@@ -196,7 +196,26 @@
   const m = $("majBtn"); if (m) m.onclick = ouvrir;
   try { const f = sessionStorage.getItem("majFaite"); if (f) { sessionStorage.removeItem("majFaite"); setTimeout(() => APP.banner("Mise à jour faite : " + f + ".", "ok"), 1500); } } catch (e) { /* rien */ }
   APP.surRole(() => point(), 50); // V2.3 étape droits : rôle lu ou changé
-  setTimeout(() => { lire(); const A = abonner(); if (A) A.verifier(false); }, 4000); // première lecture après le chargement de la page (application : au plus une par 24 h)
+  // V2.5 révision 7 (apk-obsolete) : à chaque démarrage de l'APK (chargement de la page), une fois, bandeau « Application Android obsolète » avec « Cliquer pour télécharger »
+  // quand l'application connaît une version plus récente ; serveur plus récent que l'application et dernière vérification de plus d'une heure : une vérification demandée
+  // (une par 30 s au plus côté application) ; ancien APK (sans « maj ») : toujours obsolète, le lien ouvre ses réglages (son bouton « Télécharger »)
+  let avertie = false, forcee = false;
+  function avertir() {
+    const A = M();
+    if (avertie || !A || !A.present) return;
+    const action = (fn) => ({ texte: "Cliquer pour télécharger", fn, duree: 20000 });
+    if (!A.capable) { avertie = true; APP.banner("Application Android obsolète" + (A.version ? " (" + A.version + ")" : "") + " : mettez-la à jour depuis ses réglages.", "warn", action(() => APP.apk.reglages())); return; }
+    const e = A.etat();
+    if (!e || e.attente) return;
+    if (e.disponible) {
+      avertie = true;
+      APP.banner("Application Android obsolète" + (e.installee ? " (" + e.installee + ")" : "") + " : " + e.disponible + " disponible.", "warn", action(() => { A.telecharger(); APP.banner("Ouvrez le fichier .apk téléchargé, puis « Mettre à jour ».", "ok"); }));
+      return;
+    }
+    const s = d && d.installee && Number.isInteger(d.installee.revision) ? A.rangDe(d.installee.version + "-" + d.installee.revision) : 0;
+    if (!forcee && s && e.rang && s > e.rang && !(e.le && Date.now() - e.le < 3600000)) { forcee = true; A.verifier(true); }
+  }
+  setTimeout(() => { lire(() => avertir()); const A = abonner(); if (A) { A.surEtat(avertir); A.verifier(false); } else avertir(); }, 4000); // première lecture après le chargement de la page (application : au plus une par 24 h)
   setInterval(() => { relectures = 0; lire(); }, 6 * 3600 * 1000);
 })();
 // FIN

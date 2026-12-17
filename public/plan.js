@@ -184,7 +184,6 @@
   // rangs de 105 px (nom, forme, valeur) ; trop d'appareils pour la hauteur : le plan s'allonge et la colonne défile. Portrait : hauteur gardée, panneau ouvert compris.
   var planL = 0, planH = 0, haut = 0, nCols = 5, largeur = 0;
   function ratioPiece(room) { var e = APP.plans && Object.prototype.hasOwnProperty.call(APP.plans, room) ? APP.plans[room] : null; return e && typeof e.ratio === "number" && e.ratio > 0 ? e.ratio : 0; }
-  APP.planRatio = ratioPiece;
   function mesurer(box, n) {
     var portrait = window.matchMedia && window.matchMedia("(orientation: portrait)").matches, ouvert = $("viewLights").classList.contains("q-ouvert"), r;
     var cadre = $("plCadre"), ratio = ratioPiece(APP.room);

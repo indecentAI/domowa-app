@@ -1,0 +1,44 @@
+/* @zone meteo | fenêtre « Météo » (étape meteo-source, préfixe me-, construite par meteo.js ; cadre et éléments communs : classes hb- de hubs.css) : détail (mesures et leur source, heures, jours) et réglage (Internet à gauche, stations à droite ; empilés dès que la fenêtre est étroite). */
+.me-panel{width:min(900px,100%)}
+.me-tete{display:flex;align-items:center;gap:14px;margin:4px 0 10px}
+.me-icone{display:flex;color:var(--text)}
+.me-tt{flex:1;min-width:0}
+.me-temp{font-size:34px;font-weight:600;line-height:1.1;color:var(--text)}
+.me-ciel-l{font-size:15px;color:var(--muted)}
+.me-regler{min-height:44px;margin:0}
+.me-mesures{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.me-mes{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:8px 12px;border-radius:14px;background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
+.me-lib{font-size:13px;color:var(--muted)}
+.me-val{grid-row:span 2;align-self:center;font-size:18px;font-weight:500;color:var(--text);white-space:nowrap}
+.me-src{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-src.st{color:var(--text)}
+.me-heures{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+.me-h,.me-j{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:12px;background:var(--carte-fond-2);min-width:0}
+.me-hh,.me-hp{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.me-hi{display:flex;color:var(--text)}
+.me-ht{font-size:15px;font-weight:500;color:var(--text)}
+.me-jours{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.me-jn{font-size:14px;font-weight:500;color:var(--text)}
+.me-jt{font-size:15px;color:var(--text)}
+.me-etat{margin:6px 0 0}
+.me-attr{margin:10px 0 0;font-size:12px}
+.me-reg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
+.me-col{display:flex;flex-direction:column;min-width:0}
+.me-segs{width:200px;margin:0 0 8px}
+.me-pos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.me-champ{display:flex;flex-direction:column;min-width:0}
+.me-stations{display:flex;flex-direction:column;gap:6px}
+.me-st{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;border-radius:14px;background:var(--carte-fond-2);border:1px solid var(--carte-bord);color:var(--text);text-align:left}
+.me-st.sel{border-color:var(--succes-33);box-shadow:inset 0 0 0 1px var(--succes-33)}
+.me-st:disabled{opacity:.55}
+.me-stn{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--trait-18);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
+.me-st.sel .me-stn{background:var(--succes-33);border-color:transparent;color:var(--neutre-100)}
+.me-stt{display:flex;flex-direction:column;min-width:0}
+.me-stnom{font-size:15px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-stinfo{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-pied{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.me-pied button{min-height:44px;margin:0}
+.tel .me-reg{grid-template-columns:minmax(0,1fr)}
+.tel .me-heures{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (max-width:760px){.me-reg{grid-template-columns:minmax(0,1fr)}.me-heures{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.tel .me-mesures{grid-template-columns:repeat(2,minmax(0,1fr))}

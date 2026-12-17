@@ -12,7 +12,7 @@ import { transitionDe, SCENE_ICONS } from './scenarios.mjs';
 // 200 entrees au plus (les plus anciennes retirees) ; une scene disparue du hub garde son entree (elle peut revenir) ; sans secret ; dans sauvegarde.sh ; ignore par une version precedente.
 const FICHIER = 'scenes-hub.json', MAX_ENTREES = 200;
 const ILLISIBLE = 'Réglages des scènes du hub illisibles sur le serveur (scenes-hub.json) : rien n\'a été enregistré.';
-export function lirePrefs() {
+function lirePrefs() {
   const r = lireStrict(FICHIER);
   if (r.etat === 'absent') return { scenes: {}, lisible: true };
   const v = r.valeur;
