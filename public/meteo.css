@@ -81,3 +81,10 @@
 .me-ldet{font-size:12px;color:var(--muted);font-weight:400}
 .me-lerr{margin:6px 0 0}
 .me-lres{margin-top:8px}
+/* Étape meteo-villes : widget en attente de sa ville, fenêtre « Ville du widget » */
+.me-wattente{cursor:default}
+.me-wq{font-size:18px}
+.me-wchoix{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.me-wchoix button{min-height:44px;margin:0}
+.me-cpanel{width:min(560px,100%)}
+.me-coff{margin:0 0 10px}

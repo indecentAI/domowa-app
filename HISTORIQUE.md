@@ -1,5 +1,12 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
+## V2.6 - Météo et automatisations
+- Météo : carte « Météo » de l'accueil et détail (mesures avec leur source, 12 heures, 3 jours), à partir des capteurs de la maison et, si vous l'activez, d'Internet (Open-Meteo, seule la position arrondie à 1 km part) ; position prise sur cet appareil (navigateur) ou sur le hub.
+- Widgets « Météo » dans une pièce, autant que vous voulez, en trois formats : complet (4 × 4), compact (4 × 2), très compact (2 × 1) ; chacun demande sa ville dès qu'il est posé (« Maison » ou une ville cherchée par son nom) ; un onglet par ville dans le détail.
+- Automatisations (Plus › Scénario › Automatisations) : « quand … alors … sinon » sur toute mesure ou état d'appareil, la météo, les prévisions, l'heure, le lever et le coucher du soleil ; actions sur lumières, prises, pièces, scènes, animations, commandes d'appareils (jamais serrure, alarme, sirène, vanne ni portail), bandeaux ; « Tester », « Lancer », historique ; réaction immédiate aux changements des hubs ; garde-fou contre les boucles.
+- Modèle « Climat » : chauffage asservi à la température intérieure, à la météo et à une fenêtre ouverte.
+- Widgets de la pièce : panneau à la hauteur de son contenu, réduit à l'essentiel s'il est trop haut, « Ajuster » en mode Ranger, « Appliquer » et cadran dans la largeur du widget, noms sur deux lignes ; en portrait, grille plus large et fenêtre « Widgets » alignée.
+
 ## V2.5 - Scènes complètes et écrans
 - Scènes : une scène garde aussi l'état des autres appareils (chauffage, volets, ventilateur, lecteur…) et peut allumer les lampes en fondu (jusqu'à 60 s) ; « ↶ Revenir à l'état d'avant » pendant 10 minutes après son lancement.
 - Éditeur de scène (« + Nouvelle scène » ou crayon d'une carte) : nom, fondu, appareils rangés par pièce, « ON/OFF seul », « Régler en direct » puis Enregistrer ou Annuler.

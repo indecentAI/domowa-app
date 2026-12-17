@@ -7,6 +7,7 @@
     appareils: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
     scenes: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
     animations: '<path d="M4 12c2-6 4-6 6 0s4 6 6 0 3-5 4-3"/>',
+    automatisations: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
     plus: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     equip: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
     piece: '<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="14.5" cy="12" r=".9"/>',
@@ -73,6 +74,7 @@
     pose("scenario", "Scénario", IC.scenes, PRINC, () => APP.nav.vue("scenario")); // correction de l'utilisateur : Scènes et Animations font partie de « Scénario »
     pose("scenes", "Scènes", IC.scenes, "Scénario", () => APP.nav.scenes());
     pose("animations", "Animations", IC.animations, "Scénario", () => APP.nav.vue("animations"));
+    pose("automatisations", "Automatisations", IC.automatisations, "Scénario", () => APP.nav.vue("automatisations")); // étape auto-ecran
     // V2.4 étape categories-accueil : « equip » = Tous les appareils (vue Équipements, filtre Tous) ; catégories d'équipements ouvertes dans la vue Équipements
     pose("equip", "Tous", IC.equip, "Catégories", () => APP.nav.cat("tous"));
     md.ext.forEach((x) => pose("cat:" + x.key, x.label, IC.cat, "Catégories", () => APP.nav.vue(x.key)));
@@ -96,8 +98,9 @@
     }
     if (boutons["cat:" + v]) return "cat:" + v;
     if (v === "reglages") return "plus";
-    if ((v === "scenes" || v === "animations") && !boutons[v] && boutons.scenario) return "scenario"; // sous « Scénario » quand la vue n'a pas son onglet
-    if (v === "home" || v === "scenes" || v === "animations" || v === "plus" || v === "cameras" || v === "pieces" || v === "scenario") return v;
+    if ((v === "scenes" || v === "animations" || v === "automatisations") && !boutons[v] && boutons.scenario) return "scenario"; // sous « Scénario » quand la vue n'a pas son onglet
+    if (v === "automatisations" && !boutons[v]) return "plus"; // étape auto-ecran : ouverte depuis le raccourci « Scénario » de l'écran Plus
+    if (v === "home" || v === "scenes" || v === "animations" || v === "automatisations" || v === "plus" || v === "cameras" || v === "pieces" || v === "scenario") return v;
     return "appareils";
   }
   const nav = $("onglets"), boutons = {};
@@ -196,6 +199,7 @@
     l.appendChild(el("div", "tf-sec", "Scénario"));
     l.appendChild(ligne("Scènes", null, () => APP.nav.scenes(), "tf-scenario"));
     l.appendChild(ligne("Animations", null, () => APP.nav.vue("animations"), "tf-scenario"));
+    l.appendChild(ligne("Automatisations", null, () => APP.nav.vue("automatisations"), "tf-scenario")); // étape auto-ecran
     box.appendChild(l);
   }
 
@@ -231,7 +235,7 @@
   function manquants() {
     const a = (k) => affiches.indexOf(k) >= 0, vh = $("viewHome");
     const l = ["home", "pieces", "appareils"].filter((k) => !a(k));
-    if (!a("scenario") && !(a("scenes") && a("animations"))) l.push("scenario");
+    if (!a("scenario") && !(a("scenes") && a("animations") && a("automatisations"))) l.push("scenario"); // étape auto-ecran : Automatisations aussi sous « Scénario »
     if (!a("cameras") && (!a("home") || (vh && vh.classList.contains("hcam-masq")))) l.push("cameras");
     return l;
   }

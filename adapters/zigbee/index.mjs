@@ -18,6 +18,11 @@ const NOUVEAUX_MS = 15 * 60000;
 const maintenant = () => new Date().toISOString();
 
 // État en mémoire (perdu au redémarrage : relu sur le courtier)
+// Etape auto-evenements (contrat abonner du coeur) : rappel a chaque etat ou disponibilite publie par Zigbee2MQTT (rien du contenu)
+let rappel = null;
+export function abonner(fn) { rappel = typeof fn === 'function' ? fn : null; }
+export const ecoute = () => !!(M.client && M.client.connecte);
+const signaler = () => { if (rappel) rappel(); };
 const M = { client: null, devices: null, etats: new Map(), dispo: new Map(), vus: new Map(), pont: null, finAppairage: null, nouveaux: new Map(), attentes: new Set() };
 // Port du courtier : variable DOMOWA_MQTT_PORT (banc), sinon 1883
 const port = () => { const p = Number(process.env.DOMOWA_MQTT_PORT); return Number.isInteger(p) && p >= 1024 && p <= 65535 ? p : PORT; };
@@ -37,8 +42,8 @@ function surMessage(sujet, charge) {
   }
   if (s.startsWith('bridge/response/')) { for (const a of M.attentes) a(s.slice(16), j); return; }
   if (s.startsWith('bridge/')) return;
-  if (s.endsWith('/availability')) { const v = j && typeof j === 'object' ? j.state : j; M.dispo.set(s.slice(0, -13), v === 'online' ? true : v === 'offline' ? false : null); return; }
-  if (j && typeof j === 'object' && !Array.isArray(j) && !/\/(set|get)$/.test(s)) { M.etats.set(s, { ...(M.etats.get(s) || {}), ...j }); M.vus.set(s, maintenant()); }
+  if (s.endsWith('/availability')) { const v = j && typeof j === 'object' ? j.state : j; M.dispo.set(s.slice(0, -13), v === 'online' ? true : v === 'offline' ? false : null); signaler(); return; }
+  if (j && typeof j === 'object' && !Array.isArray(j) && !/\/(set|get)$/.test(s)) { M.etats.set(s, { ...(M.etats.get(s) || {}), ...j }); M.vus.set(s, maintenant()); signaler(); }
 }
 // Appareils servis de bridge/devices (hors coordinateur, désactivés, interview en cours) ; rid tiré et noté à la première vue
 const servis = (l) => (Array.isArray(l) ? l : []).filter((d) => d && d.type !== 'Coordinator' && d.disabled !== true && typeof d.ieee_address === 'string' && typeof d.friendly_name === 'string' && (d.interview_completed === true || d.interview_state === 'SUCCESSFUL'));

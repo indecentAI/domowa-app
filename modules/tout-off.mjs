@@ -6,10 +6,8 @@ import { estOnOff, estReel } from '../core/modele.mjs';
 import { confirmer } from '../core/confirmation.mjs';
 import { toutArreter } from './animations-moteur.mjs';
 
-export const routes = [
-  ['POST', '/api/actions/all-off', async (c) => {
-    const body = await c.corps();
-    if (body.confirm !== true) throw new HttpError(400, 'Confirmation requise.');
+// Tout OFF (route et automatisations, etape auto-moteur) -> {status, corps} ; leve « Hors ligne » sans aucun appareil
+export async function toutOff(origine = 'all-off') {
     toutArreter('Tout OFF'); // V1.5 : toutes les animations arretees, sans retour a l'etat de depart
     const etat = await listerEtat();
     if (etat.horsLigne && !etat.liste.some(estOnOff)) throw etat.horsLigne; // aucun appareil : « Hors ligne » comme avant
@@ -43,8 +41,15 @@ export const routes = [
     restants.forEach((t) => failed.push({ id: t.id, name: t.name, reason: 'toujours ON' }));
     // V2.3 etape simu-hors-ligne : vrai hub hors ligne, simules commandes : chaque adaptateur reel en panne signale en echec (id « hub:<adaptateur> »)
     if (etat.horsLigne) pannesReelles().forEach((p) => failed.push({ id: 'hub:' + p.adapter, name: p.libelle, reason: p.motif }));
-    log('all-off pièces:', parPiece.size, 'individuels:', individuels, 'relances:', relances, 'échecs:', failed.length);
-    c.envoyer(failed.length ? 207 : 200, { ok: failed.length === 0, requested: targets.length, failed, devices: after });
+    log(origine + ' pièces:', parPiece.size, 'individuels:', individuels, 'relances:', relances, 'échecs:', failed.length);
+    return { status: failed.length ? 207 : 200, corps: { ok: failed.length === 0, requested: targets.length, failed, devices: after } };
+}
+export const routes = [
+  ['POST', '/api/actions/all-off', async (c) => {
+    const body = await c.corps();
+    if (body.confirm !== true) throw new HttpError(400, 'Confirmation requise.');
+    const r = await toutOff();
+    c.envoyer(r.status, r.corps);
   }, { droit: 'usage' }],
 ];
 // FIN

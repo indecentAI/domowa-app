@@ -6,6 +6,9 @@ import { obtenir, envoyer, erreur, erreurCode } from './connexion.mjs';
 import { depuisEtats, versModele, versEquipements, retenue, entiteDe, actionLumiere, MAX_APPAREILS, scenesDepuisEtats, lancerScene, SCENE_ENTITE, nomScene, zonesDe, rangeablesDe, piecesParElement } from './modele.mjs';
 import { lireRegistre, renommerEntite, renommerAppareil } from './registre.mjs';
 import { masquer } from './ecriture.mjs';
+import { suivre as suivreChangements } from './evenements.mjs';
+import { cible } from './connexion.mjs';
+export { abonner, ecoute } from './evenements.mjs'; // etape auto-evenements : state_changed pousse vers le coeur (automatisations)
 export { erreur };
 export { ecrire } from './ecriture.mjs'; // V2.2 etape ha-ecriture : POST /api/equipements/:id/capacite (liste fermee, ecriture.mjs)
 export { hub } from './hub.mjs';
@@ -47,7 +50,8 @@ export const rangement = {
 let regSignale = false;
 export async function equipements() {
   const [e, c, r] = await Promise.allSettled([obtenir('/api/states', { delai: 8000 }), obtenir('/api/config', { delai: 4000 }), lireRegistre()]);
-  if (e.status === 'rejected') throw e.reason;
+  if (e.status === 'rejected') { if (e.reason && ['HA_NON_CONFIGURE', 'HA_DECONNECTE', 'HA_JETON_ABSENT'].includes(e.reason.code)) suivreChangements(null); throw e.reason; }
+  try { suivreChangements(cible()); } catch (x) { suivreChangements(null); } // etape auto-evenements : ecoute ouverte ou tenue a jour apres une lecture reussie
   if (!Array.isArray(e.value)) throw erreurCode('HA_REPONSE');
   if (r.status === 'rejected') { if (!regSignale) { regSignale = true; log('homeassistant : registre illisible (' + String((r.reason && r.reason.code) || 'erreur') + '), une entite = un equipement'); } }
   else regSignale = false;

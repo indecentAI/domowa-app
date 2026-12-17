@@ -179,6 +179,8 @@
 .eq-codesaisi{letter-spacing:.2em}
 .eq-codesaisi::placeholder{letter-spacing:normal}
 .eq-rangee{display:flex;align-items:center;gap:10px;justify-content:space-between}
+/* Étape widgets-reglages : rangée sans libellé (répété dans ses boutons) : commande centrée */
+.eq-rangee.eq-seul{justify-content:center}
 .eq-rangee > .eq-l{flex:1}
 .eq-rangee > .eq-piste{flex:none;width:180px}
 .eq-rangee > b{font-size:17px;font-weight:500}
@@ -205,7 +207,8 @@
 .eq-thermo-puce.froid{color:var(--accent-91-d);background:var(--accent-63-a18)}
 /* Cadran de température (géométrie du cadran de luminosité, panneau.css) */
 .eq-thermo-rang{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.eq-thermo-cadran{position:relative;flex:none;width:184px;height:184px}
+/* Étape widgets-reglages : cadran réduit (jusqu'à 120 px) quand la carte est étroite, − et + gardés dans la carte */
+.eq-thermo-cadran{position:relative;flex:0 1 184px;min-width:120px;max-width:184px;aspect-ratio:1}
 .eq-thermo-svg{width:100%;height:100%;overflow:visible;touch-action:none;cursor:pointer}
 .eq-thermo-svg path{fill:none;stroke-width:10}
 .eq-thermo-piste{opacity:.28}
@@ -233,7 +236,9 @@
 .eq-pas b{font-size:15px;font-weight:500;min-width:64px;text-align:center}
 /* V2.2 ha-ecriture : repli par type (APP.cartes.reglage) : libellé au-dessus, commande dessous ; bouton Appliquer / Envoyer à droite */
 .eq-reglage{display:flex;flex-direction:column;gap:6px}
-.eq-reglage .eq-rangee > .eq-action{width:auto;flex:none;padding:0 18px}
+/* Étape widgets-reglages (demande du 17/12) : « Appliquer » ou « Envoyer » qui ne tient pas à côté de la valeur passe dessous (jamais hors de la carte) */
+.eq-reglage .eq-rangee{flex-wrap:wrap;row-gap:8px}
+.eq-reglage .eq-rangee > .eq-action{width:auto;flex:1 0 auto;max-width:100%;padding:0 18px}
 .eq-reglage .eq-action:disabled,.eq-reglage .eq-rond:disabled{opacity:.4}
 .eq-saisie{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--trait-18);background:var(--surface-7);color:var(--text);font-size:16px;color-scheme:dark}
 .eq-gris{opacity:.55}

@@ -29,13 +29,23 @@
   const C = () => APP.cartes;
   const E = () => APP.equipements;
   const appareil = (id) => (APP.find ? APP.find(APP.devices || [], id) : null);
-  const cle = (b) => (b.widget ? "w|" + b.widget + "|" + b.format + "|" + (b.lieu || "") : b.id + "|" + (b.element || "") + "|" + (b.cap || "") + (b.panneau ? "|p" : ""));
+  const cle = (b) => (b.widget ? (b.n ? "w|n|" + b.n : "w|" + b.widget + "|" + b.format + "|" + (b.lieu || "")) : b.id + "|" + (b.element || "") + "|" + (b.cap || "") + (b.panneau ? "|p" : ""));
   const listeDe = (piece) => ((vues[piece] && vues[piece].blocs) || []).slice();
   const genreDe = (b) => (b.widget ? b.widget + "-" + b.format : b.panneau ? "panneau" : b.cap ? "capacite" : "tuile");
   // Étape meteo-widget : widget sans équipement (météo) : nom montré (fenêtre, voile, croix)
   // étape meteo-lieux : nom du lieu (b.lieu) entre les deux
   const nomLieu = (id) => { const l = id && APP.meteo && APP.meteo.lieux ? APP.meteo.lieux().filter((x) => x.id === id)[0] : null; return l ? l.nom : id ? "lieu retiré" : ""; };
-  const nomWidget = (b) => "Météo · " + (b.lieu ? nomLieu(b.lieu) + " · " : "") + ((APP.meteo && APP.meteo.FORMATS[b.format]) || b.format);
+  const nomWidget = (b) => "Météo · " + (b.choix ? "ville à choisir · " : b.lieu ? nomLieu(b.lieu) + " · " : "") + ((APP.meteo && APP.meteo.FORMATS[b.format]) || b.format);
+  // Étape meteo-villes : ville choisie dans le widget (lieu, ou rien pour « Maison ») : le bloc perd choix, garde n et sa place
+  function villeChoisie(b, lieu, nom) {
+    const piece = pieceAffichee() ? APP.room : null;
+    if (!piece) return;
+    const l = placee(piece);
+    if (!l.some((y) => cle(y) === cle(b))) return;
+    envoyer(piece, l.map((y) => { if (cle(y) !== cle(b)) return y; const z = Object.assign({}, y); delete z.choix; delete z.lieu; if (lieu) z.lieu = lieu; return z; }),
+      () => APP.banner("Météo : " + (lieu ? nom || nomLieu(lieu) : "Maison") + ".", "ok"));
+  }
+  const nouvelN = () => "w" + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
   const famille = (eq) => (C() ? C().famille(eq) : "repli");
   const aPanneau = (eq) => !!eq && !eq.absent && (["lampe", "prise"].indexOf(famille(eq)) >= 0 || (E() && E().configurable(eq)));
   // Paysage : à droite du plan ; portrait (ou 820 px de large au plus) : sous le plan (même règle que la colonne de #viewLights, base.css)
@@ -111,9 +121,9 @@
     panneau: { libelle: "Panneau", rendre: (x, compact) => blocPanneau(x.eq, compact) },
     capacite: { libelle: "Valeur", rendre: (x) => blocCap(x.eq, x.c) },
     // Étape meteo-widget (demande du 17/12) : trois formats du widget « Météo » (meteo.js)
-    "meteo-complet": { libelle: "Météo complet", rendre: (x) => APP.meteo.widget("complet", x.b.lieu) },
-    "meteo-compact": { libelle: "Météo compact", rendre: (x) => APP.meteo.widget("compact", x.b.lieu) },
-    "meteo-tres-compact": { libelle: "Météo très compact", rendre: (x) => APP.meteo.widget("tres-compact", x.b.lieu) },
+    "meteo-complet": { libelle: "Météo complet", rendre: (x) => APP.meteo.widget("complet", x.b.lieu, { choix: !!x.b.choix, choisir: (l, nom) => villeChoisie(x.b, l, nom) }) },
+    "meteo-compact": { libelle: "Météo compact", rendre: (x) => APP.meteo.widget("compact", x.b.lieu, { choix: !!x.b.choix, choisir: (l, nom) => villeChoisie(x.b, l, nom) }) },
+    "meteo-tres-compact": { libelle: "Météo très compact", rendre: (x) => APP.meteo.widget("tres-compact", x.b.lieu, { choix: !!x.b.choix, choisir: (l, nom) => villeChoisie(x.b, l, nom) }) },
   };
   function bloc(x, compact) {
     const g = genreDe(x.b), k = el("div", "pv-bloc pv-" + g);
@@ -369,18 +379,16 @@
     });
     liste.replaceChildren();
     // Étape meteo-widget : widgets sans appareil (météo : trois formats), avant les appareils ; masqués par une recherche qui ne les nomme pas.
-    // Étape meteo-lieux : une ligne par lieu (lieu principal « Maison », puis les lieux réglés dans Réglages › Météo)
+    // Étape meteo-villes (demande du 17/12) : une seule ligne, puces toujours disponibles (autant de widgets qu'on veut) ; le widget posé attend sa ville
     const fq = sansAccent(filtre).trim();
-    const lw = APP.meteo ? [{ id: null, nom: "Maison" }].concat(APP.meteo.lieux ? APP.meteo.lieux() : []).filter((l) => !fq || "meteo".indexOf(fq) >= 0 || fq.indexOf("meteo") >= 0 || sansAccent(l.nom).indexOf(fq) >= 0) : [];
-    if (lw.length) liste.appendChild(el("div", "hb-sec pv-gwidget", "Météo"));
-    lw.forEach((l) => {
-      const r = el("div", "pv-eqligne pv-wchoix pv-meteo"), ic = el("span", "pv-pic", ""), aj = el("div", "pv-ajouts"), nom = "Météo · " + l.nom;
-      if (l.id) r.setAttribute("data-lieu", l.id);
+    if (APP.meteo && (!fq || "meteo".indexOf(fq) >= 0 || fq.indexOf("meteo") >= 0 || "ville".indexOf(fq) >= 0)) {
+      liste.appendChild(el("div", "hb-sec pv-gwidget", "Météo"));
+      const r = el("div", "pv-eqligne pv-wchoix pv-meteo"), ic = el("span", "pv-pic", ""), aj = el("div", "pv-ajouts");
       ic.innerHTML = APP.meteo.icone(null, null, 22); r.appendChild(ic);
-      r.appendChild(el("span", "pv-eqnom", l.nom)); r.appendChild(aj);
-      Object.keys(APP.meteo.FORMATS).forEach((f) => ajoutWidget(aj, l.id ? { widget: "meteo", format: f, lieu: l.id } : { widget: "meteo", format: f }, APP.meteo.FORMATS[f], nom, piece, pris, plein));
+      r.appendChild(el("span", "pv-eqnom", "Météo (ville choisie dans le widget)")); r.appendChild(aj);
+      Object.keys(APP.meteo.FORMATS).forEach((f) => ajoutWidget(aj, { widget: "meteo", format: f }, APP.meteo.FORMATS[f], "Météo", piece, {}, plein));
       liste.appendChild(r);
-    });
+    }
     if (!eqs) { liste.appendChild(el("p", "hb-note", "Lecture des appareils…")); return; }
     const q = sansAccent(filtre).trim();
     const choix = eqs.filter((e) => !e.absent && famille(e) !== "hub" && (!q || sansAccent(e.nom).indexOf(q) >= 0 || sansAccent(e.piece && e.piece.name).indexOf(q) >= 0));
@@ -432,7 +440,8 @@
     k2.onclick = () => {
       const l0 = placee(piece), p = premiereLibre(t[0], t[1], l0);
       if (!p) { APP.banner("Plus de place pour ce widget : retirez-en un.", "warn"); return; }
-      envoyer(piece, l0.concat([avecPlace(b, p)]), () => APP.banner(nom + " " + txt.toLowerCase() + " : ajouté (" + fois(t[0], t[1]) + ").", "ok"));
+      const b2 = b.widget === "meteo" ? Object.assign({}, b, { n: nouvelN(), choix: true }) : b; // étape meteo-villes : identifiant propre, ville à choisir
+      envoyer(piece, l0.concat([avecPlace(b2, p)]), () => APP.banner(nom + " " + txt.toLowerCase() + " : ajouté (" + fois(t[0], t[1]) + ")" + (b2.choix ? " : choisissez sa ville dans le widget." : "."), "ok"));
     };
     aj.appendChild(k2);
   }

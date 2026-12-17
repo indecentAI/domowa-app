@@ -32,7 +32,13 @@ function bloc(b) {
     const f = Object.prototype.hasOwnProperty.call(WIDGETS, b.widget) ? WIDGETS[b.widget] : null;
     // lieu? (étape meteo-lieux) : identifiant d'un lieu météo (ID_LIEU de modules/meteo.mjs), absent = lieu principal ; lieu supprimé : le client l'affiche « introuvable »
     const lieu = b.lieu === undefined ? null : b.widget === 'meteo' && typeof b.lieu === 'string' && /^l[a-z0-9]{3,11}$/.test(b.lieu) ? b.lieu : false;
-    return f && f.includes(b.format) && lieu !== false && b.id === undefined && b.cap === undefined && b.element === undefined && b.panneau === undefined ? { widget: b.widget, format: b.format, ...(lieu ? { lieu } : {}) } : null;
+    // Étape meteo-villes (demande du 17/12 : « inutile d'avoir de limite dans le nombre de widgets de même type » ; « le widget attend, dès son initialisation, la ville
+    // qu'il doit afficher ») : n? = identifiant propre du widget (/^w[a-z0-9]{3,11}$/, tiré par le client) : plusieurs widgets du même format et du même lieu ;
+    // choix: true = ville à choisir (jamais avec lieu) ; ni lieu ni choix = lieu principal (widgets d'avant)
+    const n = b.n === undefined ? null : typeof b.n === 'string' && /^w[a-z0-9]{3,11}$/.test(b.n) ? b.n : false;
+    const choix = b.choix === undefined ? null : b.choix === true && b.widget === 'meteo' && !lieu ? true : false;
+    return f && f.includes(b.format) && lieu !== false && n !== false && choix !== false && b.id === undefined && b.cap === undefined && b.element === undefined && b.panneau === undefined
+      ? { widget: b.widget, format: b.format, ...(n ? { n } : {}), ...(lieu ? { lieu } : {}), ...(choix ? { choix } : {}) } : null;
   }
   if (!objet(b) || typeof b.id !== 'string' || !EQ_RE.test(b.id)) return null;
   const aCap = b.cap !== undefined && b.cap !== null, aEl = b.element !== undefined && b.element !== null, aPan = b.panneau !== undefined && b.panneau !== null && b.panneau !== false;
@@ -57,7 +63,7 @@ function blocPlace(b) {
   const p = place(b);
   return p ? Object.assign(r, p) : r;
 }
-const cleBloc = (b) => (b.widget ? '\u0002' + b.widget + '\u0001' + b.format + '\u0001' + (b.lieu || '') : b.id + '\u0001' + (b.element || '') + '\u0001' + (b.cap || '') + (b.panneau ? '\u0001p' : ''));
+const cleBloc = (b) => (b.widget ? (b.n ? '\u0003' + b.n : '\u0002' + b.widget + '\u0001' + b.format + '\u0001' + (b.lieu || '')) : b.id + '\u0001' + (b.element || '') + '\u0001' + (b.cap || '') + (b.panneau ? '\u0001p' : ''));
 // Liste de blocs lue avec tolérance : invalides et doublons ignorés, MAX_BLOCS au plus
 function blocs(l) {
   const r = [], vu = new Set();
@@ -93,7 +99,7 @@ export function valider(corps) {
   if (corps.blocs.length > MAX_BLOCS) throw new HttpError(400, MAX_BLOCS + ' widgets au plus par pièce.');
   const vu = new Set(), l = [];
   for (const x of corps.blocs) {
-    if (objet(x)) for (const k of Object.keys(x)) if (!['id', 'element', 'cap', 'panneau', 'widget', 'format', 'lieu'].concat(PLACE).includes(k)) throw new HttpError(400, 'Widget invalide.');
+    if (objet(x)) for (const k of Object.keys(x)) if (!['id', 'element', 'cap', 'panneau', 'widget', 'format', 'lieu', 'n', 'choix'].concat(PLACE).includes(k)) throw new HttpError(400, 'Widget invalide.');
     if (objet(x) && typeof x.cap === 'string' && (secrete(x.cap) || privee(x.cap))) throw new HttpError(400, 'Cette capacité ne peut pas devenir un widget (donnée sensible).');
     const b = bloc(x);
     if (!b) throw new HttpError(400, 'Widget invalide.');

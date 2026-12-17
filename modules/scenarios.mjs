@@ -118,7 +118,8 @@ async function noterRetour(s) {
   retour = t && (t.lights.length || t.equipements.length) ? { scene: s.id, nom: String(s.name || ''), contenu: t, le: now, expire: now + RETOUR_MS } : null;
 }
 // Rejeu d'un contenu {lights, equipements, transition} (scene enregistree, instantane) : lampes par executer, equipements par jouerScene, en parallele
-async function rejouer(c, s, plus) {
+// -> {failed, devices, requested} ; o.priorite : file du service (automatisations : PRIORITE.automatisation), sinon commande manuelle
+async function contenuJoue(s, o = {}) {
   const items = (Array.isArray(s.lights) ? s.lights : []).filter((l) => l && typeof l.id === 'string').map((l) => ({
     id: l.id, name: l.name,
     st: reglage({ on: l.on, level: l.level, mode: l.mode, hue: l.hue, sat: l.sat, kelvin: l.kelvin }),
@@ -127,10 +128,19 @@ async function rejouer(c, s, plus) {
   try { transition = transitionDe(s.transition); } catch (e) { transition = 0; } // fichier modifie a la main : sans fondu
   const lignes = Array.isArray(s.equipements) ? s.equipements.filter((l) => l && typeof l.id === 'string' && typeof l.element === 'string' && typeof l.cap === 'string').slice(0, MAX_LIGNES_SCENE) : [];
   const [r, q] = await Promise.all([
-    items.length ? executer(items, { transition }) : lister().then((d) => ({ failed: [], devices: pourClient(d), requested: 0 }), () => ({ failed: [], devices: [], requested: 0 })),
-    lignes.length ? jouerScene(lignes.map((l) => ({ ...l, nom: String(l.nom || l.id), libelle: String(l.libelle || '') }))) : { failed: [], requested: 0 },
+    items.length ? executer(items, { transition, priorite: o.priorite }) : lister().then((d) => ({ failed: [], devices: pourClient(d), requested: 0 }), () => ({ failed: [], devices: [], requested: 0 })),
+    lignes.length ? jouerScene(lignes.map((l) => ({ ...l, nom: String(l.nom || l.id), libelle: String(l.libelle || '') })), o.priorite) : { failed: [], requested: 0 },
   ]);
-  repondre(c, { failed: r.failed.concat(q.failed), devices: r.devices, requested: r.requested + q.requested }, plus);
+  return { failed: r.failed.concat(q.failed), devices: r.devices, requested: r.requested + q.requested };
+}
+async function rejouer(c, s, plus) { repondre(c, await contenuJoue(s), plus); }
+// Scenes enregistrees (catalogue des automatisations)
+export const listeScenes = async () => lire();
+// Scene enregistree jouee par une automatisation (etape auto-moteur) : sans retour (« Annuler » reste pour les scenes lancees a la main) ; 404 si elle n'existe plus
+export async function jouerEnregistree(id, priorite) {
+  const s = lire().find((x) => x && x.id === id);
+  if (!s) throw new HttpError(404, 'Scène introuvable.');
+  return contenuJoue(s, { priorite });
 }
 // Contenu recu pour POST /api/scenarios/jouer (instantane rendu par /api/scenarios/instantane) : forme seulement ; valeurs revalidees au rejeu (reglage, jouerScene)
 const TEXTE_COURT = (v, n) => v === undefined || (typeof v === 'string' && v.length <= n);

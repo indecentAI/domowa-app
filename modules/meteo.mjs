@@ -4,7 +4,7 @@
 // valeur), le reste et les prévisions viennent d'Internet. meteo() est la lecture commune (widget, future automatisation) ; aucune commande, aucune écriture vers un service.
 // Routes : GET /api/meteo (Usage : jamais de position), GET et POST /api/meteo/reglage (Admin : position arrondie, stations). donnees/meteo.json (600) :
 // {v: 1, internet: {actif, lat, lon}, stations: [ids d'équipements], lieux?: [{id, nom, lat, lon}], change_le} ; absent = rien d'actif ; illisible : rien d'actif, jamais réécrit, 409.
-// Lieux (étape meteo-lieux, demande du 17/12 : « plusieurs widgets météo, un par position / ville souhaitée ») : 6 au plus, Internet seul (sans stations), trouvés par nom
+// Lieux (étape meteo-lieux, demande du 17/12 : « plusieurs widgets météo, un par position / ville souhaitée ») : 24 au plus (étape meteo-villes : POST /api/meteo/lieu depuis un widget), Internet seul (sans stations), trouvés par nom
 // (POST /api/meteo/villes, Admin) ; GET /api/meteo/lieu/:id (Usage : nom, jamais la position) ; une version précédente les perd si elle réécrit le fichier, sans autre perte.
 import path from 'node:path';
 import { HttpError } from '../core/http.mjs';
@@ -13,7 +13,7 @@ import { equipements } from '../core/appareils.mjs';
 import crypto from 'node:crypto';
 import { requete, chercher, nomRecherche, arrondi, latValide, lonValide, ATTRIBUTION, ATTRIBUTION_VILLES } from './meteo-internet.mjs';
 
-export const FICHIER = 'meteo.json', MAX_STATIONS = 4, MAX_LIEUX = 6, NOM_LIEU = 40, FRAIS = 15 * 60000, REPRISE = 5 * 60000, ATTENTE_PREMIERE = 8000;
+export const FICHIER = 'meteo.json', MAX_STATIONS = 4, MAX_LIEUX = 24, NOM_LIEU = 40, FRAIS = 15 * 60000, REPRISE = 5 * 60000, ATTENTE_PREMIERE = 8000;
 export const MESURES = ['temperature', 'humidite', 'pression', 'lux'];
 const ID_EQ = /^[a-z0-9_-]{1,40}:[A-Za-z0-9_.:-]{1,160}$/;
 export const ID_LIEU = /^l[a-z0-9]{3,11}$/;
@@ -176,6 +176,19 @@ export function creerMeteo(d = {}) {
     const { net0, internet: inet } = await internet(r, l.lat, l.lon);
     return { lieu: { id: l.id, nom: l.nom }, meteo: prevision(net0, fusionner([], net0)), internet: inet, stations: [], configure: r.internet.actif, lisible: r.lisible, time: new Date(horloge()).toISOString() };
   }
+  // Étape meteo-villes : ville choisie dans un widget -> lieu (repris s'il existe déjà au même nom et à la même position arrondie, sinon ajouté) ; 400 au-delà de MAX_LIEUX
+  async function ajouterLieu(b) {
+    const r = lire();
+    if (!r.lisible) throw new HttpError(409, 'Fichier meteo.json illisible : rien n\'a été enregistré.');
+    if (!b || typeof b !== 'object' || Object.keys(b).some((k) => !['nom', 'lat', 'lon'].includes(k))) throw new HttpError(400, 'Lieux invalides.');
+    const x = valider({ lieux: [{ nom: b.nom, lat: b.lat, lon: b.lon }] }, { ...r, lieux: [] }, () => { let i; do { i = (d.nouvelId || nouvelId)(); } while (r.lieux.some((y) => y.id === i)); return i; }).lieux[0];
+    const deja = r.lieux.find((y) => y.nom === x.nom && y.lat === x.lat && y.lon === x.lon);
+    if (deja) return { lieu: { id: deja.id, nom: deja.nom }, ajoute: false };
+    if (r.lieux.length >= MAX_LIEUX) throw new HttpError(400, MAX_LIEUX + ' lieux au plus : retirez-en dans Réglages › Météo.');
+    ecrire({ v: 1, internet: r.internet, stations: r.stations, lieux: r.lieux.concat([x]), change_le: new Date(horloge()).toISOString() });
+    log('météo : ' + (r.lieux.length + 1) + ' lieu(x) depuis un widget'); // jamais le nom ni la position
+    return { lieu: { id: x.id, nom: x.nom }, ajoute: true };
+  }
   // Recherche de ville (Admin, action explicite) : seul le nom tapé part vers le service ; jamais journalisé
   async function villes(b) {
     const q = nomRecherche(b && b.q);
@@ -220,18 +233,20 @@ export function creerMeteo(d = {}) {
     if (quoi.length) log('météo : ' + quoi.join(', ') + ' depuis l\'application');
     return reglage();
   }
-  return { meteo, meteoLieu, villes, reglage, changer, _cache: (lat, lon) => caches.get(lat + ',' + lon) || [...caches.values()][0] || null };
+  return { meteo, meteoLieu, villes, ajouterLieu, reglage, changer, _cache: (lat, lon) => caches.get(lat + ',' + lon) || [...caches.values()][0] || null };
 }
 
 let inst = null;
 const m = () => inst || (inst = creerMeteo());
 // Lecture commune pour les autres modules (future automatisation : asservir le climat)
 export const meteo = () => m().meteo();
+export const meteoLieu = (id) => m().meteoLieu(id); // etape auto-moteur : conditions sur un lieu
 export const routes = [
   ['GET', '/api/meteo', async () => m().meteo(), { droit: 'usage' }],
   ['GET', /^\/api\/meteo\/lieu\/(l[a-z0-9]{3,11})$/, async (c) => m().meteoLieu(c.m[1]), { droit: 'usage' }],
   ['GET', '/api/meteo/reglage', async () => m().reglage(), { droit: 'admin' }],
   ['POST', '/api/meteo/villes', async (c) => m().villes(await c.corps()), { droit: 'admin' }],
+  ['POST', '/api/meteo/lieu', async (c) => m().ajouterLieu(await c.corps()), { droit: 'admin' }],
   ['POST', '/api/meteo/reglage', async (c) => m().changer(await c.corps()), { droit: 'admin' }],
 ];
 // FIN

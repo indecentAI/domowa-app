@@ -368,7 +368,86 @@
   function ic(ciel, jour, t) { const x = span("me-wi"); x.innerHTML = icone(ciel, jour, t); return x; }
   // lieu (étape meteo-lieux) : identifiant d'un lieu nommé, absent = lieu principal ; nom du lieu en tête
   const nomLieu = (lieu) => { const x = lieux().filter((y) => y.id === lieu)[0]; return x ? x.nom : ""; };
-  function widget(format, lieu) {
+  // Étape meteo-villes : widget qui attend sa ville (o.choix) : « Maison » ou « Choisir une ville » (Admin) ; o.choisir(lieu | null) enregistre le choix dans la pièce
+  function attente(format, o) {
+    const adm = APP.admin(), tc = format === "tres-compact";
+    const b = el(tc ? "button" : "div", "me-w me-w-" + format + " me-wattente", "");
+    if (tc) { b.type = "button"; b.setAttribute("aria-label", "Météo : ville à choisir"); b.onclick = () => { if (adm) choisirVille(o.choisir); else APP.banner("Ville à choisir depuis un appareil Admin.", "warn"); }; }
+    else b.setAttribute("role", "group");
+    b.appendChild(ic(null, null, tc ? 24 : 28));
+    const tx = span("me-wtx"); b.appendChild(tx);
+    tx.appendChild(span("me-wt me-wq", tc ? "Ville ?" : "Quelle ville ?"));
+    if (!tc && !adm) tx.appendChild(span("me-wsub", "À choisir depuis un appareil Admin."));
+    if (!tc && adm) {
+      const z = span("me-wchoix");
+      const m = el("button", "b-small me-wmaison", "Maison"); m.type = "button"; m.onclick = () => o.choisir(null);
+      const v = el("button", "b-small me-wville", "Choisir une ville"); v.type = "button"; v.onclick = () => choisirVille(o.choisir);
+      z.appendChild(m); z.appendChild(v); b.appendChild(z);
+    }
+    return b;
+  }
+  // Fenêtre « Ville du widget » (#meChoix, Admin) : Maison, lieux déjà réglés, recherche d'une ville (POST /api/meteo/villes, puis /api/meteo/lieu) ; ouverte depuis la grille seulement
+  let ch = null;
+  function choisirVille(cb) {
+    if (ch) ch.f.root.remove();
+    const f2 = APP.cadre({ id: "meChoix", titre: "Ville du widget", panneau: "me-panel me-cpanel", corps: "me-body", fermer: () => { if (ch) ch.f.root.remove(); ch = null; }, aide: () => { ch.aide = !ch.aide; rendreChoix(); } });
+    ch = { f: f2, cb, q: "", res: null, cours: false, err: "", attr: "", aide: false };
+    rendreChoix();
+  }
+  function finChoix(id, nom) { const c = ch; if (!c) return; c.f.root.remove(); ch = null; c.cb(id, nom); }
+  function rendreChoix() {
+    if (!ch) return;
+    const b = ch.f.body;
+    b.replaceChildren();
+    if (ch.aide) { APP.guide.aide(b, "meteo", () => { ch.aide = false; rendreChoix(); }); return; }
+    const on = !!(d && d.internet && d.internet.actif);
+    if (!on) b.appendChild(el("p", "hb-note me-coff", "Internet OFF : seule « Maison » est possible. Activez Internet dans Plus › Réglages › Météo pour une autre ville."));
+    const z = el("div", "me-lchips me-clieux");
+    const m = el("button", "b-small me-cmaison", "Maison"); m.onclick = () => finChoix(null); z.appendChild(m);
+    lieux().forEach((x) => { const y = el("button", "b-small me-clieu", x.nom); y.setAttribute("data-lieu", x.id); y.disabled = !on; y.onclick = () => finChoix(x.id, x.nom); z.appendChild(y); });
+    b.appendChild(z);
+    const fo = el("form", "me-lform"), q = el("input", "hb-in me-in me-cq"), go = el("button", "b-small me-cgo", ch.cours ? "Recherche…" : "Chercher");
+    q.type = "search"; q.id = "meChoixQ"; q.autocomplete = "off"; q.spellcheck = false; q.placeholder = "Autre ville"; q.maxLength = 60; q.value = ch.q; q.disabled = !on;
+    q.setAttribute("aria-label", "Autre ville"); q.oninput = () => { ch.q = q.value; };
+    go.type = "submit"; go.disabled = !on || ch.cours;
+    fo.onsubmit = (e) => {
+      e.preventDefault();
+      const t = ch.q.trim();
+      if (t.length < 2) { ch.err = "Tapez au moins 2 lettres du nom de la ville."; rendreChoix(); return; }
+      ch.cours = true; ch.err = ""; rendreChoix();
+      APP.api("POST", "/api/meteo/villes", { q: t }, (err, r) => {
+        if (!ch) return;
+        ch.cours = false;
+        if (err) { ch.err = String(err); ch.res = null; } else { ch.res = (r && r.villes) || []; ch.attr = (r && r.attribution) || ""; }
+        rendreChoix();
+      });
+    };
+    fo.appendChild(q); fo.appendChild(go); b.appendChild(fo);
+    if (ch.err) b.appendChild(el("p", "hb-note me-lerr", ch.err));
+    if (ch.res) {
+      const r = el("div", "me-lres");
+      if (!ch.res.length) r.appendChild(el("p", "hb-note", "Aucune ville trouvée."));
+      ch.res.forEach((v) => {
+        const c = el("button", "b-small me-lajout me-cajout", "");
+        c.appendChild(el("span", "me-lnom", v.nom)); if (v.detail) c.appendChild(el("span", "me-ldet", v.detail));
+        c.disabled = ch.cours;
+        c.onclick = () => {
+          ch.cours = true; rendreChoix();
+          APP.api("POST", "/api/meteo/lieu", { nom: v.nom, lat: v.lat, lon: v.lon }, (err, x) => {
+            if (!ch) return;
+            ch.cours = false;
+            if (err || !x || !x.lieu) { ch.err = String(err || "Lieu non enregistré."); rendreChoix(); return; }
+            charger(true); finChoix(x.lieu.id, x.lieu.nom);
+          });
+        };
+        r.appendChild(c);
+      });
+      b.appendChild(r);
+      if (ch.attr) b.appendChild(el("p", "hb-note me-attr", ch.attr));
+    }
+  }
+  function widget(format, lieu, o) {
+    if (o && o.choix && o.choisir) return attente(format, o);
     const x = lieu ? dl[lieu] : null;
     if (lieu && !x) chargerLieu(lieu);
     const d = lieu ? x && x.d : APP_D(), nom = lieu ? (d && d.lieu && d.lieu.nom) || nomLieu(lieu) : "";
@@ -423,7 +502,7 @@
   }
   APP.surActualisation(() => charger(false), 58);
   function APP_D() { return d; }
-  APP.meteo = { ouvrir: (lieu) => ouvrir(false, lieu), reglages: () => ouvrir(true), charger: () => charger(true), icone, widget, FORMATS, lieux, signature: () => sigW };
+  APP.meteo = { choisirVille, ouvrir: (lieu) => ouvrir(false, lieu), reglages: () => ouvrir(true), charger: () => charger(true), icone, widget, FORMATS, lieux, signature: () => sigW };
   charger(true);
 })();
 // FIN

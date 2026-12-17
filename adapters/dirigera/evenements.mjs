@@ -14,9 +14,13 @@ const SUIVIS = { isOpen: 'depuis', waterLeakDetected: 'depuis', isDetected: 'der
 const MAX = 2000; // appareils retenus au plus (memoire bornee)
 
 const memoire = new Map(); // id d'appareil -> { attribut: { valeur, depuis?, derniere? } }
-let ecoute = null; // client qui ecoute
+let ecoute_ = null; // client qui ecoute
 let ouverte = 0; // nombre d'ouvertures (essais unitaires)
 let horloge = () => new Date().toISOString();
+// Etape auto-evenements (contrat abonner du coeur, core/appareils.mjs) : rappel du coeur appele a chaque deviceStateChanged (identifiant de l'appareil seulement)
+let rappel = null;
+export function abonner(fn) { rappel = typeof fn === 'function' ? fn : null; }
+export const ecoute = () => ecoute_ !== null;
 
 function noter(id, attr, valeur, heure) {
   if (typeof id !== 'string' || !SUIVIS[attr] || typeof valeur !== 'boolean') return;
@@ -35,6 +39,7 @@ export function recevoir(ev) {
     if (!at || typeof at !== 'object') return;
     const t = horloge();
     for (const k of Object.keys(SUIVIS)) if (k in at) noter(ev.data.id, k, at[k], t);
+    if (rappel) rappel(ev.data.id);
   } catch (e) { /* jamais d'exception vers la bibliotheque ni de journal du contenu */ }
 }
 
@@ -65,14 +70,14 @@ export function heures(id) {
 export async function suivre(promesseClient) {
   let c = null;
   try { c = promesseClient ? await promesseClient : null; } catch (e) { c = null; }
-  if (c === ecoute) return;
-  if (ecoute) { try { ecoute.stopListeningForUpdates(); } catch (e) { /* deja fermee */ } ecoute = null; memoire.clear(); log('dirigera : écoute des événements fermée'); }
+  if (c === ecoute_) return;
+  if (ecoute_) { try { ecoute_.stopListeningForUpdates(); } catch (e) { /* deja fermee */ } ecoute_ = null; memoire.clear(); log('dirigera : écoute des événements fermée'); }
   if (!c || typeof c.startListeningForUpdates !== 'function') return;
-  try { c.startListeningForUpdates(recevoir); ecoute = c; ouverte++; log('dirigera : écoute des événements ouverte'); }
-  catch (e) { ecoute = null; log('dirigera : écoute des événements impossible'); }
+  try { c.startListeningForUpdates(recevoir); ecoute_ = c; ouverte++; log('dirigera : écoute des événements ouverte'); }
+  catch (e) { ecoute_ = null; log('dirigera : écoute des événements impossible'); }
 }
 export function arreter() { return suivre(null); }
 
 // Essais unitaires seulement
-export const _essai = { memoire, vider: () => memoire.clear(), horloge: (f) => { horloge = f; }, ouvertures: () => ouverte, ecoute: () => ecoute };
+export const _essai = { memoire, vider: () => memoire.clear(), horloge: (f) => { horloge = f; }, ouvertures: () => ouverte, ecoute: () => ecoute_ };
 // FIN

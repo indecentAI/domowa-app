@@ -68,11 +68,23 @@ export function charger(base = path.join(DIR, 'adapters')) {
       if (manque.length) { log('adaptateur', n, ': contrat incomplet (' + manque.join(', ') + '), ignoré'); continue; }
       if (typeof a.erreur === 'function') ajouterTraducteur(a.erreur);
       adaptateurs.push({ id, m, a });
+      if (typeof a.abonner === 'function') { try { a.abonner((element) => signalerChangement(id, element)); } catch (e) { log('adaptateur', n, ': abonnement aux changements impossible'); } }
     }
     log('adaptateurs :', adaptateurs.map((x) => x.id).join(', ') || 'aucun');
   })();
   return pret;
 }
+// Etape auto-evenements (regle « Automatisations ») : changements pousses par un adaptateur. Contrat facultatif : abonner(fn) (fn(element?) a chaque changement d'etat recu
+// du hub ou du protocole : evenement DIRIGERA, message MQTT Zigbee, attribut Matter, state_changed de Home Assistant ; jamais de contenu ni de journal), ecoute() -> booleen
+// (ecoute ouverte). signalerChangement : caches de l'adaptateur oublies (lecture suivante fraiche), puis auditeurs (moteur des automatisations) appeles avec (id, element?).
+const auditeurs = new Set();
+export function surChangement(fn) { auditeurs.add(fn); return () => auditeurs.delete(fn); }
+export function signalerChangement(id, element) {
+  const c = cachesEq.get(id); if (c) c.t = 0;
+  invalider();
+  for (const f of auditeurs) { try { f(id, typeof element === 'string' ? element : null); } catch (e) { /* un auditeur ne fait jamais tomber l'adaptateur */ } }
+}
+export const ecouteActive = (id) => { const x = adaptateurs.find((y) => y.id === id); try { return !!x && !retrait(x) && typeof x.a.ecoute === 'function' && x.a.ecoute() === true; } catch (e) { return false; } };
 export const actifs = () => adaptateurs.map((x) => x.id); // pour le banc (essais d'interface et unitaires) : identifiants des adaptateurs charges
 
 export const extensions = () => adaptateurs.map((x) => ({ id: x.id, routes: x.a.routes, handle: x.a.handle })); // handle : signale par le routeur (format abandonne)
@@ -253,7 +265,7 @@ const de = (d) => deX(d).a;
 // absente : CADENCE_DEFAUT). Priorite : Tout OFF, puis commandes manuelles (appareil, piece, lot, scenario, equipement), puis animations (qui gardent leur propre
 // file : 4 par seconde, 0,5 s par lampe). Un envoi a la fois par cible, sans ecart minimal ; ecritures comptees jusqu'a la reponse (plafond tenu a l'arrivee). Entree pas envoyee a temps (DELAI_FILE ; animation : DELAI_ANIMATION) :
 // jamais envoyee ensuite, rejet FILE_OCCUPEE (« Commande non envoyée : file occupée. ») ; aucune commande renvoyee.
-export const PRIORITE = { toutOff: 3, manuel: 2, animation: 1 };
+export const PRIORITE = { toutOff: 3, manuel: 2, automatisation: 1.5, animation: 1 }; // etape auto-moteur : automatisations apres les commandes manuelles, avant les animations
 const CADENCE_DEFAUT = 10, DELAI_FILE = 10000, DELAI_ANIMATION = 1000;
 export const FILE_OCCUPEE = 'Commande non envoyée : file occupée.';
 /** @typedef {import('./file.mjs').EntreeFile & {cle: string, n?: number, fn: () => unknown, ok: (v: unknown) => void, ko: (e: unknown) => void}} EntreeService */
@@ -424,6 +436,18 @@ export async function equipements(frais, tous = false) {
   const equip = liste.filter((e) => !vus.has(e.id) && vus.add(e.id) && !(m && m.equipements.has(e.id))).map(composerEquipement);
   return { equipements: equip, pannes: pannesEq, repondu };
 }
+// Etape auto-evenements : equipements d'un seul adaptateur (moteur des automatisations : lecture par source, au rythme de son ecoute) -> {equipements, panne: null | {adapter, libelle, motif}} ;
+// adaptateur absent, en retrait ou sans equipements : liste vide ; equipements masques retires comme dans equipements().
+export const sourcesEquipements = () => adaptateurs.filter((x) => typeof x.a.equipements === 'function' && !retrait(x)).map((x) => x.id);
+export async function equipementsDe(id, frais) {
+  await charger();
+  const x = adaptateurs.find((y) => y.id === id && typeof y.a.equipements === 'function' && !retrait(y));
+  if (!x) return { equipements: [], panne: null };
+  try {
+    const l = await equipUn(x, frais), m = masques();
+    return { equipements: l.filter((e) => !(m && m.equipements.has(e.id))).map(composerEquipement), panne: null };
+  } catch (e) { return { equipements: [], panne: panne(x, e) }; }
+}
 // Code d'appairage d'un element d'un equipement (route sur demande, ecoute locale seulement) : valeur de la capacite secrete, depuis le cache (ou une lecture) ; null s'il n'y en a pas.
 // Jamais journalise ni garde ailleurs que dans le cache de l'adaptateur.
 export async function codeAppairage(id, element, cap) {
@@ -465,7 +489,7 @@ export async function actionScene(id, action, options = {}) {
   // V2.5 etape scenes-ha-nom : renommer(natif, nom) (nom : texte ou null, valide par l'adaptateur), par la file du service comme lancer
   if (action === 'renommer') { await envoyer(x, id, PRIORITE.manuel, () => borne(() => x.a.scenesHub.renommer(natif, options.nom === undefined ? '' : options.nom), DELAI)); return; }
   const o = action === 'lancer' && Number.isInteger(options.transition) && options.transition > 0 ? { transition: options.transition } : undefined;
-  await envoyer(x, id, PRIORITE.manuel, () => borne(() => (o ? x.a.scenesHub[action](natif, o) : x.a.scenesHub[action](natif)), DELAI));
+  await envoyer(x, id, options.priorite || PRIORITE.manuel, () => borne(() => (o ? x.a.scenesHub[action](natif, o) : x.a.scenesHub[action](natif)), DELAI)); // priorite : automatisations
 }
 // Ecriture generique (V2.1 etape ecriture-generique ; contrat « Capacités ») : une capacite d'un equipement, validee par son descripteur (valider : ecriture declaree,
 // bornes, pas, options), commande sensible : confirm exige ; une commande a la fois par equipement (409 sinon) ; l'adaptateur traduit (ecrire(element, cap, valeur, descripteur) :
@@ -490,7 +514,7 @@ export function optionsCommande(o) {
   return r;
 }
 // V2.3 etape droits : admin false (appareil Usage) -> commande sensible ou de securite (reservee de core/capacites.mjs) refusee en 403, avant tout envoi au hub ; absent = admin.
-export async function ecrireCapacite(id, element, cap, valeur, confirm, options, admin = true) {
+export async function ecrireCapacite(id, element, cap, valeur, confirm, options, admin = true, priorite = PRIORITE.manuel) { // priorite : etape auto-moteur (automatisations)
   const o = optionsCommande(options);
   await charger();
   const x = proprietaire(id);
@@ -506,7 +530,7 @@ export async function ecrireCapacite(id, element, cap, valeur, confirm, options,
   if (enCours.has(id)) throw new HttpError(409, 'Une commande est déjà en cours : attendez sa réponse.');
   enCours.add(id);
   try {
-    await envoyer(x, id, PRIORITE.manuel, () => borne(() => x.a.ecrire(element, cap, v, c, o), DELAI)); // V2.3 file-commune : file du service
+    await envoyer(x, id, priorite, () => borne(() => x.a.ecrire(element, cap, v, c, o), DELAI)); // V2.3 file-commune : file du service
     await sleep(RELECTURE_MS);
     const apres = (await equipUn(x, true)).find((y) => y.id === id);
     return apres ? composerEquipement(apres) : null;
@@ -574,7 +598,7 @@ const pareil = (a, b) => (a !== null && typeof a === 'object' ? JSON.stringify(a
 // jouerScene(lignes) : par equipement (en parallele ; la file du service fait la cadence), phases 1xx, 3xx puis 2xx (equipement relu avant les 2xx si une commande est partie) ;
 // chaque ligne revalidee contre le descripteur actuel (pourScene, valider) ; deja a la valeur : rien envoye ; envoyee une fois par la file (priorite manuelle), jamais renvoyee ;
 // verification seule 1 s apres (booleen et choix). -> {failed: [{id, name, reason}], requested}. Jamais d'erreur levee.
-export async function jouerScene(lignes) {
+export async function jouerScene(lignes, priorite = PRIORITE.manuel) { // priorite : etape auto-moteur (scene jouee par une automatisation)
   await charger();
   const failed = [], parEq = new Map(), envoyees = [];
   const echec = (l, reason) => failed.push({ id: l.id, name: l.nom + (l.libelle ? ' · ' + l.libelle : ''), reason });
@@ -600,7 +624,7 @@ export async function jouerScene(lignes) {
         let v;
         try { v = valider(c, l.valeur); } catch (err) { echec(l, motif(err)); continue; }
         if (pareil(c.valeur, v)) continue;
-        try { await envoyer(x, id, PRIORITE.manuel, () => borne(() => x.a.ecrire(l.element, l.cap, v, c, {}), DELAI)); parti = true; envoyees.push({ x, l, v }); }
+        try { await envoyer(x, id, priorite, () => borne(() => x.a.ecrire(l.element, l.cap, v, c, {}), DELAI)); parti = true; envoyees.push({ x, l, v }); }
         catch (err) { echec(l, motif(err)); }
       }
     }

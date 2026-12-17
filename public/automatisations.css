@@ -1,0 +1,82 @@
+/* @zone automatisations | onglet Automatisations (#viewAuto, préfixe au-, construit par automatisations.js) : liste (cartes .scard de scenarios.css), éditeur dans la vue (tête, deux colonnes en paysage : Quand et Pendant à gauche, Alors, Sinon et Options à droite ; empilées en portrait), fenêtres des conditions et des actions (cadre et champs : classes hb- de hubs.css) */
+#viewAuto{flex-direction:column;align-items:stretch;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#viewAuto>*{flex:none}
+.au-barre{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.au-barre .b-small,.au-barre .b-main{margin-right:0}
+.au-barre .hint{margin:0}
+.au-general{display:flex;align-items:center;gap:2px;padding-left:12px;border-radius:var(--r-carte-int);background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
+.au-glib{font-size:14px;color:var(--texte-70)}
+.au-aide{margin-left:auto}
+.au-pause{margin-bottom:12px}
+.au-liste{display:flex;flex-wrap:wrap}
+.au-vide{color:var(--muted)}
+.au-pied{margin-top:4px}
+.au-pied .au-nouv{width:100%}
+.au-carte{width:380px;display:flex;flex-direction:column}
+.au-carte.au-off{opacity:.75}
+.au-carte .shead{gap:6px}
+.au-carte .sname{flex:1;min-width:0;margin-bottom:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.au-sw{flex:none}
+.au-inter{min-height:44px;width:68px;padding:0 8px;border-radius:var(--r-bouton)}
+.au-etat{align-self:flex-start;margin:0 0 8px;padding:3px 10px;border-radius:var(--r-pilule);font-size:13px;font-weight:500;background:var(--surface-7);color:var(--texte-70)}
+.au-etat.vrai{background:var(--succes-10);color:var(--succes-59)}
+.au-etat.cours{background:var(--accent-24);color:var(--texte-96-b)}
+.au-etat.susp{background:var(--alerte-13);color:var(--alerte-74)}
+.au-etat.off,.au-etat.inconnu{color:var(--muted)}
+.au-ligne{margin-bottom:4px;font-size:14px;line-height:1.35;color:var(--texte-70);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.au-carte .tsub{margin:4px 0 8px}
+.au-carte .srow{margin-top:auto;gap:8px}
+.au-carte .srow .b-small,.au-carte .srow .sapply{margin-right:0}
+.au-carte .srow .sdel{margin-left:auto}
+.au-tligne .hb-val.ok{color:var(--succes-59)}
+.au-tligne .hb-val.ko{color:var(--alerte-74)}
+.au-hist{padding:8px 2px;border-bottom:1px solid var(--trait-21)}
+.au-hist:last-child{border-bottom:0}
+.au-hnom{font-size:15px;font-weight:500}
+/* Éditeur : tient dans la vue ; chaque colonne défile en elle-même */
+#viewAuto>.au-cols{flex:1;min-height:0}
+#viewAuto:has(>.au-cols){overflow:hidden}
+.au-tete{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.au-retour{margin-right:0;white-space:nowrap}
+.au-nom{flex:1;min-width:120px;height:46px}
+.au-enreg{min-height:46px;white-space:nowrap}
+.au-cols{display:flex;gap:12px}
+.au-col{flex:1;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 12px 12px;border-radius:var(--r-carte-int);background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
+.au-col>.hb-sec:first-child,.au-bloc:first-child>.hb-sec:first-child{margin-top:10px}
+.au-bloc{margin-bottom:6px}
+.au-item{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.au-item .hb-ic{margin-left:0}
+.au-itxt{flex:1;min-width:0;min-height:44px;padding:6px 12px;text-align:left;font-size:14px;font-weight:400;line-height:1.35;border-radius:var(--r-bouton);background:var(--surface-7);border:1px solid var(--trait-18);color:var(--text)}
+.au-ajout{width:100%;margin:2px 0 0}
+.au-segs{margin-bottom:8px}
+.au-segs-l{width:100%}
+.au-segs-l .q-seg{padding:0 8px;font-size:13px;white-space:nowrap}
+.au-jours,.au-choix{display:flex;flex-wrap:wrap;gap:6px}
+.au-jour{min-height:40px;min-width:44px;padding:0 12px;font-size:14px;font-weight:500;border-radius:var(--r-pilule);background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-70);position:relative}
+.au-jour::after{content:"";position:absolute;left:-1px;right:-1px;top:-3px;bottom:-3px}
+.au-jour.on{background:var(--accent-24);border-color:var(--accent);color:var(--texte-96-b)}
+.au-toute{white-space:nowrap}
+.au-heures{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.au-hlab{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--texte-70)}
+.au-heure{width:130px;height:46px}
+.au-opts .hb-lab{margin-top:10px}
+.au-form .au-duo{grid-template-columns:1fr 1fr}
+/* Fenêtres des conditions et des actions */
+.au-panneau{width:min(620px,100%)}
+.au-form{padding-bottom:6px}
+.au-form .hb-lab{margin-top:10px}
+.au-lum{max-height:220px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.au-fpied{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
+.au-fpied .b-small,.au-fpied .b-main{margin-right:0}
+/* Bandeaux des automatisations, sur tous les écrans (étape auto-bandeaux) ; fermés d'un appui (croix ::after) */
+.au-bandeaux{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;width:max-content;max-width:min(560px,calc(100vw - 24px))}
+.au-band{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 44px 8px 16px;text-align:left;border-radius:var(--r-bouton);border:1px solid var(--alerte-64-a40);background:var(--alerte-13);color:var(--alerte-74);font-size:15px;font-weight:500;box-shadow:var(--relief-ombre)}
+.au-band::after{content:"\00d7";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:20px;opacity:.7}
+.au-btxt{flex:1;min-width:0}
+.au-bheure{flex:none;font-size:13px;font-weight:400;color:var(--texte-70)}
+@media (orientation:portrait){
+  .au-cols{flex-direction:column}
+  #viewAuto:has(>.au-cols){overflow-y:auto}
+  #viewAuto>.au-cols{flex:none}
+  .au-col{overflow:visible}
+}

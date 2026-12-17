@@ -15,13 +15,17 @@ import { lire, modifier, MAX_APPAREILS } from './registre.mjs';
 const maintenant = () => new Date().toISOString();
 // État en mémoire : contrôleur ouvert (ou en cours d'ouverture), dernière erreur d'ouverture
 const M = { p: null, ouverture: null, erreur: null, vus: new Map() };
+// Etape auto-evenements (contrat abonner du coeur) : rappel a chaque attribut ou etat change d'un noeud (attributeChanged, stateChanged de matter.js ; rien du contenu)
+let rappel = null;
+export function abonner(fn) { rappel = typeof fn === 'function' ? fn : null; }
+export const ecoute = () => !!M.p;
 export const stockage = () => path.join(DONNEES, 'matter');
 function demarrer() {
   if (M.p || M.ouverture || !lire().actif || !pilote.installation().installe) return;
   const d = stockage();
   fs.mkdirSync(d, { recursive: true, mode: 0o700 }); fs.chmodSync(d, 0o700);
   M.erreur = null;
-  M.ouverture = pilote.ouvrir(d, () => { for (const a of lire().appareils) M.vus.set(a.nid, maintenant()); })
+  M.ouverture = pilote.ouvrir(d, () => { for (const a of lire().appareils) M.vus.set(a.nid, maintenant()); if (rappel) rappel(); })
     .then((p) => { M.p = p; log('matter : contrôleur démarré'); })
     .catch((e) => { M.erreur = (e && e.code) || 'MT_OUVERTURE'; log('matter : contrôleur non démarré (' + ((e && (e.code || e.name)) || 'erreur') + ')'); })
     .finally(() => { M.ouverture = null; });

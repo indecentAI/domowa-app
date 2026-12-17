@@ -254,7 +254,18 @@
     return s;
   }
   const onoffCap = (eq, c, lib) => onoff(c.valeur, lib, peut(c) ? (v) => ecrire(eq, c, v) : null);
-  function rangee(lib, w) { const r = el("div", "eq-rangee"); r.appendChild(el("span", "eq-l", lib)); r.appendChild(w); return r; }
+  // Étape widgets-reglages (demande du 17/12 : « Le texte ON/OFF devant les boutons ON/OFF est inutile : règle valable pour tous les titres répétés dans les boutons ») :
+  // libellé dont chaque mot est déjà le texte d'un bouton de la commande (ON / OFF devant ON et OFF) : pas affiché, gardé en aria-label de la commande
+  const motsDe = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[\s\/·,:]+/).filter(Boolean);
+  function repete(lib, w) {
+    const m = motsDe(lib), b = [...w.querySelectorAll("button")].map((x) => motsDe(x.textContent).join(" "));
+    return m.length > 0 && m.every((x) => b.indexOf(x) >= 0);
+  }
+  function rangee(lib, w) {
+    const r = el("div", "eq-rangee");
+    if (repete(lib, w)) { r.classList.add("eq-seul"); if (!w.getAttribute("aria-label")) w.setAttribute("aria-label", lib); } else r.appendChild(el("span", "eq-l", lib));
+    r.appendChild(w); return r;
+  }
   // Bouton d'action pleine largeur (forme de « Luminosité inchangée »)
   function action(lib, cls) { return el("button", "eq-action" + (cls ? " " + cls : ""), lib); }
   function rond(html, lib, cls) { const b = el("button", "eq-rond" + (cls ? " " + cls : ""), ""); b.innerHTML = html; b.setAttribute("aria-label", lib); return b; }

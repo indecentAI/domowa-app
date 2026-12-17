@@ -42,7 +42,7 @@ function trier(items, devs) {
   return out;
 }
 
-// items = [{id, name?, st}] -> {failed, devices (format ancien), requested} ; o.transition (V2.4 etape scenes-modele : fondu d'une scene, s entier > 0) transmis a appliquer ;
+// items = [{id, name?, st}] -> {failed, devices (format ancien), requested} ; o.priorite (etape auto-moteur : automatisations) : file du service, sinon manuelle ; o.transition (V2.4 etape scenes-modele : fondu d'une scene, s entier > 0) transmis a appliquer ;
 // avec fondu, un OFF n'est pas verifie (la lampe peut rester ON jusqu'a la fin du fondu).
 export async function executer(items, o = {}) {
   const fondu = Number.isInteger(o.transition) && o.transition > 0 ? { transition: o.transition } : undefined;
@@ -58,7 +58,7 @@ export async function executer(items, o = {}) {
     const n = devs.find((l) => l.id === it.id);
     if (!n) { failed.push({ id: it.id, name: it.name || it.id, reason: 'lumière introuvable' }); return; }
     if (!n.reachable) { failed.push({ id: n.id, name: n.name, reason: 'indisponible' }); return; }
-    try { await appliquer(n, it.st, PRIORITE.manuel, fondu); console.log('  ' + n.name + ' : terminé à +' + (Date.now() - T0) + ' ms'); }
+    try { await appliquer(n, it.st, o.priorite || PRIORITE.manuel, fondu); console.log('  ' + n.name + ' : terminé à +' + (Date.now() - T0) + ' ms'); }
     catch (e) { failed.push({ id: n.id, name: n.name, reason: e && e.code === 'FILE_OCCUPEE' ? 'commande non envoyée : file occupée' : 'commande non reçue' }); }
   }));
   // Verification 1 s apres (sans reprise) : etat ON/OFF demande et non confirme, appareil joignable et non deja en echec
