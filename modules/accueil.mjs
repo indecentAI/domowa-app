@@ -1,4 +1,4 @@
-// @zone accueil | Accueil personnalisable (V1.9 révision 3) : ordre des cartes de chaque rubrique, ordre des rubriques, cartes, rubriques et colonne des caméras masquées ; donnees/accueil.json {v: 1, ordre: {pieces, actions, categories}, rubriques, masques: {pieces, actions, categories, rubriques, cameras}} (sans secret, commun à tous les appareils) ; GET et POST /api/accueil, POST /api/accueil/defaut ; analyser et valider (purs, essais banc/unitaires/accueil.test.mjs), CORPS_ACCUEIL.
+// @zone accueil | Accueil personnalisable (V1.9 révision 3) : ordre des cartes de chaque rubrique, ordre des rubriques, cartes, rubriques et colonne des caméras masquées ; donnees/accueil.json {v: 1, ordre: {pieces, actions, infos, categories}, rubriques, masques: {pieces, actions, infos, categories, rubriques, cameras}} (V2.6 étape accueil-scenario : rubrique actions affichée « Scénario », nouvelle rubrique infos « Infos » : Présence et Météo, migrées d'actions à la lecture) (sans secret, commun à tous les appareils) ; GET et POST /api/accueil, POST /api/accueil/defaut ; analyser et valider (purs, essais banc/unitaires/accueil.test.mjs), CORPS_ACCUEIL.
 import fs from 'node:fs';
 import path from 'node:path';
 import { HttpError } from '../core/http.mjs';
@@ -6,13 +6,15 @@ import { DONNEES, ecrireJson } from '../core/outils.mjs';
 import { ID_RE } from '../core/modele.mjs';
 
 const FICHIER = 'accueil.json';
-export const RUBRIQUES = ['pieces', 'actions', 'categories'];
+export const RUBRIQUES = ['pieces', 'actions', 'infos', 'categories'];
+// V2.6 étape accueil-scenario : cartes passées de la rubrique actions (« Scénario ») à infos ; fichier sans infos (version précédente) : leurs places et masques y sont déplacés
+export const CLES_INFOS = ['presence', 'meteo'];
 export const MAX_CLES = 100; // par rubrique : pièces du hub (30), locales (30), « Autres », et les places gardées des éléments absents
-// Pire cas du corps : ordre et masques, 2 x 3 rubriques x 100 clés de 80 caractères (guillemets et virgule compris) = 49,8 Ko, plus l'enveloppe ; vérifié par l'essai unitaire
-export const CORPS_ACCUEIL = 64 * 1024;
+// Pire cas du corps : ordre et masques, 2 x 4 rubriques x 100 clés de 80 caractères (guillemets et virgule compris) = 66,4 Ko, plus l'enveloppe ; vérifié par l'essai unitaire
+export const CORPS_ACCUEIL = 80 * 1024;
 
 const cleValide = (k) => typeof k === 'string' && ID_RE.test(k) && k !== '__proto__';
-export const vide = () => ({ v: 1, ordre: { pieces: [], actions: [], categories: [] }, rubriques: RUBRIQUES.slice(), masques: { pieces: [], actions: [], categories: [], rubriques: [], cameras: false } });
+export const vide = () => ({ v: 1, ordre: { pieces: [], actions: [], infos: [], categories: [] }, rubriques: RUBRIQUES.slice(), masques: { pieces: [], actions: [], infos: [], categories: [], rubriques: [], cameras: false } });
 // Liste de clés lue avec tolérance : invalides et doublons ignorés, 100 au plus
 function cles(l, permises) {
   const o = [], vu = new Set();
@@ -23,8 +25,12 @@ function cles(l, permises) {
   }
   return o;
 }
-// Ordre des rubriques : toujours les trois, celles qui manquent à leur place par défaut, au bout
-const ordreRubriques = (l) => { const o = cles(l, RUBRIQUES); return o.concat(RUBRIQUES.filter((r) => !o.includes(r))); };
+// Ordre des rubriques : toujours les quatre ; une rubrique absente est insérée après celle qui la précède par défaut si elle y est (infos après actions), sinon au bout
+function ordreRubriques(l) {
+  const o = cles(l, RUBRIQUES);
+  RUBRIQUES.forEach((r, i) => { if (!o.includes(r)) { const p = i ? o.indexOf(RUBRIQUES[i - 1]) : -1; if (p < 0) o.push(r); else o.splice(p + 1, 0, r); } });
+  return o;
+}
 
 // Lecture tolérante du fichier (texte, ou null s'il est absent) : absent = ordre par défaut ; illisible (JSON invalide, autre chose qu'un objet) = défaut et
 // lisible false (jamais réécrit : écritures refusées) ; entrées inconnues, clés invalides et doublons ignorés ; 100 clés par rubrique au plus.
@@ -36,13 +42,16 @@ export function analyser(texte) {
   const objet = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
   const a = vide(), o = objet(j.ordre), m = objet(j.masques);
   for (const r of RUBRIQUES) { a.ordre[r] = cles(o[r]); a.masques[r] = cles(m[r]); }
+  if (!('infos' in o)) { // migration (V2.6 étape accueil-scenario) : places et masques de Présence et Météo, de actions vers infos
+    for (const x of [a.ordre, a.masques]) { x.infos = x.actions.filter((k) => CLES_INFOS.includes(k)); x.actions = x.actions.filter((k) => !CLES_INFOS.includes(k)); }
+  }
   a.rubriques = ordreRubriques(j.rubriques);
   a.masques.rubriques = cles(m.rubriques, RUBRIQUES);
   a.masques.cameras = m.cameras === true;
   return { accueil: a, lisible: true };
 }
 
-// Corps d'un POST : {ordre?: {rubrique: [clés]}, rubriques?: [les trois rubriques], masques?: {rubrique?: [clés], rubriques?: [rubriques], cameras?: booléen}}
+// Corps d'un POST : {ordre?: {rubrique: [clés]}, rubriques?: [les quatre rubriques], masques?: {rubrique?: [clés], rubriques?: [rubriques], cameras?: booléen}}
 // (une partie au moins ; ce qui n'est pas envoyé est gardé) ; validation stricte (400), rend {ordre: {…}, rubriques?, masques: {…}}
 const liste = (l, msg, permises) => {
   if (!Array.isArray(l) || l.length > MAX_CLES || !l.every(cleValide) || new Set(l).size !== l.length || (permises && !l.every((k) => permises.includes(k)))) throw new HttpError(400, msg);

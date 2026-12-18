@@ -1,4 +1,4 @@
-// @zone accueil | Accueil : rubriques Pieces / Actions / Categories (4 au plus), une ligne de cartes chacune a defilement horizontal (fondu, fleches, position gardee) ; cartes de piece (boutons KINDS ampoule/prise via roomPower), crayon et appui long (APP.homeEdite), carte « + » (APP.homePieces), carte Scenarios (favoris en icones, tous : la carte s'elargit), cartes d'actions en plus (APP.homeActions(fabrique, cle), V1.5 : Animations, meme forme : APP.homeFavoris), categories (dont exterieures : APP.nav.vue) ; V1.9 revision 3 : ordre et mode « Organiser l'accueil » par APP.accueilOrg (accueil-org.js : trier, decorer, barre) ; crochet de vue APP.surVue (ordre 50).
+// @zone accueil | Accueil : rubriques Pieces / Scenario (cle actions) / Infos (V2.6) / Categories (4 au plus), une ligne de cartes chacune a defilement horizontal (fondu, fleches, position gardee) ; cartes de piece (boutons KINDS ampoule/prise via roomPower), crayon et appui long (APP.homeEdite), carte « + » (APP.homePieces), carte Scenarios (favoris en icones, tous : la carte s'elargit), cartes d'actions en plus (APP.homeActions(fabrique, cle), V1.5 : Animations, meme forme : APP.homeFavoris), categories (dont exterieures : APP.nav.vue) ; V1.9 revision 3 : ordre et mode « Organiser l'accueil » par APP.accueilOrg (accueil-org.js : trier, decorer, barre) ; crochet de vue APP.surVue (ordre 50).
 (function () {
   var $ = APP.$, el = APP.el, last = "";
 
@@ -245,10 +245,10 @@
   var fabPieces = null;
   APP.homePieces = function (fab) { fabPieces = fab; last = ""; APP.renderHome(); };
   APP.homeRafraichir = function () { last = ""; APP.renderHome(); };
-  // Cartes d'actions en plus dans la ligne Actions, apres « Scénarios » (V1.5 : Animations ; fabrique de animations.js : fn() -> element .hwrap ;
-  // V1.9 revision 3 : cle de la carte, gardee dans l'ordre enregistre de l'accueil)
+  // Cartes en plus (V1.5 : Animations ; fabrique : fn() -> element .hwrap ; V1.9 revision 3 : cle de la carte, gardee dans l'ordre enregistre de l'accueil) ;
+  // V2.6 etape accueil-scenario : rub = rubrique de la carte : « actions » (ligne Scénario, apres « Scènes » : Animations, Automatisations, par defaut) ou « infos » (ligne Infos : Présence, Météo)
   var fabActions = [];
-  APP.homeActions = function (fab, cle) { fabActions.push({ fab: fab, cle: cle || "action-" + fabActions.length }); last = ""; APP.renderHome(); };
+  APP.homeActions = function (fab, cle, rub) { fabActions.push({ fab: fab, cle: cle || "action-" + fabActions.length, rub: rub === "infos" ? "infos" : "actions" }); last = ""; APP.renderHome(); };
   // Element de rubrique (V1.9 revision 3) : {cle, nom, w} ; ordre de l'utilisateur et commandes du mode « Organiser » par APP.accueilOrg (accueil-org.js)
   function ranger(rub, items) {
     var org = APP.accueilOrg, o = items, i, ws = [];
@@ -260,7 +260,7 @@
   APP.renderHome = function () {
     var box = $("homeMain");
     if (!box || (APP.view || "home") !== "home") return;
-    var org = APP.accueilOrg, md = APP.nav.model(), sig = JSON.stringify(md) + "#" + scnSig() + "#" + (org ? org.sig() : ""), rooms = [], cats = [], act, i;
+    var org = APP.accueilOrg, md = APP.nav.model(), sig = JSON.stringify(md) + "#" + scnSig() + "#" + (org ? org.sig() : ""), rooms = [], cats = [], act, inf = [], i;
     if (org && org.glisse()) { last = ""; return; } // V1.9 revision 3 : carte tenue au doigt (mode Organiser) : reconstruction faite au lever
     if (sig === last && box.firstChild) { updatePower(); updateScn(); return; }
     last = sig; pw = {}; sb = []; lignes = [];
@@ -273,17 +273,20 @@
     for (i = 0; i < md.ext.length; i++) cats.push({ cle: md.ext[i].key, nom: md.ext[i].label, w: mkExt(md.ext[i]) });
     cats = ranger("categories", cats);
     act = [{ cle: "scenarios", nom: "Scènes", w: mkScenes() }]; // étape barre-onglets : libellé « Scènes » (clé gardée)
-    for (i = 0; i < fabActions.length; i++) act.push({ cle: fabActions[i].cle, nom: "", w: fabActions[i].fab() });
+    for (i = 0; i < fabActions.length; i++) (fabActions[i].rub === "infos" ? inf : act).push({ cle: fabActions[i].cle, nom: "", w: fabActions[i].fab() });
     for (i = 1; i < act.length; i++) act[i].nom = (act[i].w.querySelector(".hname") || {}).textContent || act[i].cle;
+    for (i = 0; i < inf.length; i++) inf[i].nom = (inf[i].w.querySelector(".hname") || {}).textContent || inf[i].cle;
     act = ranger("actions", act);
+    inf = ranger("infos", inf);
     box.replaceChildren();
     if (org && org.actif()) box.appendChild(org.barre());
     // V1.9 revision 3 : rubriques dans l'ordre choisi ; rubrique masquee absente hors du mode Organiser (dans le mode : grisee, « Masquée »)
-    var rangs = { pieces: ["Pièces", rooms, "Aucune pièce."], actions: ["Actions", act, ""], categories: ["Catégories", cats, "Aucun appareil."] };
-    var ordreR = org ? org.rubriques() : [{ cle: "pieces" }, { cle: "actions" }, { cle: "categories" }], n = 0, r, x;
+    // V2.6 etape accueil-scenario : ligne Infos absente tant qu'elle n'a aucune carte (ni Présence ni Météo)
+    var rangs = { pieces: ["Pièces", rooms, "Aucune pièce."], actions: ["Scénario", act, ""], infos: ["Infos", inf, ""], categories: ["Catégories", cats, "Aucun appareil."] };
+    var ordreR = org ? org.rubriques() : [{ cle: "pieces" }, { cle: "actions" }, { cle: "infos" }, { cle: "categories" }], n = 0, r, x;
     for (i = 0; i < ordreR.length; i++) {
       x = ordreR[i]; r = rangs[x.cle];
-      if (x.masquee && !org.actif()) continue;
+      if (!r || (x.masquee && !org.actif()) || (x.cle === "infos" && !inf.length)) continue;
       var rw = row(r[0], r[1], r[2], x.cle);
       if (x.masquee) { rw.className += " horg-rmasq"; rw.firstChild.insertBefore(el("span", "horg-etat", "Masquée"), rw.firstChild.firstChild.nextSibling); }
       box.appendChild(rw);

@@ -46,13 +46,13 @@
 .hedit:active{border-color:var(--sel);color:var(--neutre-100);box-shadow:0 0 0 1px var(--sel),var(--sel-lueur)}
 .hwrap.hplusw{display:flex}
 .hcard.hplus{width:64px;height:100%;align-items:center;justify-content:center;padding:0;border-style:dashed;border-color:var(--ligne-a24);color:var(--muted);background:transparent;box-shadow:none}
-/* V1.9 révision 3 : mode « Organiser l'accueil » (#viewHome.horg, accueil-org.js) : barre collée en haut ; sur chaque carte (contenu masqué, surface gardée), cadre .horg-ov (nom, ‹, poignée, ›) ;
+/* V1.9 révision 3 : mode « Organiser l'accueil » (#viewHome.horg, accueil-org.js) : barre collée en haut (V2.6 : boutons sous le texte dès que la largeur manque, quelle que soit la version ; texte 220 px au moins) ; sur chaque carte (contenu masqué, surface gardée), cadre .horg-ov (nom, ‹, poignée, ›) ;
    la carte ne répond plus (ni ouverture, ni boutons, ni appui long) ; boutons de pièce, crayon et favoris masqués sans changer la taille des cartes ; carte « + » inactive */
-.horg-barre{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:12px;margin:0 16px 10px;padding:10px 12px 10px 16px;border-radius:var(--r-tuile);background:var(--carte-fond);border:1px solid var(--carte-bord);box-shadow:var(--carte-ombre)}
-.horg-tx{flex:1;min-width:0}
+.horg-barre{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 16px 10px;padding:10px 12px 10px 16px;border-radius:var(--r-tuile);background:var(--carte-fond);border:1px solid var(--carte-bord);box-shadow:var(--carte-ombre)}
+.horg-tx{flex:1 1 220px;min-width:0}
 .horg-titre{font-size:17px;font-weight:500}
 .horg-note{font-size:13px;color:var(--muted);margin-top:2px}
-.horg-act{flex:none;display:flex;align-items:center;gap:10px}
+.horg-act{flex:0 1 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;margin-left:auto}
 .horg-defaut{margin:0;padding:0 16px}
 .horg-defaut.horg-arme{border-color:var(--chaud-71);color:var(--chaud-83)}
 .horg-aide{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;font-size:18px;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-85)}
@@ -120,8 +120,8 @@
 .tel .hscen{width:100%;height:auto;min-height:76px}
 .tel .hscnplace{display:none}
 .tel .hscnb{position:static;transform:none;display:flex;flex-wrap:wrap;gap:10px;margin:0 14px}
-.tel .horg-barre{flex-wrap:wrap;margin:0 12px 10px}
-.tel .horg-act{width:100%;flex-wrap:wrap;justify-content:flex-end}
+.tel .horg-barre{margin:0 12px 10px}
+.tel .horg-act{width:100%}
 /* V1.6 : carte à favoris (Scénarios, Animations) : l'enveloppe porte le dessin de la carte, nom en haut (bouton transparent), favoris dessous, dans la carte */
 .tel .hwrap:has(.hscnb){padding-bottom:14px;background:var(--carte-fond);border:1px solid var(--carte-bord);border-radius:22px;box-shadow:var(--carte-ombre)}
 .tel .hwrap:has(.hscnb)>.hscen{background:transparent;border-color:transparent;box-shadow:none}

@@ -68,12 +68,13 @@
 .me-hub.sel{box-shadow:inset 0 0 0 1px var(--succes-33);border-color:var(--succes-33)}
 .me-geonote{margin:6px 0 0}
 /* Étape meteo-lieux : choix du lieu dans le détail, autres lieux du réglage (puces, recherche de ville, résultats) */
-.me-lieux{display:flex;flex-wrap:wrap;width:max-content;max-width:100%;margin:0 0 12px}
-.me-lieux .q-seg{flex:0 1 auto;min-height:44px;padding:0 14px}
+.me-lieux{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 0 12px;padding:2px 0}
+.me-lch{flex:0 0 auto;min-height:44px;margin:0;padding:0 16px;white-space:nowrap}
+.me-lch.sel{background:linear-gradient(var(--succes-33),var(--succes-25));border-color:transparent;color:var(--neutre-100)}
 .me-lsec{margin-top:14px}
 .me-lchips,.me-lres{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
 .me-lchips button,.me-lres button{min-height:44px;margin:0}
-.me-lieu::after{content:" ×";margin-left:2px}
+.me-lieu:not(.me-lmaison)::after{content:" ×";margin-left:2px}
 .me-lform{display:flex;gap:8px;margin:0}
 .me-lform .me-lq{flex:1 1 auto;min-width:0;margin:0}
 .me-lform button{min-height:44px;margin:0}
@@ -88,3 +89,29 @@
 .me-wchoix button{min-height:44px;margin:0}
 .me-cpanel{width:min(560px,100%)}
 .me-coff{margin:0 0 10px}
+.me-lieux::-webkit-scrollbar{display:none}
+/* Étape meteo-favoris : boutons des villes favorites sur la carte de l'accueil (forme des boutons .hscn : fond enfoncé, contour ; la choisie contournée en vert) */
+/* Étape meteo-gestion : puce d'une ville du réglage avec son étoile de favori à gauche, dans la puce (.sstar de scenarios.css : contour au repos, pleine et blanche en favori) */
+.me-lw{position:relative;display:inline-flex}
+.me-lw .me-lieu{padding-left:42px}
+.me-lw .me-lmaison:disabled{opacity:1;color:var(--text);cursor:default}
+.me-lw .me-lfav{position:absolute;left:0;top:0;z-index:1}
+.hpow.me-hville{width:auto;max-width:120px;padding:0 14px;border-radius:22px;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:40px}
+.hscn.off.me-hville{color:var(--muted)}
+.hscn.off.me-hville.sel{color:var(--succes-59);border-color:var(--succes-59)}
+/* Étape meteo-tendance : ligne des prochaines heures dans la carte de l'accueil (une ligne, défile en largeur, fondu-x) ; carte plus haute, boutons des villes en haut à droite */
+.hcard.me-carte.me-avech{height:148px;align-items:flex-start;padding-top:22px}
+.hwrap .me-carte.me-avech + .hscnb{top:18px;transform:none}
+.me-hrow{position:absolute;left:16px;right:16px;bottom:12px;display:flex;align-items:center;gap:16px;height:44px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap;cursor:pointer}
+.me-hrow::-webkit-scrollbar{display:none}
+.me-hr{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:14px;color:var(--text)}
+.me-hrh{font-size:12px;color:var(--muted)}
+.me-hri{display:flex}
+@media (max-height:680px) and (min-width:821px){.hcard.me-carte.me-avech{height:124px;padding-top:12px}.hwrap .me-carte.me-avech + .hscnb{top:10px}.me-hrow{bottom:6px}}
+.tel .hcard.me-carte.me-avech{height:auto;align-items:center;padding-top:8px}
+.tel .me-hrow{position:static;margin:10px 14px 0}
+.tel .hwrap:has(.me-hrow){padding-bottom:10px;background:var(--carte-fond);border:1px solid var(--carte-bord);border-radius:var(--r-carte);box-shadow:var(--carte-ombre)}
+.tel .hwrap:has(.me-hrow)>.me-carte{background:transparent;border-color:transparent;box-shadow:none}
+@media (orientation:portrait){.tab .hcard.me-carte.me-avech{height:auto;align-items:center;padding-top:8px}.tab .me-hrow{position:static;margin:10px 16px 0}
+ .tab .hwrap:has(.me-hrow){padding-bottom:10px;background:var(--carte-fond);border:1px solid var(--carte-bord);border-radius:var(--r-carte);box-shadow:var(--carte-ombre)}
+ .tab .hwrap:has(.me-hrow)>.me-carte{background:transparent;border-color:transparent;box-shadow:none}}

@@ -17,7 +17,10 @@ export const FICHIER = 'meteo.json', MAX_STATIONS = 4, MAX_LIEUX = 24, NOM_LIEU 
 export const MESURES = ['temperature', 'humidite', 'pression', 'lux'];
 const ID_EQ = /^[a-z0-9_-]{1,40}:[A-Za-z0-9_.:-]{1,160}$/;
 export const ID_LIEU = /^l[a-z0-9]{3,11}$/;
-const vide = () => ({ internet: { actif: false, lat: null, lon: null }, stations: [], lieux: [] });
+const vide = () => ({ internet: { actif: false, lat: null, lon: null }, stations: [], lieux: [], favoris: [] });
+// Étape meteo-favoris (demande du 18/12 : « villes enregistrées en favori (3 max) » sur la carte de l'accueil) : 'maison' ou identifiant d'un lieu réglé, dans l'ordre
+export const MAX_FAVORIS = 3;
+const lireFavoris = (f, lieux) => [...new Set((Array.isArray(f) ? f : []).filter((x) => x === 'maison' || (typeof x === 'string' && lieux.some((l) => l.id === x))))].slice(0, MAX_FAVORIS);
 export const nouvelId = () => 'l' + crypto.randomBytes(4).toString('hex');
 const nomLieu = (x) => (typeof x === 'string' ? x.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim() : '');
 // Lieux lus : invalides oubliés (jamais d'erreur), doublons écartés, 6 au plus
@@ -38,13 +41,13 @@ export function lireReglage() {
   const v = r.valeur, i = v && v.internet;
   if (r.etat !== 'ok' || !v || v.v !== 1 || !i || typeof i !== 'object' || !Array.isArray(v.stations)) return { ...vide(), lisible: false };
   const lat = latValide(i.lat) ? arrondi(i.lat) : null, lon = lonValide(i.lon) ? arrondi(i.lon) : null;
-  return { internet: { actif: i.actif === true && lat !== null && lon !== null, lat, lon }, stations: v.stations.filter((x) => typeof x === 'string' && ID_EQ.test(x)).slice(0, MAX_STATIONS), lieux: lireLieux(v.lieux), lisible: true };
+  return { internet: { actif: i.actif === true && lat !== null && lon !== null, lat, lon }, stations: v.stations.filter((x) => typeof x === 'string' && ID_EQ.test(x)).slice(0, MAX_STATIONS), lieux: lireLieux(v.lieux), favoris: lireFavoris(v.favoris, lireLieux(v.lieux)), lisible: true };
 }
 // Corps de POST /api/meteo/reglage {internet?: {actif?, lat?, lon?}, stations?: [ids], lieux?: [{id?, nom, lat, lon}] (liste entière ; sans id : nouveau lieu)} -> réglage complet
 // (ce qui n'est pas envoyé est gardé) ; 400 sinon. Pur (nouvel identifiant : id()).
 export function valider(b, r, id = nouvelId) {
-  if (!b || typeof b !== 'object' || (b.internet === undefined && b.stations === undefined && b.lieux === undefined)) throw new HttpError(400, 'Réglage attendu.');
-  const n = { internet: { ...r.internet }, stations: r.stations.slice(), lieux: (r.lieux || []).map((x) => ({ ...x })) };
+  if (!b || typeof b !== 'object' || (b.internet === undefined && b.stations === undefined && b.lieux === undefined && b.favoris === undefined)) throw new HttpError(400, 'Réglage attendu.');
+  const n = { internet: { ...r.internet }, stations: r.stations.slice(), lieux: (r.lieux || []).map((x) => ({ ...x })), favoris: (r.favoris || []).slice() };
   if (b.internet !== undefined) {
     const i = b.internet;
     if (!i || typeof i !== 'object' || Object.keys(i).some((k) => !['actif', 'lat', 'lon'].includes(k))) throw new HttpError(400, 'Réglage attendu.');
@@ -76,6 +79,13 @@ export function valider(b, r, id = nouvelId) {
       return { id: i, nom, lat: arrondi(x.lat), lon: arrondi(x.lon) };
     });
   }
+  // Favoris de l'accueil : 'maison' ou lieu réglé (après les lieux envoyés) ; un lieu retiré quitte les favoris
+  if (b.favoris !== undefined) {
+    if (!Array.isArray(b.favoris) || b.favoris.some((x) => x !== 'maison' && !(typeof x === 'string' && n.lieux.some((l) => l.id === x)))) throw new HttpError(400, 'Favoris invalides.');
+    const f = [...new Set(b.favoris)];
+    if (f.length > MAX_FAVORIS) throw new HttpError(400, MAX_FAVORIS + ' favoris au plus : retirez-en un.');
+    n.favoris = f;
+  } else n.favoris = n.favoris.filter((x) => x === 'maison' || n.lieux.some((l) => l.id === x));
   return n;
 }
 // Valeur numérique d'une mesure d'un équipement (première capacité de lecture qui en porte une ; °F converti en °C), ou null
@@ -111,7 +121,7 @@ export function fusionner(stations, net) {
 
 /** @param {{lire?: typeof lireReglage, ecrire?: (o: object) => void, equip?: () => Promise<object[]>, internet?: (lat: number, lon: number) => Promise<object>, horloge?: () => number}} [d] */
 export function creerMeteo(d = {}) {
-  const lire0 = d.lire || lireReglage, lire = () => { const r = lire0(); return { ...r, lieux: r.lieux || [] }; }, horloge = d.horloge || Date.now, net = d.internet || requete;
+  const lire0 = d.lire || lireReglage, lire = () => { const r = lire0(); return { ...r, lieux: r.lieux || [], favoris: r.favoris || [] }; }, horloge = d.horloge || Date.now, net = d.internet || requete;
   const ecrire = d.ecrire || ((o) => ecrireSecret(path.join(DONNEES, FICHIER), JSON.stringify(o)));
   const equip = d.equip || (async () => (await equipements(false, true)).equipements);
   const chercherV = d.chercher || chercher;
@@ -164,6 +174,7 @@ export function creerMeteo(d = {}) {
       meteo: prevision(net0, fusionner(stations, net0)),
       internet: inet,
       lieux: r.lieux.map((x) => ({ id: x.id, nom: x.nom })), // noms seulement, jamais la position
+      favoris: r.favoris.map((f) => (f === 'maison' ? { id: null, nom: 'Maison' } : { id: f, nom: r.lieux.find((l) => l.id === f).nom })),
       stations: stations.map((s) => ({ id: s.id, nom: s.nom, piece: s.piece || '', joignable: s.joignable, ...(s.absente ? { absente: true } : {}) })),
       ...(panneEq ? { pannes: true } : {}),
       configure: r.internet.actif || r.stations.length > 0, lisible: r.lisible, time: new Date(horloge()).toISOString(),
@@ -184,8 +195,8 @@ export function creerMeteo(d = {}) {
     const x = valider({ lieux: [{ nom: b.nom, lat: b.lat, lon: b.lon }] }, { ...r, lieux: [] }, () => { let i; do { i = (d.nouvelId || nouvelId)(); } while (r.lieux.some((y) => y.id === i)); return i; }).lieux[0];
     const deja = r.lieux.find((y) => y.nom === x.nom && y.lat === x.lat && y.lon === x.lon);
     if (deja) return { lieu: { id: deja.id, nom: deja.nom }, ajoute: false };
-    if (r.lieux.length >= MAX_LIEUX) throw new HttpError(400, MAX_LIEUX + ' lieux au plus : retirez-en dans Réglages › Météo.');
-    ecrire({ v: 1, internet: r.internet, stations: r.stations, lieux: r.lieux.concat([x]), change_le: new Date(horloge()).toISOString() });
+    if (r.lieux.length >= MAX_LIEUX) throw new HttpError(400, MAX_LIEUX + ' lieux au plus : retirez-en dans Plus › Météo.');
+    ecrire({ v: 1, internet: r.internet, stations: r.stations, lieux: r.lieux.concat([x]), ...(r.favoris && r.favoris.length ? { favoris: r.favoris } : {}), change_le: new Date(horloge()).toISOString() });
     log('météo : ' + (r.lieux.length + 1) + ' lieu(x) depuis un widget'); // jamais le nom ni la position
     return { lieu: { id: x.id, nom: x.nom }, ajoute: true };
   }
@@ -207,7 +218,7 @@ export function creerMeteo(d = {}) {
       return { id: e.id, nom: String(e.nom || e.id).slice(0, 60), origine: String(e.origine || e.adapter || '').slice(0, 40), piece: nomPiece(e), joignable: e.joignable !== false, mesures: v };
     });
     const hubs = liste.filter((e) => positionDe(e)).map((e) => ({ id: e.id, nom: String(e.nom || e.origine || e.id).slice(0, 60) })); // jamais la position elle-même
-    return { internet: { ...r.internet }, stations: r.stations, lieux: r.lieux, candidats, hubs, max_stations: MAX_STATIONS, max_lieux: MAX_LIEUX, attribution: ATTRIBUTION, lisible: r.lisible, time: new Date(horloge()).toISOString() };
+    return { internet: { ...r.internet }, stations: r.stations, lieux: r.lieux, favoris: r.favoris, max_favoris: MAX_FAVORIS, candidats, hubs, max_stations: MAX_STATIONS, max_lieux: MAX_LIEUX, attribution: ATTRIBUTION, lisible: r.lisible, time: new Date(horloge()).toISOString() };
   }
   async function changer(b) {
     const r = lire();
@@ -224,12 +235,13 @@ export function creerMeteo(d = {}) {
       b2 = { ...b, internet: { ...reste, lat: pos.lat, lon: pos.lon } }; depuisHub = true;
     }
     const n = valider(b2, r, d.nouvelId || nouvelId);
-    ecrire({ v: 1, internet: n.internet, stations: n.stations, ...(n.lieux.length ? { lieux: n.lieux } : {}), change_le: new Date(horloge()).toISOString() });
+    ecrire({ v: 1, internet: n.internet, stations: n.stations, ...(n.lieux.length ? { lieux: n.lieux } : {}), ...(n.favoris.length ? { favoris: n.favoris } : {}), change_le: new Date(horloge()).toISOString() });
     const quoi = [];
     if (n.internet.actif !== r.internet.actif) quoi.push('Internet ' + (n.internet.actif ? 'ON' : 'OFF'));
     if (n.internet.lat !== r.internet.lat || n.internet.lon !== r.internet.lon) quoi.push(depuisHub ? 'position reprise du hub' : 'position changée'); // jamais la position elle-même
     if (n.stations.join() !== r.stations.join()) quoi.push(n.stations.length + ' station(s)');
     if (JSON.stringify(n.lieux) !== JSON.stringify(r.lieux)) quoi.push(n.lieux.length + ' lieu(x)'); // jamais les noms ni les positions
+    if (n.favoris.join() !== (r.favoris || []).join()) quoi.push(n.favoris.length + ' favori(s)');
     if (quoi.length) log('météo : ' + quoi.join(', ') + ' depuis l\'application');
     return reglage();
   }

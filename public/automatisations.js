@@ -1,7 +1,7 @@
 // @zone automatisations | Onglet Automatisations (étape auto-ecran, #viewAuto, préfixe au- ; règle « Automatisations » de .claude/rules/automatisations.md) : liste des règles
 // (état, lancer, tester, ON / OFF, modifier, supprimer ; interrupteur général), éditeur dans la vue (Nom, Si : conditions en groupes ET / OU imbriqués, Pendant : créneaux ; Alors, Sinon, options),
 // fenêtre d'une condition ou d'une action (catalogue GET /api/automatisations/sources, lu à l'ouverture de l'éditeur). Réglages réservés à un appareil Admin (classe adm,
-// contrôle sur le serveur). Lecture GET /api/automatisations à chaque actualisation (APP.surActualisation), toutes les 5 s tant que l'onglet est ouvert. Entrée du menu : APP.nav.action.
+// contrôle sur le serveur). Lecture GET /api/automatisations à chaque actualisation (APP.surActualisation), toutes les 5 s tant que l'onglet est ouvert. Entrée du menu : APP.nav.action. Carte « Automatisations » de la ligne Scénario de l'accueil (V2.6 étape accueil-scenario, APP.homeActions).
 (function () {
   const $ = APP.$, el = APP.el, VUE = "automatisations";
   let etat = { actif: true, regles: [], bandeaux: [], limites: null }, cat = null, ouverte = false, mode = "liste", brouillon = null, editId = null, modifie = false, envoi = false, pollT = null;
@@ -80,7 +80,19 @@
     if (d.lisible === undefined) delete etat.lisible;
     if (ouverte && mode === "liste") rendre();
     if (APP.autoBandeaux) APP.autoBandeaux(etat.bandeaux);
+    const s = compte();
+    if (s !== sigCarte) { sigCarte = s; if (APP.homeRafraichir) APP.homeRafraichir(); }
   }
+  // Carte « Automatisations » de l'accueil (V2.6 étape accueil-scenario : ligne Scénario, après Scènes et Animations ; APP.homeActions, clé automatisations) :
+  // nombre d'automatisations (ON), ou « OFF » si l'interrupteur général est coupé ; toucher : onglet Automatisations ; aucun favori
+  let sigCarte = "";
+  function compte() {
+    const n = etat.regles.length, on = etat.regles.filter((r) => r.actif !== false).length;
+    if (!n) return "Aucune automatisation";
+    if (etat.actif === false) return "OFF";
+    return n + (n > 1 ? " automatisations" : " automatisation") + (on < n ? " · " + on + " ON" : "");
+  }
+  APP.homeActions(() => APP.homeFavoris({ nom: "Automatisations", compte: compte(), ouvrir: () => APP.nav.vue(VUE), favoris: [] }).w, VUE);
   function charger(cb) { APP.api("GET", "/api/automatisations", null, (err, d) => { if (!err) majEtat(d); if (cb) cb(err); }); }
   function chargerCatalogue(cb) { APP.api("GET", "/api/automatisations/sources", null, (err, d) => { if (!err && d) cat = d; if (cb) cb(err); }); }
   APP.surActualisation(charger, 25);

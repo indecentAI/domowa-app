@@ -1,9 +1,10 @@
 // @zone accueil | Accueil personnalisable (V1.9 révision 3) : ordre des cartes de chaque rubrique, ordre des rubriques, cartes, rubriques et colonne des caméras masquées (GET et POST /api/accueil, POST /api/accueil/defaut ; relu à chaque actualisation : crochet APP.surActualisation 40) ; mode « Organiser l'accueil » (#accOrgBtn du menu « ⋯ », ligne de l'écran Plus du téléphone ; barre .horg-barre : Par défaut en deux appuis, Affichage…, ?, Terminé ; Retour et Échap : APP.modesDessus ; quitté en changeant de vue : crochet APP.surVue 52) : poignée à glisser (défilement de la ligne et de la page au bord) et boutons Avant / Après ; fenêtre « Affichage de l'accueil » (rubriques ▲ ▼, Affichée / Masquée de chaque rubrique, carte et des caméras) ; APP.accueilOrg {trier, decorer, barre, rubriques, vide, poser, actif, sig, glisse, ouvrir, quitter}.
 (function () {
   const $ = APP.$, el = APP.el;
-  const RUBS = ["pieces", "actions", "categories"], NOMS = { pieces: "Pièces", actions: "Actions", categories: "Catégories" };
-  const videM = () => ({ pieces: [], actions: [], categories: [], rubriques: [], cameras: false });
-  let ordre = { pieces: [], actions: [], categories: [] }, rubs = RUBS.slice(), masques = videM(), lisible = true, actif = false, tenue = null;
+  // V2.6 étape accueil-scenario : rubrique actions affichée « Scénario » (Scènes, Animations, Automatisations) ; infos : Présence et Météo
+  const RUBS = ["pieces", "actions", "infos", "categories"], NOMS = { pieces: "Pièces", actions: "Scénario", infos: "Infos", categories: "Catégories" };
+  const videM = () => ({ pieces: [], actions: [], infos: [], categories: [], rubriques: [], cameras: false });
+  let ordre = { pieces: [], actions: [], infos: [], categories: [] }, rubs = RUBS.slice(), masques = videM(), lisible = true, actif = false, tenue = null;
   let attente = {}, tEnvoi = null, enCours = false, defautArme = null, fen = null;
   const vus = {}, tous = {}; // clés affichées de chaque rubrique, dans l'ordre (dernière construction) ; tous : [{cle, nom, masque}], masquées comprises
 
@@ -283,7 +284,7 @@
       const h = bouton("horg-b", HAUT, "Monter la rubrique " + NOMS[r.cle], () => deplacerRubrique(r.cle, -1)), bs = bouton("horg-b", BAS, "Descendre la rubrique " + NOMS[r.cle], () => deplacerRubrique(r.cle, 1));
       h.disabled = i === 0; bs.disabled = i === RUBS.length - 1;
       h.setAttribute("data-cle", "r-" + r.cle + "-h"); bs.setAttribute("data-cle", "r-" + r.cle + "-b");
-      c.appendChild(ligneF(NOMS[r.cle], r.cle === "categories" && APP.tel ? "sur le smartphone : onglet Appareils" : "", [h, bs, bascule("Rubrique " + NOMS[r.cle], r.masquee, () => masquer("rubriques", r.cle, !r.masquee), "r-" + r.cle)]));
+      c.appendChild(ligneF(NOMS[r.cle], r.cle === "categories" && APP.tel ? "sur le smartphone : onglet Appareils" : r.cle === "infos" && !(tous.infos || []).length ? "vide : ni Présence ni Météo" : "", [h, bs, bascule("Rubrique " + NOMS[r.cle], r.masquee, () => masquer("rubriques", r.cle, !r.masquee), "r-" + r.cle)]));
     });
     c.appendChild(ligneF("Caméras", APP.tel ? "sous les rubriques" : "colonne de droite", [bascule("Caméras", masques.cameras, () => masquer("cameras", null, !masques.cameras), "cameras")]));
     RUBS.forEach((r) => {

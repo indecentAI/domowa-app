@@ -1,13 +1,15 @@
-// @zone meteo accueil | Météo (étape meteo-source ; règle « Météo » de .claude/rules/meteo.md ; préfixe me-, meteo.css). Carte « Météo » de l'accueil (APP.homeActions, clé
+// @zone meteo accueil | Météo (étape meteo-source ; règle « Météo » de .claude/rules/meteo.md ; préfixe me-, meteo.css). Carte « Météo » de l'accueil, ligne Infos (V2.6 étape accueil-scenario ; APP.homeActions, rubrique infos, clé
 // « meteo » : rangée et masquable par « Organiser » ; ajoutée dès qu'une source est réglée) : température, humidité, icône du ciel ; toucher : fenêtre « Météo » (#meFenetre,
-// tout rôle) : mesures avec leur source (station ou Internet), 12 prochaines heures, 3 jours, mention Open-Meteo. Admin : « Régler » et ligne « Météo » de Plus › Réglages
+// tout rôle) : mesures avec leur source (station ou Internet), 12 prochaines heures, 3 jours, mention Open-Meteo. Admin : « Régler » et ligne « Météo » de Plus › Gestion
 // (écran) : Internet ON / OFF et position (arrondie à 0,01° par le serveur), stations locales (4 au plus, dans l'ordre de priorité). GET /api/meteo toutes les 60 s au plus
 // (APP.surActualisation, ordre 58) ; GET et POST /api/meteo/reglage. Position jamais affichée hors du réglage, jamais gardée côté client.
+// Étape meteo-favoris (demande du 18/12) : favoris de l'accueil (3 au plus, Maison ou lieux nommés ; étoile dans la puce de chaque ville du réglage, Admin ; étape meteo-gestion) : un bouton par ville sur la carte,
+// la choisie contournée en vert (choix gardé par cet écran, localStorage « meteo.accueil ») ; la carte résume la ville choisie et ouvre la fenêtre sur elle.
 // Étape meteo-widget : APP.meteo.widget(format) (complet, compact, tres-compact) pour les widgets d'une pièce (pieces-tuiles.js), APP.meteo.signature() (refait quand les données changent).
 (function () {
   const el = APP.el;
   let d = null, sig = "", sigW = "", posee = false, lecture = false, lu = 0;
-  let geoEtat = "", f = null, mode = "detail", aide = false, reg = null, brouillon = null, erreur = "", occupe = false;
+  let geoEtat = "", geoMotif = "", f = null, mode = "detail", aide = false, reg = null, brouillon = null, erreur = "", occupe = false;
   // Étape meteo-lieux (demande du 17/12 : un widget par position / ville) : lieux nommés, Internet seul ; données par lieu (GET /api/meteo/lieu/:id), lieu affiché par la fenêtre
   const dl = {};
   let vue = null, cherche = { q: "", res: null, cours: false, err: "" };
@@ -35,20 +37,60 @@
     const s = t || 22;
     return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[k] + "</svg>";
   }
-  const val = (k) => (d && d.meteo && d.meteo.actuel && d.meteo.actuel[k] ? d.meteo.actuel[k].valeur : null);
-  function resume() {
-    const t = val("temperature"), h = val("humidite"), l = [];
+  function resume(x) {
+    const a = x && x.meteo && x.meteo.actuel, v = (k) => (a && a[k] ? a[k].valeur : null);
+    const t = v("temperature"), h = v("humidite"), l = [];
     if (t !== null) l.push(nf(t) + " °C");
     if (h !== null) l.push(nf(h, 0) + " %");
-    if (!l.length) return d && d.internet && d.internet.etat === "attente" ? "Lecture…" : "Aucune mesure";
+    if (!l.length) return !x || (x.internet && x.internet.etat === "attente") ? "Lecture…" : "Aucune mesure";
     return l.join(" · ");
   }
-  // Carte de l'accueil (forme des cartes à favoris : nom, résumé, une icône)
+  // Favoris de l'accueil : [{id (null : Maison), nom}] ; ville choisie sur cet écran (un favori, sinon le premier, sinon Maison)
+  const favoris = () => (d && Array.isArray(d.favoris) ? d.favoris : []);
+  const CLE = "meteo.accueil";
+  function choixAccueil() {
+    let c = null;
+    try { c = localStorage.getItem(CLE); } catch (e) { /* stockage indisponible */ }
+    const fv = favoris(), x = fv.filter((y) => (y.id || "maison") === c)[0] || fv[0];
+    return x ? x.id : null;
+  }
+  // Carte de l'accueil (forme des cartes à favoris : nom, résumé de la ville choisie, un bouton par ville favorite)
   function fabrique() {
-    const m = d && d.meteo, ciel = m && m.ciel;
-    const r = APP.homeFavoris({ nom: "Météo", compte: resume(), ouvrir: () => ouvrir(), favoris: [{ icone: icone(ciel, m && m.jour), titre: ciel ? ciel.libelle : "Météo", clic: () => ouvrir() }] });
-    r.carte.classList.add("me-carte"); r.boutons[0].classList.add("me-ciel");
+    const ch = choixAccueil(), x = ch ? dl[ch] && dl[ch].d : d, fv = favoris();
+    if (ch && !dl[ch]) chargerLieu(ch);
+    const nom = fv.length > 1 || ch ? (fv.filter((y) => y.id === ch)[0] || { nom: "Maison" }).nom + " · " : "";
+    const r = APP.homeFavoris({ nom: "Météo", compte: nom + resume(x), ouvrir: () => ouvrir(false, ch), favoris: fv.map((y) => ({ titre: y.nom, clic: () => choisir(y.id) })) });
+    r.carte.classList.add("me-carte");
+    // Étape meteo-tendance (demande du 18/12) : une ligne des prochaines heures de la ville choisie (heure, ciel, température), qui défile en largeur ; toucher : fenêtre
+    const hs = x && x.meteo && Array.isArray(x.meteo.heures) ? x.meteo.heures : [];
+    if (hs.length) {
+      r.carte.classList.add("me-avech");
+      const l = el("div", "me-hrow fondu-x");
+      l.setAttribute("aria-label", "Prochaines heures");
+      hs.forEach((h) => {
+        const c = el("span", "me-hr"), i = el("span", "me-hri", "");
+        c.appendChild(el("span", "me-hrh", heure(h.t)));
+        i.innerHTML = icone(h.ciel, null, 18); c.appendChild(i);
+        c.appendChild(el("span", "me-hrt", nf(h.temperature, 0) + "°"));
+        if (h.ciel) c.setAttribute("aria-label", heure(h.t) + " : " + h.ciel.libelle + ", " + nf(h.temperature, 0) + " °C");
+        l.appendChild(c);
+      });
+      l.onclick = () => ouvrir(false, ch);
+      r.w.appendChild(l);
+    }
+    r.boutons.forEach((b, i) => {
+      const on = fv[i].id === ch;
+      b.classList.add("me-hville"); if (on) b.classList.add("sel");
+      b.textContent = fv[i].nom; b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("data-lieu", fv[i].id || "");
+    });
+    // Place des boutons dans la carte : largeur réelle (noms de villes plus larges que les icônes de 44 px)
+    if (r.boutons.length) setTimeout(() => { const bar = r.boutons[0].parentNode, pl = r.carte.querySelector(".hscnplace"); if (bar && pl && bar.offsetWidth) pl.style.width = bar.offsetWidth + "px"; }, 0);
     return r.w;
+  }
+  function choisir(id) {
+    try { localStorage.setItem(CLE, id || "maison"); } catch (e) { /* stockage indisponible : choix de la séance */ }
+    if (id) chargerLieu(id);
+    if (APP.homeRafraichir) APP.homeRafraichir();
   }
   function charger(force) {
     if (lecture || (!force && Date.now() - lu < 60000)) return;
@@ -61,10 +103,10 @@
       Object.keys(dl).forEach((id) => chargerLieu(id));
       signer();
       if (f && mode === "detail" && !aide) rendre();
-      const s = JSON.stringify([r.configure, r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.meteo.ciel, r.meteo.jour]);
+      const s = JSON.stringify([r.configure, r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.favoris, r.meteo.heures]);
       if (s === sig) return;
       sig = s;
-      if (!posee) { if (!r.configure) return; posee = true; APP.homeActions(fabrique, "meteo"); return; }
+      if (!posee) { if (!r.configure) return; posee = true; APP.homeActions(fabrique, "meteo", "infos"); return; }
       if (APP.homeRafraichir) APP.homeRafraichir();
     });
   }
@@ -82,8 +124,10 @@
       x.lecture = false;
       if (err) { if (/introuvable/i.test(String(err))) { x.absent = true; x.d = null; } signer(); return; }
       if (!r || !r.meteo) return;
+      const av = x.d && JSON.stringify([x.d.meteo.actuel.temperature, x.d.meteo.actuel.humidite, x.d.meteo.heures]);
       x.d = r; x.absent = false;
       signer();
+      if (posee && id === choixAccueil() && av !== JSON.stringify([r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.meteo.heures]) && APP.homeRafraichir) APP.homeRafraichir();
       if (f && mode === "detail" && !aide && vue === id) rendre();
     });
   }
@@ -95,14 +139,14 @@
     vue = !enReglage && lieu ? lieu : null;
     if (vue) chargerLieu(vue);
     f = APP.cadre({ id: "meFenetre", titre: "Météo", panneau: "me-panel", corps: "me-body", fermer, aide: () => { aide = !aide; rendre(); },
-      ...(enReglage ? { ecran: { nom: "Réglages", vue: "reglages" } } : {}) });
+      ...(enReglage ? { ecran: { nom: "Plus", vue: "plus" } } : {}) }); // étape meteo-gestion : écran de Plus › Gestion
     if (mode === "reglage") lireReglage(); else charger(true);
     rendre();
   }
   function lireReglage() {
     APP.api("GET", "/api/meteo/reglage", null, (err, r) => {
       if (!f) return;
-      if (err) erreur = err; else if (r) { reg = r; brouillon = { hub: null, actif: r.internet.actif, lat: r.internet.lat === null ? "" : nf(r.internet.lat, 2), lon: r.internet.lon === null ? "" : nf(r.internet.lon, 2), stations: r.stations.slice(), lieux: (r.lieux || []).map((x) => ({ id: x.id, nom: x.nom, lat: x.lat, lon: x.lon })) }; erreur = ""; }
+      if (err) erreur = err; else if (r) { reg = r; brouillon = { hub: null, actif: r.internet.actif, lat: r.internet.lat === null ? "" : nf(r.internet.lat, 2), lon: r.internet.lon === null ? "" : nf(r.internet.lon, 2), stations: r.stations.slice(), lieux: (r.lieux || []).map((x) => ({ id: x.id, nom: x.nom, lat: x.lat, lon: x.lon, fav: (r.favoris || []).indexOf(x.id) >= 0 })), favMaison: (r.favoris || []).indexOf("maison") >= 0, avecFav: Array.isArray(r.favoris) }; erreur = ""; }
       rendre();
     });
   }
@@ -120,16 +164,20 @@
   const JOURS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
   const jourDe = (s, i) => (i === 0 ? "Aujourd'hui" : i === 1 ? "Demain" : JOURS[new Date(s + "T12:00:00").getDay()]);
   function rendreDetail(b) {
-    // Choix du lieu (lieu principal, puis les lieux nommés)
+    // Choix du lieu (lieu principal, puis les lieux nommés) ; étape meteo-puces (demande du 18/12 : « ovale sombre, c'est moche ») : une puce par lieu,
+    // la choisie en vert, sur une ligne qui défile au doigt, la choisie amenée en vue
     if (lieux().length) {
-      const s = el("div", "q-segs me-lieux");
+      const s = el("div", "me-lieux fondu-x");
+      s.setAttribute("role", "group"); s.setAttribute("aria-label", "Lieu");
       [{ id: null, nom: "Maison" }].concat(lieux()).forEach((x) => {
-        const on = vue === x.id, y = el("button", "q-seg" + (on ? " sel off" : ""), x.nom);
+        const on = vue === x.id, y = el("button", "b-small me-lch" + (on ? " sel" : ""), x.nom);
         y.setAttribute("aria-pressed", on ? "true" : "false"); y.setAttribute("data-lieu", x.id || "");
-        y.onclick = () => { vue = x.id; if (vue) chargerLieu(vue); else charger(true); rendre(); };
+        y.onclick = () => { vue = x.id; erreur = ""; if (vue) chargerLieu(vue); else charger(true); rendre(); };
         s.appendChild(y);
       });
       b.appendChild(s);
+      const sel = s.querySelector(".sel");
+      if (sel && sel.offsetLeft + sel.offsetWidth > s.clientWidth) s.scrollLeft = sel.offsetLeft - 8;
     }
     if (vue && dl[vue] && dl[vue].absent) { b.appendChild(el("div", "hb-err", "Lieu météo introuvable : il a été retiré du réglage.")); return; }
     const d = cur();
@@ -147,6 +195,7 @@
     tete.appendChild(tt);
     if (APP.admin()) { const r = el("button", "b-small me-regler", "Régler"); r.onclick = () => { mode = "reglage"; aide = false; vue = null; lireReglage(); rendre(); }; tete.appendChild(r); }
     b.appendChild(tete);
+    if (erreur) b.appendChild(el("div", "hb-err", erreur));
     // Mesures et leur source
     const g = el("div", "me-mesures");
     Object.keys(SOURCES).forEach((k) => {
@@ -237,7 +286,7 @@
     });
     ci.appendChild(pb);
     if (brouillon.hub) ci.appendChild(el("p", "hb-note me-geonote", "Position du hub : lue par le serveur à l'enregistrement."));
-    else if (geoEtat === "refus") ci.appendChild(el("p", "hb-note me-geonote", APP.apk && APP.apk.present ? (APP.apk.pos ? "Position refusée ou indisponible : autorisez la position de Domowa dans les réglages d'Android et activez la localisation, ou saisissez-la." : "Position indisponible dans cette version de l'application Android : mettez-la à jour, saisissez la position, ou prenez celle du hub.") : "Position refusée ou indisponible : autorisez-la dans le navigateur, ou saisissez-la."));
+    else if (geoEtat === "refus") ci.appendChild(el("p", "hb-note me-geonote", APP.apk && APP.apk.present ? (APP.apk.pos ? (geoMotif === "refusée" ? "Position refusée : autorisez la position de Domowa dans les réglages d'Android, ou saisissez-la." : "Position " + (geoMotif || "indisponible") + " : activez la localisation du téléphone, réessayez près d'une fenêtre, ou saisissez-la.") : "Position indisponible dans cette version de l'application Android : mettez-la à jour, saisissez la position, ou prenez celle du hub.") : "Position " + (geoMotif || "indisponible") + " : autorisez-la dans le navigateur et activez la localisation, ou saisissez-la."));
     ci.appendChild(el("p", "hb-note", "Seule la position, arrondie à 1 km environ, part vers Open-Meteo, toutes les 15 minutes au plus. Prévisions : Internet seulement."));
     w.appendChild(ci);
     // Colonne stations
@@ -280,15 +329,30 @@
   // Autres lieux (étape meteo-lieux) : un par ville, trouvée par son nom (seul le nom tapé part vers Open-Meteo, à l'appui sur « Chercher ») ; enregistrés avec le reste
   function rendreLieux(ci) {
     const max = reg.max_lieux || 6, l = brouillon.lieux;
-    ci.appendChild(el("div", "hb-sec me-lsec", "Autres lieux (" + l.length + " / " + max + ")"));
-    if (l.length) {
+    const nf0 = nbFav();
+    ci.appendChild(el("div", "hb-sec me-lsec", "Autres lieux (" + l.length + " / " + max + ")" + (brouillon.avecFav ? " · ★ accueil " + nf0 + " / 3" : "")));
+    // Étape meteo-gestion (demande du 18/12) : favoris de l'accueil gérés ici, étoile dans la puce de chaque ville (Maison comprise ; règle « Étoile de favori ») ;
+    // toucher le nom : retirer la ville ; enregistrés avec le reste
+    if (l.length || brouillon.avecFav) {
       const z = el("div", "me-lchips");
-      l.forEach((x, i) => {
-        const c = el("button", "b-small me-lieu", x.nom);
-        c.setAttribute("aria-label", "Retirer " + x.nom);
-        c.onclick = () => { l.splice(i, 1); rendre(); };
-        z.appendChild(c);
-      });
+      const puce = (nom, fav, basculer, retirer) => {
+        const w = el("span", "me-lw" + (fav ? " fav" : "")), c = el("button", "b-small me-lieu" + (retirer ? "" : " me-lmaison"), nom);
+        if (brouillon.avecFav) {
+          const st = el("button", "sstar me-lfav" + (fav ? " on" : ""), "");
+          st.innerHTML = APP.pictos && APP.pictos.favori ? APP.pictos.favori : "★";
+          st.setAttribute("aria-pressed", fav ? "true" : "false");
+          st.setAttribute("aria-label", nom + (fav ? " : retirer de l'accueil" : " : ajouter à l'accueil"));
+          st.title = !fav && nf0 >= 3 ? "3 favoris au plus : retirez-en un." : fav ? "Retirer de la carte Météo de l'accueil" : "Ajouter à la carte Météo de l'accueil";
+          st.disabled = !fav && nf0 >= 3;
+          st.onclick = () => { basculer(); rendre(); };
+          w.appendChild(st);
+        }
+        if (retirer) { c.setAttribute("aria-label", "Retirer " + nom); c.onclick = () => { retirer(); rendre(); }; } else { c.disabled = true; c.setAttribute("aria-label", nom); }
+        w.appendChild(c);
+        z.appendChild(w);
+      };
+      if (brouillon.avecFav) puce("Maison", brouillon.favMaison, () => { brouillon.favMaison = !brouillon.favMaison; }, null);
+      l.forEach((x, i) => puce(x.nom, !!x.fav, () => { x.fav = !x.fav; }, () => l.splice(i, 1)));
       ci.appendChild(z);
     }
     const fo = el("form", "me-lform"), q = el("input", "hb-in me-in me-lq"), go = el("button", "b-small me-lgo", cherche.cours ? "Recherche…" : "Chercher");
@@ -327,26 +391,45 @@
       if (z) z.focus();
     });
   }
+  const nbFav = () => (brouillon.favMaison ? 1 : 0) + brouillon.lieux.filter((x) => x.fav).length;
+  // Favoris envoyés : Maison puis les villes, dans l'ordre de la liste ; une ville pas encore enregistrée (sans identifiant) : second envoi, une fois son identifiant connu
+  const corpsFavoris = (liste) => (brouillon.favMaison ? ["maison"] : []).concat(liste.filter((x) => x.fav && x.id).map((x) => x.id));
+  const avecFav = (o) => (brouillon.avecFav ? Object.assign(o, { favoris: corpsFavoris(brouillon.lieux) }) : o);
+  function apresEnregistrement(r) {
+    const nouveaux = brouillon.avecFav ? brouillon.lieux.filter((x) => x.fav && !x.id) : [];
+    const fini = (x) => { reg = x; mode = "detail"; d = null; rendre(); charger(true); };
+    if (!nouveaux.length) { fini(r); return; }
+    const ids = brouillon.lieux.map((x) => ({ ...x, id: x.id || ((r.lieux || []).filter((y) => y.nom === x.nom && y.lat === x.lat && y.lon === x.lon)[0] || {}).id }));
+    APP.api("POST", "/api/meteo/reglage", { favoris: corpsFavoris(ids) }, (err, r2) => { occupe = false; if (!f) return; if (err) { erreur = err; rendre(); return; } fini(r2); });
+    occupe = true;
+  }
   const corpsLieux = () => brouillon.lieux.map((x) => (x.id ? { id: x.id, nom: x.nom, lat: x.lat, lon: x.lon } : { nom: x.nom, lat: x.lat, lon: x.lon }));
   // Géolocalisation (navigateur ; écoute locale 127.0.0.1 ou HTTPS : contexte sûr) : précision réduite, arrondie à 0,01° avant tout affichage
   function localiser() {
     if (!navigator.geolocation) return;
     geoEtat = "cours"; rendre();
-    navigator.geolocation.getCurrentPosition((p) => {
-      geoEtat = "";
+    // Étape apk-position2 (18/12 : autorisée « uniquement cette fois-ci », position pourtant refusée) : selon la version du navigateur intégré d'Android, la position
+    // approximative seule échoue (fournisseur GPS choisi, ou « Cannot generate approximate location » si la position précise est accordée) : un second essai part
+    // avec l'autre précision ; la position est de toute façon arrondie ici à 0,01° avant d'être montrée. Échec : motif affiché (code de l'API : 1 refus, 2 indisponible, 3 délai).
+    const essai = (haute, reprise) => navigator.geolocation.getCurrentPosition((p) => {
+      geoEtat = ""; geoMotif = "";
       if (!f || !brouillon) return;
       brouillon.lat = nf(Math.round(p.coords.latitude * 100) / 100, 2); brouillon.lon = nf(Math.round(p.coords.longitude * 100) / 100, 2); brouillon.hub = null; erreur = "";
       rendre();
-    }, () => { geoEtat = "refus"; rendre(); }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+    }, (e) => {
+      if (reprise && e && e.code !== 1) { essai(!haute, false); return; }
+      geoEtat = "refus"; geoMotif = e && e.code === 1 ? "refusée" : e && e.code === 3 ? "délai dépassé" : "indisponible"; rendre();
+    }, { enableHighAccuracy: haute, timeout: 30000, maximumAge: 600000 });
+    geoMotif = ""; essai(!!(APP.apk && APP.apk.present), true);
   }
   function enregistrer() {
     if (brouillon.hub) {
       occupe = true; erreur = ""; rendre();
-      APP.api("POST", "/api/meteo/reglage", { internet: { hub: brouillon.hub, actif: brouillon.actif }, stations: brouillon.stations, lieux: corpsLieux() }, (err, r) => {
+      APP.api("POST", "/api/meteo/reglage", avecFav({ internet: { hub: brouillon.hub, actif: brouillon.actif }, stations: brouillon.stations, lieux: corpsLieux() }), (err, r) => {
         occupe = false;
         if (!f) return;
         if (err) { erreur = err; rendre(); return; }
-        reg = r; mode = "detail"; d = null; rendre(); charger(true);
+        apresEnregistrement(r);
       });
       return;
     }
@@ -354,11 +437,11 @@
     if (Number.isNaN(lat) || Number.isNaN(lon) || (lat === null) !== (lon === null)) { erreur = "Position invalide : deux nombres, par exemple 45,76 et 4,84."; rendre(); return; }
     if (brouillon.actif && lat === null) { erreur = "Position attendue : latitude et longitude."; rendre(); return; }
     occupe = true; erreur = ""; rendre();
-    APP.api("POST", "/api/meteo/reglage", { internet: { lat, lon, actif: brouillon.actif }, stations: brouillon.stations, lieux: corpsLieux() }, (err, r) => {
+    APP.api("POST", "/api/meteo/reglage", avecFav({ internet: { lat, lon, actif: brouillon.actif }, stations: brouillon.stations, lieux: corpsLieux() }), (err, r) => {
       occupe = false;
       if (!f) return;
       if (err) { erreur = err; rendre(); return; }
-      reg = r; mode = "detail"; d = null; rendre(); charger(true);
+      apresEnregistrement(r);
     });
   }
   // ---------- widgets « Météo » d'une pièce (étape meteo-widget, demande du 17/12 : complet, compact, très compact) ----------
@@ -401,7 +484,7 @@
     b.replaceChildren();
     if (ch.aide) { APP.guide.aide(b, "meteo", () => { ch.aide = false; rendreChoix(); }); return; }
     const on = !!(d && d.internet && d.internet.actif);
-    if (!on) b.appendChild(el("p", "hb-note me-coff", "Internet OFF : seule « Maison » est possible. Activez Internet dans Plus › Réglages › Météo pour une autre ville."));
+    if (!on) b.appendChild(el("p", "hb-note me-coff", "Internet OFF : seule « Maison » est possible. Activez Internet dans Plus › Météo pour une autre ville."));
     const z = el("div", "me-lchips me-clieux");
     const m = el("button", "b-small me-cmaison", "Maison"); m.onclick = () => finChoix(null); z.appendChild(m);
     lieux().forEach((x) => { const y = el("button", "b-small me-clieu", x.nom); y.setAttribute("data-lieu", x.id); y.disabled = !on; y.onclick = () => finChoix(x.id, x.nom); z.appendChild(y); });

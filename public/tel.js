@@ -205,7 +205,7 @@
 
   // Écran « Plus » : gestion et réglages (contenu de l'ancien menu « ⋯ », plus les fenêtres de gestion ; seul accès des deux versions depuis la V2.3 étape onglets-tablette)
   // Étape retour-fenetres (demande de l'utilisateur) : réglages de l'application et du serveur regroupés dans le sous-écran « Réglages » (vue reglages, rendue dans
-  // #viewPlus) : Réglages de l'application (APK), Serveur (V2.4, Admin), Mises à jour, Appareils visibles (V2.5, Admin), Appareils autorisés, Compte SmartThings, Météo (étape meteo-source, Admin), Simulateur, Guide (étape guide-socle), Signaler un problème ; « ← Plus » en haut (écran précédent, comme le Retour d'Android)
+  // #viewPlus) : Réglages de l'application (APK), Serveur (V2.4, Admin), Mises à jour, Appareils visibles (V2.5, Admin), Appareils autorisés, Compte SmartThings, Simulateur (Météo : Plus › Gestion depuis l'étape meteo-gestion), Guide (étape guide-socle), Signaler un problème ; « ← Plus » en haut (écran précédent, comme le Retour d'Android)
   function lignesReglages(adm) {
     const L = [];
     if (APP.apk && APP.apk.present) L.push(ligne("Réglages de l'application", null, () => APP.apk.reglages(), "tf-apk")); // V1.9 : APK seulement
@@ -215,7 +215,6 @@
     if (adm && APP.appareilsVisibles) L.push(ligne("Appareils visibles", null, () => APP.appareilsVisibles.ouvrir(), "tf-visibles")); // V2.5 étape appareils-visibles : appareils des hubs affichés (Admin)
     if (APP.clients) L.push(ligne("Appareils autorisés", null, () => APP.clients.ouvrir()));
     if (adm && APP.stCompte) L.push(ligne("Compte SmartThings", null, () => APP.stCompte.ouvrir()));
-    if (adm && APP.meteo) L.push(ligne("Météo", null, () => APP.meteo.reglages(), "tf-meteo")); // étape meteo-source : stations de la maison et Internet (Admin)
     if (adm && APP.simulateur) L.push(ligne("Simulateur", null, () => APP.simulateur.ouvrir(), "tf-simu")); // V2.3 : source simulée
     if (APP.guide) L.push(ligne("Guide", null, () => APP.guide.ecran(), "tf-guide")); // étape guide-socle : guide de l'application, recherche, tout rôle
     if (APP.signaler) L.push(ligne("Signaler un problème", null, () => APP.signaler.ouvrir(), "tf-signaler")); // étape signaler : bug ou évolution par mail, tout rôle
@@ -253,6 +252,7 @@
     if (adm && APP.camerasOpen) l.appendChild(ligne("Caméras", null, () => APP.camerasOpen()));
     if (adm && APP.hubs) l.appendChild(ligne("Hubs", null, () => APP.hubs.ouvrir()));
     if (adm && APP.ajout) l.appendChild(ligne("Ajouter un appareil", null, () => APP.ajout.ouvrir(), "tf-ajout-plus")); // étape ajout-socle
+    if (adm && APP.meteo) l.appendChild(ligne("Météo", null, () => APP.meteo.reglages(), "tf-meteo")); // étape meteo-gestion (demande du 18/12 : sortie de Réglages) : sources, villes et favoris (Admin)
     // Étape retour-fenetres : « Réglages » (sous-écran) ; point de mise à jour repris de sa ligne « Mises à jour »
     const lr = lignesReglages(adm);
     if (lr.length) l.appendChild(ligne("Réglages", lr.some((x) => x.classList.contains("tf-maj") && /●/.test(x.textContent)) ? "●" : null, () => APP.nav.vue("reglages"), "tf-reglages"));

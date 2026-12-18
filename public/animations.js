@@ -1,7 +1,7 @@
 // @zone animations | Onglet Animations (V1.5, #viewAnim, prefixe an-) : liste (lancer, arreter, modifier, dupliquer, supprimer ; animations en cours, lampes ignorees, suspension),
 // editeur en liste d'etapes (comme le volet Animation de PowerPoint) avec frise en apercu et controle de cadence en direct (POST /api/animations/verifier), Essayer ;
 // assistants (cycle de couleurs, respiration, aube, crepuscule, vague, bougie, feu de cheminee, sous l'eau, aurore boreale, pastels, arc-en-ciel defilant, coucher de soleil, veilleuse, fete : decalage minimal ajoute s'il le faut) ; choix ordonne des lampes ; aide « ? » ; V1.6, telephone (APP.tel) : « + Nouvelle animation » dans un pied, editeur en volets Etapes / Etape / Animation en portrait.
-// Favorites (etoile, POST /api/animations/:id/favori) : icones dans la carte « Animations » de la ligne Actions de l'accueil (APP.homeActions, APP.homeFavoris de home.js),
+// Favorites (etoile, POST /api/animations/:id/favori) : icones dans la carte « Animations » de la ligne Scénario de l'accueil (APP.homeActions, APP.homeFavoris de home.js),
 // toucher = lancer ou arreter ; entree du menu (APP.nav.action). Lecture GET /api/animations a chaque actualisation (crochet APP.surActualisation, ordre 20), toutes les 4 s si une animation tourne ou si l'onglet est ouvert.
 // Aucune regle de prevision (etats changeants) : l'affichage suit la reponse de chaque POST. Crochet de vue APP.surVue (ordre 10).
 (function () {

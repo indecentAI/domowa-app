@@ -9,6 +9,9 @@
 - Révision 2 (18/12/2026) : automatisations : « Si » remplace « quand », conditions en groupes ET / OU imbriqués (par exemple Si (A ou B) et (C ou (D et E))) ; « Pendant » : jusqu'à 7 créneaux, jours et heures différents selon les jours, « Toute la journée » en case à cocher ; éditeur lisible en portrait (nom sous la tête, jours sur une ligne).
 - Révision 2 : contour de sélection dessiné à l'intérieur des boutons et des champs, dans toute l'application : il ne cache plus aucun texte voisin.
 - Révision 2 : l'application Android demande la position du téléphone (approximative, seulement quand la page de la météo la demande) ; installer le nouvel APK.
+- Révision 3 (18/12/2026) : accueil : rubrique « Actions » renommée « Scénario » (Scènes, Animations, Automatisations) ; nouvelle rubrique « Infos » pour Présence et Météo (réglage de l'accueil repris tout seul) ; barre « Organiser l'accueil » lisible en portrait.
+- Révision 3 : carte Météo de l'accueil : jusqu'à 3 villes favorites (Maison comprise), un bouton chacune, la choisie contournée en vert ; ligne des prochaines heures qui défile au doigt. Favoris par l'étoile de la puce de chaque ville dans Plus › Météo, désormais dans Gestion (plus dans Réglages) ; villes du détail en puces séparées.
+- Révision 3 : position dans l'application Android : précise ou approximative au choix, second essai automatique et motif d'échec affiché ; installer le nouvel APK.
 
 ## V2.5 - Scènes complètes et écrans
 - Scènes : une scène garde aussi l'état des autres appareils (chauffage, volets, ventilateur, lecteur…) et peut allumer les lampes en fondu (jusqu'à 60 s) ; « ↶ Revenir à l'état d'avant » pendant 10 minutes après son lancement.
