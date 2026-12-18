@@ -8,6 +8,8 @@
   const capable = present && /Domowa-APK\/\S+ \([^)]*\bmaj\b[^)]*\)/.test(navigator.userAgent || "");
   // V2.3 révision 8 (apk-mail) : « mail », l'APK ouvre l'application mail pour un lien mailto: vers l'adresse de support (fenêtre « Signaler un problème ») ; un ancien APK, non
   const mail = present && /Domowa-APK\/\S+ \([^)]*\bmail\b[^)]*\)/.test(navigator.userAgent || "");
+  // Étape apk-position : « pos », l'APK transmet la position de l'appareil (permission demandée à Android au premier appui) ; un ancien APK la refuse toujours
+  const pos = present && /Domowa-APK\/\S+ \([^)]*\bpos\b[^)]*\)/.test(navigator.userAgent || "");
   // Nom d'une étiquette vX.Y-N (« 2.3 », « 2.3 révision 2 »), comme Version.nom de l'APK ; version du User-Agent : « 2.3-2 » (nomApk) ou un nom d'essai
   const ETIQ = /^v([0-9]{1,2})\.([0-9]{1,2})-([0-9]{1,2})$/;
   // Noms affichés comme ceux du serveur (« V2.3 », « V2.3 révision 2 »)
@@ -22,7 +24,7 @@
     return /^[0-9][0-9A-Za-z.-]{0,24}$/.test(v) ? v : null;
   })();
   const majVide = { present: false, capable: false, version: null, rang: 0, rangDe: rang, etat() { return null; }, verifier() {}, telecharger() {}, surEtat() {} };
-  if (!present) { APP.apk = { present: false, geo: false, mail: false, maj: majVide, reglages() {}, retour() {}, video() {} }; return; }
+  if (!present) { APP.apk = { present: false, geo: false, mail: false, pos: false, maj: majVide, reglages() {}, retour() {}, video() {} }; return; }
   let majEtat = null, majAttente = false, majT = null; const majFns = [];
   const ETATS = ["a_jour", "disponible", "aucune", "injoignable"];
   function majRecu(r) {
@@ -87,6 +89,7 @@
     present: true,
     geo,
     mail,
+    pos,
     maj,
     reglages() {
       // Version du serveur pour les réglages de l'application (1,5 s au plus : sinon sans version)

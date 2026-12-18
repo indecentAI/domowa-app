@@ -5,7 +5,7 @@ import { HttpError } from '../core/http.mjs';
 import { definition, secrete, privee, reservee, valider as validerValeur } from '../core/capacites.mjs';
 import { reglage, ID_RE } from '../core/modele.mjs';
 
-export const LIMITES = Object.freeze({ regles: 50, conditions: 10, actions: 20, delai: 5 * 3600, depuis: 86400, repos: 86400, reposMin: 10, reposDefaut: 60, nom: 40, texte: 120, ids: 30, parmi: 20, decalage: 180, heures: 12 });
+export const LIMITES = Object.freeze({ regles: 50, conditions: 10, actions: 20, delai: 5 * 3600, depuis: 86400, repos: 86400, reposMin: 10, reposDefaut: 60, nom: 40, texte: 120, ids: 30, parmi: 20, decalage: 180, heures: 12, creneaux: 7 });
 export const ID_REGLE = /^[a-z0-9]{1,20}$/;
 export const ID_EQUIP = /^[a-z0-9_-]{1,40}:[A-Za-z0-9_.:-]{1,160}$/;
 const ID_ELEMENT = /^[A-Za-z0-9_.:-]{1,201}$/;
@@ -182,26 +182,20 @@ const liste = (l, n, f, vide) => {
 export function valider(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) throw err('Automatisation attendue.');
   if (!texte(r.nom, LIMITES.nom)) throw err('Le nom doit faire 1 à 40 caractères.');
-  const q = r.quand || {};
-  if (!['tous', 'un'].includes(q.mode)) throw err('Choisissez « toutes les conditions » ou « au moins une ».');
-  const conditions = liste(q.conditions, LIMITES.conditions, validerCondition, false);
+  const quand = validerQuand(r.quand, 1);
+  const conditions = feuilles(quand);
+  if (!conditions.length || conditions.length > LIMITES.conditions) throw err('1 à ' + LIMITES.conditions + ' conditions.');
   const alors = liste(r.alors, LIMITES.actions, validerAction, false);
   const sinon = liste(r.sinon, LIMITES.actions, validerAction, true);
-  const o = { nom: r.nom.trim(), actif: r.actif !== false, quand: { mode: q.mode, conditions }, alors };
+  const o = { nom: r.nom.trim(), actif: r.actif !== false, quand, alors };
   if (sinon.length) o.sinon = sinon;
-  if (r.plage !== undefined && r.plage !== null) {
-    const p = r.plage, g = {};
-    if (typeof p !== 'object') throw err('Plage invalide.');
-    if (p.jours !== undefined) {
-      if (!Array.isArray(p.jours) || !p.jours.length || !p.jours.every((j) => entier(j, 1, 7))) throw err('Jours invalides (1 lundi à 7 dimanche).');
-      g.jours = [...new Set(p.jours)].sort();
-    }
-    if (p.de !== undefined || p.a !== undefined) {
-      if (typeof p.de !== 'string' || !HEURE.test(p.de) || typeof p.a !== 'string' || !HEURE.test(p.a) || p.de === p.a) throw err('Horaires de la plage invalides.');
-      g.de = p.de; g.a = p.a;
-    }
-    if (Object.keys(g).length) o.plage = g;
-  }
+  // Pendant : un créneau (champ plage, forme d'avant) ou plusieurs (plages, étape auto-creneaux, demande du 18/12 : « plusieurs plages sur une même journée,
+  // différentes selon les jours ») ; la règle est active dès qu'un créneau est ouvert. Un seul créneau est toujours écrit dans plage (lisible par une version précédente).
+  if (r.plage != null && r.plages != null) throw err('Plage et plages : l\'un ou l\'autre.');
+  const lp = r.plages != null ? r.plages : r.plage != null ? [r.plage] : [];
+  if (!Array.isArray(lp) || lp.length > LIMITES.creneaux) throw err('Pendant : ' + LIMITES.creneaux + ' créneaux au plus.');
+  const cr = lp.map(validerPlage).filter((g) => Object.keys(g).length);
+  if (cr.length === 1) o.plage = cr[0]; else if (cr.length > 1) o.plages = cr;
   const repos = r.repos === undefined ? LIMITES.reposDefaut : r.repos;
   if (!entier(repos, LIMITES.reposMin, LIMITES.repos)) throw err('Repos invalide (10 s à 24 h).');
   o.repos = repos;
@@ -351,6 +345,42 @@ export function plageOuverte(p, maintenant) {
   }
   return !p.jours || p.jours.includes(jour);
 }
+// Si : groupe {mode: 'tous' (ET) | 'un' (OU), conditions: [condition | {groupe: groupe}]} (demande du 18/12 : « Si (A ou B) et (C ou (D et E)) ») ;
+// PROFONDEUR niveaux au plus (le Si compris), 1 élément au moins par groupe ; feuilles() : les conditions dans l'ordre de lecture (mémoire du moteur, Tester).
+// Règle sans groupe : forme d'avant inchangée (une version précédente la lit telle quelle).
+export const PROFONDEUR = 3;
+function validerPlage(p) {
+  const g = {};
+  if (!p || typeof p !== 'object' || Array.isArray(p)) throw err('Plage invalide.');
+  if (p.jours !== undefined) {
+    if (!Array.isArray(p.jours) || !p.jours.length || !p.jours.every((j) => entier(j, 1, 7))) throw err('Jours invalides (1 lundi à 7 dimanche).');
+    g.jours = [...new Set(p.jours)].sort();
+  }
+  if (p.de !== undefined || p.a !== undefined) {
+    if (typeof p.de !== 'string' || !HEURE.test(p.de) || typeof p.a !== 'string' || !HEURE.test(p.a) || p.de === p.a) throw err('Horaires de la plage invalides.');
+    g.de = p.de; g.a = p.a;
+  }
+  return g;
+}
+// Règle active maintenant d'après « Pendant » (aucun créneau : toujours)
+export const pendantOuvert = (r, maintenant) => (r.plages ? r.plages.some((p) => plageOuverte(p, maintenant)) : plageOuverte(r.plage, maintenant));
+export function validerQuand(q, niveau) {
+  if (!q || typeof q !== 'object' || Array.isArray(q)) throw err('Conditions attendues.');
+  if (!['tous', 'un'].includes(q.mode)) throw err('Choisissez ET ou OU.');
+  if (!Array.isArray(q.conditions) || !q.conditions.length || q.conditions.length > LIMITES.conditions) throw err('Au moins une condition et une action sont nécessaires.');
+  return { mode: q.mode, conditions: q.conditions.map((x) => {
+    if (x && typeof x === 'object' && x.groupe !== undefined) {
+      if (niveau >= PROFONDEUR) throw err('Trois niveaux de groupes au plus.');
+      return { groupe: validerQuand(x.groupe, niveau + 1) };
+    }
+    return validerCondition(x);
+  }) };
+}
+export const feuilles = (q) => q.conditions.flatMap((x) => (x && x.groupe ? feuilles(x.groupe) : [x]));
+// Résultat d'un groupe d'après les résultats de ses feuilles (rs, dans l'ordre de feuilles()) ; i : position courante
+export function evaluerQuand(q, rs, i = { n: 0 }) {
+  return combiner(q.mode, q.conditions.map((x) => (x && x.groupe ? evaluerQuand(x.groupe, rs, i) : rs[i.n++])));
+}
 // Combinaison : tous (un faux -> faux, sinon une inconnue -> inconnue) ; un (un vrai -> vrai, sinon une inconnue -> inconnue)
 export function combiner(mode, rs) {
   if (mode === 'tous') return rs.includes(false) ? false : rs.includes(null) ? null : true;
@@ -362,9 +392,9 @@ export function combiner(mode, rs) {
 // (redémarrage, retour d'une source : rien n'est déclenché pour un état déjà là).
 export function evaluerRegle(r, inst, m, t, maintenant) {
   if (!Array.isArray(m.conditions)) m.conditions = [];
-  const rs = r.quand.conditions.map((c, i) => evaluerCondition(c, inst, m.conditions[i] || (m.conditions[i] = {}), t, maintenant));
-  let res = combiner(r.quand.mode, rs);
-  if (res === true && !plageOuverte(r.plage, maintenant)) res = false;
+  const rs = feuilles(r.quand).map((c, i) => evaluerCondition(c, inst, m.conditions[i] || (m.conditions[i] = {}), t, maintenant));
+  let res = evaluerQuand(r.quand, rs);
+  if (res === true && !pendantOuvert(r, maintenant)) res = false;
   const prec = m.resultat;
   m.resultat = res;
   let declencher = null, motif;

@@ -237,7 +237,7 @@
     });
     ci.appendChild(pb);
     if (brouillon.hub) ci.appendChild(el("p", "hb-note me-geonote", "Position du hub : lue par le serveur à l'enregistrement."));
-    else if (geoEtat === "refus") ci.appendChild(el("p", "hb-note me-geonote", APP.apk && APP.apk.present ? "Position indisponible dans l'application Android : saisissez-la, ou prenez celle du hub." : "Position refusée ou indisponible : autorisez-la dans le navigateur, ou saisissez-la."));
+    else if (geoEtat === "refus") ci.appendChild(el("p", "hb-note me-geonote", APP.apk && APP.apk.present ? (APP.apk.pos ? "Position refusée ou indisponible : autorisez la position de Domowa dans les réglages d'Android et activez la localisation, ou saisissez-la." : "Position indisponible dans cette version de l'application Android : mettez-la à jour, saisissez la position, ou prenez celle du hub.") : "Position refusée ou indisponible : autorisez-la dans le navigateur, ou saisissez-la."));
     ci.appendChild(el("p", "hb-note", "Seule la position, arrondie à 1 km environ, part vers Open-Meteo, toutes les 15 minutes au plus. Prévisions : Internet seulement."));
     w.appendChild(ci);
     // Colonne stations

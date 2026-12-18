@@ -48,17 +48,32 @@
 .au-item .hb-ic{margin-left:0}
 .au-itxt{flex:1;min-width:0;min-height:44px;padding:6px 12px;text-align:left;font-size:14px;font-weight:400;line-height:1.35;border-radius:var(--r-bouton);background:var(--surface-7);border:1px solid var(--trait-18);color:var(--text)}
 .au-ajout{width:100%;margin:2px 0 0}
+/* Si : groupes ET / OU (demande du 18/12) ; pastille ET / OU entre deux éléments d'un groupe (un appui change tout le groupe), groupe imbriqué en retrait avec un trait à gauche */
+.au-ajouts{display:flex;gap:8px}
+.au-ajouts .au-ajout{flex:1}
+.au-op{position:relative;display:block;min-height:34px;min-width:64px;margin:2px auto 8px;padding:0 14px;border-radius:var(--r-pilule);font-size:13px;font-weight:600;letter-spacing:var(--sec-espace);background:var(--accent-24);border:1px solid var(--accent);color:var(--texte-96-b)}
+.au-op.ou{background:var(--alerte-13);border-color:var(--alerte-64-a40);color:var(--alerte-74)}
+.au-op::after{content:"";position:absolute;left:-1px;right:-1px;top:-6px;bottom:-6px}
+.au-groupe{margin:0 0 8px;padding:8px 0 2px 12px;border-left:3px solid var(--accent);border-radius:0 var(--r-carte-int) var(--r-carte-int) 0;background:var(--surface-7)}
+.au-groupe.au-n3{border-left-color:var(--alerte-74)}
 .au-segs{margin-bottom:8px}
 .au-segs-l{width:100%}
 .au-segs-l .q-seg{padding:0 8px;font-size:13px;white-space:nowrap}
-.au-jours,.au-choix{display:flex;flex-wrap:wrap;gap:6px}
+.au-choix{display:flex;flex-wrap:wrap;gap:6px}
+/* Jours de « Pendant » (demande du 18/12) : toujours sur une ligne, bulles qui se partagent la largeur (zone de 44 px par ::after) */
+.au-jours{display:flex;gap:4px;max-width:420px}
+.au-jours .au-jour{flex:1 1 0;min-width:0;padding:0}
+.au-jours .au-jour::after{left:-3px;right:-3px}
 .au-jour{min-height:40px;min-width:44px;padding:0 12px;font-size:14px;font-weight:500;border-radius:var(--r-pilule);background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-70);position:relative}
 .au-jour::after{content:"";position:absolute;left:-1px;right:-1px;top:-3px;bottom:-3px}
 .au-jour.on{background:var(--accent-24);border-color:var(--accent);color:var(--texte-96-b)}
-.au-toute{white-space:nowrap}
-.au-heures{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
-.au-hlab{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--texte-70)}
-.au-heure{width:130px;height:46px}
+.au-case{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;font-size:15px;color:var(--text);cursor:pointer}
+.au-case input{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-box;width:22px;height:22px;margin:0;border:2px solid var(--trait-33);border-radius:var(--r-case);background:transparent;display:inline-grid;place-content:center;cursor:pointer}
+.au-case input:checked{background:var(--sel);border-color:var(--sel)}
+.au-case input:checked::after{content:"✓";font-size:15px;line-height:1;color:var(--texte-7)}
+.au-heures{display:flex;align-items:center;gap:8px;margin-top:4px;max-width:420px}
+.au-hlab{flex:none;font-size:14px;color:var(--texte-70)}
+.au-heure{flex:1 1 0;min-width:0;height:46px;padding:0 10px}
 .au-opts .hb-lab{margin-top:10px}
 .au-form .au-duo{grid-template-columns:1fr 1fr}
 /* Fenêtres des conditions et des actions */
@@ -80,3 +95,7 @@
   #viewAuto>.au-cols{flex:none}
   .au-col{overflow:visible}
 }
+/* Smartphone (demande du 18/12 : tête qui déborde en portrait) : nom sur la ligne du dessous, retour à gauche, Enregistrer à droite */
+.tel .au-tete{flex-wrap:wrap}
+.tel .au-nom{order:3;flex-basis:100%;min-width:0}
+.tel .au-enreg{margin-left:auto}

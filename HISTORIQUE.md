@@ -6,6 +6,9 @@
 - Automatisations (Plus › Scénario › Automatisations) : « quand … alors … sinon » sur toute mesure ou état d'appareil, la météo, les prévisions, l'heure, le lever et le coucher du soleil ; actions sur lumières, prises, pièces, scènes, animations, commandes d'appareils (jamais serrure, alarme, sirène, vanne ni portail), bandeaux ; « Tester », « Lancer », historique ; réaction immédiate aux changements des hubs ; garde-fou contre les boucles.
 - Modèle « Climat » : chauffage asservi à la température intérieure, à la météo et à une fenêtre ouverte.
 - Widgets de la pièce : panneau à la hauteur de son contenu, réduit à l'essentiel s'il est trop haut, « Ajuster » en mode Ranger, « Appliquer » et cadran dans la largeur du widget, noms sur deux lignes ; en portrait, grille plus large et fenêtre « Widgets » alignée.
+- Révision 2 (18/12/2026) : automatisations : « Si » remplace « quand », conditions en groupes ET / OU imbriqués (par exemple Si (A ou B) et (C ou (D et E))) ; « Pendant » : jusqu'à 7 créneaux, jours et heures différents selon les jours, « Toute la journée » en case à cocher ; éditeur lisible en portrait (nom sous la tête, jours sur une ligne).
+- Révision 2 : contour de sélection dessiné à l'intérieur des boutons et des champs, dans toute l'application : il ne cache plus aucun texte voisin.
+- Révision 2 : l'application Android demande la position du téléphone (approximative, seulement quand la page de la météo la demande) ; installer le nouvel APK.
 
 ## V2.5 - Scènes complètes et écrans
 - Scènes : une scène garde aussi l'état des autres appareils (chauffage, volets, ventilateur, lecteur…) et peut allumer les lampes en fondu (jusqu'à 60 s) ; « ↶ Revenir à l'état d'avant » pendant 10 minutes après son lancement.

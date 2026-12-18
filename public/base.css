@@ -27,7 +27,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 button{font-family:inherit;font-size:17px;border:0;border-radius:14px;min-height:52px;padding:0 18px;font-weight:600;cursor:pointer;color:var(--text)}
 button:disabled{opacity:.4}
-:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+:focus-visible{outline:2px solid var(--sel);outline-offset:-2px}
 .banner.err{background:var(--danger-16);color:var(--danger-85)}
 .banner.warn{background:var(--alerte-15);color:var(--alerte-77)}
 .banner.ok{background:var(--succes-14);color:var(--succes-76)}

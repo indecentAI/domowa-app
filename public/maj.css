@@ -17,7 +17,7 @@
 .mj-note.mj-tete{font-weight:600;color:var(--neutre-100)}
 .mj-pied{display:flex;flex-direction:column;gap:10px;margin-top:8px}
 .mj-pied button{min-height:44px}
-.mj-arme{outline:2px solid var(--alerte-70);outline-offset:2px}
+.mj-arme{outline:2px solid var(--alerte-70);outline-offset:-2px}
 .mj-motif{color:var(--alerte-77-c)}
 .mj-echec{display:flex;align-items:center;gap:10px}
 .mj-echtxt{flex:1;min-width:0}

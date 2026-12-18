@@ -1,5 +1,5 @@
 // @zone automatisations | Onglet Automatisations (étape auto-ecran, #viewAuto, préfixe au- ; règle « Automatisations » de .claude/rules/automatisations.md) : liste des règles
-// (état, lancer, tester, ON / OFF, modifier, supprimer ; interrupteur général), éditeur dans la vue (Nom, Quand : toutes ou au moins une, conditions, plage ; Alors, Sinon, options),
+// (état, lancer, tester, ON / OFF, modifier, supprimer ; interrupteur général), éditeur dans la vue (Nom, Si : conditions en groupes ET / OU imbriqués, Pendant : créneaux ; Alors, Sinon, options),
 // fenêtre d'une condition ou d'une action (catalogue GET /api/automatisations/sources, lu à l'ouverture de l'éditeur). Réglages réservés à un appareil Admin (classe adm,
 // contrôle sur le serveur). Lecture GET /api/automatisations à chaque actualisation (APP.surActualisation), toutes les 5 s tant que l'onglet est ouvert. Entrée du menu : APP.nav.action.
 (function () {
@@ -72,11 +72,6 @@
     }
     return a.type;
   }
-  function libPlage(p) {
-    if (!p) return "";
-    const j = p.jours ? (p.jours.length === 5 && p.jours.join() === "1,2,3,4,5" ? "en semaine" : p.jours.length === 2 && p.jours.join() === "6,7" ? "le week-end" : p.jours.map((x) => JOURS_LONGS[x - 1]).join(", ")) : "";
-    return [j, p.de ? "de " + p.de + " à " + p.a : ""].filter(Boolean).join(" ");
-  }
 
   // --- Lecture
   function majEtat(d) {
@@ -144,9 +139,9 @@
     c.appendChild(head);
     const [t, k] = etatTexte(r);
     c.appendChild(el("div", "au-etat " + k, t));
-    const q = r.quand.conditions.map(libCondition);
-    c.appendChild(el("div", "au-ligne", "Quand " + (q.length > 1 ? (r.quand.mode === "tous" ? "toutes : " : "au moins une : ") : "") + q.join(r.quand.mode === "tous" ? " et " : " ou ")));
-    if (r.plage) c.appendChild(el("div", "au-ligne", "Pendant : " + libPlage(r.plage)));
+    c.appendChild(el("div", "au-ligne", "Si " + phrase(r.quand)));
+    const cr = r.plages || (r.plage ? [r.plage] : []);
+    if (cr.length) c.appendChild(el("div", "au-ligne", "Pendant : " + cr.map(libCreneau).join(" ; ")));
     c.appendChild(el("div", "au-ligne", "Alors : " + r.alors.map(libAction).join(", puis ")));
     if (r.sinon && r.sinon.length) c.appendChild(el("div", "au-ligne", "Sinon : " + r.sinon.map(libAction).join(", puis ")));
     const d = r.etat && r.etat.dernier;
@@ -168,13 +163,14 @@
       if (err) { APP.banner(err, "err"); return; }
       const f = fenetre("Test : " + r.nom);
       f.body.appendChild(el("p", "hb-note", d.resultat === true ? "Les conditions sont remplies maintenant." : d.resultat === false ? "Les conditions ne sont pas remplies maintenant." : "Une donnée manque : la règle ne se déclencherait pas."));
-      r.quand.conditions.forEach((c, i) => {
+      feuilles(r.quand).forEach((c, i) => {
         const x = d.conditions[i] || {}, l = el("div", "hb-ligne au-tligne");
         l.appendChild(el("span", "hb-lib", libCondition(c)));
         l.appendChild(el("span", "hb-val " + (x.etat === true ? "ok" : x.etat === false ? "ko" : ""), (x.etat === true ? "oui" : x.etat === false ? "non" : "inconnue") + (x.valeur !== undefined && x.valeur !== null ? " (" + (CIELS[x.valeur] || valeurTexte(x.valeur)) + ")" : "")));
         f.body.appendChild(l);
       });
-      if (r.plage) f.body.appendChild(el("p", "hb-note", "Plage : " + libPlage(r.plage) + "."));
+      const cr = r.plages || (r.plage ? [r.plage] : []);
+      if (cr.length) f.body.appendChild(el("p", "hb-note", "Pendant : " + cr.map(libCreneau).join(" ; ") + "."));
     });
   }
   function historique() {
@@ -214,10 +210,52 @@
     if (APP.tel) { const pied = el("div", "au-pied adm"); pied.appendChild(bouton("b-main au-nouv", "+ Nouvelle automatisation", () => ouvrirEditeur(null))); pied.appendChild(bouton("b-small au-climat", "Modèle Climat", modeleClimat)); v.appendChild(pied); }
   }
 
+  // --- Si : groupes ET / OU (demande du 18/12 : « Si (A ou B) et (C ou (D et E)) ») ; 3 niveaux, 10 conditions en tout ; ET / OU d'un groupe : pastille entre deux éléments
+  const PROF = 3, MAXC = 10;
+  const feuilles = (q) => q.conditions.reduce((l, x) => l.concat(x && x.groupe ? feuilles(x.groupe) : [x]), []);
+  const lien = (q) => (q.mode === "tous" ? " et " : " ou ");
+  function phrase(q) {
+    const t = q.conditions.map((x) => (x && x.groupe ? (x.groupe.conditions.length > 1 ? "(" + phrase(x.groupe) + ")" : phrase(x.groupe)) : libCondition(x))).join(lien(q));
+    return t;
+  }
+  // Groupe vide retiré, groupe d'un seul élément remplacé par cet élément (à l'enregistrement et après un retrait)
+  function normaliser(q) {
+    const l = [];
+    q.conditions.forEach((x) => {
+      if (!(x && x.groupe)) { l.push(x); return; }
+      const n = normaliser(x.groupe);
+      if (!n.conditions.length) return;
+      if (n.conditions.length === 1) l.push(n.conditions[0]); else l.push({ groupe: n });
+    });
+    return { mode: q.mode, conditions: l };
+  }
+  function groupe(box, q, niveau) {
+    const n = feuilles(brouillon.quand).length;
+    q.conditions.forEach((x, i) => {
+      if (i) {
+        const op = bouton("au-op" + (q.mode === "tous" ? " et" : " ou"), q.mode === "tous" ? "ET" : "OU", () => { q.mode = q.mode === "tous" ? "un" : "tous"; change(); });
+        op.setAttribute("aria-label", (q.mode === "tous" ? "ET" : "OU") + " : passer à " + (q.mode === "tous" ? "OU" : "ET"));
+        box.appendChild(op);
+      }
+      if (x && x.groupe) {
+        const gb = el("div", "au-groupe au-n" + (niveau + 1));
+        groupe(gb, x.groupe, niveau + 1);
+        box.appendChild(gb);
+      } else box.appendChild(ligne(libCondition(x), () => fenetreCondition(x, (c) => { q.conditions[i] = c; change(); }), () => { q.conditions.splice(i, 1); brouillon.quand = normaliser(brouillon.quand); change(); }));
+    });
+    if (n >= MAXC) return;
+    const aj = el("div", "au-ajouts");
+    aj.appendChild(bouton("b-small au-ajout", "+ Condition", () => fenetreCondition(null, (c) => { q.conditions.push(c); change(); })));
+    if (niveau < PROF && q.conditions.length) aj.appendChild(bouton("b-small au-ajout au-ajg", "+ Groupe", () => fenetreCondition(null, (c) => { q.conditions.push({ groupe: { mode: q.mode === "tous" ? "un" : "tous", conditions: [c] } }); change(); })));
+    box.appendChild(aj);
+  }
+
   // --- Éditeur (dans la vue)
   function ouvrirEditeur(r, modele) {
-    brouillon = modele ? modele : r ? structuredClone({ nom: r.nom, actif: r.actif !== false, quand: r.quand, plage: r.plage, alors: r.alors, sinon: r.sinon || [], repos: r.repos, execution: r.execution })
+    brouillon = modele ? modele : r ? structuredClone({ nom: r.nom, actif: r.actif !== false, quand: r.quand, plages: r.plages || (r.plage ? [r.plage] : []), alors: r.alors, sinon: r.sinon || [], repos: r.repos, execution: r.execution })
       : { nom: "Nouvelle automatisation", actif: true, quand: { mode: "tous", conditions: [] }, alors: [], sinon: [], repos: 60, execution: "unique" };
+    if (!Array.isArray(brouillon.plages)) brouillon.plages = brouillon.plage ? [brouillon.plage] : [];
+    delete brouillon.plage;
     editId = r ? r.id : null; modifie = !r || !!modele; mode = "editeur";
     if (APP.view !== VUE) APP.nav.vue(VUE);
     chargerCatalogue(() => construireEditeur());
@@ -230,8 +268,10 @@
   const change = () => { modifie = true; construireEditeur(); };
   function enregistrer() {
     const b = structuredClone(brouillon);
+    b.quand = normaliser(b.quand);
     if (!b.sinon.length) delete b.sinon;
-    if (!b.plage || (!b.plage.jours && !b.plage.de)) delete b.plage;
+    b.plages = b.plages.filter((p) => p.jours || p.de); delete b.plage;
+    if (!b.plages.length) delete b.plages;
     poster(editId ? "/api/automatisations/" + editId + "/modifier" : "/api/automatisations", { automatisation: b }, editId ? "Automatisation enregistrée." : "Automatisation créée.", (err) => {
       if (err) return;
       modifie = false; mode = "liste"; brouillon = null; rendre();
@@ -263,48 +303,21 @@
     nom.oninput = () => { brouillon.nom = nom.value; modifie = true; };
     tete.appendChild(nom);
     const ok = bouton("b-main au-enreg", "Enregistrer", enregistrer);
-    ok.disabled = !brouillon.quand.conditions.length || !brouillon.alors.length;
+    ok.disabled = !feuilles(brouillon.quand).length || !brouillon.alors.length;
     tete.appendChild(ok);
     v.appendChild(tete);
     if (!cat) v.appendChild(el("div", "hb-note", "Lecture des appareils…"));
     const cols = el("div", "au-cols");
-    // Colonne Quand
+    // Colonne Si : groupes ET / OU imbriqués (demande du 18/12)
     const g = el("div", "au-col");
-    g.appendChild(el("div", "hb-sec", "Quand"));
-    if (brouillon.quand.conditions.length > 1) g.appendChild(segs([["tous", "Toutes les conditions"], ["un", "Au moins une"]], brouillon.quand.mode, (m) => { brouillon.quand.mode = m; change(); }, "au-segs-l"));
-    const lc = brouillon.quand.conditions;
-    lc.forEach((c, i) => g.appendChild(ligne(libCondition(c), () => fenetreCondition(c, (n) => { lc[i] = n; change(); }), () => { lc.splice(i, 1); change(); })));
-    if (lc.length < 10) g.appendChild(bouton("b-small au-ajout", "+ Condition", () => fenetreCondition(null, (n) => { lc.push(n); change(); })));
+    g.appendChild(el("div", "hb-sec", "Si"));
+    groupe(g, brouillon.quand, 1);
+    // Pendant : liste de créneaux (étape auto-creneaux, demande du 18/12) ; active dès qu'un créneau est ouvert ; aucun : tout le temps
     g.appendChild(el("div", "hb-sec", "Pendant"));
-    const p = brouillon.plage || {};
-    const jours = el("div", "au-jours");
-    JOURS.forEach((j, i) => {
-      const on = !p.jours || p.jours.includes(i + 1);
-      const b = bouton("au-jour" + (on ? " on" : ""), j, () => {
-        let l = p.jours ? p.jours.slice() : [1, 2, 3, 4, 5, 6, 7];
-        l = on ? l.filter((x) => x !== i + 1) : l.concat(i + 1).sort();
-        if (!l.length) return;
-        brouillon.plage = Object.assign({}, p, { jours: l.length === 7 ? undefined : l }); if (!brouillon.plage.jours) delete brouillon.plage.jours;
-        change();
-      });
-      b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", JOURS_LONGS[i]);
-      jours.appendChild(b);
-    });
-    g.appendChild(jours);
-    const h = el("div", "au-heures");
-    const toute = bouton("au-jour au-toute" + (p.de ? "" : " on"), "Toute la journée", () => {
-      brouillon.plage = Object.assign({}, p); if (p.de) { delete brouillon.plage.de; delete brouillon.plage.a; } else { brouillon.plage.de = "08:00"; brouillon.plage.a = "22:00"; }
-      change();
-    });
-    toute.setAttribute("aria-pressed", p.de ? "false" : "true");
-    h.appendChild(toute);
-    if (p.de) ["de", "a"].forEach((k) => {
-      const lab = el("label", "au-hlab", k === "de" ? "de" : "à");
-      const i = el("input", "hb-in au-heure"); i.type = "time"; i.value = p[k]; i.setAttribute("aria-label", k === "de" ? "Début" : "Fin");
-      i.onchange = () => { if (/^\d\d:\d\d$/.test(i.value)) { brouillon.plage[k] = i.value; modifie = true; } };
-      lab.appendChild(i); h.appendChild(lab);
-    });
-    g.appendChild(h);
+    const lp = brouillon.plages;
+    if (!lp.length) g.appendChild(el("div", "hb-note", "Tout le temps. Ajoutez des créneaux pour limiter la règle à certains jours ou certaines heures."));
+    lp.forEach((p, i) => g.appendChild(ligne(libCreneau(p), () => fenetreCreneau(p, (n) => { lp[i] = n; change(); }), () => { lp.splice(i, 1); change(); })));
+    if (lp.length < 7) g.appendChild(bouton("b-small au-ajout au-ajc", "+ Créneau", () => fenetreCreneau(null, (n) => { lp.push(n); change(); })));
     cols.appendChild(g);
     // Colonne Alors / Sinon / options
     const d = el("div", "au-col");
@@ -409,6 +422,50 @@
     return null;
   }
 
+  // Créneau {jours?, de?, a?} : « L M M J V · 06:30 à 08:00 » ; fenêtre : jours en bulles sur une ligne, case « Toute la journée », dessous « de … à … » sur une ligne
+  function libCreneau(p) {
+    const j = p.jours ? p.jours.map((x) => JOURS[x - 1]).join(" ") : "Tous les jours";
+    return j + " · " + (p.de ? p.de + " à " + p.a : "toute la journée");
+  }
+  function fenetreCreneau(p0, fini) {
+    formulaire(p0 ? "Créneau" : "Nouveau créneau", p0 || { jours: [1, 2, 3, 4, 5], de: "08:00", a: "22:00" }, (f, p) => {
+      f.appendChild(el("div", "hb-lab", "Jours"));
+      const jours = el("div", "au-jours");
+      JOURS.forEach((j, i) => {
+        const on = !p.jours || p.jours.includes(i + 1);
+        const b = bouton("au-jour" + (on ? " on" : ""), j, () => {
+          let l = p.jours ? p.jours.slice() : [1, 2, 3, 4, 5, 6, 7];
+          l = on ? l.filter((x) => x !== i + 1) : l.concat(i + 1).sort();
+          if (!l.length) return;
+          if (l.length === 7) delete p.jours; else p.jours = l;
+          f.refaire();
+        });
+        b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", JOURS_LONGS[i]);
+        jours.appendChild(b);
+      });
+      f.appendChild(jours);
+      const tl = el("label", "au-case"), cb = el("input", "");
+      cb.type = "checkbox"; cb.checked = !p.de;
+      cb.onchange = () => { if (cb.checked) { delete p.de; delete p.a; } else { p.de = "08:00"; p.a = "22:00"; } f.refaire(); };
+      tl.appendChild(cb); tl.appendChild(el("span", "", "Toute la journée"));
+      f.appendChild(tl);
+      if (p.de) {
+        const h = el("div", "au-heures");
+        ["de", "a"].forEach((k) => {
+          h.appendChild(el("span", "au-hlab", k === "de" ? "de" : "à"));
+          const i = el("input", "hb-in au-heure"); i.type = "time"; i.value = p[k]; i.setAttribute("aria-label", k === "de" ? "Début" : "Fin");
+          i.onchange = () => { if (/^\d\d:\d\d$/.test(i.value)) p[k] = i.value; };
+          h.appendChild(i);
+        });
+        f.appendChild(h);
+        f.appendChild(el("div", "hb-note", "Un créneau peut passer minuit : 22:00 à 06:00."));
+      }
+    }, (p) => {
+      if (p.de && p.de === p.a) return "Début et fin identiques.";
+      if (!p.jours && !p.de) return "Choisissez des jours ou des horaires.";
+      return p;
+    }, fini);
+  }
   // --- Fenêtre d'une condition
   const SOURCES = [["equipement", "Appareil ou capteur"], ["meteo", "Météo"], ["prevision", "Prévision"], ["heure", "Heure"], ["soleil", "Soleil"], ["domowa", "Domowa"]];
   function fenetreCondition(c0, fini) {
@@ -527,6 +584,9 @@
     const l = (liste || []).filter((x) => !fermes[x.id]).slice(0, 3);
     if (!l.length) { if (box) box.remove(); return; }
     if (!box) { box = el("div", "au-bandeaux"); box.id = "auBandeaux"; box.setAttribute("role", "status"); document.body.appendChild(box); }
+    const cle = l.map((x) => x.id).join(",");
+    if (box.dataset.cle === cle) return; // inchangés : rien n'est refait (le focus reste sur un bandeau)
+    box.dataset.cle = cle;
     box.replaceChildren();
     l.forEach((x) => {
       const b = bouton("au-band", "", () => {

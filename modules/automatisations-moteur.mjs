@@ -7,7 +7,7 @@ import { HttpError } from '../core/http.mjs';
 import { log, lireStrict, signalerIllisible, ecrireJson, nouvelId } from '../core/outils.mjs';
 import { equipementsDe, ecouteActive, surChangement, pannesReelles, lister, ecrireCapacite, actionScene, PRIORITE } from '../core/appareils.mjs';
 import { estOnOff } from '../core/modele.mjs';
-import { valider, evaluerRegle, emballee, LIMITES } from './automatisations-regles.mjs';
+import { valider, evaluerRegle, emballee, LIMITES, feuilles } from './automatisations-regles.mjs';
 
 export const FICHIER = 'automatisations.json';
 // PAS : 10 s ; DOMOWA_AUTO_PAS (banc seulement, 1000 a 60000 ms) l'abrege pour les essais
@@ -83,7 +83,7 @@ async function instantaneReel(besoin, frais = false, sales = new Set(), horloge 
 // Besoins des règles actives : météo, lieux, adaptateurs et éléments cités (préfixe de l'identifiant d'équipement « <adaptateur>:… »)
 export const besoinDe = (regles) => {
   const lieux = new Set(), adaptateurs = new Set(), elements = new Set(); let meteo = false;
-  for (const r of regles) for (const c of r.quand.conditions) {
+  for (const r of regles) for (const c of feuilles(r.quand)) {
     if (['meteo', 'prevision', 'soleil'].includes(c.source) || (c.source === 'domowa' && c.quoi === 'meteo_panne')) { meteo = true; if (c.lieu) lieux.add(c.lieu); }
     if (c.source === 'equipement') { adaptateurs.add(c.id.slice(0, c.id.indexOf(':'))); elements.add(c.element); }
   }
@@ -157,9 +157,9 @@ export function creerMoteur(d = {}) {
     enCours = true;
     try {
       const f = lire(), regles = actives(f);
-      const sig = regles.map((r) => r.id + JSON.stringify(r.quand) + JSON.stringify(r.plage || null)).join('|');
+      const sig = regles.map((r) => r.id + JSON.stringify(r.quand) + JSON.stringify(r.plages || r.plage || null)).join('|');
       if (sig !== signature) { // règle changée : sa mémoire est oubliée (nouvelle référence)
-        const garder = new Map(regles.map((r) => [r.id, r.id + JSON.stringify(r.quand) + JSON.stringify(r.plage || null)]));
+        const garder = new Map(regles.map((r) => [r.id, r.id + JSON.stringify(r.quand) + JSON.stringify(r.plages || r.plage || null)]));
         for (const id of [...mems.keys()]) if (!garder.has(id) || mems.get(id).sig !== garder.get(id)) mems.delete(id);
         signature = sig;
       }
@@ -172,7 +172,7 @@ export function creerMoteur(d = {}) {
       dernierInst = inst;
       const t = horloge(), maintenant = new Date(t);
       for (const r of regles) {
-        const sig1 = r.id + JSON.stringify(r.quand) + JSON.stringify(r.plage || null);
+        const sig1 = r.id + JSON.stringify(r.quand) + JSON.stringify(r.plages || r.plage || null);
         if (!mems.has(r.id)) mems.set(r.id, { sig: sig1 });
         const m = mems.get(r.id);
         let ev;
