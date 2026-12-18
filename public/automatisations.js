@@ -80,11 +80,14 @@
     if (d.lisible === undefined) delete etat.lisible;
     if (ouverte && mode === "liste") rendre();
     if (APP.autoBandeaux) APP.autoBandeaux(etat.bandeaux);
-    const s = compte();
+    const s = compte() + "|" + etat.regles.map((r) => (r.actif === false ? "0" : remplie(r) ? "2" : "1") + r.nom).join("|");
     if (s !== sigCarte) { sigCarte = s; if (APP.homeRafraichir) APP.homeRafraichir(); }
   }
   // Carte « Automatisations » de l'accueil (V2.6 étape accueil-scenario : ligne Scénario, après Scènes et Animations ; APP.homeActions, clé automatisations) :
-  // nombre d'automatisations (ON), ou « OFF » si l'interrupteur général est coupé ; toucher : onglet Automatisations ; aucun favori
+  // nombre d'automatisations (ON), ou « OFF » si l'interrupteur général est coupé ; toucher : onglet Automatisations ; aucun favori ;
+  // demande du 18/12 : noms des automatisations en texte simple séparés par « · » (.au-hn ; vert : Actif, conditions remplies ; atténué : OFF), une ligne .au-hrow qui défile en largeur
+  // Actif = conditions remplies maintenant (règle ON, interrupteur général ON, ni suspendue ni invalide)
+  const remplie = (r) => r.actif !== false && etat.actif !== false && !!r.etat && r.etat.resultat === true && !r.etat.suspendue && !r.etat.erreur;
   let sigCarte = "";
   function compte() {
     const n = etat.regles.length, on = etat.regles.filter((r) => r.actif !== false).length;
@@ -92,7 +95,19 @@
     if (etat.actif === false) return "OFF";
     return n + (n > 1 ? " automatisations" : " automatisation") + (on < n ? " · " + on + " ON" : "");
   }
-  APP.homeActions(() => APP.homeFavoris({ nom: "Automatisations", compte: compte(), ouvrir: () => APP.nav.vue(VUE), favoris: [] }).w, VUE);
+  APP.homeActions(() => {
+    const r = APP.homeFavoris({ nom: "Automatisations", compte: compte(), ouvrir: () => APP.nav.vue(VUE), favoris: [] });
+    r.carte.classList.add("au-hcarte");
+    if (etat.regles.length) {
+      r.carte.classList.add("au-avecn");
+      const l = el("div", "au-hrow fondu-x");
+      l.setAttribute("aria-label", "Automatisations");
+      etat.regles.forEach((x) => { const c = el("span", "au-hn" + (x.actif === false ? " off" : remplie(x) ? " on" : ""), x.nom); c.title = x.nom + (x.actif === false ? " : OFF" : remplie(x) ? " : Actif" : ""); l.appendChild(c); });
+      l.onclick = () => APP.nav.vue(VUE);
+      r.w.appendChild(l);
+    }
+    return r.w;
+  }, VUE);
   function charger(cb) { APP.api("GET", "/api/automatisations", null, (err, d) => { if (!err) majEtat(d); if (cb) cb(err); }); }
   function chargerCatalogue(cb) { APP.api("GET", "/api/automatisations/sources", null, (err, d) => { if (!err && d) cat = d; if (cb) cb(err); }); }
   APP.surActualisation(charger, 25);
@@ -147,10 +162,11 @@
   function carte(r) {
     const c = el("div", "scard au-carte" + (r.actif === false ? " au-off" : "")), head = el("div", "shead");
     const nm = el("div", "sname", r.nom); nm.title = r.nom; head.appendChild(nm);
+    if (remplie(r)) head.appendChild(el("span", "au-actif", "Actif")); // demande du 18/12 : texte vert quand les conditions sont remplies (remplace la pastille « Conditions remplies »)
     head.appendChild(el("div", "adm au-sw")).appendChild(inter(r.actif !== false, r.nom, () => poster("/api/automatisations/" + r.id + "/actif", { actif: r.actif === false }, null)));
     c.appendChild(head);
     const [t, k] = etatTexte(r);
-    c.appendChild(el("div", "au-etat " + k, t));
+    if (k !== "vrai") c.appendChild(el("div", "au-etat " + k, t));
     c.appendChild(el("div", "au-ligne", "Si " + phrase(r.quand)));
     const cr = r.plages || (r.plage ? [r.plage] : []);
     if (cr.length) c.appendChild(el("div", "au-ligne", "Pendant : " + cr.map(libCreneau).join(" ; ")));
@@ -203,14 +219,16 @@
     if (mode === "editeur") return;
     v.replaceChildren();
     const barre = el("div", "au-barre");
-    if (!APP.tel) barre.appendChild(bouton("b-main adm au-nouv", "+ Nouvelle automatisation", () => ouvrirEditeur(null)));
-    if (!APP.tel) barre.appendChild(bouton("b-small adm au-climat", "Modèle Climat", modeleClimat));
+    // Barre (demande du 18/12 : portrait rangé) : interrupteur général et lieu dans un même bloc ; en portrait (CSS) ce bloc d'abord, puis Nouvelle, puis Modèle Climat, Historique et ?
+    barre.appendChild(bouton("b-main adm au-nouv", "+ Nouvelle automatisation", () => ouvrirEditeur(null)));
+    barre.appendChild(bouton("b-small adm au-climat", "Modèle Climat", modeleClimat));
     barre.appendChild(bouton("b-small au-histo", "Historique", historique));
-    const g = el("div", "au-general adm");
-    g.appendChild(el("span", "au-glib", "Automatisations"));
-    g.appendChild(inter(etat.actif !== false, "Toutes les automatisations", () => poster("/api/automatisations/general", { actif: etat.actif === false }, etat.actif === false ? "Automatisations ON." : "Automatisations OFF : rien ne se déclenche.")));
+    const g = el("div", "au-general"), gt = el("div", "au-gtxt");
+    gt.appendChild(el("span", "au-glib", "Automatisations"));
+    gt.appendChild(el("span", "au-lieu", APP.lieu("Tournent sur cet appareil.")));
+    g.appendChild(gt);
+    g.appendChild(el("div", "adm au-gsw")).appendChild(inter(etat.actif !== false, "Toutes les automatisations", () => poster("/api/automatisations/general", { actif: etat.actif === false }, etat.actif === false ? "Automatisations ON." : "Automatisations OFF : rien ne se déclenche.")));
     barre.appendChild(g);
-    barre.appendChild(el("span", "hint", APP.lieu("Tournent sur cet appareil.")));
     const q = bouton("hb-ic au-aide", "?", aide); q.setAttribute("aria-label", "Aide"); barre.appendChild(q);
     v.appendChild(barre);
     if (etat.lisible === false) v.appendChild(el("div", "hb-err", etat.motif));
@@ -219,7 +237,6 @@
     if (!etat.regles.length) liste.appendChild(el("p", "au-vide", "Aucune automatisation. Créez-en une : quand une condition devient vraie (capteur, météo, heure, soleil), Domowa agit."));
     etat.regles.forEach((r) => liste.appendChild(carte(r)));
     v.appendChild(liste);
-    if (APP.tel) { const pied = el("div", "au-pied adm"); pied.appendChild(bouton("b-main au-nouv", "+ Nouvelle automatisation", () => ouvrirEditeur(null))); pied.appendChild(bouton("b-small au-climat", "Modèle Climat", modeleClimat)); v.appendChild(pied); }
   }
 
   // --- Si : groupes ET / OU (demande du 18/12 : « Si (A ou B) et (C ou (D et E)) ») ; 3 niveaux, 10 conditions en tout ; ET / OU d'un groupe : pastille entre deux éléments
@@ -321,22 +338,26 @@
     if (!cat) v.appendChild(el("div", "hb-note", "Lecture des appareils…"));
     const cols = el("div", "au-cols");
     // Colonne Si : groupes ET / OU imbriqués (demande du 18/12)
-    const g = el("div", "au-col");
-    g.appendChild(el("div", "hb-sec", "Si"));
-    groupe(g, brouillon.quand, 1);
+    // Chaque section dans son bloc .au-bloc (en portrait : une carte par section, demande du 18/12)
+    const g = el("div", "au-col"), si = el("div", "au-bloc au-si");
+    si.appendChild(el("div", "hb-sec", "Si"));
+    groupe(si, brouillon.quand, 1);
+    g.appendChild(si);
     // Pendant : liste de créneaux (étape auto-creneaux, demande du 18/12) ; active dès qu'un créneau est ouvert ; aucun : tout le temps
-    g.appendChild(el("div", "hb-sec", "Pendant"));
+    const pe = el("div", "au-bloc au-pendant");
+    pe.appendChild(el("div", "hb-sec", "Pendant"));
     const lp = brouillon.plages;
-    if (!lp.length) g.appendChild(el("div", "hb-note", "Tout le temps. Ajoutez des créneaux pour limiter la règle à certains jours ou certaines heures."));
-    lp.forEach((p, i) => g.appendChild(ligne(libCreneau(p), () => fenetreCreneau(p, (n) => { lp[i] = n; change(); }), () => { lp.splice(i, 1); change(); })));
-    if (lp.length < 7) g.appendChild(bouton("b-small au-ajout au-ajc", "+ Créneau", () => fenetreCreneau(null, (n) => { lp.push(n); change(); })));
+    if (!lp.length) pe.appendChild(el("div", "hb-note", "Tout le temps. Ajoutez des créneaux pour limiter la règle à certains jours ou certaines heures."));
+    lp.forEach((p, i) => pe.appendChild(ligne(libCreneau(p), () => fenetreCreneau(p, (n) => { lp[i] = n; change(); }), () => { lp.splice(i, 1); change(); })));
+    if (lp.length < 7) pe.appendChild(bouton("b-small au-ajout au-ajc", "+ Créneau", () => fenetreCreneau(null, (n) => { lp.push(n); change(); })));
+    g.appendChild(pe);
     cols.appendChild(g);
     // Colonne Alors / Sinon / options
     const d = el("div", "au-col");
     d.appendChild(blocActions("Alors", "alors"));
-    d.appendChild(blocActions("Sinon (quand les conditions ne sont plus remplies)", "sinon", brouillon.sinon.length ? null : "Facultatif : par exemple OFF quand il refait chaud."));
-    d.appendChild(el("div", "hb-sec", "Options"));
-    const o = el("div", "au-opts");
+    d.appendChild(blocActions("Sinon", "sinon", "Quand les conditions ne sont plus remplies." + (brouillon.sinon.length ? "" : " Facultatif : par exemple OFF quand il refait chaud.")));
+    const o = el("div", "au-bloc au-opts");
+    o.appendChild(el("div", "hb-sec", "Options"));
     const rl = el("label", "hb-lab", "Pas de nouveau déclenchement avant");
     const rs = el("select", "hb-in au-repos"); REPOS.forEach(([s, t]) => { const x = el("option", "", t); x.value = s; if (s === brouillon.repos) x.selected = true; rs.appendChild(x); });
     if (!REPOS.some(([s]) => s === brouillon.repos)) { const x = el("option", "", duree(brouillon.repos)); x.value = brouillon.repos; x.selected = true; rs.appendChild(x); }

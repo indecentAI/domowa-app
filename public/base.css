@@ -65,7 +65,12 @@ body{margin:0;font-size:18px;overflow:hidden;display:flex;flex-direction:column;
 @property --fx-d{syntax:"<length>";inherits:false;initial-value:0px}
 @keyframes fondu-x{from{--fx-g:0px;--fx-d:56px}8%{--fx-g:56px}92%{--fx-d:56px}to{--fx-g:56px;--fx-d:0px}}
 .fondu-x{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--fx-g),#000 calc(100% - var(--fx-d)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--fx-g),#000 calc(100% - var(--fx-d)),transparent);animation:fondu-x linear both;animation-timeline:scroll(self inline)}
-@media (prefers-reduced-motion:reduce){.b-anneau{animation-duration:2.4s}}
+/* Tirer pour actualiser (étape tirer-actualiser, tirer.js) : rond caché au-dessus de la vue, descendu par le geste (left, top et transform posés par le script), flèche d'accent au-delà du seuil, qui tourne pendant l'actualisation ; jamais une cible (pointer-events:none). */
+.tirer{position:fixed;left:50%;top:-52px;z-index:30;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--carte-fond);border:1px solid var(--carte-bord);box-shadow:var(--carte-ombre);color:var(--muted);opacity:0;pointer-events:none;transform:translate(-50%,0)}
+.tirer-anime{transition:transform .2s ease-out,opacity .2s ease-out}
+.tirer-pret{color:var(--accent)}
+.tirer-tourne svg{animation:b-tourne .8s linear infinite}
+@media (prefers-reduced-motion:reduce){.b-anneau,.tirer-tourne svg{animation-duration:2.4s}}
 button:active{filter:brightness(1.15)}
 .banner{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));width:max-content;max-width:min(560px,calc(100vw - 24px));margin:0;padding:12px 18px;border-radius:14px;border:1px solid var(--encre-a12);font-size:15px;line-height:1.35;z-index:1000;box-shadow:var(--flottant-ombre);cursor:pointer;padding-right:44px;opacity:0;transform:translate(-50%,24px);transition:opacity .25s ease,transform .25s ease}
 .banner.show{opacity:1;transform:translate(-50%,0)}

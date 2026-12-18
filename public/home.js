@@ -300,6 +300,7 @@
   };
 
   loadFavs();
+  APP.surTirer(loadFavs, 50); // étape tirer-actualiser : scénarios favoris de l'accueil relus
   APP.view = "home";
   APP.showTab("home");
   APP.render();

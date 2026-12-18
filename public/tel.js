@@ -133,12 +133,28 @@
   off.id = "alloffRail"; off.textContent = "Tout OFF";
   off.onclick = () => $("alloff").click();
   nav.appendChild(off);
+  // Étape plein-ecran (demande du 19/12) : « Plein écran » hors de l'APK (déjà en plein écran), à côté de Tout OFF : en paysage, texte au-dessus de Tout OFF
+  // dans le rail ; en portrait, icône seule à gauche de Tout OFF dans l'en-tête (même bouton déplacé, comme #status ; action : #fsBtn d'index.html)
+  const FS_ON = '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', FS_OFF = '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>';
+  const fs = (APP.apk && APP.apk.present) ? null : el("button", "hbtn tf-fs", "");
+  if (fs) {
+    fs.id = "fsTel"; fs.type = "button";
+    const peindreFs = () => {
+      const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      fs.innerHTML = SVG + (on ? FS_OFF : FS_ON) + "</svg>"; fs.appendChild(el("span", "tf-fs-nom", on ? "Quitter" : "Plein écran"));
+      fs.setAttribute("aria-label", on ? "Quitter le plein écran" : "Plein écran"); fs.title = fs.getAttribute("aria-label");
+    };
+    fs.onclick = () => $("fsBtn").click();
+    document.addEventListener("fullscreenchange", peindreFs); document.addEventListener("webkitfullscreenchange", peindreFs);
+    peindreFs();
+  }
   // V2.3 étape onglets-tablette : en paysage, l'en-tête est masqué ; l'état des hubs (#status : Connecté, Hors ligne ; appui : fenêtre Hubs) monte en haut du rail,
   // en portrait il revient dans l'en-tête, à sa place d'origine (même élément : texte, classe et appui de app.js et hubs.js gardés)
   const statut = $("status"), place = statut.nextSibling, mqPays = window.matchMedia("(orientation: landscape)");
   function placerStatut() {
     if (mqPays.matches) { if (statut.parentNode !== nav) nav.insertBefore(statut, nav.firstChild); }
     else if (statut.parentNode === nav) place.parentNode.insertBefore(statut, place);
+    if (fs) { if (mqPays.matches) nav.insertBefore(fs, off); else $("alloff").parentNode.insertBefore(fs, $("alloff")); } // étape plein-ecran
   }
   if (mqPays.addEventListener) mqPays.addEventListener("change", placerStatut); else mqPays.addListener(placerStatut);
   placerStatut();
@@ -249,9 +265,10 @@
     l.appendChild(el("div", "tf-sec", "Gestion"));
     const adm = APP.admin(); // V2.3 étape droits : appareil Usage, gestion et réglages communs masqués (Appareils autorisés en lecture seule)
     // Étape plus-ecrans : plus de ligne « Pièces » ici (doublon) : un seul écran Pièces (onglet, ou raccourci en tête de cet écran), crayon de chaque pièce = fenêtre « Pièces »
+    // Étape plus-ordre (demande du 18/12) : lignes de chaque rubrique (Gestion, Écran) par ordre alphabétique
+    if (adm && APP.ajout) l.appendChild(ligne("Ajouter un appareil", null, () => APP.ajout.ouvrir(), "tf-ajout-plus")); // étape ajout-socle
     if (adm && APP.camerasOpen) l.appendChild(ligne("Caméras", null, () => APP.camerasOpen()));
     if (adm && APP.hubs) l.appendChild(ligne("Hubs", null, () => APP.hubs.ouvrir()));
-    if (adm && APP.ajout) l.appendChild(ligne("Ajouter un appareil", null, () => APP.ajout.ouvrir(), "tf-ajout-plus")); // étape ajout-socle
     if (adm && APP.meteo) l.appendChild(ligne("Météo", null, () => APP.meteo.reglages(), "tf-meteo")); // étape meteo-gestion (demande du 18/12 : sortie de Réglages) : sources, villes et favoris (Admin)
     // Étape retour-fenetres : « Réglages » (sous-écran) ; point de mise à jour repris de sa ligne « Mises à jour »
     const lr = lignesReglages(adm);
@@ -259,10 +276,8 @@
     l.appendChild(el("div", "tf-sec", "Écran"));
     l.appendChild(ligne("Barre d'onglets", null, ouvrirReglage, "tf-onglets")); // V2.3 étape onglets : réglage propre à cet appareil, tout rôle (étape barre-onglets : nom « Barre d'onglets »)
     if (adm && APP.accueilOrg) l.appendChild(ligne("Organiser l'accueil", null, () => APP.accueilOrg.ouvrir(), "tf-org")); // V1.9 révision 3
-    const a = ligne("Actualiser", null, () => APP.refresh());
-    const st = el("span", "tf-nb", $("stamp").textContent || ""); st.id = "tfStamp"; a.appendChild(st);
-    l.appendChild(a);
-    if (!(APP.apk && APP.apk.present)) l.appendChild(ligne("Plein écran", null, () => $("fsBtn").click())); // V1.9 : l'APK est déjà en plein écran
+    // Étape plus-ordre : plus de ligne « Actualiser » (ni d'heure de la dernière lecture) : tirer la page vers le bas (tirer.js)
+    // Étape plein-ecran : « Plein écran » quitte l'écran Plus pour un bouton à côté de Tout OFF (#fsTel)
     l.appendChild(el("div", "tf-sec", "Affichage"));
     const aff = el("div", "tf-aff");
     APP.affichage.boutons(aff, "tf-affb");
@@ -399,7 +414,7 @@
     else if (APP.view === "pieces") { rendrePieces(); $("where").textContent = "Pièces"; } // étape barre-onglets
     else if (APP.view === "scenario") { rendreScenario(); $("where").textContent = "Scénario"; }
     else if (APP.view === "cameras") $("where").textContent = "Caméras";
-    else if (estPlus(APP.view)) { $("where").textContent = APP.view === "reglages" ? "Réglages" : "Plus"; const s = $("tfStamp"); if (s) s.textContent = $("stamp").textContent || ""; }
+    else if (estPlus(APP.view)) { $("where").textContent = APP.view === "reglages" ? "Réglages" : "Plus"; }
     majOnglets();
   }, 25);
   APP.surRole(function () { if (estPlus(APP.view)) rendrePlus(); }, 25); // V2.3 étape droits : rôle lu ou changé, écran Plus refait

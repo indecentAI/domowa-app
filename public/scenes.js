@@ -16,6 +16,7 @@
     for (i = 0; i < APP.scenesHub.length; i++) box.appendChild(carteHub(APP.scenesHub[i]));
   };
 
+  APP.surTirer(function () { if (APP.view === "scenes") APP.loadScenes(); }, 20); // étape tirer-actualiser : scénarios et scènes du hub relus, vue ouverte
   APP.loadScenes = function () {
     APP.api("GET", "/api/scenarios", null, function (err, d) {
       if (err || !d) { APP.banner(err || "Réponse inattendue.", "err"); return; }

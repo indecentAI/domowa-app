@@ -451,6 +451,7 @@
     });
   }
   setInterval(relire, 30000);
+  APP.surTirer(function () { relire(true); }, 40); // étape tirer-actualiser : état des caméras relu tout de suite (accueil ou vue Caméras)
   // Une fois par seconde, pour chaque flux : le temps de lecture avance-t-il ? (Rattrapage du direct : cameras-direct.js ; le lecteur nu ne saute jamais.)
   // Sinon « Image figée… » puis reconnexion (3 essais). Si le temps recule (boucle), reconnexion aussitôt.
   setInterval(function () {

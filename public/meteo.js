@@ -584,6 +584,7 @@
     return b;
   }
   APP.surActualisation(() => charger(false), 58);
+  APP.surTirer(() => charger(true), 58); // étape tirer-actualiser : sans attendre la minute entre deux lectures
   function APP_D() { return d; }
   APP.meteo = { choisirVille, ouvrir: (lieu) => ouvrir(false, lieu), reglages: () => ouvrir(true), charger: () => charger(true), icone, widget, FORMATS, lieux, signature: () => sigW };
   charger(true);

@@ -821,9 +821,15 @@
   // ---------- lecture ----------
   // Bandeau d'alarme (alarmes.js) : ouvrir la configuration d'un équipement, dès qu'il est dans la liste (lecture fraîche demandée)
   let aMontrer = null;
+  // Bug du 18/12 (carte Présence : vue restée sur « Climat ») : un filtre qui ne montre pas l'équipement passe à sa catégorie
+  function afficher(e) {
+    if (filtre !== "tous" && visibles().indexOf(e) < 0) { filtre = "cat:" + categorie(e); montrerFiltre = true; }
+    ouvrir(e);
+    if (APP.render) APP.render(); // onglet actif (catégorie épinglée, tel.js)
+  }
   function montrer(id) {
     const e = liste.filter((x) => x.id === id && !x.absent)[0];
-    if (e && vue) { aMontrer = null; ouvrir(e); return; }
+    if (e && vue) { aMontrer = null; afficher(e); return; }
     aMontrer = id; if (vue) charger(true);
   }
   function charger(frais) {
@@ -845,7 +851,7 @@
       rendre(true);
       const sc = JSON.stringify(C.categories(liste));
       if (sc !== sigCats) { sigCats = sc; if (!vue && APP.render) APP.render(); }
-      if (aMontrer) { const e = liste.filter((x) => x.id === aMontrer && !x.absent)[0]; aMontrer = null; if (e) ouvrir(e); }
+      if (aMontrer) { const e = liste.filter((x) => x.id === aMontrer && !x.absent)[0]; aMontrer = null; if (e) afficher(e); }
     });
   }
   function demarrer() { if (!timer) timer = setInterval(() => { if (!document.hidden && vue) charger(); }, 15000); }
@@ -866,6 +872,7 @@
   // Hors de la vue : liste relue toutes les 60 s au plus (actualisation de l'accueil, 15 s), pour les nombres des catégories ; accueil et écran Appareils redessinés s'ils changent
   let luLe = 0, sigCats = "";
   APP.surActualisation(() => { if (!vue && !document.hidden && Date.now() - luLe > 60000) charger(); }, 55);
+  APP.surTirer(() => charger(vue), 35); // étape tirer-actualiser : liste relue tout de suite (lecture fraîche, vue ouverte)
   // tuile(eq, ouvrirFn) (V2.3 étape pieces-vues-affichage) : même tuile que la grille, pour les raccourcis d'une pièce ; un appui hors des actions appelle ouvrirFn(eq)
   function tuileHors(eq, fn) { ouvrirIci = typeof fn === "function" ? fn : null; try { return tuile(eq); } finally { ouvrirIci = null; } }
   // V2.4 étape piece-plan (demandes du 04/12 : le panneau d'une pièce ne montre que les paramètres configurables de la sélection ; un équipement sans réglage

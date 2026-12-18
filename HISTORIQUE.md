@@ -3,15 +3,15 @@
 ## V2.6 - Météo et automatisations
 - Météo : carte « Météo » de l'accueil et détail (mesures avec leur source, 12 heures, 3 jours), à partir des capteurs de la maison et, si vous l'activez, d'Internet (Open-Meteo, seule la position arrondie à 1 km part) ; position prise sur cet appareil (navigateur) ou sur le hub.
 - Widgets « Météo » dans une pièce, autant que vous voulez, en trois formats : complet (4 × 4), compact (4 × 2), très compact (2 × 1) ; chacun demande sa ville dès qu'il est posé (« Maison » ou une ville cherchée par son nom) ; un onglet par ville dans le détail.
-- Automatisations (Plus › Scénario › Automatisations) : « quand … alors … sinon » sur toute mesure ou état d'appareil, la météo, les prévisions, l'heure, le lever et le coucher du soleil ; actions sur lumières, prises, pièces, scènes, animations, commandes d'appareils (jamais serrure, alarme, sirène, vanne ni portail), bandeaux ; « Tester », « Lancer », historique ; réaction immédiate aux changements des hubs ; garde-fou contre les boucles.
+- Automatisations (Plus › Scénario) : « quand … alors … sinon » sur les mesures, états d'appareils, météo, heure, soleil ; actions sur lumières, prises, pièces, scènes, animations, appareils (jamais serrure, alarme, sirène, vanne ni portail) ; « Tester », historique, garde-fou contre les boucles.
 - Modèle « Climat » : chauffage asservi à la température intérieure, à la météo et à une fenêtre ouverte.
 - Widgets de la pièce : panneau à la hauteur de son contenu, réduit à l'essentiel s'il est trop haut, « Ajuster » en mode Ranger, « Appliquer » et cadran dans la largeur du widget, noms sur deux lignes ; en portrait, grille plus large et fenêtre « Widgets » alignée.
-- Révision 2 (18/12/2026) : automatisations : « Si » remplace « quand », conditions en groupes ET / OU imbriqués (par exemple Si (A ou B) et (C ou (D et E))) ; « Pendant » : jusqu'à 7 créneaux, jours et heures différents selon les jours, « Toute la journée » en case à cocher ; éditeur lisible en portrait (nom sous la tête, jours sur une ligne).
-- Révision 2 : contour de sélection dessiné à l'intérieur des boutons et des champs, dans toute l'application : il ne cache plus aucun texte voisin.
-- Révision 2 : l'application Android demande la position du téléphone (approximative, seulement quand la page de la météo la demande) ; installer le nouvel APK.
-- Révision 3 (18/12/2026) : accueil : rubrique « Actions » renommée « Scénario » (Scènes, Animations, Automatisations) ; nouvelle rubrique « Infos » pour Présence et Météo (réglage de l'accueil repris tout seul) ; barre « Organiser l'accueil » lisible en portrait.
-- Révision 3 : carte Météo de l'accueil : jusqu'à 3 villes favorites (Maison comprise), un bouton chacune, la choisie contournée en vert ; ligne des prochaines heures qui défile au doigt. Favoris par l'étoile de la puce de chaque ville dans Plus › Météo, désormais dans Gestion (plus dans Réglages) ; villes du détail en puces séparées.
-- Révision 3 : position dans l'application Android : précise ou approximative au choix, second essai automatique et motif d'échec affiché ; installer le nouvel APK.
+- Révision 2 (18/12/2026) : automatisations : « Si » au lieu de « quand », groupes ET / OU imbriqués, « Pendant » jusqu'à 7 créneaux ; contour de sélection à l'intérieur des boutons, sans cacher de texte voisin ; APK : position du téléphone pour la météo.
+- Révision 3 (18/12/2026) : accueil en rubriques « Scénario » et « Infos » (Présence, Météo) ; carte Météo avec jusqu'à 3 villes favorites (étoile dans Plus › Météo, désormais dans Gestion) ; APK : position précise ou approximative, second essai et motif d'échec.
+- Révision 4 (19/12/2026) : tirer la page vers le bas relit tout ce qui est affiché ; écran Plus sans « Actualiser », Gestion et Écran par ordre alphabétique.
+- Révision 4 : « Plein écran » à côté de Tout OFF dans le navigateur (texte en paysage, icône en portrait), plus dans l'écran Plus.
+- Révision 4 : automatisations : « Actif » en vert seulement quand les conditions sont remplies ; noms des automatisations sur la carte de l'accueil ; liste et éditeur rangés en portrait.
+- Révision 4 : la carte Présence de l'accueil s'ouvre sur les personnes, plus sur le dernier filtre choisi.
 
 ## V2.5 - Scènes complètes et écrans
 - Scènes : une scène garde aussi l'état des autres appareils (chauffage, volets, ventilateur, lecteur…) et peut allumer les lampes en fondu (jusqu'à 60 s) ; « ↶ Revenir à l'état d'avant » pendant 10 minutes après son lancement.

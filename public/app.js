@@ -1,4 +1,4 @@
-// @zone socle | Objet global APP : $, el, api (XHR ; crochets APP.surRequete), bandeau, statut, setBusy, distant et lieu (V1.8 : page servie par l'ecoute reseau, « cet appareil » -> « le serveur »), colorOf, find, lights, selIds, roomKey, refresh (15 s, bandeau des pannes partielles ; crochets APP.surActualisation), render (crochets APP.onRender), showTab (crochets APP.surVue), demarrage.
+// @zone socle | Objet global APP : $, el, api (XHR ; crochets APP.surRequete), bandeau, statut, setBusy, distant et lieu (V1.8 : page servie par l'ecoute reseau, « cet appareil » -> « le serveur »), colorOf, find, lights, selIds, roomKey, refresh (15 s, bandeau des pannes partielles ; crochets APP.surActualisation), actualiserTout (geste « tirer vers le bas » ; crochets APP.surTirer), render (crochets APP.onRender), showTab (crochets APP.surVue), demarrage.
 var APP = window.APP = {
   devices: [], room: "all", sel: {}, busy: false, dragging: false,
   connErr: false, scenes: []
@@ -219,6 +219,11 @@ var APP = window.APP = {
     });
   }
   APP.refresh = function () { lireAppareils(); actualisations.lancer(); APP.lireRole(); };
+  // Étape tirer-actualiser : actualisation complète demandée par le geste « tirer vers le bas » (tirer.js) : APP.refresh, puis les crochets
+  // APP.surTirer(fn, ordre) des données lues à part (vue Appareils, caméras, météo, scénarios), lecture fraîche, jamais à chaque actualisation de 15 s.
+  var tirages = crochets("APP.surTirer");
+  APP.surTirer = tirages.ajouter;
+  APP.actualiserTout = function () { APP.refresh(); tirages.lancer(); };
 
   // Rendu : chaque fichier ajoute sa partie avec APP.onRender(fn, ordre), executee par ordre croissant
   // (pieces 10, menu 20, bulles 30, carte SmartThings 35, appareils independants de la piece 36, selection 40, piece de la selection 45, panneau des lumieres 90).

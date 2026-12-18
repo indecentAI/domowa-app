@@ -3,6 +3,9 @@
    paysage : rail à gauche, en-tête masqué, Tout OFF en bas du rail, état des hubs en haut du rail), marges de l'encoche et de la barre de gestes (safe-area : seule prise en compte de l'encoche,
    l'APK ne pose plus de marge native depuis l'étape encoche ; paysage : rail à gauche, contenu à droite) ; feuille de réglages : smartphone seulement (.tel). */
 #alloffRail{display:none}
+/* Étape plein-ecran (tel.js, #fsTel, hors de l'APK) : portrait, icône ronde de 44 px (hauteur de Tout OFF : en-tête inchangé) à gauche de Tout OFF dans l'en-tête ; paysage, texte au-dessus de Tout OFF dans le rail, masqué si le rail est trop court (téléphone en paysage : Tout OFF reste visible) */
+.tf-fs{width:44px;height:44px}
+.tf-fs-nom{display:none}
 /* Menu latéral, Accueil et menu « ⋯ » de l'ancien en-tête de la tablette : remplacés par les onglets et l'écran Plus (heure de lecture : ligne Actualiser) */
 #menuBtn,#homeBtn,#plusBtn,#stamp,#plusMenu,#menu,#scrim{display:none}
 .onglets{display:flex;flex:none;align-items:stretch;gap:2px;padding:4px calc(4px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left));background:linear-gradient(180deg,var(--surface-9),var(--surface-7-c));border-top:1px solid var(--ligne-a14);box-shadow:0 -4px 14px var(--ombre-a40);position:relative;z-index:2}
@@ -54,6 +57,9 @@
  .onglet{flex:1 1 0;min-height:44px;max-height:64px;padding:2px 0}
  /* État des hubs (#status, tel.js) en haut du rail : pastille sur deux lignes au plus */
  .onglets .status{flex:none;margin:0 0 4px;padding:7px 2px;white-space:normal;text-align:center;font-size:12px;line-height:15px;min-height:44px;box-sizing:border-box}
+ .onglets .tf-fs{width:auto;height:auto;min-height:48px;margin:6px 0 0;padding:4px 2px;border-radius:14px;font-size:12px;line-height:15px;color:var(--text)}
+ .onglets .tf-fs svg{display:none}
+ .onglets .tf-fs-nom{display:block;white-space:normal;text-align:center}
  #alloffRail{display:flex;flex:none;min-height:48px;margin-top:6px;font-size:13px;color:var(--alerte-74);background:linear-gradient(180deg,var(--alerte-18),var(--alerte-13));border:1px solid var(--alerte-64-a40)}
  .banner{bottom:12px;left:calc(50% + 42px)}
  .view{padding-right:calc(12px + env(safe-area-inset-right))}
@@ -63,3 +69,4 @@
 .tel .tf-poignee{display:block;position:sticky;top:-10px;z-index:3;width:100%;min-height:54px;margin:-10px 0 4px;padding:10px 0 0;border:0;border-radius:0;background:linear-gradient(180deg,var(--carte-haut) 75%,transparent);box-shadow:none}
 .tel .tf-poignee::before{content:"";display:block;width:44px;height:5px;margin:0 auto;border-radius:3px;background:var(--surface-27)}
 @media (orientation:landscape){.tel .tf-poignee{display:none}}
+@media (orientation:landscape) and (max-height:479px){.onglets .tf-fs{display:none}}

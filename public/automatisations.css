@@ -1,22 +1,39 @@
-/* @zone automatisations | onglet Automatisations (#viewAuto, préfixe au-, construit par automatisations.js) : liste (cartes .scard de scenarios.css), éditeur dans la vue (tête, deux colonnes en paysage : Quand et Pendant à gauche, Alors, Sinon et Options à droite ; empilées en portrait), fenêtres des conditions et des actions (cadre et champs : classes hb- de hubs.css) */
+/* @zone automatisations | onglet Automatisations (#viewAuto, préfixe au-, construit par automatisations.js) : liste (cartes .scard de scenarios.css), éditeur dans la vue (tête, deux colonnes en paysage : Quand et Pendant à gauche, Alors, Sinon et Options à droite ; en portrait une carte par section et tête fixée en haut), fenêtres des conditions et des actions (cadre et champs : classes hb- de hubs.css) */
 #viewAuto{flex-direction:column;align-items:stretch;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #viewAuto>*{flex:none}
 .au-barre{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .au-barre .b-small,.au-barre .b-main{margin-right:0}
-.au-barre .hint{margin:0}
-.au-general{display:flex;align-items:center;gap:2px;padding-left:12px;border-radius:var(--r-carte-int);background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
-.au-glib{font-size:14px;color:var(--texte-70)}
+.au-general{display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 2px 4px 14px;border-radius:var(--r-carte-int);background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
+.au-gtxt{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.au-glib{font-size:14px;font-weight:500;color:var(--text)}
+.au-lieu{font-size:12px;color:var(--muted)}
+.au-gsw{flex:none;margin-left:auto}
 .au-aide{margin-left:auto}
 .au-pause{margin-bottom:12px}
 .au-liste{display:flex;flex-wrap:wrap}
-.au-vide{color:var(--muted)}
-.au-pied{margin-top:4px}
-.au-pied .au-nouv{width:100%}
+.au-vide{margin:8px 2px 16px;font-size:15px;line-height:1.45;color:var(--muted)}
 .au-carte{width:380px;display:flex;flex-direction:column}
 .au-carte.au-off{opacity:.75}
 .au-carte .shead{gap:6px}
 .au-carte .sname{flex:1;min-width:0;margin-bottom:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .au-sw{flex:none}
+.au-actif{flex:none;font-size:13px;font-weight:600;color:var(--succes-59)}
+/* Carte « Automatisations » de l'accueil (demande du 18/12) : noms en texte simple séparés par « · » (pas de forme de bouton), une ligne qui défile en largeur (fondu-x) ; vert : Actif ; atténué : OFF */
+.hcard.au-hcarte.au-avecn{width:300px;height:116px;align-items:flex-start;padding-top:12px}
+.au-hrow{position:absolute;left:16px;right:16px;bottom:4px;display:flex;align-items:center;height:44px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap;cursor:pointer}
+.au-hrow::-webkit-scrollbar{display:none}
+.au-hn{flex:none;max-width:200px;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--texte-70)}
+.au-hn+.au-hn::before{content:"·";display:inline-block;margin:0 8px;color:var(--muted)}
+.au-hn.on{color:var(--succes-59);font-weight:500}
+.au-hn.off{color:var(--muted)}
+@media (max-height:680px) and (min-width:821px){.hcard.au-hcarte.au-avecn{height:108px;padding-top:8px}.au-hrow{bottom:2px}}
+.tel .hcard.au-hcarte.au-avecn{width:100%;height:auto;min-height:60px;align-items:center;padding-top:8px;padding-bottom:0}
+.tel .au-hrow{position:static;margin:0 14px}
+.tel .hwrap:has(.au-hrow){padding-bottom:2px;background:var(--carte-fond);border:1px solid var(--carte-bord);border-radius:var(--r-carte);box-shadow:var(--carte-ombre)}
+.tel .hwrap:has(.au-hrow)>.au-hcarte{background:transparent;border-color:transparent;box-shadow:none}
+@media (orientation:portrait){.tab .hcard.au-hcarte.au-avecn{width:100%;height:auto;min-height:60px;align-items:center;padding-top:8px;padding-bottom:0}.tab .au-hrow{position:static;margin:0 16px}
+ .tab .hwrap:has(.au-hrow){padding-bottom:2px;background:var(--carte-fond);border:1px solid var(--carte-bord);border-radius:var(--r-carte);box-shadow:var(--carte-ombre)}
+ .tab .hwrap:has(.au-hrow)>.au-hcarte{background:transparent;border-color:transparent;box-shadow:none}}
 .au-inter{min-height:44px;width:68px;padding:0 8px;border-radius:var(--r-bouton)}
 .au-etat{align-self:flex-start;margin:0 0 8px;padding:3px 10px;border-radius:var(--r-pilule);font-size:13px;font-weight:500;background:var(--surface-7);color:var(--texte-70)}
 .au-etat.vrai{background:var(--succes-10);color:var(--succes-59)}
@@ -42,7 +59,7 @@
 .au-enreg{min-height:46px;white-space:nowrap}
 .au-cols{display:flex;gap:12px}
 .au-col{flex:1;min-width:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 12px 12px;border-radius:var(--r-carte-int);background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
-.au-col>.hb-sec:first-child,.au-bloc:first-child>.hb-sec:first-child{margin-top:10px}
+.au-bloc:first-child>.hb-sec:first-child{margin-top:10px}
 .au-bloc{margin-bottom:6px}
 .au-item{display:flex;align-items:center;gap:6px;margin-bottom:6px}
 .au-item .hb-ic{margin-left:0}
@@ -75,6 +92,7 @@
 .au-hlab{flex:none;font-size:14px;color:var(--texte-70)}
 .au-heure{flex:1 1 0;min-width:0;height:46px;padding:0 10px}
 .au-opts .hb-lab{margin-top:10px}
+.au-bloc>.hb-sec+.hb-note{margin-bottom:8px}
 .au-form .au-duo{grid-template-columns:1fr 1fr}
 /* Fenêtres des conditions et des actions */
 .au-panneau{width:min(620px,100%)}
@@ -89,11 +107,25 @@
 .au-band::after{content:"\00d7";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:20px;opacity:.7}
 .au-btxt{flex:1;min-width:0}
 .au-bheure{flex:none;font-size:13px;font-weight:400;color:var(--texte-70)}
+/* Portrait (demande du 18/12 : mise en page rangée), smartphone et tablette.
+   Liste : bloc ON / OFF général et lieu en tête sur toute la largeur, puis + Nouvelle automatisation sur toute la largeur, puis Modèle Climat, Historique et ? sur une ligne ; cartes en grille.
+   Éditeur : tête fixée en haut de la vue (Enregistrer toujours à portée), une carte par section dans l'ordre Si, Pendant, Alors, Sinon, Options ; la vue défile d'un bloc. */
 @media (orientation:portrait){
+  .au-barre{gap:8px}
+  .au-general{order:-1;flex:1 1 100%}
+  .au-nouv{flex:1 1 100%}
+  .au-climat,.au-histo{flex:1 1 0;min-width:0}
+  .au-aide{margin-left:0}
+  .au-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .au-liste .au-carte{width:auto;margin:0}
+  .au-liste .au-vide{grid-column:1/-1}
+  .au-tete{position:sticky;top:-12px;z-index:3;margin:-12px -12px 12px;padding:12px;background:var(--bg);border-bottom:1px solid var(--ligne-a14)}
   .au-cols{flex-direction:column}
   #viewAuto:has(>.au-cols){overflow-y:auto}
   #viewAuto>.au-cols{flex:none}
-  .au-col{overflow:visible}
+  .au-col{display:flex;flex-direction:column;gap:12px;overflow:visible;padding:0;background:none;border:0;border-radius:0}
+  .au-bloc{margin-bottom:0;padding:2px 12px 12px;border-radius:var(--r-carte-int);background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
+  .au-bloc>.hb-sec:first-child{margin-top:10px}
 }
 /* Smartphone (demande du 18/12 : tête qui déborde en portrait) : nom sur la ligne du dessous, retour à gauche, Enregistrer à droite */
 .tel .au-tete{flex-wrap:wrap}
