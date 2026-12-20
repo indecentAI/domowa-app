@@ -1,4 +1,4 @@
-// @zone accueil | Accueil : rubriques Pieces / Scenario (cle actions) / Infos (V2.6) / Categories (4 au plus), une ligne de cartes chacune a defilement horizontal (fondu, fleches, position gardee) ; cartes de piece (boutons KINDS ampoule/prise via roomPower), crayon et appui long (APP.homeEdite), carte « + » (APP.homePieces), carte Scenarios (favoris en icones, tous : la carte s'elargit), cartes d'actions en plus (APP.homeActions(fabrique, cle), V1.5 : Animations, meme forme : APP.homeFavoris), categories (dont exterieures : APP.nav.vue) ; V1.9 revision 3 : ordre et mode « Organiser l'accueil » par APP.accueilOrg (accueil-org.js : trier, decorer, barre) ; crochet de vue APP.surVue (ordre 50).
+// @zone accueil | Accueil : rubriques Pieces / Scenario (cle actions) / Infos (V2.6) / Categories (4 au plus), une ligne de cartes chacune a defilement horizontal (fondu, fleches, position gardee) ; cartes de piece (boutons KINDS ampoule/prise via roomPower), crayon (APP.homeEdite ; appui long de toute carte : accueil-org.js), carte « + » (APP.homePieces), carte Scenarios (favoris en icones, tous : la carte s'elargit), cartes d'actions en plus (APP.homeActions(fabrique, cle), V1.5 : Animations, meme forme : APP.homeFavoris), categories (dont exterieures : APP.nav.vue) ; V1.9 revision 3 : ordre et mode « Organiser l'accueil » par APP.accueilOrg (accueil-org.js : trier, decorer, barre) ; crochet de vue APP.surVue (ordre 50).
 (function () {
   var $ = APP.$, el = APP.el, last = "";
 
@@ -118,17 +118,12 @@
     b.onclick = function () { roomPower(key, label, kd); };
     return b;
   }
-  // Carte de pièce (V1.4) : crayon en haut à droite et appui long (0,6 s) -> fenêtre « Pièces » sur cette pièce (APP.homeEdite, pieces-gestion.js) ;
-  // « Autres » (sans pièce) n'est pas modifiable ; pièce sans lumière ni prise (x.onoff 0) : sans boutons de pièce.
-  // Seuil de glissement (V1.5) : l'appui long est annulé dès que le doigt bouge de plus de 10 px ou que Chrome commence à faire défiler la ligne (pointercancel) ;
-  // un toucher qui a fait défiler n'ouvre pas la carte (Chrome n'envoie pas de click après un défilement).
+  // Carte de pièce (V1.4) : crayon en haut à droite -> fenêtre « Pièces » sur cette pièce (APP.homeEdite, pieces-gestion.js) ; « Autres » (sans pièce) n'est pas modifiable ;
+  // pièce sans lumière ni prise (x.onoff 0) : sans boutons de pièce. Étape accueil-appui-long : l'appui long de toute carte (pièce comprise) est géré par accueil-org.js
+  // (fenêtre de la carte : Retirer, Ajouter une carte, Modifier la pièce, Organiser) ; un toucher qui a fait défiler n'ouvre pas la carte (pas de click après un défilement).
   var ICON_CRAYON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   function mkRoom(x) {
-    var long = false, t = null, x0 = 0, y0 = 0;
-    var w = card(x.label, nbApp(x.count), function () {
-      if (long) { long = false; return; }
-      APP.nav.list(x.key, null);
-    }), bar, j, kd, c = w.firstChild, ed;
+    var w = card(x.label, nbApp(x.count), function () { APP.nav.list(x.key, null); }), bar, j, kd, c = w.firstChild, ed;
     c.className = "hcard hroom";
     if (x.key === "none" || x.lecture) return w; // V2.5 étape ha-pieces : zone de Home Assistant, en lecture seule (rien à modifier dans l'application)
     if (APP.homeEdite) {
@@ -136,11 +131,6 @@
       ed.innerHTML = ICON_CRAYON; ed.title = "Modifier la pièce"; ed.setAttribute("aria-label", "Modifier " + x.label);
       ed.onclick = function () { APP.homeEdite(x.key); };
       w.appendChild(ed);
-      var stop = function () { clearTimeout(t); t = null; };
-      c.addEventListener("pointerdown", function (e) { long = false; stop(); x0 = e.clientX; y0 = e.clientY; t = setTimeout(function () { t = null; if (!APP.admin()) return; long = true; APP.homeEdite(x.key); }, 600); });
-      c.addEventListener("pointermove", function (e) { if (t && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) stop(); });
-      c.addEventListener("pointerup", stop); c.addEventListener("pointerleave", stop); c.addEventListener("pointercancel", stop);
-      c.addEventListener("contextmenu", function (e) { e.preventDefault(); });
     }
     if (!x.onoff) { w.className = "hwrap hsans"; return w; }
     bar = el("div", "hbtns", "");

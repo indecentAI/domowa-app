@@ -2,11 +2,14 @@
 // appareils (ON/OFF seul, retirer), « + Ajouter des appareils » (sous-écran par pièce, GET /api/scenarios/candidats), Enregistrer (POST /api/scenarios ou /api/scenarios/:id/modifier) ;
 // « Régler en direct » (comme le mode Live Edit de Home Assistant) : instantané (POST /api/scenarios/instantane), scène appliquée, fenêtre fermée et barre .se-barre sur toutes les vues :
 // réglages faits avec les commandes habituelles ; Enregistrer = état actuel de tous les appareils de la scène capturé ; Annuler = instantané rejoué (POST /api/scenarios/jouer).
+// V2.6 étape scenes-reglages (demandes du 19/12) : « Régler » sur chaque appareil = sous-écran avec les MÊMES commandes que l'appareil (lampe et prise : panneau des lumières
+// APP.reglages ; équipement : APP.equipements.commandes sur un équipement de brouillon, eq.brouillon de APP.cartes.ecrire), valeurs gardées dans la scène sans toucher à l'appareil ;
+// envoyées dans valeurs de l'enregistrement (jamais à la fin d'un réglage en direct, qui capture l'état réel).
 // APP.sceneEditeur {ouvrir(scene | null, ids sélectionnés), direct()}.
 (function () {
   const el = APP.el;
   const FONDUS = [0, 1, 3, 5, 10, 30, 60];
-  let B = null, F = null, vue = "main", cands = null, envoi = false, direct = null, barre = null;
+  let B = null, F = null, vue = "main", cands = null, envoi = false, direct = null, barre = null, cur = null, brouillon = null, lampeR = null, eqs = null, eqsEnCours = false;
 
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.type = "button"; b.onclick = fn; return b; }
   // V2.5 étape capacites-masquees : valeur d'une capacité masquée jamais montrée (APP.capMasquee, capacites-masquees.js)
@@ -30,6 +33,22 @@
     return a;
   }
   function piece(id) { const c = cands && cands.find((x) => x.id === id); return c ? c.piece : ""; }
+  // Valeur lisible d'une ligne choisie à la main (comme texteScene de core/appareils.mjs)
+  function texteValeur(k, v) {
+    const su = k.unite ? " " + k.unite : "";
+    if (typeof v === "boolean") return v ? "ON" : "OFF";
+    if (v && typeof v === "object" && "bas" in v) return v.bas + "–" + v.haut + su;
+    if (v && typeof v === "object") return "Couleur";
+    const o = (k.options || []).find((x) => x.code === v);
+    return o ? o.libelle : String(v) + (typeof v === "number" ? su : "");
+  }
+  function texteManuel(a, c) {
+    if (a.genre === "lumiere") return texteLumiere(Object.assign({ id: a.id, seul: a.seul }, a.m));
+    return a.m.filter((x) => !a.seul || estSeul(c, x)).map((x) => { const k = capDe(c, x); return (k.libelle && x.cap !== "onoff" ? k.libelle + " " : "") + texteValeur(k, x.valeur); }).join(" · ");
+  }
+  const capDe = (c, x) => (c.caps || []).find((k) => k.element === x.element && k.cap === x.cap) || { cap: x.cap };
+  // ON/OFF seul d'un équipement : ses ON/OFF, sinon son mode (seulement de modules/scenarios.mjs)
+  function estSeul(c, x) { const on = (c.caps || []).some((k) => k.cap === "onoff"); return on ? x.cap === "onoff" : x.cap === "mode"; }
 
   APP.sceneEditeur = {
     direct: () => !!direct,
@@ -38,7 +57,8 @@
       B = s ? { id: s.id, name: s.name, transition: s.transition || 0, appareils: depuisScene(s) } : { id: null, name: "", transition: 0, appareils: [] };
       (ids || []).forEach((id) => { const d = APP.find(APP.devices || [], id); if (d && !B.appareils.some((x) => x.id === id)) B.appareils.push({ id: id, genre: "lumiere", nom: d.name, seul: false, texte: "État actuel" }); });
       vue = "main"; envoi = false;
-      F = APP.stCompte.fenetre(s ? "Scène « " + s.name + " »" : "Nouvelle scène", () => { F = null; });
+      eqs = null;
+      F = APP.stCompte.fenetre(s ? "Scène « " + s.name + " »" : "Nouvelle scène", () => { F = null; retirerLampe(); });
       F.corps.parentNode.classList.add("se-panel");
       rendre();
       APP.api("GET", "/api/scenarios/candidats", null, (err, d) => {
@@ -53,6 +73,7 @@
     const c = F.corps;
     c.replaceChildren();
     if (vue === "ajout") return rendreAjout(c);
+    if (vue === "reglage") return rendreReglage(c);
     const nom = el("input", "se-nom"); nom.type = "text"; nom.maxLength = 40; nom.value = B.name; nom.placeholder = "Nom de la scène"; nom.setAttribute("aria-label", "Nom de la scène");
     nom.oninput = () => { B.name = nom.value; };
     c.appendChild(el("div", "se-lbl", "Nom")); c.appendChild(nom);
@@ -69,7 +90,14 @@
       if (a.l) { const p = el("span", "se-pt"); p.style.background = APP.colorOf(a.l.on, a.l.mode, a.l.hue, a.l.sat, a.l.kelvin); r.appendChild(p); }
       t.appendChild(el("div", "se-n", a.nom)); t.appendChild(el("div", "se-v", (piece(a.id) ? piece(a.id) + " · " : "") + (a.texte || "État actuel")));
       r.appendChild(t);
-      const s = bouton("se-seul" + (a.seul ? " sel" : ""), "ON/OFF seul", () => { a.seul = !a.seul; a.texte = "État actuel"; rendre(); });
+      const rg = bouton("se-seul se-regl", "Régler", () => ouvrirReglage(a));
+      rg.setAttribute("aria-label", "Régler " + a.nom + " pour la scène"); r.appendChild(rg);
+      const s = bouton("se-seul" + (a.seul ? " sel" : ""), "ON/OFF seul", () => {
+        a.seul = !a.seul;
+        const c = cands && cands.find((x) => x.id === a.id);
+        a.texte = a.m && c ? texteManuel(a, c) : "État actuel";
+        rendre();
+      });
       s.setAttribute("aria-pressed", a.seul ? "true" : "false"); s.title = "Garder seulement ON ou OFF, sans les réglages";
       r.appendChild(s);
       const x = bouton("se-ret", "×", () => { B.appareils = B.appareils.filter((y) => y !== a); rendre(); });
@@ -78,7 +106,7 @@
     });
     c.appendChild(box);
     c.appendChild(bouton("se-ajout", "+ Ajouter des appareils", () => { vue = "ajout"; rendre(); }));
-    c.appendChild(el("div", "se-note", "Un appareil ajouté ou passé en « ON/OFF seul » garde son état actuel à l'enregistrement. « Régler en direct » applique la scène et ferme cette fenêtre : réglez les appareils avec les commandes habituelles, puis « Enregistrer » dans la barre en bas."));
+    c.appendChild(el("div", "se-note", "« Régler » choisit les valeurs d'un appareil pour la scène, sans le changer maintenant. Un appareil ajouté sans réglage garde son état actuel à l'enregistrement. « Régler en direct » applique la scène et ferme cette fenêtre : réglez les appareils avec les commandes habituelles, puis « Enregistrer » dans la barre en bas."));
     const pied = el("div", "se-pied");
     pied.appendChild(bouton("b-small se-direct", "Régler en direct", reglerDirect));
     const ok = bouton("b-main se-ok", envoi ? "Enregistrement…" : "Enregistrer", () => enregistrer(false));
@@ -112,13 +140,117 @@
     c.appendChild(pied);
   }
 
-  function charge() {
+  // Sous-écran « Régler » : brouillon des valeurs (gardées à « Terminé », perdues à « ← Retour »)
+  function ouvrirReglage(a) { cur = a; brouillon = null; vue = "reglage"; rendre(); }
+  function depart(a, c) {
+    if (a.genre === "lumiere") {
+      const e = a.m || (a.l && a.texte !== "État actuel" ? a.l : null) || c.reglable.etat || { on: true };
+      const o = { on: !!e.on };
+      ["level", "mode", "hue", "sat", "kelvin"].forEach((k) => { if (e[k] !== undefined) o[k] = e[k]; });
+      return o;
+    }
+    const k0 = (k) => (k.type === "booleen" ? false : k.type === "choix" ? ((k.options || [])[0] || {}).code : k.type === "plage" ? { bas: k.min !== null ? k.min : 18, haut: k.max !== null ? k.max : 24 } : k.type === "couleur" ? { hue: 0, sat: 1 } : k.min !== null ? k.min : 0);
+    return (c.caps || []).map((k) => {
+      const m = a.m && a.m.find((x) => x.element === k.element && x.cap === k.cap), l = a.lignes && a.texte !== "État actuel" && a.lignes.find((x) => x.element === k.element && x.cap === k.cap);
+      const v = m ? m.valeur : l ? l.valeur : k.valeur !== null && k.valeur !== undefined ? k.valeur : k0(k);
+      return { element: k.element, cap: k.cap, valeur: v && typeof v === "object" ? Object.assign({}, v) : v };
+    });
+  }
+  // Équipement de brouillon : l'équipement réel (GET /api/equipements), valeurs de la scène à la place des siennes, joignable ; ses commandes écrivent dans le brouillon (eq.brouillon,
+  // APP.cartes.ecrire) ; capacité qu'une scène ne garde pas, ou hors ON/OFF seul : refusée, bandeau
+  function eqBrouillon(a, cd, reel) {
+    const e = JSON.parse(JSON.stringify(reel));
+    e.id = reel.id + "#scene"; e.joignable = true; e.absent = false;
+    e.capacites = (e.capacites || []).map((k) => {
+      const x = brouillon.find((y) => y.element === String(k.element) && y.cap === k.cap);
+      return Object.assign(k, { disponible: true }, x ? { valeur: x.valeur } : {});
+    });
+    e.brouillon = (c, valeur, o) => { // o.apres : suite d'une carte qui envoie plusieurs réglages l'un après l'autre (« Appliquer » du chauffage)
+      const x = brouillon.find((y) => y.element === String(c.element) && y.cap === c.cap);
+      if (!x) { APP.banner("« " + (c.libelle || c.cap) + " » n'est pas gardé dans une scène.", "warn"); return false; }
+      if (a.seul && !estSeul(cd, x)) { APP.banner("« ON/OFF seul » : seul ON/OFF est gardé pour " + a.nom + ".", "warn"); return false; }
+      x.valeur = valeur && typeof valeur === "object" ? Object.assign({}, valeur) : valeur;
+      if (o && o.apres) o.apres();
+      rendre();
+      return true;
+    };
+    return e;
+  }
+  // Lampe et prise : le panneau des lumières (APP.reglages, sections d'après APP.panneauCaps), réglages gardés dans le brouillon
+  function lampeBrouillon(a, cd) {
+    const m = brouillon, caps = APP.panneauCaps([a.id]) || ["onoff"], R0 = cd.reglable;
+    const liste = a.seul ? caps.filter((k) => k === "onoff") : caps;
+    const R = APP.reglages({
+      caps: liste, onoff: true, differe: false, titre: false, actif: () => true, kelvin: [R0.tempLo, R0.tempHi],
+      niveau: (P) => { m.on = true; m.level = P.level; peindreOn(); },
+      blanc: (P) => { m.on = true; m.mode = "temperature"; m.kelvin = P.kelvin; peindreOn(); },
+      couleur: (P) => { m.on = true; m.mode = "color"; m.hue = P.hue; m.sat = P.sat / 100; peindreOn(); },
+      on: (v) => { m.on = v; peindreOn(); },
+    });
+    const P = R.P, N = R.N;
+    if (typeof m.level === "number") P.level = Math.max(1, Math.min(100, Math.round(m.level)));
+    if (liste.indexOf("blanc") >= 0 && liste.indexOf("couleur") >= 0) P.mode = m.mode === "color" ? "color" : "temperature";
+    if (typeof m.hue === "number") P.hue = Math.round(m.hue) % 360;
+    if (typeof m.sat === "number") P.sat = Math.min(100, Math.round(m.sat * 100));
+    if (typeof m.kelvin === "number") P.kelvin = Math.round(m.kelvin);
+    N.lit = () => m.on === true;
+    function peindreOn() { if (N.bOn) { N.bOn.className = "q-seg" + (m.on ? " sel on" : ""); N.bOff.className = "q-seg" + (!m.on ? " sel off" : ""); } R.peindre(); }
+    peindreOn();
+    lampeR = R;
+    const w = el("div", "eq-lumiere se-lampe"); w.appendChild(R.root);
+    return w;
+  }
+  function retirerLampe() { if (lampeR && APP.reglagesRetirer) APP.reglagesRetirer(lampeR); lampeR = null; }
+  function rendreReglage(c) {
+    const a = cur, cd = cands && cands.find((x) => x.id === a.id);
+    retirerLampe();
+    c.appendChild(bouton("b-small hb-retour sc-retour", "← Retour", () => { vue = "main"; brouillon = null; retirerLampe(); rendre(); }));
+    c.appendChild(el("div", "se-rtitre", a.nom));
+    const injoignable = () => c.appendChild(el("div", "se-note", "Appareil injoignable : réglage impossible pour l'instant. La scène garde ses valeurs."));
+    if (!cands) { c.appendChild(el("div", "se-note", "Chargement des appareils…")); return; }
+    if (!cd || (cd.genre === "equipement" && !(cd.caps || []).length)) return injoignable();
+    if (!brouillon) brouillon = depart(a, cd);
+    if (a.genre === "lumiere") c.appendChild(lampeBrouillon(a, cd));
+    else {
+      if (!eqs) { c.appendChild(el("div", "se-note", "Chargement des appareils…")); chargerEqs(); return; }
+      const reel = eqs.find((x) => x.id === a.id), box = reel && APP.equipements && APP.equipements.commandes(eqBrouillon(a, cd, reel), rendre);
+      if (!reel) return injoignable();
+      if (box) c.appendChild(box); else c.appendChild(el("div", "se-note", "Aucune commande à régler pour cet appareil."));
+    }
+    c.appendChild(el("div", "se-note", "Mêmes commandes que l'appareil : les valeurs sont gardées dans la scène et appliquées quand elle est lancée. L'appareil ne change pas maintenant."));
+    const pied = el("div", "se-pied");
+    pied.appendChild(bouton("b-main se-fin", "Terminé", () => {
+      a.m = brouillon; brouillon = null; retirerLampe();
+      if (a.genre === "lumiere") a.l = Object.assign({ id: a.id }, a.m);
+      a.texte = texteManuel(a, cd);
+      vue = "main"; rendre();
+    }));
+    c.appendChild(pied);
+  }
+  // Équipements réels (leurs commandes et leur famille), lus à l'ouverture du premier « Régler » d'un équipement
+  function chargerEqs() {
+    if (eqsEnCours) return;
+    eqsEnCours = true;
+    APP.api("GET", "/api/equipements", null, (err, d) => {
+      eqsEnCours = false;
+      eqs = !err && d && Array.isArray(d.equipements) ? d.equipements : [];
+      if (F && vue === "reglage") rendre();
+    });
+  }
+
+  function charge(sansValeurs) {
     const g = (k) => B.appareils.filter((a) => a.genre === k).map((a) => a.id);
-    return { name: B.name.trim(), ids: g("lumiere"), equipements: g("equipement"), transition: B.transition, seul: B.appareils.filter((a) => a.seul).map((a) => a.id) };
+    const p = { name: B.name.trim(), ids: g("lumiere"), equipements: g("equipement"), transition: B.transition, seul: B.appareils.filter((a) => a.seul).map((a) => a.id) };
+    const m = B.appareils.filter((a) => a.m);
+    if (!sansValeurs && m.length) p.valeurs = {
+      lights: m.filter((a) => a.genre === "lumiere").map((a) => Object.assign({ id: a.id }, a.m)),
+      equipements: m.filter((a) => a.genre === "equipement").reduce((t, a) => t.concat(a.m.map((x) => ({ id: a.id, element: x.element, cap: x.cap, valeur: x.valeur }))), []),
+    };
+    return p;
   }
   // tout : capture de l'état actuel de tous les appareils (fin d'un réglage en direct) ; sinon seulement des ajoutés et des « ON/OFF seul » changés (serveur)
   function enregistrer(tout, fini) {
-    const p = charge();
+    const p = charge(tout); // fin d'un réglage en direct : l'état réel, jamais les valeurs choisies avant
     if (!p.name) { APP.banner("Donnez un nom à la scène.", "warn"); return; }
     if (!p.ids.length && !p.equipements.length) { APP.banner("Ajoutez au moins un appareil.", "warn"); return; }
     if (envoi) return;
@@ -136,7 +268,7 @@
 
   // Réglage en direct : instantané d'abord (pour Annuler), puis la scène enregistrée appliquée (nouvelle scène : rien), puis la barre
   function reglerDirect() {
-    const p = charge();
+    const p = charge(true);
     if (!p.name) { APP.banner("Donnez un nom à la scène.", "warn"); return; }
     if (!p.ids.length && !p.equipements.length) { APP.banner("Ajoutez au moins un appareil.", "warn"); return; }
     if (envoi) return;

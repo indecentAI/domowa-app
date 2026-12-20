@@ -78,14 +78,30 @@
       l.onclick = () => ouvrir(false, ch);
       r.w.appendChild(l);
     }
+    // Étape meteo-demain (demande du 20/12) : prévision de demain en haut à droite de la carte (tendance du ciel, min / max), Internet seulement
+    const dm = demain(x);
+    if (dm) r.carte.appendChild(dm);
     r.boutons.forEach((b, i) => {
       const on = fv[i].id === ch;
       b.classList.add("me-hville"); if (on) b.classList.add("sel");
       b.textContent = fv[i].nom; b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("data-lieu", fv[i].id || "");
     });
     // Place des boutons dans la carte : largeur réelle (noms de villes plus larges que les icônes de 44 px)
-    if (r.boutons.length) setTimeout(() => { const bar = r.boutons[0].parentNode, pl = r.carte.querySelector(".hscnplace"); if (bar && pl && bar.offsetWidth) pl.style.width = bar.offsetWidth + "px"; }, 0);
+    if (r.boutons.length) setTimeout(() => { const bar = r.boutons[0].parentNode, pl = r.carte.querySelector(".hscnplace"); if (bar && pl && bar.offsetWidth) pl.style.width = bar.offsetWidth + "px"; if (bar && dm) bar.style.right = 16 + dm.offsetWidth + 12 + "px"; }, 0);
     return r.w;
+  }
+  // Bloc « Demain » de la carte : jours[1] (jours[0] = aujourd'hui, fuseau du lieu) ; rien sans prévision
+  function demain(x) {
+    const j = x && x.meteo && Array.isArray(x.meteo.jours) ? x.meteo.jours[1] : null;
+    if (!j || (typeof j.min !== "number" && typeof j.max !== "number")) return null;
+    const b = el("span", "me-dem"), l = el("span", "me-demv"), i = el("span", "me-demi", "");
+    b.appendChild(el("span", "me-deml", "Demain"));
+    i.innerHTML = icone(j.ciel, true, 20); l.appendChild(i);
+    l.appendChild(el("span", "me-demt", nf(j.min, 0) + "° / " + nf(j.max, 0) + "°"));
+    b.appendChild(l);
+    const t = "Demain : " + (j.ciel ? j.ciel.libelle + ", " : "") + nf(j.min, 0) + " à " + nf(j.max, 0) + " °C";
+    b.title = t; b.setAttribute("aria-label", t);
+    return b;
   }
   function choisir(id) {
     try { localStorage.setItem(CLE, id || "maison"); } catch (e) { /* stockage indisponible : choix de la séance */ }
@@ -103,7 +119,7 @@
       Object.keys(dl).forEach((id) => chargerLieu(id));
       signer();
       if (f && mode === "detail" && !aide) rendre();
-      const s = JSON.stringify([r.configure, r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.favoris, r.meteo.heures]);
+      const s = JSON.stringify([r.configure, r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.favoris, r.meteo.heures, r.meteo.jours && r.meteo.jours[1]]);
       if (s === sig) return;
       sig = s;
       if (!posee) { if (!r.configure) return; posee = true; APP.homeActions(fabrique, "meteo", "infos"); return; }
@@ -124,10 +140,10 @@
       x.lecture = false;
       if (err) { if (/introuvable/i.test(String(err))) { x.absent = true; x.d = null; } signer(); return; }
       if (!r || !r.meteo) return;
-      const av = x.d && JSON.stringify([x.d.meteo.actuel.temperature, x.d.meteo.actuel.humidite, x.d.meteo.heures]);
+      const av = x.d && JSON.stringify([x.d.meteo.actuel.temperature, x.d.meteo.actuel.humidite, x.d.meteo.heures, x.d.meteo.jours && x.d.meteo.jours[1]]);
       x.d = r; x.absent = false;
       signer();
-      if (posee && id === choixAccueil() && av !== JSON.stringify([r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.meteo.heures]) && APP.homeRafraichir) APP.homeRafraichir();
+      if (posee && id === choixAccueil() && av !== JSON.stringify([r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.meteo.heures, r.meteo.jours && r.meteo.jours[1]]) && APP.homeRafraichir) APP.homeRafraichir();
       if (f && mode === "detail" && !aide && vue === id) rendre();
     });
   }

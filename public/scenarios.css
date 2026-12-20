@@ -52,6 +52,8 @@ body.busy .scenes{pointer-events:none}
 .se-note{margin:12px 0 0;font-size:13px;color:var(--muted);line-height:1.4}
 .se-pied{display:flex;gap:10px;justify-content:flex-end;margin:16px 0 0}
 .se-pied button{min-height:46px}
+/* V2.6 étape scenes-reglages : sous-écran « Régler » (mêmes commandes que l'appareil : panneau des lumières, cartes d'équipement) */
+.se-rtitre{margin:10px 0 0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .se-piece{margin:14px 0 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .se-cand{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border-radius:var(--r-bouton)}
 .se-cand input{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-box;width:22px;height:22px;margin:0;border:2px solid var(--trait-33);border-radius:var(--r-case);background:transparent;display:inline-grid;place-content:center;cursor:pointer}

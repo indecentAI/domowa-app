@@ -99,6 +99,14 @@
 .hpow.me-hville{width:auto;max-width:120px;padding:0 14px;border-radius:22px;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:40px}
 .hscn.off.me-hville{color:var(--muted)}
 .hscn.off.me-hville.sel{color:var(--succes-59);border-color:var(--succes-59)}
+/* Étape meteo-demain : prévision de demain en haut à droite de la carte de l'accueil (après les boutons des villes, .hscnb décalé par meteo.js ; smartphone : à droite du nom) */
+.me-dem{flex:none;margin-left:auto;padding-left:12px;display:flex;flex-direction:column;align-items:flex-end;gap:2px;line-height:1.2}
+.me-carte .hscnplace + .me-dem{margin-left:12px;border-left:1px solid var(--carte-bord)}
+.me-deml{font-size:12px;color:var(--muted)}
+.me-demv{display:inline-flex;align-items:center;gap:5px;font-size:15px;font-weight:500;color:var(--text);white-space:nowrap}
+.me-demi{display:flex}
+.tel .me-carte .hscnplace + .me-dem{margin-left:auto;border-left:0}
+@media (orientation:portrait){.tab .me-carte .hscnplace + .me-dem{margin-left:auto;border-left:0}}
 /* Étape meteo-tendance : ligne des prochaines heures dans la carte de l'accueil (une ligne, défile en largeur, fondu-x) ; carte plus haute, boutons des villes en haut à droite */
 .hcard.me-carte.me-avech{height:148px;align-items:flex-start;padding-top:22px}
 .hwrap .me-carte.me-avech + .hscnb{top:18px;transform:none}

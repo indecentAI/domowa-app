@@ -71,6 +71,16 @@
 .horg-bascule{flex:none;display:inline-flex;align-items:center;gap:8px;min-width:132px;min-height:40px;margin:0;padding:0 14px;border-radius:var(--r-pilule);background:var(--surface-7);border:1px solid var(--trait-27);color:var(--text);font-size:15px;position:relative}
 .horg-bascule::after{content:"";position:absolute;left:-1px;right:-1px;top:-3px;bottom:-3px}
 .horg-bascule.horg-off{color:var(--muted);border-style:dashed}
+/* Étape accueil-appui-long : fenêtre de la carte (appui long) : choix en liste, 52 px de haut, nom et précision ; « Retirer » en teinte chaude */
+.horg-menu{min-width:min(440px,80vw)}
+.horg-mliste{display:flex;flex-direction:column;gap:8px}
+.horg-mb{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;width:100%;min-height:52px;margin:0;padding:6px 16px;text-align:left;border-radius:14px;background:var(--surface-7);border:1px solid var(--trait-27);color:var(--text)}
+.horg-mtx{font-size:16px;font-weight:500}
+.horg-mb.horg-mret{border-color:var(--chaud-71)}
+.horg-mb.horg-mret .horg-mtx{color:var(--chaud-83)}
+.horg-mb:disabled{opacity:.45}
+.horg-ajb{flex:none;margin:0;padding:0 16px}
+.horg-mrev{margin:12px 0 0;padding:0 16px}
 #viewHome.horg .horg-w>.hcard,#viewHome.horg .hplusw{pointer-events:none}
 #viewHome.horg .hplusw{opacity:.35}
 #viewHome.horg .hbtns,#viewHome.horg .hedit,#viewHome.horg .horg-w>.hcard>*{visibility:hidden}

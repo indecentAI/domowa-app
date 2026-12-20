@@ -1,4 +1,4 @@
-// @zone accueil | Accueil personnalisable (V1.9 révision 3) : ordre des cartes de chaque rubrique, ordre des rubriques, cartes, rubriques et colonne des caméras masquées (GET et POST /api/accueil, POST /api/accueil/defaut ; relu à chaque actualisation : crochet APP.surActualisation 40) ; mode « Organiser l'accueil » (#accOrgBtn du menu « ⋯ », ligne de l'écran Plus du téléphone ; barre .horg-barre : Par défaut en deux appuis, Affichage…, ?, Terminé ; Retour et Échap : APP.modesDessus ; quitté en changeant de vue : crochet APP.surVue 52) : poignée à glisser (défilement de la ligne et de la page au bord) et boutons Avant / Après ; fenêtre « Affichage de l'accueil » (rubriques ▲ ▼, Affichée / Masquée de chaque rubrique, carte et des caméras) ; APP.accueilOrg {trier, decorer, barre, rubriques, vide, poser, actif, sig, glisse, ouvrir, quitter}.
+// @zone accueil | Accueil personnalisable (V1.9 révision 3) : ordre des cartes de chaque rubrique, ordre des rubriques, cartes, rubriques et colonne des caméras masquées (GET et POST /api/accueil, POST /api/accueil/defaut ; relu à chaque actualisation : crochet APP.surActualisation 40) ; mode « Organiser l'accueil » (#accOrgBtn du menu « ⋯ », ligne de l'écran Plus du téléphone ; barre .horg-barre : Par défaut en deux appuis, Affichage…, ?, Terminé ; Retour et Échap : APP.modesDessus ; quitté en changeant de vue : crochet APP.surVue 52) : poignée à glisser (défilement de la ligne et de la page au bord) et boutons Avant / Après ; fenêtre « Affichage de l'accueil » (rubriques ▲ ▼, Affichée / Masquée de chaque rubrique, carte et des caméras) ; appui long d'une carte (Admin) : fenêtre de la carte (Retirer de l'accueil, Ajouter une carte, Modifier la pièce, Organiser l'accueil) ; APP.accueilOrg {trier, decorer, barre, rubriques, vide, poser, actif, sig, glisse, ouvrir, quitter}.
 (function () {
   const $ = APP.$, el = APP.el;
   // V2.6 étape accueil-scenario : rubrique actions affichée « Scénario » (Scènes, Animations, Automatisations) ; infos : Présence et Météo
@@ -310,8 +310,89 @@
     APP.guide.aide(f.corps, "accueil-org", () => f.fermer());
   }
 
+  // Étape accueil-appui-long (demande du 19/12 : ajouter ou retirer des cartes par un appui long) : appui long (0,6 s ; annulé au-delà de 10 px de glissement, au pointercancel
+  // (défilement de la ligne) ou au lever) sur une carte de l'accueil, hors du mode Organiser, appareil Admin : fenêtre de la carte (APP.stCompte.fenetre, titre = nom de la carte) :
+  // « Retirer de l'accueil » (carte masquée, réversible, comme « Affichage… »), « Ajouter une carte » (liste de ce qui est masqué : cartes, rubriques, caméras ; « Ajouter » le
+  // réaffiche aussitôt, la liste reste ouverte), « Modifier la pièce » (carte de pièce qui a un crayon : APP.homeEdite), « Organiser l'accueil » ; le clic du lever est absorbé.
+  let tLong = null, p0 = null, menu = null;
+  // Clic du lever absorbé : tout clic qui arrive avant un nouveau geste (pointerdown) ou une touche vient de l'appui long (Chrome n'envoie pas toujours pointerup après un appui long)
+  function absorber() {
+    const f = (e) => { e.preventDefault(); e.stopPropagation(); fin(); };
+    const fin = () => { document.removeEventListener("click", f, true); document.removeEventListener("pointerdown", fin, true); document.removeEventListener("keydown", fin, true); };
+    document.addEventListener("click", f, true);
+    document.addEventListener("pointerdown", fin, true);
+    document.addEventListener("keydown", fin, true);
+  }
+  function masquees() {
+    const o = [];
+    rubriques().forEach((r) => { if (r.masquee) o.push({ cle: "r-" + r.cle, nom: "Rubrique " + NOMS[r.cle], note: "", fn: () => masquer("rubriques", r.cle, false) }); });
+    if (masques.cameras) o.push({ cle: "cameras", nom: "Caméras", note: "", fn: () => masquer("cameras", null, false) });
+    RUBS.forEach((r) => (tous[r] || []).forEach((x) => { if (x.masque) o.push({ cle: r + "-" + x.cle, nom: x.nom, note: NOMS[r], fn: () => masquer(r, x.cle, false) }); }));
+    return o;
+  }
+  function choix(l, txt, note, fn, off, cls) {
+    const b = el("button", "horg-mb" + (cls ? " " + cls : ""), "");
+    b.appendChild(el("span", "horg-mtx", txt));
+    if (note) b.appendChild(el("span", "horg-lnote", note));
+    b.disabled = !!off; b.onclick = fn;
+    l.appendChild(b);
+  }
+  function rendreMenu(c0) {
+    const c = menu.corps, n = masquees().length;
+    c.innerHTML = ""; menu.titre(c0.nom);
+    c.appendChild(el("p", "horg-aidel", lisible ? "Carte de la rubrique " + NOMS[c0.rub] + ". Réglage commun à tous les appareils." : "Réglage de l'accueil illisible sur le serveur (accueil.json) : rien ne peut être changé."));
+    const l = el("div", "horg-mliste");
+    choix(l, "Retirer de l'accueil", "Remise ensuite par « Ajouter une carte »", () => {
+      masquer(c0.rub, c0.cle, true); menu.fermer();
+      APP.banner("« " + c0.nom + " » retirée de l'accueil. Pour la remettre : appui long sur une carte › Ajouter une carte.", "ok");
+    }, !lisible || !CLE.test(c0.cle), "horg-mret");
+    choix(l, "Ajouter une carte", n ? n + (n > 1 ? " retirées" : " retirée") + " de l'accueil" : "Rien n'est retiré de l'accueil", () => { rendreAjout(c0); focusMenu(".horg-ajb, .horg-mrev"); }, !lisible, "horg-majout");
+    if (c0.edite && APP.homeEdite) choix(l, "Modifier la pièce", "Nom, icône, appareils", () => { menu.fermer(); APP.homeEdite(c0.cle); }, false, "horg-mpiece");
+    choix(l, "Organiser l'accueil", "Ordre des cartes et des rubriques", () => { menu.fermer(); ouvrir(); }, false, "horg-morg");
+    c.appendChild(l);
+  }
+  function rendreAjout(c0) {
+    const c = menu.corps, l = masquees();
+    c.innerHTML = ""; menu.titre("Ajouter une carte");
+    c.appendChild(el("p", "horg-aidel", l.length ? "Ce qui a été retiré de l'accueil. « Ajouter » le remet aussitôt à sa place." : "Rien n'est retiré : tout est déjà sur l'accueil."));
+    l.forEach((m) => {
+      const b = el("button", "b-small horg-ajb", "Ajouter");
+      b.setAttribute("aria-label", "Ajouter " + m.nom + " à l'accueil"); b.setAttribute("data-cle", m.cle);
+      b.disabled = !lisible;
+      b.onclick = () => { m.fn(); rendreAjout(c0); focusMenu(".horg-ajb, .horg-mrev"); };
+      c.appendChild(ligneF(m.nom, m.note, [b]));
+    });
+    const r = el("button", "b-small hb-retour horg-mrev", "← Retour");
+    r.onclick = () => { rendreMenu(c0); focusMenu(".horg-majout"); };
+    c.appendChild(r);
+  }
+  const focusMenu = (sel) => { const e = menu && menu.corps.querySelector(sel); if (e) e.focus(); };
+  function menuCarte(rub, cle, edite) {
+    if (actif || menu || fen || !APP.stCompte || !APP.stCompte.fenetre) return;
+    const x = (tous[rub] || []).find((i) => i.cle === cle);
+    if (!x) return;
+    menu = APP.stCompte.fenetre(x.nom, () => { menu = null; });
+    menu.corps.classList.add("horg-menu");
+    rendreMenu({ rub, cle, nom: x.nom, edite });
+  }
+  const main = $("homeMain");
+  const arret = () => { clearTimeout(tLong); tLong = null; };
+  main.addEventListener("pointerdown", (e) => {
+    arret();
+    if (actif || e.button > 0 || !APP.admin()) return;
+    const w = e.target.closest(".hwrap[data-cle]"), r = w && w.parentNode && w.parentNode.closest(".hrow[data-cle]");
+    if (!r || !main.contains(r)) return;
+    const rub = r.getAttribute("data-cle"), cle = w.getAttribute("data-cle"), edite = rub === "pieces" && !!w.querySelector(".hedit");
+    p0 = { x: e.clientX, y: e.clientY };
+    tLong = setTimeout(() => { tLong = null; if (actif || !APP.admin()) return; absorber(); menuCarte(rub, cle, edite); }, 600);
+  });
+  main.addEventListener("pointermove", (e) => { if (tLong && (Math.abs(e.clientX - p0.x) > 10 || Math.abs(e.clientY - p0.y) > 10)) arret(); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((t) => main.addEventListener(t, arret));
+  main.addEventListener("contextmenu", (e) => { if (!actif && e.target.closest(".hwrap[data-cle]")) e.preventDefault(); });
+
   function ouvrir() {
     if ((APP.view || "home") !== "home") APP.nav.home();
+    if (menu) menu.fermer();
     actif = true;
     poser();
     lire(true);
@@ -334,7 +415,7 @@
     sig: () => JSON.stringify([actif, lisible, !!defautArme, ordre, rubs, masques]),
   };
   (APP.modesDessus = APP.modesDessus || []).push({ actif: () => actif, quitter });
-  APP.surVue((name) => { if (name !== "home") quitter(); }, 52);
+  APP.surVue((name) => { if (name !== "home") { quitter(); if (menu) menu.fermer(); } }, 52);
   APP.surActualisation(() => lire(false), 40);
   $("accOrgBtn").onclick = ouvrir;
   lire(true);

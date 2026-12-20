@@ -1,0 +1,372 @@
+// @zone transports accueil | Transports en commun (étape transports-widget, demande du 20/12 : « widget et interface » des prochains départs, « comme LEDoMATIC » ; règle « Transports »
+// de .claude/rules/transports.md ; préfixe tp-, transports.css). Carte « Transports » de l'accueil, rubrique Infos (APP.homeActions, clé transports ; posée dès qu'un arrêt est suivi) :
+// arrêt choisi et ses prochains départs (ligne, direction, minutes) sur une ligne qui défile ; un bouton par arrêt suivi (3 premiers) ; toucher : fenêtre « Transports » (#tpFenetre,
+// tout rôle : chaque arrêt suivi et ses 8 prochains départs). Admin : « Régler » et ligne « Transports » de Plus › Gestion (écran) : réseaux (chercher dans le catalogue national,
+// installer, mettre à jour, retirer), arrêts suivis (chercher, suivre, directions, retirer) ; « Autour de moi » (étape transports-proximite) : arrêts à moins de 2 km de cet appareil. GET /api/transports toutes les 30 s au plus (APP.surActualisation, ordre 59).
+(function () {
+  const el = APP.el;
+  let d = null, sig = "", posee = false, lecture = false, lu = 0;
+  let f = null, mode = "detail", aide = false, reg = null, erreur = "", occupe = false, suivreT = null;
+  let cherche = { q: "", res: null, cours: false, err: "" };
+  const arrets = {}; // réseau -> {q, res, cours, err}
+  // Étape transports-proximite (demande du 20/12 : « Autour de moi ») : position de cet appareil, envoyée seulement au serveur (jamais gardée ici)
+  let autour = { cours: false, res: null, err: "", sans: [] };
+  let retirerArme = null;
+  const CLE = "transports.accueil";
+  const suivis = () => (d && Array.isArray(d.suivis) ? d.suivis : []);
+  const minutes = (n) => (n <= 0 ? "maintenant" : n < 60 ? n + " min" : null);
+  const quand = (x) => minutes(x.dans) || x.heure;
+  // Pastille de ligne : couleurs du réseau (hexadécimales vérifiées par le serveur), sinon pastille neutre
+  function pastille(l) {
+    const p = el("span", "tp-lg", (l && l.court) || "?");
+    if (l && l.couleur) { p.style.background = "#" + l.couleur; p.style.borderColor = "#" + l.couleur; p.style.color = "#" + (l.texte || (clair(l.couleur) ? "000000" : "FFFFFF")); }
+    if (l && l.long) p.title = l.long;
+    return p;
+  }
+  const clair = (h) => { const n = parseInt(h, 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
+  function choixAccueil() {
+    let c = null;
+    try { c = localStorage.getItem(CLE); } catch (e) { /* stockage indisponible */ }
+    const l = suivis(), x = l.filter((s) => s.id === c)[0] || l[0];
+    return x || null;
+  }
+  function resume(s) {
+    if (!s) return "Aucun arrêt suivi";
+    if (s.etat === "en_cours") return s.nom + " · mise à jour…";
+    if (s.etat !== "pret") return s.nom + " · horaires indisponibles";
+    const x = s.departs[0];
+    return s.nom + " · " + (x ? ((x.ligne && x.ligne.court) || "") + " " + quand(x) : "aucun départ dans les 24 h");
+  }
+  // Carte de l'accueil (forme des cartes à favoris : nom, résumé de l'arrêt choisi, un bouton par arrêt suivi s'il y en a plusieurs)
+  function fabrique() {
+    const s = choixAccueil(), l = suivis().slice(0, 3);
+    const r = APP.homeFavoris({ nom: "Transports", compte: resume(s), ouvrir: () => ouvrir(false), favoris: l.length > 1 ? l.map((y) => ({ titre: y.nom, clic: () => choisir(y.id) })) : [] });
+    r.carte.classList.add("tp-carte");
+    if (s && s.etat === "pret" && s.departs.length) {
+      r.carte.classList.add("tp-avecd");
+      const row = el("div", "tp-row fondu-x");
+      row.setAttribute("aria-label", "Prochains départs de " + s.nom);
+      s.departs.forEach((x) => {
+        const c = el("span", "tp-d");
+        c.appendChild(pastille(x.ligne));
+        c.appendChild(el("span", "tp-dir", x.direction));
+        c.appendChild(el("span", "tp-dm", quand(x)));
+        c.setAttribute("aria-label", ((x.ligne && x.ligne.court) || "") + " vers " + x.direction + " : " + quand(x));
+        row.appendChild(c);
+      });
+      row.onclick = () => ouvrir(false);
+      r.w.appendChild(row);
+    }
+    r.boutons.forEach((b, i) => {
+      const on = s && l[i].id === s.id;
+      b.classList.add("tp-hsuivi"); if (on) b.classList.add("sel");
+      b.textContent = l[i].nom; b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (r.boutons.length) setTimeout(() => { const bar = r.boutons[0].parentNode, pl = r.carte.querySelector(".hscnplace"); if (bar && pl && bar.offsetWidth) pl.style.width = bar.offsetWidth + "px"; }, 0);
+    return r.w;
+  }
+  function choisir(id) {
+    try { localStorage.setItem(CLE, id); } catch (e) { /* stockage indisponible : choix de la séance */ }
+    if (APP.homeRafraichir) APP.homeRafraichir();
+  }
+  function charger(force) {
+    if (lecture || (!force && Date.now() - lu < 30000)) return;
+    lecture = true;
+    APP.api("GET", "/api/transports", null, (err, r) => {
+      lecture = false;
+      if (err || !r || !Array.isArray(r.suivis)) return; // serveur ancien ou panne : carte inchangée
+      lu = Date.now(); d = r;
+      if (f && mode === "detail" && !aide) rendre();
+      const s = JSON.stringify(r.suivis.map((x) => [x.id, x.nom, x.etat, x.departs.map((y) => [y.route, y.direction, quand(y)])]));
+      if (s === sig) return;
+      sig = s;
+      if (!posee) { if (!r.suivis.length) return; posee = true; APP.homeActions(fabrique, "transports", "infos"); return; }
+      if (APP.homeRafraichir) APP.homeRafraichir();
+    });
+  }
+
+  // ---------- fenêtre « Transports » : détail (tout rôle) ou réglage (Admin, écran de Plus) ----------
+  function fermer() {
+    if (!f) return;
+    f.root.remove(); f = null; aide = false; reg = null; erreur = ""; occupe = false; retirerArme = null;
+    cherche = { q: "", res: null, cours: false, err: "" }; Object.keys(arrets).forEach((k) => delete arrets[k]); autour = { cours: false, res: null, err: "", sans: [] };
+    clearTimeout(suivreT); suivreT = null;
+  }
+  function ouvrir(enReglage) {
+    if (f) fermer();
+    mode = enReglage ? "reglage" : "detail";
+    f = APP.cadre({ id: "tpFenetre", titre: "Transports", panneau: "tp-panel", corps: "tp-body", fermer, aide: () => { aide = !aide; rendre(); },
+      ...(enReglage ? { ecran: { nom: "Plus", vue: "plus" } } : {}) });
+    if (mode === "reglage") lireReglage(); else charger(true);
+    rendre();
+  }
+  function rendre() {
+    if (!f) return;
+    const b = f.body;
+    b.replaceChildren();
+    if (aide) { APP.guide.aide(b, "transports", () => { aide = false; rendre(); }); return; }
+    if (mode === "reglage") { rendreReglage(b); return; }
+    rendreDetail(b);
+  }
+  function rendreDetail(b) {
+    if (!d) { b.appendChild(el("div", "hb-note", "Lecture…")); return; }
+    if (!suivis().length) b.appendChild(el("div", "hb-note", "Aucun arrêt suivi." + (APP.admin && APP.admin() ? " Touchez « Régler » pour en choisir un." : "")));
+    const g = el("div", "tp-arrets");
+    suivis().forEach((s) => {
+      const c = el("section", "tp-arret");
+      const t = el("div", "tp-at");
+      t.appendChild(el("span", "tp-an", s.nom));
+      t.appendChild(el("span", "tp-ar", [s.arret && s.arret !== s.nom ? s.arret : "", s.reseau].filter(Boolean).join(" · ")));
+      c.appendChild(t);
+      if (s.etat === "en_cours") c.appendChild(el("div", "hb-note", "Mise à jour des horaires…"));
+      else if (s.etat !== "pret") c.appendChild(el("div", "hb-err", "Horaires indisponibles : mettez le réseau à jour dans le réglage."));
+      else if (!s.departs.length) c.appendChild(el("div", "hb-note", "Aucun départ dans les 24 heures."));
+      else {
+        const l = el("ul", "tp-liste");
+        s.departs.forEach((x) => {
+          const li = el("li", "tp-li");
+          li.appendChild(pastille(x.ligne));
+          li.appendChild(el("span", "tp-dir", x.direction || "—"));
+          li.appendChild(el("span", "tp-dm", minutes(x.dans) || ""));
+          li.appendChild(el("span", "tp-h", x.heure));
+          l.appendChild(li);
+        });
+        c.appendChild(l);
+      }
+      g.appendChild(c);
+    });
+    b.appendChild(g);
+    const pied = el("div", "tp-pied");
+    pied.appendChild(el("span", "tp-attr", "Horaires théoriques. " + ((d && d.attribution) || "")));
+    if (APP.admin && APP.admin()) { const x = el("button", "b-small tp-regler", "Régler"); x.onclick = () => ouvrir(true); pied.appendChild(x); }
+    b.appendChild(pied);
+  }
+
+  // Réglage : relu pendant une opération longue (téléchargement, index, extraction) toutes les 1,5 s
+  function lireReglage() {
+    APP.api("GET", "/api/transports/reglage", null, (err, r) => {
+      if (!f || mode !== "reglage") return;
+      if (err) erreur = err; else if (r) { const fini = reg && reg.travail && !r.travail; reg = r; if (fini) { charger(true); } }
+      rendre();
+      clearTimeout(suivreT);
+      if (reg && reg.travail) suivreT = setTimeout(lireReglage, 1500);
+    });
+  }
+  const mo = (n) => (typeof n === "number" ? (n >= 1048576 ? Math.round(n / 104857.6) / 10 + " Mo" : Math.max(1, Math.round(n / 1024)) + " Ko").replace(".", ",") : "");
+  const ETAPES = { attente: "En attente", telechargement: "Téléchargement des horaires", index: "Lecture des arrêts", extraction: "Calcul des départs de l'arrêt" };
+  function travail(t) {
+    let x = ETAPES[t.etape] || "En cours";
+    if (t.etape === "telechargement") x += " : " + mo(t.avance) + (t.total ? " sur " + mo(t.total) : "");
+    else if (t.etape === "extraction" && t.avance) x += " : " + Math.round(t.avance / 1000).toLocaleString("fr-FR") + " k lignes lues";
+    return x + "…";
+  }
+  function poster(chemin, corps, fin) {
+    occupe = true; erreur = ""; rendre();
+    APP.api("POST", chemin, corps, (err, r) => {
+      occupe = false;
+      if (!f) return;
+      if (err) { erreur = err; rendre(); return; }
+      if (fin) fin(r);
+      lireReglage();
+    });
+  }
+  function champ(cls, valeur, ph, oninput, onentree) {
+    const i = el("input", "hb-in " + cls);
+    i.type = "text"; i.autocomplete = "off"; i.spellcheck = false; i.value = valeur; i.placeholder = ph;
+    i.oninput = () => oninput(i.value);
+    i.onkeydown = (e) => { if (e.key === "Enter") onentree(); };
+    return i;
+  }
+  function rendreReglage(b) {
+    if (erreur) b.appendChild(el("div", "hb-err", erreur));
+    if (!reg) { b.appendChild(el("div", "hb-note", "Lecture…")); return; }
+    if (!reg.lisible) b.appendChild(el("div", "hb-err", "Fichier transports.json illisible : rien ne peut être enregistré (voir la sauvegarde)."));
+    if (reg.travail) b.appendChild(el("div", "hb-note tp-travail", travail(reg.travail)));
+    else if (reg.dernier && reg.dernier.resultat === "echec") b.appendChild(el("div", "hb-err", "Échec : " + reg.dernier.motif));
+    const w = el("div", "tp-reg");
+    // Colonne Réseaux
+    const cr = el("div", "tp-col");
+    cr.appendChild(el("div", "hb-sec", "Réseaux (" + reg.reseaux.length + " / " + reg.max_reseaux + ")"));
+    reg.reseaux.forEach((r) => {
+      const z = el("div", "tp-res");
+      const t = el("div", "tp-rt");
+      t.appendChild(el("span", "tp-rn", r.titre));
+      t.appendChild(el("span", "tp-rs", r.pret ? r.arrets + " arrêts" + (r.gtfs_maj ? " · horaires du " + r.gtfs_maj.slice(8, 10) + "/" + r.gtfs_maj.slice(5, 7) + "/" + r.gtfs_maj.slice(0, 4) : "") : "Pas prêt"));
+      z.appendChild(t);
+      const maj = el("button", "b-small tp-maj", "Mettre à jour");
+      maj.disabled = occupe || !!reg.travail;
+      maj.onclick = () => poster("/api/transports/reseau", { id: r.id });
+      const ret = el("button", "b-small tp-retirer" + (retirerArme === r.id ? " arme" : ""), retirerArme === r.id ? "Confirmer" : "Retirer");
+      ret.disabled = occupe || !!(reg.travail && reg.travail.reseau === r.id);
+      ret.onclick = () => {
+        if (retirerArme !== r.id) { retirerArme = r.id; rendre(); setTimeout(() => { if (retirerArme === r.id) { retirerArme = null; rendre(); } }, 8000); return; }
+        retirerArme = null; poster("/api/transports/reseau/retirer", { id: r.id, confirm: true });
+      };
+      const bt = el("div", "tp-rb"); bt.appendChild(maj); bt.appendChild(ret); z.appendChild(bt);
+      cr.appendChild(z);
+    });
+    // Recherche dans le catalogue national
+    const q = el("div", "tp-q");
+    q.appendChild(champ("tp-qin", cherche.q, "Ville, réseau ou région", (v) => { cherche.q = v; }, chercherReseaux));
+    const go = el("button", "b-small tp-chercher", cherche.cours ? "Recherche…" : "Chercher");
+    go.disabled = cherche.cours; go.onclick = chercherReseaux; q.appendChild(go);
+    cr.appendChild(el("label", "hb-lab", "Ajouter un réseau"));
+    cr.appendChild(q);
+    if (cherche.err) cr.appendChild(el("div", "hb-err", cherche.err));
+    if (cherche.res) {
+      if (!cherche.res.length) cr.appendChild(el("div", "hb-note", "Aucun réseau trouvé : essayez le nom de la ville, de la métropole ou du réseau."));
+      cherche.res.forEach((x) => {
+        const z = el("div", "tp-res tp-trouve");
+        const t = el("div", "tp-rt");
+        t.appendChild(el("span", "tp-rn", x.titre));
+        t.appendChild(el("span", "tp-rs", [x.zones.join(", "), x.taille ? mo(x.taille) : "", x.temps_reel ? "temps réel publié" : ""].filter(Boolean).join(" · ")));
+        z.appendChild(t);
+        const i = el("button", "b-small tp-installer", x.installe ? "Installé" : "Installer");
+        i.disabled = x.installe || occupe || !!reg.travail || reg.reseaux.length >= reg.max_reseaux;
+        i.onclick = () => poster("/api/transports/reseau", { id: x.id }, () => { x.installe = true; });
+        z.appendChild(i);
+        cr.appendChild(z);
+      });
+    }
+    w.appendChild(cr);
+    // Colonne Arrêts suivis
+    const ca = el("div", "tp-col");
+    ca.appendChild(el("div", "hb-sec", "Arrêts suivis (" + reg.suivis.length + " / " + reg.max_suivis + ")"));
+    if (!reg.reseaux.length) ca.appendChild(el("div", "hb-note", "Ajoutez d'abord le réseau de votre ville."));
+    reg.suivis.forEach((s) => ca.appendChild(suiviReglage(s)));
+    if (reg.reseaux.some((r) => r.pret)) ca.appendChild(autourDeMoi());
+    reg.reseaux.filter((r) => r.pret).forEach((r) => {
+      const a = arrets[r.id] || (arrets[r.id] = { q: "", res: null, cours: false, err: "" });
+      ca.appendChild(el("label", "hb-lab", "Suivre un arrêt" + (reg.reseaux.length > 1 ? " · " + r.titre : "")));
+      const z = el("div", "tp-q");
+      z.appendChild(champ("tp-ain", a.q, "Nom de l'arrêt ou de la gare", (v) => { a.q = v; }, () => chercherArret(r.id)));
+      const go2 = el("button", "b-small tp-chercher", a.cours ? "Recherche…" : "Chercher");
+      go2.disabled = a.cours; go2.onclick = () => chercherArret(r.id); z.appendChild(go2);
+      ca.appendChild(z);
+      if (a.err) ca.appendChild(el("div", "hb-err", a.err));
+      if (a.res && !a.res.length) ca.appendChild(el("div", "hb-note", "Aucun arrêt de ce nom dans ce réseau."));
+      if (a.res && a.res.length) {
+        const l = el("div", "tp-puces");
+        a.res.forEach((x) => {
+          const p = el("button", "b-small tp-puce", x.nom);
+          p.disabled = occupe || !!reg.travail || reg.suivis.length >= reg.max_suivis;
+          p.onclick = () => poster("/api/transports/suivi", { reseau: r.id, arret: x.id }, () => { a.res = null; a.q = ""; });
+          l.appendChild(p);
+        });
+        ca.appendChild(l);
+      }
+    });
+    w.appendChild(ca);
+    b.appendChild(w);
+    b.appendChild(el("div", "tp-attr", reg.attribution));
+  }
+  // « Autour de moi » : arrêts des réseaux installés à moins de 2 km de cet appareil, du plus proche au plus loin ; toucher = suivre
+  function autourDeMoi() {
+    const z = el("div", "tp-autour");
+    const go = el("button", "b-small tp-autourb", autour.cours ? "Recherche de la position…" : "Autour de moi");
+    go.disabled = autour.cours || !navigator.geolocation;
+    go.onclick = localiser;
+    z.appendChild(go);
+    if (autour.err) z.appendChild(el("div", "hb-err", autour.err));
+    if (autour.sans.length) z.appendChild(el("div", "hb-note", "Sans position des arrêts : mettez à jour " + autour.sans.join(", ") + "."));
+    if (autour.res && !autour.res.length) z.appendChild(el("div", "hb-note", "Aucun arrêt à moins de 2 km dans les réseaux installés."));
+    if (autour.res && autour.res.length) {
+      const l = el("div", "tp-puces");
+      const plusieurs = reg.reseaux.length > 1;
+      autour.res.forEach((x) => {
+        const deja = reg.suivis.some((s) => s.reseau === x.reseau && s.arret === x.id);
+        const p = el("button", "b-small tp-puce tp-proche", x.nom + " · " + (x.distance >= 1000 ? String(Math.round(x.distance / 100) / 10).replace(".", ",") + " km" : x.distance + " m") + (plusieurs ? " · " + x.titre : ""));
+        p.disabled = deja || occupe || !!reg.travail || reg.suivis.length >= reg.max_suivis;
+        if (deja) p.title = "Déjà suivi";
+        p.onclick = () => poster("/api/transports/suivi", { reseau: x.reseau, arret: x.id });
+        l.appendChild(p);
+      });
+      z.appendChild(l);
+    }
+    return z;
+  }
+  // Position (navigateur, ou Android dans l'application : même essai que la météo, précision haute puis basse) ; arrondie à 1e-4° (11 m) avant l'envoi au serveur
+  function localiser() {
+    if (!navigator.geolocation) return;
+    autour = { cours: true, res: null, err: "", sans: [] }; rendre();
+    const refus = (e) => {
+      const m = e && e.code === 1 ? "refusée" : e && e.code === 3 ? "délai dépassé" : "indisponible";
+      autour = { cours: false, res: null, sans: [], err: APP.apk && APP.apk.present && !APP.apk.pos ? "Position indisponible dans cette version de l'application Android : mettez-la à jour, ou cherchez l'arrêt par son nom."
+        : m === "refusée" ? "Position refusée : autorisez-la (navigateur ou réglages d'Android), ou cherchez l'arrêt par son nom." : "Position " + m + " : activez la localisation et réessayez, ou cherchez l'arrêt par son nom." };
+      rendre();
+    };
+    const essai = (haute, reprise) => navigator.geolocation.getCurrentPosition((p) => {
+      if (!f) return;
+      const r = (x) => Math.round(x * 1e4) / 1e4;
+      APP.api("POST", "/api/transports/autour", { lat: r(p.coords.latitude), lon: r(p.coords.longitude) }, (err, x) => {
+        if (!f) return;
+        autour = err ? { cours: false, res: null, err: String(err), sans: [] } : { cours: false, res: (x && x.arrets) || [], err: "", sans: (x && x.sans_position) || [] };
+        rendre();
+        const b = document.querySelector("#tpFenetre .tp-proche:not(:disabled), #tpFenetre .tp-autourb");
+        if (b) b.focus();
+      });
+    }, (e) => { if (reprise && e && e.code !== 1) { essai(!haute, false); return; } refus(e); }, { enableHighAccuracy: haute, timeout: 30000, maximumAge: 120000 });
+    essai(!!(APP.apk && APP.apk.present), true);
+  }
+  // Un arrêt suivi : nom, directions servies (toucher pour n'en garder que certaines ; aucune choisie = toutes), Retirer
+  function suiviReglage(s) {
+    const z = el("div", "tp-suivi");
+    const t = el("div", "tp-rt");
+    t.appendChild(el("span", "tp-rn", s.nom));
+    t.appendChild(el("span", "tp-rs", s.pret ? (s.directions.length ? "Directions choisies : " + s.directions.length : "Toutes les directions") : "Horaires en préparation"));
+    z.appendChild(t);
+    const ret = el("button", "b-small tp-retirer", "Retirer");
+    ret.disabled = occupe || !!(reg.travail && reg.travail.suivi === s.id);
+    ret.onclick = () => poster("/api/transports/suivi/retirer", { id: s.id });
+    z.appendChild(ret);
+    if (s.choix && s.choix.length) {
+      const l = el("div", "tp-puces tp-dirs");
+      const dirs = [];
+      s.choix.forEach((c) => c.directions.forEach((x) => { if (dirs.indexOf(x) < 0) dirs.push(x); }));
+      dirs.sort((a, b) => a.localeCompare(b, "fr"));
+      dirs.forEach((x) => {
+        const on = s.directions.indexOf(x) >= 0;
+        const lignes = s.choix.filter((c) => c.directions.indexOf(x) >= 0).map((c) => (c.ligne && c.ligne.court) || "").filter(Boolean).join(", ");
+        const p = el("button", "b-small tp-puce tp-pdir" + (on ? " sel" : ""), (lignes ? lignes + " → " : "→ ") + x);
+        p.setAttribute("aria-pressed", on ? "true" : "false");
+        p.disabled = occupe;
+        p.onclick = () => poster("/api/transports/suivi", { id: s.id, directions: on ? s.directions.filter((y) => y !== x) : s.directions.concat([x]) });
+        l.appendChild(p);
+      });
+      z.appendChild(l);
+    }
+    return z;
+  }
+  function chercherReseaux() {
+    const t = cherche.q.trim();
+    if (t.length < 2) { cherche.err = "Tapez au moins 2 lettres : ville, réseau ou région."; rendre(); return; }
+    cherche.cours = true; cherche.err = ""; rendre();
+    APP.api("POST", "/api/transports/reseaux", { q: t }, (err, r) => {
+      cherche.cours = false;
+      if (!f) return;
+      if (err) { cherche.err = String(err); cherche.res = null; } else cherche.res = (r && r.reseaux) || [];
+      rendre();
+      const z = document.querySelector("#tpFenetre .tp-installer:not(:disabled), #tpFenetre .tp-qin");
+      if (z) z.focus();
+    });
+  }
+  function chercherArret(id) {
+    const a = arrets[id];
+    if (!a) return;
+    if (a.q.trim().length < 2) { a.err = "Tapez au moins 2 lettres du nom de l'arrêt."; rendre(); return; }
+    a.cours = true; a.err = ""; rendre();
+    APP.api("POST", "/api/transports/arrets", { reseau: id, q: a.q.trim() }, (err, r) => {
+      a.cours = false;
+      if (!f) return;
+      if (err) { a.err = String(err); a.res = null; } else a.res = (r && r.arrets) || [];
+      rendre();
+      const z = document.querySelector("#tpFenetre .tp-puce:not(.tp-pdir):not(:disabled), #tpFenetre .tp-ain");
+      if (z) z.focus();
+    });
+  }
+  APP.surActualisation(() => charger(false), 59);
+  APP.surTirer(() => charger(true), 59);
+  APP.transports = { ouvrir: () => ouvrir(false), reglages: () => ouvrir(true), charger: () => charger(true), pastille };
+  charger(true);
+})();
+// FIN

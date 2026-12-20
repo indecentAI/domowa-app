@@ -273,6 +273,7 @@
     // Étape retour-fenetres : « Réglages » (sous-écran) ; point de mise à jour repris de sa ligne « Mises à jour »
     const lr = lignesReglages(adm);
     if (lr.length) l.appendChild(ligne("Réglages", lr.some((x) => x.classList.contains("tf-maj") && /●/.test(x.textContent)) ? "●" : null, () => APP.nav.vue("reglages"), "tf-reglages"));
+    if (adm && APP.transports) l.appendChild(ligne("Transports", null, () => APP.transports.reglages(), "tf-transports")); // étape transports-widget : réseaux et arrêts suivis (Admin ; après Réglages : ordre alphabétique)
     l.appendChild(el("div", "tf-sec", "Écran"));
     l.appendChild(ligne("Barre d'onglets", null, ouvrirReglage, "tf-onglets")); // V2.3 étape onglets : réglage propre à cet appareil, tout rôle (étape barre-onglets : nom « Barre d'onglets »)
     if (adm && APP.accueilOrg) l.appendChild(ligne("Organiser l'accueil", null, () => APP.accueilOrg.ouvrir(), "tf-org")); // V1.9 révision 3

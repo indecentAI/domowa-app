@@ -1,7 +1,8 @@
-// @zone socle | Utilitaires communs : DIR (racine du projet), DONNEES (donnees/, 700 ; V1.8 : dossier choisi par DOMOWA_DONNEES, choisirDonnees), log horodate, sleep, versionInstallee, withTimeout (10 s), borne (appel borne), lireJson (lecture seule), lireStrict et signalerIllisible (fichier reecrit : illisible jamais reecrit), ecrireAtomique (fsync), ecrireJson, ecrireSecret (600), nouvelId.
+// @zone socle | Utilitaires communs : DIR (racine du projet), DONNEES (donnees/, 700 ; V1.8 : dossier choisi par DOMOWA_DONNEES, choisirDonnees), log horodate, sleep, versionInstallee, withTimeout (10 s), borne (appel borne), lireJson (lecture seule), lireStrict et signalerIllisible (fichier reecrit : illisible jamais reecrit), ecrireAtomique (fsync), ecrireAtomiqueFlux (même schéma pour un flux : gros fichier téléchargé), ecrireJson, ecrireSecret (600), nouvelId.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pipeline } from 'node:stream/promises';
 
 export const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Dossier des donnees (V1.8) : variable d'environnement DOMOWA_DONNEES (chemin absolu : conteneur, service), sinon donnees/ a cote du code, comme avant.
@@ -72,6 +73,25 @@ export function ecrireAtomique(fichier, texte, mode) {
     throw e;
   }
   fs.closeSync(fd);
+  fs.renameSync(tmp, fichier);
+  syncDossier(path.dirname(fichier));
+}
+// Ecriture durable d'un flux (etape transports-source : horaires d'un reseau telecharges, plusieurs centaines de Mo) : meme schema que ecrireAtomique, sans tout
+// garder en memoire : temporaire, fsync, renommage, fsync du dossier ; flux en erreur ou detruit (taille, delai : a l'appelant) : temporaire retire, rien remplace.
+export async function ecrireAtomiqueFlux(fichier, flux, mode) {
+  const tmp = fichier + '.tmp';
+  const fd = fs.openSync(tmp, 'w', mode === undefined ? 0o666 : mode);
+  let ferme = false;
+  try {
+    await pipeline(flux, fs.createWriteStream(null, { fd, autoClose: false }));
+    if (mode !== undefined) fs.fchmodSync(fd, mode);
+    fs.fsyncSync(fd);
+    fs.closeSync(fd); ferme = true;
+  } catch (e) {
+    if (!ferme) { try { fs.closeSync(fd); } catch (x) { /* deja ferme */ } }
+    try { fs.unlinkSync(tmp); } catch (x) { /* deja retire */ }
+    throw e;
+  }
   fs.renameSync(tmp, fichier);
   syncDossier(path.dirname(fichier));
 }

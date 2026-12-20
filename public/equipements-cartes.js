@@ -188,9 +188,12 @@
   // Commande exposée par le hub (déclarée écrivable) : seule condition pour la construire (demande du 21/11 : une commande que le hub ne permet pas n'est pas affichée du tout ;
   // exposée mais appareil injoignable : construite, inactive)
   const expose = (c) => !!(c && c.ecriture === true);
+  // V2.6 étape scenes-reglages (demande du 19/12 : « les mêmes panneaux de contrôle ») : équipement de brouillon d'une scène (eq.brouillon, éditeur de scène) : la valeur
+  // va dans la scène, rien n'est envoyé à l'appareil
   function ecrire(eq, c, valeur, o) {
     o = o || {};
     if (!peut(c)) return false;
+    if (eq && typeof eq.brouillon === "function") return eq.brouillon(c, valeur, o) !== false;
     if (occupes[eq.id]) { APP.banner("Une commande est déjà en cours pour " + eq.nom + ".", "warn"); return false; }
     occupes[eq.id] = true;
     const corps = { element: c.element, cap: c.cap };

@@ -4,8 +4,8 @@
 // V1.5 : un scenario n'a pas d'animation (l'animation porte tout : lampes, etats, favori) ; un champ animation laisse par une version de travail est ignore.
 import { HttpError } from '../core/http.mjs';
 import { lireStrict, signalerIllisible, ecrireJson, nouvelId } from '../core/outils.mjs';
-import { lister, capturerScene, jouerScene, MAX_LIGNES_SCENE, equipements, estMasque } from '../core/appareils.mjs';
-import { pourScene, phaseScene } from '../core/capacites.mjs';
+import { lister, capturerScene, jouerScene, MAX_LIGNES_SCENE, equipements, estMasque, texteScene } from '../core/appareils.mjs';
+import { pourScene, phaseScene, valider, definition, bornes } from '../core/capacites.mjs';
 import { avecPieces } from './equipements.mjs';
 import { lireMasques, masquerTous, estMasquee, parElement } from './capacites-masquees.mjs';
 import { pourClient, reglage, KELVIN_MIN, KELVIN_MAX, ID_RE } from '../core/modele.mjs';
@@ -93,6 +93,54 @@ async function capturer(choix, seuls = new Set(), tolerant = false, masquer = fa
   for (const id of choix.equipements) { const l = eq.lignes.filter((x) => x.id === id && !estMasquee(mq, id, x.element, x.cap)); lignes.push(...(seuls.has(id) ? seulement(l) : l)); }
   return { lights: chosen.map((n) => sansMasquees(capture(n, seuls.has(n.id)), pe[n.id] || [])), equipements: lignes };
 }
+// V2.6 etape scenes-reglages (demande du 19/12) : valeurs choisies dans l'editeur, sans toucher a l'appareil : valeurs = {lights: [{id, on, level?, mode?, hue?, sat?, kelvin?}],
+// equipements: [{id, element, cap, valeur}]} ; un appareil present ici n'est ni garde ni capture ; lampe : reglage() puis ce que la lampe sait faire (canDim, canColor, canTemp, bornes du blanc),
+// capacites masquees retirees ; ligne : capacite pourScene de l'equipement (descripteur actuel, hors lampes et prises, jamais masquee), valeur validee comme une ecriture (disponibilite ignoree) ;
+// ON/OFF seul : lampe {on, seul}, equipement seulement(). -> {lights: Map id -> entree, equipements: Map id -> lignes}.
+export async function manuels(v, choix, seuls = new Set(), ancienne = null) {
+  const r = { lights: new Map(), equipements: new Map() };
+  if (v === undefined || v === null) return r;
+  const L = v.lights === undefined ? [] : v.lights, E = v.equipements === undefined ? [] : v.equipements;
+  if (typeof v !== 'object' || !Array.isArray(L) || L.length > 30 || !Array.isArray(E) || E.length > MAX_LIGNES_SCENE) throw new HttpError(400, 'Réglages invalides.');
+  const mq = lireMasques().masques, pe = parElement(mq);
+  let lights = null;
+  try { lights = pourClient(await lister()); } catch (e) { lights = null; }
+  const anc = new Map((ancienne && Array.isArray(ancienne.lights) ? ancienne.lights : []).map((l) => [l && l.id, l]));
+  for (const x of L) {
+    if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !choix.ids.includes(x.id) || r.lights.has(x.id)) throw new HttpError(400, 'Réglages de lampe invalides.');
+    const st = reglage({ on: x.on, level: x.level, mode: x.mode, hue: x.hue, sat: x.sat, kelvin: x.kelvin });
+    if (typeof st.on !== 'boolean') throw new HttpError(400, 'ON ou OFF requis.');
+    const d = lights && lights.find((l) => l.id === x.id), a = anc.get(x.id);
+    if (!d && !(a && lights === null)) throw new HttpError(404, 'Lumière inconnue.'); // hub injoignable : nom de la scene enregistree
+    const o = { id: x.id, name: d ? d.name : String(a.name || x.id), on: st.on };
+    if (seuls.has(x.id)) { r.lights.set(x.id, { ...o, seul: true }); continue; }
+    if (st.level !== undefined && (!d || d.canDim)) o.level = st.level;
+    if (st.mode === 'color' && (!d || d.canColor)) { o.mode = 'color'; o.hue = Math.min(359, Math.round(st.hue)); o.sat = Math.min(1, Math.round(st.sat * 100) / 100); }
+    else if (st.mode === 'temperature' && (!d || d.canTemp)) {
+      const lo = d && d.tempLo ? d.tempLo : KELVIN_MIN, hi = d && d.tempHi ? d.tempHi : KELVIN_MAX;
+      o.mode = 'temperature'; o.kelvin = Math.max(lo, Math.min(hi, Math.round(st.kelvin)));
+    }
+    r.lights.set(x.id, sansMasquees(o, pe[x.id] || []));
+  }
+  if (E.length) {
+    const { equipements: eq } = await equipements();
+    const exclus = new Set((lights || []).map((l) => l.id));
+    for (const x of E) {
+      if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !choix.equipements.includes(x.id) || typeof x.element !== 'string' || typeof x.cap !== 'string') throw new HttpError(400, 'Réglages invalides.');
+      const e = eq.find((y) => y && y.id === x.id);
+      if (!e) throw new HttpError(404, 'Appareil inconnu.');
+      const c = (Array.isArray(e.capacites) ? e.capacites : []).find((k) => k && String(k.element) === x.element && k.cap === x.cap);
+      if (!c || !pourScene(c) || exclus.has(x.element) || estMasquee(mq, x.id, x.element, x.cap)) throw new HttpError(400, 'Réglage impossible dans une scène : ' + String(e.nom || x.id).slice(0, 60) + '.');
+      const val = valider({ ...c, disponible: true }, x.valeur);
+      if (!r.equipements.has(x.id)) r.equipements.set(x.id, []);
+      const ls = r.equipements.get(x.id);
+      if (ls.some((l) => l.element === x.element && l.cap === x.cap)) throw new HttpError(400, 'Réglage en double.');
+      ls.push({ id: x.id, element: x.element, cap: x.cap, valeur: val, nom: String(e.nom || x.id).slice(0, 60), libelle: String(c.libelle || '').slice(0, 40), texte: texteScene(c, val) });
+    }
+    for (const [id, ls] of r.equipements) if (seuls.has(id)) r.equipements.set(id, seulement(ls));
+  }
+  return r;
+}
 function verifierContenu(t) {
   if (t.equipements.length > MAX_LIGNES_SCENE) throw new HttpError(400, 'Trop de réglages dans une scène (' + MAX_LIGNES_SCENE + ' au plus).');
   if (!t.lights.length && !t.equipements.length) throw new HttpError(400, 'Aucun réglage à enregistrer pour ces appareils.');
@@ -154,8 +202,8 @@ export function verifierInstantane(b) {
   return { lights: L, equipements: E || [] };
 }
 
-// Corps (pire cas du format, essai unitaire scenes.test.mjs) : choix d'appareils (30 lampes, 30 appareils, seul et capturer de 60) ; instantane (30 lampes, 100 lignes)
-export const CORPS_CHOIX = 49152, CORPS_INSTANTANE = 196608;
+// Corps (pire cas du format, essai unitaire scenes.test.mjs) : choix d'appareils (30 lampes, 30 appareils, seul et capturer de 60, valeurs : 30 lampes et 100 lignes) ; instantane (30 lampes, 100 lignes)
+export const CORPS_CHOIX = 196608, CORPS_INSTANTANE = 196608;
 export const routes = [
   ['GET', '/api/scenarios', async () => { const f = lireFichier(), r = retourPublic(), plus = r ? { retour: r } : {}; return f.lisible ? { scenarios: f.liste, ...plus } : { scenarios: [], lisible: false, motif: ILLISIBLE, ...plus }; }],
   ['POST', '/api/scenarios/retour', async (c) => {
@@ -170,9 +218,25 @@ export const routes = [
     try { lights = pourClient(await lister()); } catch (e) { lights = []; }
     const ids = new Set(lights.map((l) => l.id));
     const { equipements: eq } = await equipements();
-    const appareils = lights.map((l) => ({ id: l.id, nom: l.name, piece: l.room ? l.room.name : 'Autres', genre: 'lumiere' }));
-    for (const e of avecPieces(masquerTous(eq, lireMasques().masques).filter((x) => !x.systeme && (x.capacites || []).some((k) => pourScene(k) && !ids.has(String(k.element))))))
-      appareils.push({ id: e.id, nom: e.nom, piece: e.piece ? e.piece.name : 'Autres', genre: 'equipement' });
+    // V2.6 etape scenes-reglages : ce que l'editeur peut regler (lampe : canDim, canColor, canTemp, bornes du blanc, etat ; equipement : capacites gardees avec type, bornes, options, valeur actuelle)
+    const mq = lireMasques().masques, pe = parElement(mq);
+    const appareils = lights.map((l) => ({ id: l.id, nom: l.name, piece: l.room ? l.room.name : 'Autres', genre: 'lumiere',
+      reglable: { canDim: !!l.canDim && !(pe[l.id] || []).includes('luminosite'), canColor: !!l.canColor && !(pe[l.id] || []).includes('couleur'), canTemp: !!l.canTemp && !(pe[l.id] || []).includes('temperature_couleur'),
+        tempLo: l.tempLo || KELVIN_MIN, tempHi: l.tempHi || KELVIN_MAX, etat: sansMasquees(capture(l, false), pe[l.id] || []) } }));
+    for (const e of avecPieces(masquerTous(eq, mq).filter((x) => !x.systeme && (x.capacites || []).some((k) => pourScene(k) && !ids.has(String(k.element)))))) {
+      const vus = new Set(), caps = [];
+      for (const k of e.capacites) {
+        const cle = k.element + '|' + k.cap;
+        if (vus.has(cle) || !pourScene(k) || ids.has(String(k.element))) continue;
+        vus.add(cle);
+        let v = null;
+        try { v = valider({ ...k, disponible: true }, k.valeur); } catch (err) { v = null; }
+        const def = definition(k.cap) || {}, b = bornes(k);
+        caps.push({ element: String(k.element), cap: k.cap, libelle: String(k.libelle || def.libelle || k.cap).slice(0, 40), type: def.type, unite: k.unite || def.unite || '', min: b.min, max: b.max, pas: b.pas,
+          options: Array.isArray(k.options) ? k.options.filter((o) => o && o.code !== undefined).map((o) => ({ code: o.code, libelle: String(o.libelle || o.code) })) : undefined, valeur: v });
+      }
+      appareils.push({ id: e.id, nom: e.nom, piece: e.piece ? e.piece.name : 'Autres', genre: 'equipement', caps });
+    }
     return { appareils };
   }],
   ['POST', '/api/scenarios', async (c) => {
@@ -183,7 +247,12 @@ export const routes = [
     const seuls = new Set(listeIds(body.seul, /^[A-Za-z0-9_.:-]{1,201}$/, 'Liste « ON/OFF seul » invalide.'));
     const scenes = modifiables();
     if (scenes.length >= 30) throw new HttpError(400, 'Maximum 30 scènes.');
-    const t = await capturer(choix, seuls, false, true);
+    const man = await manuels(body.valeurs, choix, seuls);
+    const n = await capturer({ ids: choix.ids.filter((id) => !man.lights.has(id)), equipements: choix.equipements.filter((id) => !man.equipements.has(id)) }, seuls, false, true);
+    const t = {
+      lights: choix.ids.map((id) => man.lights.get(id) || n.lights.find((l) => l.id === id)),
+      equipements: choix.equipements.flatMap((id) => man.equipements.get(id) || n.equipements.filter((l) => l.id === id)),
+    };
     verifierContenu(t);
     const scene = avecContenu({ id: nouvelId(), name }, t, transition);
     scenes.push(scene);
@@ -225,14 +294,15 @@ export const routes = [
         const anciensE = new Map();
         for (const l of Array.isArray(s.equipements) ? s.equipements : []) { if (!anciensE.has(l.id)) anciensE.set(l.id, []); anciensE.get(l.id).push(l); }
         const garder = (id, anc, seul) => !tous && !aCapturer.has(id) && anc !== undefined && seul === anc.some((x) => x && x.seul === true);
-        const gL = choix.ids.filter((id) => garder(id, anciensL.has(id) ? [anciensL.get(id)] : undefined, seuls.has(id)));
-        const gE = choix.equipements.filter((id) => garder(id, anciensE.get(id), seuls.has(id)));
-        const n = await capturer({ ids: choix.ids.filter((id) => !gL.includes(id)), equipements: choix.equipements.filter((id) => !gE.includes(id)) }, seuls, false, true);
+        const man = await manuels(body.valeurs, choix, seuls, s); // V2.6 etape scenes-reglages : valeurs choisies dans l'editeur
+        const gL = choix.ids.filter((id) => !man.lights.has(id) && garder(id, anciensL.has(id) ? [anciensL.get(id)] : undefined, seuls.has(id)));
+        const gE = choix.equipements.filter((id) => !man.equipements.has(id) && garder(id, anciensE.get(id), seuls.has(id)));
+        const n = await capturer({ ids: choix.ids.filter((id) => !gL.includes(id) && !man.lights.has(id)), equipements: choix.equipements.filter((id) => !gE.includes(id) && !man.equipements.has(id)) }, seuls, false, true);
         // V2.5 etape appareils-visibles : appareil masque (absent de l'editeur) garde tel quel dans la scene, revu s'il redevient visible
         const mL = [...anciensL.keys()].filter((id) => !choix.ids.includes(id) && estMasque(id)), mE = [...anciensE.keys()].filter((id) => !choix.equipements.includes(id) && estMasque(id));
         const t = {
-          lights: choix.ids.map((id) => (gL.includes(id) ? anciensL.get(id) : n.lights.find((l) => l.id === id))).concat(mL.map((id) => anciensL.get(id))),
-          equipements: choix.equipements.flatMap((id) => (gE.includes(id) ? anciensE.get(id) : n.equipements.filter((l) => l.id === id))).concat(mE.flatMap((id) => anciensE.get(id))),
+          lights: choix.ids.map((id) => man.lights.get(id) || (gL.includes(id) ? anciensL.get(id) : n.lights.find((l) => l.id === id))).concat(mL.map((id) => anciensL.get(id))),
+          equipements: choix.equipements.flatMap((id) => man.equipements.get(id) || (gE.includes(id) ? anciensE.get(id) : n.equipements.filter((l) => l.id === id))).concat(mE.flatMap((id) => anciensE.get(id))),
         };
         verifierContenu(t);
         scenes[idx] = avecContenu({ ...s, name }, t, transition);

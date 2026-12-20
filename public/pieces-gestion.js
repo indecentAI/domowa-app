@@ -1,6 +1,6 @@
 // @zone pieces | Fenêtre « Pièces » (V1.4, préfixe pg-, cadre et classes hb- et np- des fenêtres Hubs et Nouvelle pièce) : liste de toutes les pièces (du hub et locales) à gauche,
 // modification à droite (nom, icône, appareils du hub et indépendants), suppression en deux appuis avec pièce de destination ; GET /api/pieces, POST /api/pieces/:id/modifier et /supprimer.
-// Ouverte par APP.homeEdite(id) (crayon ou appui long sur une carte de pièce de l'accueil ; étape plus-ecrans : crayon de la pièce dans l'écran Pièces de tel.js, seul accès hors accueil). Aucune marque.
+// Ouverte par APP.homeEdite(id) (crayon d'une carte de pièce de l'accueil, ou « Modifier la pièce » de son appui long ; étape plus-ecrans : crayon de la pièce dans l'écran Pièces de tel.js, seul accès hors accueil). Aucune marque.
 // Appareil du hub déjà dans la pièce : cadenas (le hub n'a pas de « sans pièce » : le ranger dans une autre pièce pour le retirer). Rien n'est renvoyé ni défait.
 (function () {
   const el = APP.el, P = APP.pieces;
@@ -322,7 +322,7 @@
     vue = "form"; sel = id || null; info = ""; charger();
   }
   APP.piecesGestion = { ouvrir: ouvrir };
-  // Accueil : crayon et appui long sur une carte de pièce (home.js) ; accueil reconstruit pour afficher les crayons
+  // Accueil : crayon d'une carte de pièce (home.js) et « Modifier la pièce » de son appui long (accueil-org.js) ; accueil reconstruit pour afficher les crayons
   APP.homeEdite = (id) => ouvrir(id);
   APP.homeRafraichir();
 })();
