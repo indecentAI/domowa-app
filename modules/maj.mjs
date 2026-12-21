@@ -39,7 +39,7 @@ import { appairageEnCours } from './hubs.mjs';
  */
 
 const JOUR = 24 * 3600 * 1000, MINUTE = 60 * 1000, DUREE_MAX = 5 * MINUTE;
-const ETIQUETTE = /^v(\d+\.\d+)-(\d+)$/;
+const ETIQUETTE = /^v(\d+\.\d+)-(\d+)(?:-essai(\d+))?$/; // etape essais-serveur : -essai<k> (version d'essai, lue seulement apres « maj.sh essai on »)
 const ETAPES = ['mise_en_place', 'dependances', 'controle']; // V2.3 : etape en echec d'un retour automatique (maj.sh, maj-resultat.json)
 
 // gere_par d'un dossier : application (clone Git avec maj.sh), home_assistant (DOMOWA_GERE_PAR), aucun (V2.3 : aussi un clone du banc, banc/ present : git pull)
@@ -49,12 +49,14 @@ export const gerePar = (dir = DIR, env = process.env) => (env.DOMOWA_GERE_PAR ==
 
 // Nom d'une version écrit par maj.sh en ASCII (« V2.3 revision 3 ») -> « V2.3 révision 3 », comme lireEtiquette (V2.3 révision 4)
 export const lisible = (t) => String(t).replace(/ revision (\d+)/g, ' révision $1');
-// « v1.8-2 » -> {version: '1.8', revision: 2, nom: 'V1.8 révision 2'} ; autre : null
+// « v1.8-2 » -> {version: '1.8', revision: 2, nom: 'V1.8 révision 2'} ; « v2.6-7-essai2 » -> {..., essai: 2, nom: 'V2.6 révision 7 essai 2'} ; autre : null
 export function lireEtiquette(e) {
   const m = ETIQUETTE.exec(String(e || ''));
   if (!m) return null;
   const revision = Number(m[2]);
-  return { version: m[1], revision, nom: 'V' + m[1] + (revision > 1 ? ' révision ' + revision : '') };
+  const o = { version: m[1], revision, nom: 'V' + m[1] + (revision > 1 ? ' révision ' + revision : '') };
+  if (m[3]) { o.essai = Number(m[3]); o.nom += ' essai ' + o.essai; }
+  return o;
 }
 // Sortie de « maj.sh info » : lignes cle=valeur (cles en minuscules ; le reste est ignore)
 export function lireInfo(txt) {
@@ -126,7 +128,7 @@ export function creerMaj(d = {}) {
 
   async function etat() {
     const gere = par();
-    const base = { installee: null, disponible: null, etat: 'inconnu', motif: null, gere_par: gere, canal: null, retour: null, dernier: null, verifie_le: null, verification: false, time: maintenant() };
+    const base = { installee: null, disponible: null, etat: 'inconnu', motif: null, gere_par: gere, canal: null, essai: false, retour: null, dernier: null, verifie_le: null, verification: false, time: maintenant() };
     let version = '';
     try { version = fs.readFileSync(path.join(dir, 'VERSION'), 'utf8').trim(); } catch { /* sans VERSION */ }
     base.installee = { version, revision: null, nom: 'V' + version };
@@ -137,6 +139,7 @@ export function creerMaj(d = {}) {
     }
     const local = lireInfo(await executer(['maj.sh', 'info'], { INFO_SANS_RESEAU: '1' }, 10000));
     base.canal = local.canal === 'public' ? 'public' : 'prive';
+    base.essai = base.canal === 'public' && local.essai === 'oui';
     const e = lireEtiquette(local.installee);
     if (e) base.installee = e; else if (local.commit) base.installee.nom += ' (étape ' + local.commit.slice(0, 7) + ')';
     if (local.retour) base.retour = { nom: lisible((local.retour_nom || local.retour.slice(0, 7)).slice(0, 120)) };
@@ -217,6 +220,17 @@ export function creerMaj(d = {}) {
       demarrer('appliquer', [], { MAJ_CIBLE: b.cle });
       return etat();
     },
+    // POST /api/maj/essai {actif} (etape essais-serveur) : maj.sh essai on|off (installation publique), puis depot relu
+    async essai(b) {
+      if (!b || typeof b.actif !== 'boolean') throw new HttpError(400, 'Choix requis (actif).');
+      libre();
+      const e = await etat();
+      if (e.canal !== 'public') throw new HttpError(409, 'Versions d\'essai : installation publique seulement.');
+      if (await executer(['maj.sh', 'essai', b.actif ? 'on' : 'off'], {}, 10000) === null) throw new HttpError(500, 'Réglage impossible : maj.sh a refusé.');
+      reseau = null; derniereDemande = horloge();
+      await lireReseau();
+      return etat();
+    },
     // POST /api/maj/retour {confirm: true}
     async retour(b) {
       if (!b || b.confirm !== true) throw new HttpError(400, 'Confirmation requise.');
@@ -235,6 +249,7 @@ export const routes = [
   ['GET', '/api/maj', async () => maj.etat()],
   ['POST', '/api/maj/verifier', async () => maj.verifier(), { droit: 'admin' }],
   ['POST', '/api/maj/appliquer', async (c) => { c.envoyer(202, await maj.appliquer(await c.corps())); }, { droit: 'admin' }],
+  ['POST', '/api/maj/essai', async (c) => maj.essai(await c.corps()), { droit: 'admin' }],
   ['POST', '/api/maj/retour', async (c) => { c.envoyer(202, await maj.retour(await c.corps())); }, { droit: 'admin' }],
 ];
 // FIN

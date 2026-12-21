@@ -2,7 +2,7 @@
 Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe, L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).
 Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones demandees.
 
-## socle (~55.0k tok)
+## socle (~55.7k tok)
 - config.mjs 84 : Constantes LOCAL_HOST, LOCAL_PORT. L'adresse du hub DIRIGERA (ancienne constante HUB_IP) est dans donnees/d... E: LOCAL_HOST LOCAL_PORT
 - core/file.mjs 2.0k : File d'ecritures commune (qualite 2026-11-12, socle de la proposition P2) : plafond d'ecritures par seconde... E: creerFile
 - core/http.mjs 982 : Outils HTTP : HOSTS/ORIGINS autorises, HttpError, send (JSON no-store), readBody (JSON, 4 Ko max par defaut... E: ORIGINS reglerReseau hoteValide HttpError send CORPS_MAX readBody checkWrite ajouterTraducteur describe I: ../config.mjs
@@ -11,7 +11,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - core/portier.mjs 2.1k : Controle d'entree de chaque requete (V1.8 ; extrait de server.mjs en qualite 2026-11-12, dependances inject... E: statique libre portier diagnosticReseau I: http.mjs
 - core/reseau.mjs 1.1k : Adresses IPv4 du reseau local : estIPv4, privee (10/8, 172.16/12, 192.168/16 ; definies dans core/ipv4.mjs)... E: reseaux adresseLocale ADRESSE_REFUSEE rechercherMdns estIPv4 vers depuis privee I: appareils.mjs http.mjs ipv4.mjs
 - core/routeur.mjs 2.4k : Registre de routes : charge modules/*.mjs puis les routes apportees par les adaptateurs. Un module exporte ... E: REFUS_DROIT droitDeclare roleDemande tailleCorps defaut enregistrer preparer inventaire droits droitPour cheminJournal repondre api I: outils.mjs http.mjs appareils.mjs
-- maj.sh 4.2k : Mise a jour depuis le depot : etapes ou version affichees puis confirmees, avance seule (jamais de fusion),...
+- maj.sh 4.9k : Mise a jour depuis le depot : etapes ou version affichees puis confirmees, avance seule (jamais de fusion),...
 - public/app.js 4.4k : Objet global APP : $, el, api (XHR ; crochets APP.surRequete), bandeau, statut, setBusy, distant et lieu (V... E: APP.el APP.lieu APP.admin APP.lireRole APP.api APP.banner APP.setBusy APP.colorOf APP.find APP.lights APP.selIds APP.roomKey APP.refresh APP.actualiserTout APP.render APP.showTab
 - public/base.css 3.3k : variables, polices, page figée, boutons génériques, bandeau, vues. Charger en premier.
 - public/commandes.js 824 : Verification apres commande et compte rendu : APP.verify(devices, items) -> noms en ecart, APP.report(repon... E: APP.verify APP.report APP.applyLights
@@ -146,14 +146,14 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/animations.css 3.3k : onglet Animations (#viewAnim, préfixe an-, construit par animations.js) : liste (cartes .scard de scenarios...
 - public/animations.js 12.8k : Onglet Animations (V1.5, #viewAnim, prefixe an-) : liste (lancer, arreter, modifier, dupliquer, supprimer ;... L: virgule@13 duree@14 plur@19 lim@21 dixieme@22 horaire@24 nomLampe@33 couleurCible@34 resumeEtape@41 enCoursDe@57 majEtat@60 charger@68 planifier@71 poster@77 fenetre@90 bouton@97 aide@101 choisirLampes@107 choisirIcone@142 et@145 coul@146 assistants@192 genererModele@203 rendre@216 icBouton@257 carteAnim@258 nouvelleEtape@290 ouvrirEditeur@291 quitterEditeur@298 change@303 majPartielle@305 construireEditeur@308 montrerVolet@355 bascule@362 majBoutonsEditeur@368 verifier@375 enregistrer@391 dessinerFrise@402 listeEtapes@427 pas@452 regle@453 segments@467 formEtape@477 favorites@541 sigFav@542 basculer@543 majCarte@547
 
-## accueil (~41.2k tok)
+## accueil (~42.1k tok)
 - modules/accueil.mjs 2.3k : Accueil personnalisable (V1.9 révision 3) : ordre des cartes de chaque rubrique, ordre des rubriques, carte... R: GET /accueil ; POST /accueil /accueil/defaut E: RUBRIQUES CLES_INFOS MAX_CLES CORPS_ACCUEIL vide analyser valider routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs
 - public/accueil-org.js 8.2k : Accueil personnalisable (V1.9 révision 3) : ordre des cartes de chaque rubrique, ordre des rubriques, carte... E: APP.accueilOrg L: videM@6 SV@11 trier@19 rubriques@31 sansPanne@34 fusion@35 planifier@49 changer@55 masquer@59 deplacerRubrique@75 envoyer@81 reprendre@102 adopter@103 lire@118 poser@126 vide@132 pas@135 bouton@144 decorer@150 mobiles@172 defileur@173 placer@180 boucle@191 tenir@200 bouge@212 lache@213 barre@227 focus@256 bascule@260 ligneF@269 remplir@277 affichage@299 aide@307 absorber@319 masquees@326 choix@333 rendreMenu@340 rendreAjout@354 focusMenu@369 menuCarte@370 arret@379 ouvrir@393 quitter@402
 - public/accueil.css 4.3k : page d'accueil (V1.5) : rubriques Pièces / Actions / Catégories (4 au plus), une ligne de cartes chacune, d...
 - public/home.js 6.0k : Accueil : rubriques Pieces / Scenario (cle actions) / Infos (V2.6) / Categories (4 au plus), une ligne de c... E: APP.homeFavoris APP.homePieces APP.homeRafraichir APP.homeActions APP.renderHome
 - public/meteo.js 12.9k : Météo (étape meteo-source ; règle « Météo » de .claude/rules/meteo.md ; préfixe me-, meteo.css). Carte « Mé... E: APP.meteo L: cur@16 lieux@17 nf@19 dir@21 icone@34 resume@40 favoris@49 choixAccueil@51 fabrique@58 demain@94 choisir@106 charger@111 signer@131 chargerLieu@135 fermer@151 ouvrir@152 lireReglage@162 rendre@169 heure@179 jourDe@181 rendreDetail@182 lireNb@263 rendreReglage@264 rendreLieux@346 chercher@397 nbFav@410 corpsFavoris@412 avecFav@413 apresEnregistrement@414 corpsLieux@422 localiser@424 enregistrer@441 span@466 ic@467 nomLieu@469 attente@471 choisirVille@490 finChoix@496 rendreChoix@497 widget@548 APP_D@604
 - public/presence.js (voir equipements-vue)
-- public/transports.js 6.7k : Transports en commun (étape transports-widget, demande du 20/12 : « widget et interface » des prochains dép... E: APP.transports L: suivis@16 minutes@17 quand@18 pastille@20 clair@26 choixAccueil@27 resume@33 fabrique@41 choisir@68 charger@72 fermer@89 ouvrir@95 rendre@103 rendreDetail@111 lireReglage@146 mo@155 travail@157 poster@163 champ@173 rendreReglage@180 autourDeMoi@264 localiser@289 suiviReglage@312 chercherReseaux@340 chercherArret@353
+- public/transports.js 7.5k : Transports en commun (étape transports-widget, demande du 20/12 : « widget et interface » des prochains dép... E: APP.transports L: suivis@17 minutes@18 quand@19 pastille@21 clair@27 choixAccueil@28 resume@34 fabrique@42 choisir@69 charger@73 fermer@90 ouvrir@96 rendre@104 rendreDetail@112 lireReglage@147 mo@156 travail@158 poster@164 champ@174 rendreReglage@181 autourDeMoi@265 localiser@290 suiviReglage@313 arrivee@343 chercherVers@380 chercherReseaux@394 chercherArret@407
 
 ## cameras (~29.4k tok)
 - adapters/cameras/cameras.mjs 3.4k : flux des caméras RTSP (Tapo) converti par ffmpeg en MP4 fragmenté H.264 + AAC, lu par une balise <video>. R: GET /cameras /cameras/:id/stream ; POST /cameras/:id/move E: cameras cheminHd routes nomDe I: ../../core/http.mjs ../../core/modele.mjs ../../core/outils.mjs cameras-gestion.mjs sonde.mjs diffusion.mjs mp4.mjs onvif.mjs
@@ -205,13 +205,13 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - scripts/appairage.mjs 906 : Code d'appairage en terminal (V1.8, machine sans ecran), serveur demarre en mode distant : node scripts/app... I: ../config.mjs
 - scripts/serveur.mjs 1.3k : Mode du serveur (V1.8), serveur arrete : node scripts/serveur.mjs (etat) | distant [adresse] [port] (ouvre ... I: ../config.mjs ../core/serveur.mjs
 
-## distribution (~21.0k tok)
+## distribution (~22.6k tok)
 - distribution/installer.sh 5.2k : Installation en une commande (Termux ou Linux) depuis le depot public : paquets manquants, Node 20 au moins...
 - maj.sh (voir socle)
-- modules/maj.mjs 4.5k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible, dernier resu... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/retour E: estBanc gerePar lisible lireEtiquette lireInfo lireNotes creerMaj majEnCours routes I: ../core/http.mjs ../core/outils.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs
-- outils/publier.sh 1.5k : Publie un arbre public (node outils/ia.mjs publier <arbre>) dans le depot de distribution : un commit par p...
+- modules/maj.mjs 4.9k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible, dernier resu... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/essai /maj/retour E: estBanc gerePar lisible lireEtiquette lireInfo lireNotes creerMaj majEnCours routes I: ../core/http.mjs ../core/outils.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs
+- outils/publier.sh 1.8k : Publie un arbre public (node outils/ia.mjs publier <arbre>) dans le depot de distribution : un commit par p...
 - public/maj.css 806 : fenêtre « Mises à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs : classes hb...
-- public/maj.js 4.7k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique) : serveur... E: APP.maj
+- public/maj.js 4.9k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique) : serveur... E: APP.maj
 
 ## apk (~3.1k tok)
 - public/apk.js 3.1k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). D... E: APP.apk
@@ -234,8 +234,8 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/serveur.js 10.0k : Fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, cadre hb- de hubs.css, serveur.css ; Admin seule... E: APP.serveur L: fermer@28 armer@29 ouvrir@30 lire@37 virg@45 taille@46 duree@51 ligne@58 bouton@59 colEtat@61 colActions@83 redemarrer@114 suivre@122 rendre@144 lireSauv@169 quand@172 sauvegarder@176 supprimer@184 restaurer@192 rendreSauv@202 reinitialiser@253 rendreUsine@263 lireJourn@290 copier@293 rendreJourn@302 lireSources@344 regler@347 pas@355 rendreSources@363 ecranVoulu@403 garderEcran@404 lacherEcran@408 lireDem@413 inter@416 blocInter@423 rendreDem@429
 - scripts/sauvegardes.mjs 3.7k : Sauvegardes des donnees (V2.4 etape serveur-sauvegardes) : liste des archives de sauvegardes/ (donnees-AAAA... E: LISTE NOM_RE lister MANUELLE LIBELLES etiquetteDe lireEtiquettes normEtiquette etiquetteParDefaut jourLocal noterEtiquette supprimer chemin controler COPIE restaurer GARDES CONNEXIONS DOSSIERS A_EFFACER resteAEffacer reinitialiser I: ../core/outils.mjs
 
-## guide (~32.2k tok)
-- public/guide-textes.js 24.9k : Textes du guide (étape guide-socle ; règle « Guide » de .claude/rules/guide.md) : source unique de l'aide «... E: APP.GUIDE_TEXTES
+## guide (~32.4k tok)
+- public/guide-textes.js 25.1k : Textes du guide (étape guide-socle ; règle « Guide » de .claude/rules/guide.md) : source unique de l'aide «... E: APP.GUIDE_TEXTES
 - public/guide.css 1.2k : guide de l'application (étape guide-socle, guide.js, préfixe gd-) : écran ou fenêtre du guide (recherche, c...
 - public/guide.js 6.2k : Guide de l'application (étape guide-socle ; règle « Guide » de .claude/rules/guide.md) : textes de guide-te... E: APP.guide L: sansAccent@14 racine@15 normaliser@16 indexer@21 variantes@31 chercher@36 copier@59 commande@68 trouver@78 marquer@84 remplir@95 visible@96 depuisHubs@111 pret@121 charger@130 rubriques@152 chapitres@153 nomChap@154 tel@158 accordeon@161 fermer@163 etat@164 aller@166 bouton@167 morceaux@168 entree@173 rendreZone@181 construire@232 ecran@258 ouvrir@259 aide@267 rubriqueDe@301 echec@308
 
@@ -284,10 +284,10 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/meteo.css 3.2k : fenêtre « Météo » (étape meteo-source, préfixe me-, construite par meteo.js ; cadre et éléments communs : c...
 - public/meteo.js (voir accueil)
 
-## transports (~22.1k tok)
-- modules/transports-gtfs.mjs 5.9k : Horaires théoriques d'un réseau au format GTFS (étape transports-source, demande du 20/12 : « comme LEDoMAT... E: ARRETS_MAX lireZip fluxZip champs lireCsv secondes indexer plat chercherArrets distance proches extraire horlogeLocale decaler actif prochains lignesDuPaquet
+## transports (~24.1k tok)
+- modules/transports-gtfs.mjs 6.4k : Horaires théoriques d'un réseau au format GTFS (étape transports-source, demande du 20/12 : « comme LEDoMAT... E: ARRETS_MAX lireZip fluxZip champs lireCsv secondes indexer plat chercherArrets distance proches extraire horlogeLocale decaler actif prochains lignesDuPaquet L: lire@13 u64@14 lireZip@16 fluxZip@59 champs@77 guillemetsImpairs@90 lireCsv@92 v@120 secondes@123 nomPropre@127 couleur@128 exiger@129 indexer@132 plat@154 chercherArrets@155 distance@164 proches@169 extraire@183 sv@255 horlogeLocale@278 decaler@291 semaine@295 actif@296 premier@302 prochains@304 z@318 lignesDuPaquet@327
 - modules/transports-source.mjs 2.3k : Réseaux de transport par Internet (exception « Transports » de CLAUDE.md, règle « Transports » de .claude/r... E: HOTE ATTRIBUTION CATALOGUE_MAX FORMATS_TR ID_RESEAU adresseValide analyserCatalogue adresseCatalogue catalogue telecharger I: ../core/outils.mjs
-- modules/transports.mjs 5.7k : Transports en commun (étape transports-source, demande du 20/12 : « horaires des prochains transports en co... R: GET /transports /transports/reglage ; POST /transports/reseaux /transports/reseau /transports/reseau/retirer /transports/arrets /transports/autour /transports/suivi /transports/suivi/retirer E: RAYON_MAX FICHIER ID_SUIVI lireConfig creerTransports transports prochainDepart suivisPourConditions routes I: ../core/http.mjs ../core/outils.mjs transports-source.mjs transports-gtfs.mjs
+- modules/transports.mjs 6.2k : Transports en commun (étape transports-source, demande du 20/12 : « horaires des prochains transports en co... R: GET /transports /transports/reglage ; POST /transports/reseaux /transports/reseau /transports/reseau/retirer /transports/arrets /transports/autour /transports/suivi /transports/suivi/retirer E: RAYON_MAX FICHIER ID_SUIVI lireConfig creerTransports transports prochainDepart suivisPourConditions routes I: ../core/http.mjs ../core/outils.mjs transports-source.mjs transports-gtfs.mjs L: nom@21 listeTextes@22 vide@23 lireConfig@25 creerTransports@38 dossierReseau@44 preparer@45 ecrireFichier@46 lireFichier@47 lire@48 ecrire@53 lireIndex@57 lirePaquet@58 enCours@64 lancer@66 extraireSuivi@77 lireCatalogue@84 transports@105 prochainDepart@117 pourConditions@126 reglage@132 chercherReseaux@142 installer@155 retirer@177 arrets@187 autour@197 suivi@211 arretVers@244 retirerSuivi@250 m@262 transports@263 prochainDepart@264 suivisPourConditions@265
 - public/transports.css 1.6k : Transports en commun (étape transports-widget, préfixe tp-, construite par transports.js ; cadre et élément...
 - public/transports.js (voir accueil)
 
@@ -301,6 +301,6 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 ## diagnostic (~3.4k tok)
 scripts/camera-evenements.mjs 2.0k, scripts/camera-test.mjs 1.1k, scripts/decouverte-test.mjs 391
 
-## outils (~11.4k tok)
+## outils (~11.7k tok)
 - outils/ia.mjs 9.9k : Outil IA : INDEX.md genere, paquet minimal par zone pour un nouveau chat, controle avant/apres patch. L: extra@24 decoupe@31 tok@32 k@33 fin@34 arbre@36 lire@46 reperes@90 zonesDe@101 blocZone@109 texteIndex@126 fichiersIndex@135 secrets@148 essai@150 pwd@153 fuite@157 ecrireIndex@159 motifsRegle@170 globVersRegex@175 taille@176 fichiersRegles@177 reglesPour@182 choisisPour@191 couts@193 pack@204 syntaxeModules@231 check@239 ko@241 droits@264 avertissements@296 arbreRelatif@310 arbreTout@319 nomsVersion@334 fuitesPubliques@349 vu@351 arbreEntier@359 prealablePublier@370 publier@378 copier@399
 - outils/publier.sh (voir distribution)

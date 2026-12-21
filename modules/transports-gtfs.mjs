@@ -178,9 +178,11 @@ export function proches(arrets, lat, lon, rayon, max = 30) {
 // Paquet d'un arrêt : départs de la station et de ses quais (pickup_type 1 et terminus exclus) avec leur ligne, direction et service.
 // {v: 1, arret: {id, nom}, tz, lignes: {route_id: {court, long, type, couleur, texte}}, services: {service_id: {jours: 'lmmjvsd' en 0/1, debut, fin, plus: [], moins: []}},
 //  directions: [texte], departs: [[secondes, route_id, service_id, index de direction]] triés}
-export async function extraire(fichier, arretId, avance = () => {}) {
+// versId (itinéraire, demande du 21/12 : « l'utilisateur saisit un itinéraire, l'application propose les lignes qui permettent d'y arriver ») : seules les courses
+// qui passent ensuite par versId (station ou arrêt) sans changer, toutes missions confondues ; chaque départ porte alors l'heure d'arrivée (5e valeur)
+export async function extraire(fichier, arretId, avance = () => {}, versId = null) {
   const zip = lireZip(fichier);
-  const ids = new Set([arretId]), noms = new Map();
+  const ids = new Set([arretId]), noms = new Map(), versIds = versId ? new Set([versId]) : null;
   let nomArret = '', tz = null;
   await lireCsv(fluxZip(fichier, exiger(zip, 'agency.txt')), (r, col) => { if (!tz) tz = v(r, col, 'agency_timezone') || null; });
   await lireCsv(fluxZip(fichier, exiger(zip, 'stops.txt')), (r, col) => {
@@ -188,8 +190,12 @@ export async function extraire(fichier, arretId, avance = () => {}) {
     noms.set(id, nomPropre(v(r, col, 'stop_name'), 80));
     if (id === arretId) nomArret = noms.get(id);
     if (v(r, col, 'parent_station') === arretId) ids.add(id);
+    if (versIds && v(r, col, 'parent_station') === versId) versIds.add(id);
   });
   if (!noms.has(arretId)) throw new Error('arrêt introuvable dans ce réseau');
+  if (versIds && !noms.has(versId)) throw new Error('arrêt d\'arrivée introuvable dans ce réseau');
+  if (versIds && [...versIds].some((x) => ids.has(x))) throw new Error('départ et arrivée dans la même station');
+  const arrivees = new Map(); // itinéraire : trip_id -> [[secondes, rang]] à l'arrivée (ordre des lignes de stop_times indifférent)
   // stop_times : départs à l'arrêt, et pour ces courses, le rang le plus grand vu après (terminus de la course, nom de direction de repli)
   const passages = new Map(); // trip_id -> [[secondes, rang]]
   const suite = new Map(); // trip_id -> {rang, stop}
@@ -206,6 +212,10 @@ export async function extraire(fichier, arretId, avance = () => {}) {
         l.push([s, rang]);
       }
     }
+    if (versIds && versIds.has(stop)) {
+      const s = secondes(v(r, col, 'arrival_time')) ?? secondes(v(r, col, 'departure_time'));
+      if (s !== null && v(r, col, 'drop_off_type') !== '1') { let l = arrivees.get(trip); if (!l) { l = []; arrivees.set(trip, l); } l.push([s, rang]); }
+    }
     if (passages.has(trip)) { const x = suite.get(trip); if (!x || rang > x.rang) suite.set(trip, { rang, stop }); }
   });
   avance(lignesLues);
@@ -221,10 +231,14 @@ export async function extraire(fichier, arretId, avance = () => {}) {
     const c = courses.get(t), fin = suite.get(t);
     if (!c) continue;
     for (const [s, rang] of l) {
-      if (fin && rang >= fin.rang) continue; // terminus : arrivée, pas un départ
+      let arr = null;
+      if (versIds) { // première arrivée après ce départ, sur la même course
+        for (const [sa, ra] of arrivees.get(t) || []) if (ra > rang && sa >= s && (!arr || ra < arr[1])) arr = [sa, ra];
+        if (!arr) continue;
+      } else if (fin && rang >= fin.rang) continue; // terminus : arrivée, pas un départ
       let d = dirIdx.get(c.direction);
       if (d === undefined) { d = dirs.length; dirs.push(c.direction); dirIdx.set(c.direction, d); }
-      departs.push([s, c.route, c.service, d]);
+      departs.push(arr ? [s, c.route, c.service, d, arr[0]] : [s, c.route, c.service, d]);
       routesVues.add(c.route); servicesVus.add(c.service);
       if (departs.length > DEPARTS_MAX) throw new Error('arrêt trop chargé : choisissez un quai ou une autre station');
     }
@@ -256,7 +270,7 @@ export async function extraire(fichier, arretId, avance = () => {}) {
     });
   }
   if (!zip.has('calendar.txt') && !zip.has('calendar_dates.txt')) throw new Error('calendrier absent du réseau');
-  return { v: 1, arret: { id: arretId, nom: nomArret || arretId }, tz, lignes, services, directions: dirs, departs };
+  return { v: 1, arret: { id: arretId, nom: nomArret || arretId }, ...(versIds ? { vers: { id: versId, nom: noms.get(versId) || versId } } : {}), tz, lignes, services, directions: dirs, departs };
 }
 
 // ---------- Prochains départs (pur) ----------
@@ -297,15 +311,16 @@ export function prochains(paquet, maintenant, filtre = {}, n = PROCHAINS) {
       if (fl && !fl.has(route)) continue;
       if (fd && !fd.has(paquet.directions[d])) continue;
       if (!actif(paquet.services[service], j)) continue;
-      r.push({ t: sec + base, route, d });
+      r.push({ t: sec + base, route, d, arr: paquet.departs[i][4] === undefined ? null : paquet.departs[i][4] + base });
     }
   }
   r.sort((x, y) => x.t - y.t);
-  const z = (k) => String(k).padStart(2, '0');
+  const z = (k) => String(k).padStart(2, '0'), hhmm = (t) => { const m = ((t % 86400) + 86400) % 86400; return z(Math.floor(m / 3600)) + ':' + z(Math.floor((m % 3600) / 60)); };
   return r.slice(0, n).map((x) => {
     const m = ((x.t % 86400) + 86400) % 86400;
     return { ligne: paquet.lignes[x.route] || { court: '', long: '', type: 0, couleur: null, texte: null }, route: x.route, direction: paquet.directions[x.d] || '',
-      heure: z(Math.floor(m / 3600)) + ':' + z(Math.floor((m % 3600) / 60)), dans: Math.max(0, Math.floor((x.t - s) / 60)), theorique: true };
+      heure: z(Math.floor(m / 3600)) + ':' + z(Math.floor((m % 3600) / 60)), dans: Math.max(0, Math.floor((x.t - s) / 60)), theorique: true,
+      ...(x.arr === null ? {} : { arrivee: hhmm(x.arr), duree: Math.round((x.arr - x.t) / 60) }) };
   });
 }
 // Lignes et directions servies par le paquet (choix du filtre dans le réglage)

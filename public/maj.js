@@ -7,6 +7,7 @@
 
   const heure = (iso) => { const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleDateString("fr-FR") + " " + t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
   const dispo = () => !!(d && d.etat === "disponible" && d.disponible);
+  const APK_ESSAI = /Domowa-APK\/\S*-essai/.test(navigator.userAgent || ""); // étape essais-serveur : application « Domowa essai » (versionNameSuffix -essai)
   // V2.3 révision 3 (maj-unique) : application Android (apk.js est chargé après ce fichier : lu à l'usage)
   const M = () => (APP.apk && APP.apk.maj && APP.apk.maj.present ? APP.apk.maj : null);
   let abonne = false;
@@ -117,6 +118,8 @@
     }
     const act = el("div", "mj-actions");
     if (dispo() && !d.motif) act.appendChild(deuxAppuis("maj", "b-main hb-large", "Mettre à jour", "Confirmer la mise à jour vers " + d.disponible.nom, () => envoyer("appliquer", { confirm: true, cle: d.disponible.cle })));
+    // étape essais-serveur : versions d'essai (étiquettes -essai<k>), proposées dans Domowa essai ou déjà ON ; aucun redémarrage
+    if (d.canal === "public" && (d.essai || APK_ESSAI)) act.appendChild(bouton("b-small hb-large mj-essai", "Versions d'essai : " + (d.essai ? "ON" : "OFF"), () => basculerEssai(!d.essai)));
     if (d.retour) act.appendChild(deuxAppuis("retour", "b-small hb-large mj-retour", "Revenir à " + d.retour.nom, "Confirmer le retour à " + d.retour.nom, () => envoyer("retour", { confirm: true })));
     if (act.childNodes.length) col.appendChild(act);
     return col;
@@ -157,6 +160,10 @@
     if (!peutVerifierServeur()) { rendre(); return; }
     occupe = true; erreur = ""; rendre();
     APP.api("POST", "/api/maj/verifier", {}, (err, r) => { occupe = false; if (err) erreur = err; else if (r) { d = r; point(); } rendre(); });
+  }
+  function basculerEssai(actif) {
+    occupe = true; erreur = ""; rendre();
+    APP.api("POST", "/api/maj/essai", { actif: actif }, (err, r) => { occupe = false; if (err) erreur = err; else if (r) d = r; point(); rendre(); });
   }
   function envoyer(quoi, corps) {
     occupe = true; erreur = ""; rendre();

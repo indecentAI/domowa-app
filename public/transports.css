@@ -46,6 +46,8 @@
 .tp-retirer.arme{color:var(--danger);border-color:var(--danger)}
 .tp-q{display:flex;gap:8px;align-items:center}
 .tp-q .hb-in{flex:1;min-width:0}
+.tp-vers{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tp-vers .tp-q,.tp-vers .tp-puces{flex-basis:100%}
 .tp-chercher{min-height:44px;margin:0}
 .tp-puces{display:flex;flex-wrap:wrap;gap:6px;width:100%}
 .tp-puce{min-height:44px;margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

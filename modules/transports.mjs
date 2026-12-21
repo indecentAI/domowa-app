@@ -30,7 +30,7 @@ export function lireConfig(x) {
   }
   for (const s of Array.isArray(x.suivis) ? x.suivis : []) {
     if (!s || !ID_SUIVI.test(s.id || '') || !ID_ARRET.test(s.arret || '') || !c.reseaux.some((r) => r.id === s.reseau) || c.suivis.some((y) => y.id === s.id) || c.suivis.length >= MAX_SUIVIS) continue;
-    c.suivis.push({ id: s.id, reseau: s.reseau, arret: s.arret, nom: nom(s.nom) || s.arret, lignes: listeTextes(s.lignes, 40, 120), directions: listeTextes(s.directions, 40, 60) });
+    c.suivis.push({ id: s.id, reseau: s.reseau, arret: s.arret, ...(ID_ARRET.test(s.vers || '') && s.vers !== s.arret ? { vers: s.vers } : {}), nom: nom(s.nom) || s.arret, lignes: listeTextes(s.lignes, 40, 120), directions: listeTextes(s.directions, 40, 60) });
   }
   return c;
 }
@@ -58,7 +58,8 @@ export function creerTransports(d = {}) {
   const lirePaquet = (s) => {
     const k = s.reseau + '/' + s.id;
     if (!paquets.has(k)) { const x = lireFichier(path.join(dossierReseau(s.reseau), 'arret-' + s.id + '.json')); if (x && x.v === 1 && Array.isArray(x.departs)) paquets.set(k, x); else return null; }
-    return paquets.get(k);
+    const x = paquets.get(k);
+    return ((x.vers && x.vers.id) || null) === (s.vers || null) ? x : null; // paquet d'un autre itinéraire (extraction en échec) : absent
   };
   const enCours = () => (travail ? { type: travail.type, reseau: travail.reseau, suivi: travail.suivi || null, etape: travail.etape, avance: travail.avance, total: travail.total || null, debut: travail.debut } : null);
   // Lance une opération longue (une à la fois) ; erreurs gardées dans dernier (motif court, jamais d'adresse ni de nom d'arrêt au journal)
@@ -75,7 +76,7 @@ export function creerTransports(d = {}) {
   }
   async function extraireSuivi(t, s) {
     t.etape = 'extraction'; t.suivi = s.id; t.avance = 0;
-    const p = await extraire(path.join(dossierReseau(s.reseau), 'gtfs.zip'), s.arret, (n) => { t.avance = n; });
+    const p = await extraire(path.join(dossierReseau(s.reseau), 'gtfs.zip'), s.arret, (n) => { t.avance = n; }, s.vers || null);
     ecrireFichier(path.join(dossierReseau(s.reseau), 'arret-' + s.id + '.json'), p);
     paquets.set(s.reseau + '/' + s.id, p);
   }
@@ -105,7 +106,7 @@ export function creerTransports(d = {}) {
     const c = lire(), m = maintenant();
     const suivis = c.suivis.map((s) => {
       const r = c.reseaux.find((x) => x.id === s.reseau), p = lirePaquet(s);
-      const base = { id: s.id, nom: s.nom, reseau: r ? r.titre : '', arret: p ? p.arret.nom : null };
+      const base = { id: s.id, nom: s.nom, reseau: r ? r.titre : '', arret: p ? p.arret.nom : null, vers: p && p.vers ? p.vers.nom : null };
       if (travail && (travail.suivi === s.id || (travail.type === 'installer' && travail.reseau === s.reseau))) return { ...base, etat: 'en_cours', departs: [] };
       if (!p) return { ...base, etat: dernier && dernier.suivi === s.id && dernier.resultat === 'echec' ? 'panne' : 'absent', departs: [] };
       return { ...base, etat: 'pret', departs: prochains(p, m, s) };
@@ -132,7 +133,8 @@ export function creerTransports(d = {}) {
     const c = lire();
     return {
       reseaux: c.reseaux.map((r) => { const x = lireIndex(r.id); return { ...r, arrets: x ? x.arrets.length : 0, pret: !!x }; }),
-      suivis: c.suivis.map((s) => { const p = lirePaquet(s); return { ...s, pret: !!p, choix: p ? lignesDuPaquet(p) : [] }; }),
+      suivis: c.suivis.map((s) => { const p = lirePaquet(s), x = s.vers ? lireIndex(s.reseau) : null, v = x && x.arrets.find((y) => y.id === s.vers);
+        return { ...s, ...(s.vers ? { vers_nom: v ? v.nom : s.vers } : {}), pret: !!p, choix: p ? lignesDuPaquet(p) : [] }; }),
       catalogue: catalogue ? { maj_le: catalogue.maj_le, nombre: catalogue.reseaux.length } : null,
       travail: enCours(), dernier, max_reseaux: MAX_RESEAUX, max_suivis: MAX_SUIVIS, attribution: ATTRIBUTION, lisible: c.lisible,
     };
@@ -214,18 +216,36 @@ export function creerTransports(d = {}) {
       const s = c.suivis.find((x) => x.id === b.id);
       if (!s) throw new HttpError(404, 'Arrêt suivi introuvable.');
       const n = { ...s, nom: b.nom !== undefined ? nom(b.nom) || s.nom : s.nom, lignes: b.lignes !== undefined ? listeTextes(b.lignes, 40, 120) : s.lignes, directions: b.directions !== undefined ? listeTextes(b.directions, 40, 60) : s.directions };
+      if (b.vers === undefined || (b.vers || undefined) === s.vers) {
+        ecrire({ ...c, suivis: c.suivis.map((x) => (x.id === s.id ? n : x)) });
+        return { suivi: n };
+      }
+      // Itinéraire changé (arrivée choisie ou retirée) : filtres remis à zéro, arrêt extrait de nouveau
+      delete n.vers;
+      if (b.vers !== null) n.vers = arretVers(b.vers, s.reseau, s.arret).id;
+      n.lignes = []; n.directions = [];
+      if (travail) throw new HttpError(409, OCCUPE);
       ecrire({ ...c, suivis: c.suivis.map((x) => (x.id === s.id ? n : x)) });
-      return { suivi: n };
+      paquets.delete(s.reseau + '/' + s.id);
+      return { suivi: n, travail: lancer({ type: 'extraire', reseau: n.reseau, suivi: n.id }, (t) => extraireSuivi(t, n)) };
     }
     if (!c.reseaux.some((r) => r.id === b.reseau)) throw new HttpError(404, 'Réseau introuvable.');
     if (typeof b.arret !== 'string' || !ID_ARRET.test(b.arret)) throw new HttpError(400, 'Arrêt invalide.');
     const ix = lireIndex(b.reseau), a = ix && ix.arrets.find((x) => x.id === b.arret);
     if (!a) throw new HttpError(404, 'Arrêt introuvable dans ce réseau.');
     if (c.suivis.length >= MAX_SUIVIS) throw new HttpError(400, MAX_SUIVIS + ' arrêts suivis au plus : retirez-en un.');
+    const v = b.vers === undefined || b.vers === null ? null : arretVers(b.vers, b.reseau, b.arret);
     if (travail) throw new HttpError(409, OCCUPE);
-    const s = { id: 's' + crypto.randomBytes(4).toString('hex'), reseau: b.reseau, arret: b.arret, nom: nom(b.nom) || a.nom.slice(0, NOM_MAX), lignes: [], directions: [] };
+    const s = { id: 's' + crypto.randomBytes(4).toString('hex'), reseau: b.reseau, arret: b.arret, ...(v ? { vers: v.id } : {}), nom: nom(b.nom) || (v ? a.nom + ' → ' + v.nom : a.nom).slice(0, NOM_MAX), lignes: [], directions: [] };
     ecrire({ ...c, suivis: [...c.suivis, s] });
     return { suivi: s, travail: lancer({ type: 'extraire', reseau: s.reseau, suivi: s.id }, (t) => extraireSuivi(t, s)) };
+  }
+  // Arrivée d'un itinéraire : arrêt du même réseau, autre que le départ
+  function arretVers(id, reseau, depart) {
+    if (typeof id !== 'string' || !ID_ARRET.test(id) || id === depart) throw new HttpError(400, 'Arrêt d\'arrivée invalide.');
+    const ix = lireIndex(reseau), x = ix && ix.arrets.find((y) => y.id === id);
+    if (!x) throw new HttpError(404, 'Arrêt d\'arrivée introuvable dans ce réseau.');
+    return x;
   }
   function retirerSuivi(b) {
     const c = lire(), s = c.suivis.find((x) => x.id === (b && b.id));

@@ -4,10 +4,12 @@
 # Deux canaux (V1.8) :
 #   - prive (clone du depot de travail, cle de deploiement, branche main) : comme avant, etape par etape ; c'est le canal des essais ;
 #   - public (depot de distribution, HTTPS sans cle) : etiquettes v<VERSION>-<revision>, signature verifiee avant toute application ; installe par
-#     distribution/installer.sh, ou choisi par ./maj.sh public (bascule d'un clone prive, reversible par ./maj.sh retour).
+#     distribution/installer.sh, ou choisi par ./maj.sh public (bascule d'un clone prive, reversible par ./maj.sh retour) ;
+#     versions d'essai (etape essais-serveur, demande du 21/12) : etiquettes v<VERSION>-<revision>-essai<k>, signees de meme, lues seulement apres
+#     ./maj.sh essai on (git config domowa.essai true ; ./maj.sh essai off) ; une version finale de meme revision passe devant ses essais.
 # Le depot public porte ses dependances (node_modules suivi) : aucun npm. Bascule : les dependances du clone prive sont gardees dans
 # sauvegardes/node_modules-prive et remises au retour.
-# Commandes : ./maj.sh | etat | retour | public | info (lignes cle=valeur lues par modules/maj.mjs). Hors de Termux : bash maj.sh.
+# Commandes : ./maj.sh | etat | retour | public | essai on|off | info (lignes cle=valeur lues par modules/maj.mjs). Hors de Termux : bash maj.sh.
 set -u
 cd "$(dirname "$(readlink -f "$0")")" || exit 1 # V1.8 : lien suivi (raccourci)
 # Jamais de pager (less) pour git : une longue liste d'etapes restait dans less, « (END) », et la question (o/N) n'arrivait qu'apres « q ».
@@ -32,11 +34,15 @@ oui() { [ -n "${MAJ_OUI:-}" ] && return 0; printf '%s (o/N) ' "$1"; read -r r; [
 public() { git remote get-url public > /dev/null 2>&1; }
 canal() { if public; then echo public; else echo prive; fi; }
 # Nom lisible d'un commit : son etiquette de version (« V1.8 », « V1.8 revision 2 »), sinon son abrege
-etiquette() { git tag --points-at "$1" 2> /dev/null | grep -E '^v[0-9]+\.[0-9]+-[0-9]+$' | sort -V | tail -1; }
-lisible() { # lisible <etiquette>
-  local v=${1#v}; local n=${v##*-}; v=${v%-*}
-  if [ "$n" = 1 ]; then echo "V$v"; else echo "V$v revision $n"; fi
+# etiquette finale d'abord, sinon d'essai
+etiquette() { local t; t=$(git tag --points-at "$1" 2> /dev/null); { echo "$t" | grep -E '^v[0-9]+\.[0-9]+-[0-9]+$' | sort -V | tail -1; } | grep . || echo "$t" | grep -E '^v[0-9]+\.[0-9]+-[0-9]+-essai[0-9]+$' | sort -V | tail -1; }
+lisible() { # lisible <etiquette> (« V2.6 revision 7 », « V2.6 revision 7 essai 2 »)
+  local v=${1#v} e=""
+  case "$v" in *-essai*) e=" essai ${v##*-essai}"; v=${v%-essai*} ;; esac
+  local n=${v##*-}; v=${v%-*}
+  if [ "$n" = 1 ]; then echo "V$v$e"; else echo "V$v revision $n$e"; fi
 }
+essais() { [ "$(git config --get domowa.essai 2> /dev/null)" = true ]; } # versions d'essai demandees (./maj.sh essai on)
 nom() { local e; e=$(etiquette "$1"); if [ -n "$e" ]; then lisible "$e"; else court "$1"; fi; }
 resultat() { # resultat <de> <vers> <ok|retour_auto|echec> [etape] : lu par l'application apres le redemarrage (V2.3 : etape en echec, mise_en_place|dependances|controle)
   mkdir -p sauvegardes && chmod 700 sauvegardes
@@ -100,17 +106,25 @@ signee() { # signee <etiquette>
   rm -rf "$d"; return $rc
 }
 # Derniere etiquette de version du depot public (lue apres git fetch) : la plus haute par version puis revision
-derniere() { git tag -l 'v[0-9]*' | grep -E '^v[0-9]+\.[0-9]+-[0-9]+$' | sort -V | tail -1; }
+derniere() { # essais demandes : la plus haute par version, revision, puis finale avant ses essais (essai k croissant)
+  if essais; then
+    git tag -l 'v[0-9]*' | grep -E '^v[0-9]+\.[0-9]+-[0-9]+(-essai[0-9]+)?$' \
+      | awk '{ s = substr($0, 2); n = split(s, a, "-"); split(a[1], b, "."); f = (n == 3) ? 0 : 1; k = (n == 3) ? substr(a[3], 6) : 0; printf "%d %d %d %d %d %s\n", b[1], b[2], a[2], f, k, $0 }' \
+      | sort -k1,1n -k2,2n -k3,3n -k4,4n -k5,5n | tail -1 | cut -d' ' -f6
+  else git tag -l 'v[0-9]*' | grep -E '^v[0-9]+\.[0-9]+-[0-9]+$' | sort -V | tail -1; fi
+}
+# Installee plus recente que la derniere version lue (essai installe, essais ensuite arretes, finale pas encore publiee) : rien a faire
+devant() { git merge-base --is-ancestor "$1" HEAD; }
 recevoir() { # etiquettes du depot public ; une etiquette deja connue qui aurait change est un refus (jamais --force)
   git fetch -q public '+refs/heads/main:refs/remotes/public/main' 'refs/tags/v*:refs/tags/v*' 2> sauvegardes/maj-fetch.txt
 }
 
 case "${1:-}" in
 etat)
-  echo "Installee : $(nom HEAD) ($(court HEAD))"
+  echo "Installee : $(nom HEAD) ($(court HEAD))"; public && echo "Versions d'essai : $(essais && echo ON || echo OFF)"
   if public; then
     mkdir -p sauvegardes
-    if recevoir; then T=$(derniere); [ -n "$T" ] && [ "$(git rev-parse "$T^{commit}")" != "$(git rev-parse HEAD)" ] && echo "Disponible : $(lisible "$T")" || echo "Disponible : rien (a jour)"; else echo "Depot injoignable."; fi
+    if recevoir; then T=$(derniere); [ -n "$T" ] && [ "$(git rev-parse "$T^{commit}")" != "$(git rev-parse HEAD)" ] && ! devant "$T^{commit}" && echo "Disponible : $(lisible "$T")" || echo "Disponible : rien (a jour)"; else echo "Depot injoignable."; fi
   else
     git fetch -q origin main 2> /dev/null && echo "Disponibles : $(git rev-list --count HEAD..origin/main) etape(s)" || echo "Depot injoignable."
   fi
@@ -118,14 +132,14 @@ etat)
   exit 0 ;;
 info) # lignes cle=valeur (modules/maj.mjs) ; INFO_SANS_RESEAU=1 : sans lecture du depot
   mkdir -p sauvegardes
-  echo "canal=$(canal)"; echo "commit=$(git rev-parse HEAD)"; echo "installee=$(etiquette HEAD)"
+  echo "canal=$(canal)"; echo "commit=$(git rev-parse HEAD)"; echo "installee=$(etiquette HEAD)"; echo "essai=$(essais && echo oui || echo non)"
   echo "propre=$([ -z "$(git status --porcelain --untracked-files=no)" ] && echo oui || echo non)"
   [ -s "$J" ] && { P=$(tail -1 "$J" | cut -d' ' -f1); git cat-file -e "$P^{commit}" 2> /dev/null && { echo "retour=$P"; echo "retour_nom=$(nom "$P")"; }; }
   [ -n "${INFO_SANS_RESEAU:-}" ] && exit 0
   if public; then
     if recevoir; then
       T=$(derniere); echo "joignable=oui"
-      if [ -n "$T" ] && [ "$(git rev-parse "$T^{commit}")" != "$(git rev-parse HEAD)" ]; then
+      if [ -n "$T" ] && [ "$(git rev-parse "$T^{commit}")" != "$(git rev-parse HEAD)" ] && ! devant "$T^{commit}"; then
         if ! git merge-base --is-ancestor HEAD "$T^{commit}"; then echo "disponible="; echo "motif=suite"
         else echo "disponible=$T"; echo "cible=$(git rev-parse "$T^{commit}")"; ADOPTEE=; if signee "$T"; then echo "signature=ok"; else echo "signature=ko"; fi; fi
       else echo "disponible="; fi
@@ -169,8 +183,16 @@ public) # bascule d'un clone prive vers le depot public (une fois ; reversible p
   aller "$N" "$A" || { sed -i '$d' "$J"; git remote remove public; exit 1; }
   resultat "$A" "$N" ok
   echo "OK : $(nom HEAD). Mises a jour suivantes : ./maj.sh ou la fenetre « Mise a jour ». Retour au depot prive : ./maj.sh retour"; redemarrer; exit 0 ;;
+essai) # versions d'essai du depot public : on (les recevoir) | off (versions finales seulement ; la version installee reste jusqu'a la finale suivante)
+  publie_ok() { public || stop "versions d'essai : installation publique seulement"; }
+  case "${2:-}" in
+    on) publie_ok; git config domowa.essai true && echo "Versions d'essai : ON (./maj.sh pour installer la derniere)" ;;
+    off) publie_ok; git config --unset domowa.essai 2> /dev/null; echo "Versions d'essai : OFF (versions finales seulement)" ;;
+    *) echo "Versions d'essai : $(essais && echo ON || echo OFF) (./maj.sh essai on|off)" ;;
+  esac
+  exit 0 ;;
 "") ;;
-*) echo "Usage : ./maj.sh [etat|retour|public]"; exit 1 ;;
+*) echo "Usage : ./maj.sh [etat|retour|public|essai on|off]"; exit 1 ;;
 esac
 
 propre
@@ -181,6 +203,7 @@ if public; then
   T=$(derniere); [ -n "$T" ] || stop "aucune version publiee"
   N=$(git rev-parse "$T^{commit}")
   [ "$A" = "$N" ] && { echo "Deja a jour : $(nom HEAD)"; exit 0; }
+  devant "$N" && { echo "Deja a jour : $(nom HEAD) (plus recente que $(lisible "$T"))"; exit 0; }
   git merge-base --is-ancestor "$A" "$N" || stop "la version du depot ne prolonge pas la version installee (./maj.sh etat)"
   [ -z "${MAJ_CIBLE:-}" ] || [ "$MAJ_CIBLE" = "$T" ] || stop "la version disponible ($T) n'est plus celle demandee ($MAJ_CIBLE)"
   ADOPTEE=; signee "$T" || stop "signature de $(lisible "$T") invalide : version refusee"

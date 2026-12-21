@@ -9,6 +9,7 @@
   let f = null, mode = "detail", aide = false, reg = null, erreur = "", occupe = false, suivreT = null;
   let cherche = { q: "", res: null, cours: false, err: "" };
   const arrets = {}; // réseau -> {q, res, cours, err}
+  const versQ = {}; // suivi -> {q, res, cours, err} : recherche de l'arrêt d'arrivée (itinéraire)
   // Étape transports-proximite (demande du 20/12 : « Autour de moi ») : position de cet appareil, envoyée seulement au serveur (jamais gardée ici)
   let autour = { cours: false, res: null, err: "", sans: [] };
   let retirerArme = null;
@@ -89,7 +90,7 @@
   function fermer() {
     if (!f) return;
     f.root.remove(); f = null; aide = false; reg = null; erreur = ""; occupe = false; retirerArme = null;
-    cherche = { q: "", res: null, cours: false, err: "" }; Object.keys(arrets).forEach((k) => delete arrets[k]); autour = { cours: false, res: null, err: "", sans: [] };
+    cherche = { q: "", res: null, cours: false, err: "" }; Object.keys(arrets).forEach((k) => delete arrets[k]); Object.keys(versQ).forEach((k) => delete versQ[k]); autour = { cours: false, res: null, err: "", sans: [] };
     clearTimeout(suivreT); suivreT = null;
   }
   function ouvrir(enReglage) {
@@ -116,7 +117,7 @@
       const c = el("section", "tp-arret");
       const t = el("div", "tp-at");
       t.appendChild(el("span", "tp-an", s.nom));
-      t.appendChild(el("span", "tp-ar", [s.arret && s.arret !== s.nom ? s.arret : "", s.reseau].filter(Boolean).join(" · ")));
+      t.appendChild(el("span", "tp-ar", [s.arret && s.vers ? s.arret + " → " + s.vers : s.arret && s.arret !== s.nom ? s.arret : "", s.reseau].filter(Boolean).join(" · ")));
       c.appendChild(t);
       if (s.etat === "en_cours") c.appendChild(el("div", "hb-note", "Mise à jour des horaires…"));
       else if (s.etat !== "pret") c.appendChild(el("div", "hb-err", "Horaires indisponibles : mettez le réseau à jour dans le réglage."));
@@ -126,7 +127,7 @@
         s.departs.forEach((x) => {
           const li = el("li", "tp-li");
           li.appendChild(pastille(x.ligne));
-          li.appendChild(el("span", "tp-dir", x.direction || "—"));
+          li.appendChild(el("span", "tp-dir", x.arrivee ? "Arrivée " + x.arrivee + " (" + x.duree + " min)" + (x.direction ? " · " + x.direction : "") : x.direction || "—"));
           li.appendChild(el("span", "tp-dm", minutes(x.dans) || ""));
           li.appendChild(el("span", "tp-h", x.heure));
           l.appendChild(li);
@@ -319,6 +320,7 @@
     ret.disabled = occupe || !!(reg.travail && reg.travail.suivi === s.id);
     ret.onclick = () => poster("/api/transports/suivi/retirer", { id: s.id });
     z.appendChild(ret);
+    z.appendChild(arrivee(s));
     if (s.choix && s.choix.length) {
       const l = el("div", "tp-puces tp-dirs");
       const dirs = [];
@@ -336,6 +338,58 @@
       z.appendChild(l);
     }
     return z;
+  }
+  // Itinéraire (demande du 21/12) : arrêt d'arrivée ; seuls les trains et bus qui y vont sans changer restent, toutes missions confondues, avec l'heure d'arrivée
+  function arrivee(s) {
+    const z = el("div", "tp-vers");
+    if (s.vers) {
+      z.appendChild(el("span", "tp-rs", "Arrivée : " + (s.vers_nom || s.vers)));
+      const sans = el("button", "b-small tp-sansvers", "Sans arrivée");
+      sans.disabled = occupe || !!reg.travail;
+      sans.onclick = () => poster("/api/transports/suivi", { id: s.id, vers: null });
+      z.appendChild(sans);
+      return z;
+    }
+    const a = versQ[s.id];
+    if (!a) {
+      const o = el("button", "b-small tp-choixvers", "Choisir l'arrivée");
+      o.disabled = occupe || !!reg.travail;
+      o.onclick = () => { versQ[s.id] = { q: "", res: null, cours: false, err: "" }; rendre(); const i = document.querySelector("#tpFenetre .tp-vin"); if (i) i.focus(); };
+      z.appendChild(o);
+      return z;
+    }
+    const q = el("div", "tp-q");
+    q.appendChild(champ("tp-vin", a.q, "Arrêt d'arrivée", (v) => { a.q = v; }, () => chercherVers(s)));
+    const go = el("button", "b-small tp-chercher", a.cours ? "Recherche…" : "Chercher");
+    go.disabled = a.cours; go.onclick = () => chercherVers(s); q.appendChild(go);
+    z.appendChild(q);
+    if (a.err) z.appendChild(el("div", "hb-err", a.err));
+    if (a.res && !a.res.length) z.appendChild(el("div", "hb-note", "Aucun arrêt de ce nom dans ce réseau."));
+    if (a.res && a.res.length) {
+      const l = el("div", "tp-puces");
+      a.res.filter((x) => x.id !== s.arret).forEach((x) => {
+        const p = el("button", "b-small tp-puce tp-pvers", x.nom);
+        p.disabled = occupe || !!reg.travail;
+        p.onclick = () => poster("/api/transports/suivi", { id: s.id, vers: x.id }, () => { delete versQ[s.id]; });
+        l.appendChild(p);
+      });
+      z.appendChild(l);
+    }
+    return z;
+  }
+  function chercherVers(s) {
+    const a = versQ[s.id];
+    if (!a) return;
+    if (a.q.trim().length < 2) { a.err = "Tapez au moins 2 lettres du nom de l'arrêt."; rendre(); return; }
+    a.cours = true; a.err = ""; rendre();
+    APP.api("POST", "/api/transports/arrets", { reseau: s.reseau, q: a.q.trim() }, (err, r) => {
+      a.cours = false;
+      if (!f) return;
+      if (err) { a.err = String(err); a.res = null; } else a.res = (r && r.arrets) || [];
+      rendre();
+      const z = document.querySelector("#tpFenetre .tp-pvers:not(:disabled), #tpFenetre .tp-vin");
+      if (z) z.focus();
+    });
   }
   function chercherReseaux() {
     const t = cherche.q.trim();
