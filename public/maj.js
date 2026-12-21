@@ -54,7 +54,8 @@
     [/déjà en cours|appairage de hub|opération sur les pièces/, "maj-occupe"],
     [/plus celle affichée|Aucune version disponible/, "maj-change"],
     [/n'a pas passé le contrôle|Aucune version précédente/, "maj-deroulement"],
-    [/a échoué|Lancement impossible|Confirmation requise/, "maj-echec"]
+    [/a échoué|Lancement impossible|Confirmation requise/, "maj-echec"],
+    [/Versions d'essai|Choix requis \(actif\)|maj.sh a refusé/, "maj-essai"], // étape essais-serveur
   ];
   function rubrique(texte) { const r = RUBRIQUES.find((x) => x[0].test(texte || "")); return r ? r[1] : ""; }
   function echec(box, texte, cls) {

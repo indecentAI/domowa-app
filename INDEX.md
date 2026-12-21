@@ -211,7 +211,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - modules/maj.mjs 4.9k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible, dernier resu... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/essai /maj/retour E: estBanc gerePar lisible lireEtiquette lireInfo lireNotes creerMaj majEnCours routes I: ../core/http.mjs ../core/outils.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs
 - outils/publier.sh 1.8k : Publie un arbre public (node outils/ia.mjs publier <arbre>) dans le depot de distribution : un commit par p...
 - public/maj.css 806 : fenêtre « Mises à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs : classes hb...
-- public/maj.js 4.9k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique) : serveur... E: APP.maj
+- public/maj.js 5.0k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique) : serveur... E: APP.maj
 
 ## apk (~3.1k tok)
 - public/apk.js 3.1k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). D... E: APP.apk
