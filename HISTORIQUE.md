@@ -14,6 +14,8 @@
 - Révision 4 : la carte Présence de l'accueil s'ouvre sur les personnes, plus sur le dernier filtre choisi.
 - Révision 5 (21/12/2026) : transports en commun (Plus › Transports) : choisissez le réseau de votre ville dans le catalogue national, ses horaires sont téléchargés sur la tablette ; « Autour de moi » propose les arrêts à moins de 2 km, ou cherchez-les par leur nom ; carte « Transports » de l'accueil avec les prochains départs (ligne, direction, minutes ; horaires théoriques pour l'instant).
 - Révision 5 : appui long d'une carte de l'accueil : fenêtre de la carte (Retirer, Ajouter une carte, Modifier la pièce, Organiser l'accueil) ; carte Météo : prévision de demain en haut à droite ; éditeur de scène : « Régler » chaque appareil avec ses commandes habituelles, sans toucher à l'appareil.
+- Révision 6 (21/12/2026) : « Réglages » en première ligne de l'onglet Plus, avec une roue crantée ; Réglages, Gestion, Écran et Scénario par ordre alphabétique ; « Appareils autorisés » devient « Clients autorisés » ; application Android : « Réglages de l'application » devient « À propos », caractéristiques de l'application en tête, « ← Réglages » (et le Retour) ramène aux Réglages.
+- Révision 6 : automatisations : nouvelle condition « Transports » (minutes avant le prochain départ d'un arrêt suivi).
 
 ## V2.5 - Scènes complètes et écrans
 - Scènes : une scène garde aussi l'état des autres appareils (chauffage, volets, ventilateur, lecteur…) et peut allumer les lampes en fondu (jusqu'à 60 s) ; « ↶ Revenir à l'état d'avant » pendant 10 minutes après son lancement.

@@ -17,6 +17,11 @@ export const CIELS = Object.freeze(['soleil', 'eclaircie', 'nuage', 'brouillard'
 // Prévisions : sur les N prochaines heures (heures 1-12) ou pour un jour (0 aujourd'hui, 1 demain)
 export const PREVISIONS = Object.freeze(['temperature_max', 'temperature_min', 'pluie_prob']);
 export const DOMOWA = Object.freeze(['source_panne', 'meteo_panne', 'animation_en_cours']);
+// Transports (demande du 21/12 : « les rendre accessibles en conditions ») : minutes jusqu'au prochain départ d'un arrêt suivi (horaires théoriques), ligne en option
+export const MESURES_TRANSPORT = Object.freeze(['prochain']);
+const ID_SUIVI = /^s[a-f0-9]{8}$/;
+// Clé d'une condition de transport dans l'instantané (inst.transports)
+export const cleTransport = (c) => c.suivi + '|' + (c.ligne || '');
 export const OPS_NOMBRE = Object.freeze(['<', '>', '<=', '>=', '=', '!=', 'entre', 'change']);
 export const OPS_CHOIX = Object.freeze(['=', '!=', 'parmi', 'change']);
 export const OPS_TEXTE = Object.freeze(['=', '!=', 'contient', 'change']);
@@ -101,6 +106,15 @@ export function validerCondition(c) {
       if (c.heures !== undefined && c.jour === undefined) { if (!entier(c.heures, 1, LIMITES.heures)) throw err('Nombre d\'heures invalide (1 à 12).'); o.heures = c.heures; }
       else if (c.jour !== undefined && c.heures === undefined) { if (c.jour !== 0 && c.jour !== 1) throw err('Jour invalide (aujourd\'hui ou demain).'); o.jour = c.jour; }
       else throw err('Horizon attendu : heures ou jour.');
+      comparaison(c, 'nombre', o);
+      if (o.op === 'change') throw err('Opérateur invalide.');
+      break;
+    }
+    case 'transport': {
+      if (typeof c.suivi !== 'string' || !ID_SUIVI.test(c.suivi)) throw err('Arrêt suivi invalide.');
+      if (!MESURES_TRANSPORT.includes(c.mesure)) throw err('Mesure des transports inconnue.');
+      o = { source: 'transport', suivi: c.suivi, mesure: c.mesure };
+      if (c.ligne !== undefined && c.ligne !== null) { if (!texte(c.ligne, 120)) throw err('Ligne invalide.'); o.ligne = c.ligne; }
       comparaison(c, 'nombre', o);
       if (o.op === 'change') throw err('Opérateur invalide.');
       break;
@@ -238,7 +252,8 @@ const minuteLocale = (d) => d.getHours() * 60 + d.getMinutes();
 const dateLocale = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 
 // Valeur courante d'une condition dans l'instantané -> valeur, ou undefined (inconnue : source absente, en panne, indisponible)
-// inst = {equipements: Map id -> équipement composé, meteo: résultat de meteo() .meteo | null, lieux: {id: .meteo | null}, internet: {etat}, pannes: [..], animations: bool}
+// inst = {equipements: Map id -> équipement composé, meteo: résultat de meteo() .meteo | null, lieux: {id: .meteo | null}, internet: {etat}, pannes: [..], animations: bool,
+//   transports: {cleTransport(c): minutes | undefined}}
 export function valeurDe(c, inst, maintenant) {
   switch (c.source) {
     case 'equipement': {
@@ -271,6 +286,7 @@ export function valeurDe(c, inst, maintenant) {
       if (hs.length < c.heures) return undefined;
       return c.mesure === 'temperature_min' ? Math.min(...hs) : Math.max(...hs);
     }
+    case 'transport': { const v = (inst.transports || {})[cleTransport(c)]; return nombre(v) ? v : undefined; }
     case 'heure': return minuteLocale(maintenant) === minutes(c.a);
     case 'soleil': {
       const m = meteoDe(inst, c), aujourdhui = dateLocale(maintenant);

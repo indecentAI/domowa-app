@@ -37,6 +37,7 @@
     const v = typeof c.valeur === "number" ? nb(c.valeur) + (unite ? " " + unite : "") : CIELS[c.valeur] || valeurTexte(c.valeur, k);
     return (c.op === "=" && typeof c.valeur === "boolean" ? "" : OPS[c.op] + " ") + v + (c.retour !== undefined ? " (retour à " + nb(c.retour) + ")" : "");
   }
+  const suiviDe = (id) => ((cat && cat.transports) || []).find((x) => x.id === id) || null;
   function libCondition(c) {
     let t = "";
     if (c.source === "equipement") {
@@ -49,6 +50,9 @@
       else t = MESURES[c.mesure][0] + " (" + lieuNom(c.lieu) + ") " + comparaison(c, null, MESURES[c.mesure][1]);
     } else if (c.source === "prevision") {
       t = PREVS[c.mesure][0] + (c.jour === undefined ? " des " + plur(c.heures, "prochaine heure").replace("prochaine heures", "prochaines heures") : c.jour ? " de demain" : " du jour") + " (" + lieuNom(c.lieu) + ") " + comparaison(c, null, PREVS[c.mesure][1]);
+    } else if (c.source === "transport") {
+      const s = suiviDe(c.suivi), l = s && c.ligne ? s.lignes.find((x) => x.route === c.ligne) : null;
+      t = "Prochain départ (" + (s ? s.nom : "arrêt retiré") + (c.ligne ? ", ligne " + ((l && l.court) || c.ligne) : "") + ") " + comparaison(c, null, "min");
     } else if (c.source === "heure") t = "À " + c.a;
     else if (c.source === "soleil") {
       if (c.etat) t = c.etat === "jour" ? "Entre le lever et le coucher du soleil" : "Entre le coucher et le lever du soleil";
@@ -393,8 +397,9 @@
     return r;
   }
   // Comparaison selon le type ; c modifié en place
-  function champsComparaison(f, c, type, k, unite) {
-    const ops = type === "booleen" ? ["=", "change"] : type === "choix" ? ["=", "!=", "parmi", "change"] : type === "texte" ? ["=", "!=", "contient", "change"] : ["<", ">", "entre", "=", "change"];
+  function champsComparaison(f, c, type, k, unite, sansChange) {
+    let ops = type === "booleen" ? ["=", "change"] : type === "choix" ? ["=", "!=", "parmi", "change"] : type === "texte" ? ["=", "!=", "contient", "change"] : ["<", ">", "entre", "=", "change"];
+    if (sansChange) ops = ops.filter((o) => o !== "change");
     if (!ops.includes(c.op)) c.op = ops[0];
     f.appendChild(champSelect("Comparaison", ops.map((o) => [o, o === "=" && type === "booleen" ? "est" : OPS[o]]), c.op, (v) => { c.op = v; delete c.valeur; delete c.retour; f.refaire(); }));
     if (c.op === "change") { delete c.valeur; return; }
@@ -500,11 +505,11 @@
     }, fini);
   }
   // --- Fenêtre d'une condition
-  const SOURCES = [["equipement", "Appareil ou capteur"], ["meteo", "Météo"], ["prevision", "Prévision"], ["heure", "Heure"], ["soleil", "Soleil"], ["domowa", "Domowa"]];
+  const SOURCES = [["equipement", "Appareil ou capteur"], ["meteo", "Météo"], ["prevision", "Prévision"], ["transport", "Transports"], ["heure", "Heure"], ["soleil", "Soleil"], ["domowa", "Domowa"]];
   function fenetreCondition(c0, fini) {
     formulaire(c0 ? "Condition" : "Nouvelle condition", c0 || { source: "equipement" }, (f, c) => {
       f.appendChild(segs(SOURCES.slice(0, 3), c.source, (s) => { for (const k of Object.keys(c)) delete c[k]; c.source = s; f.refaire(); }, "au-segs-l"));
-      f.appendChild(segs(SOURCES.slice(3), c.source, (s) => { for (const k of Object.keys(c)) delete c[k]; c.source = s; if (s === "heure") c.a = "07:00"; if (s === "soleil") { c.evenement = "coucher"; c.decalage = 0; } if (s === "domowa") { c.quoi = "source_panne"; c.valeur = true; } f.refaire(); }, "au-segs-l"));
+      f.appendChild(segs(SOURCES.slice(3), c.source, (s) => { for (const k of Object.keys(c)) delete c[k]; c.source = s; if (s === "heure") c.a = "07:00"; if (s === "soleil") { c.evenement = "coucher"; c.decalage = 0; } if (s === "domowa") { c.quoi = "source_panne"; c.valeur = true; } if (s === "transport") c.mesure = "prochain"; f.refaire(); }, "au-segs-l"));
       if (c.source === "equipement") {
         f.appendChild(champSelect("Appareil", optionsAppareils("conditions"), c.id || "", (v) => { c.id = v; delete c.element; delete c.cap; delete c.op; delete c.valeur; f.refaire(); }));
         const a = appareil(c.id);
@@ -537,6 +542,17 @@
         f.appendChild(champSelect("Horizon", hz, c.jour !== undefined ? "j" + c.jour : "h" + c.heures, (v) => { delete c.heures; delete c.jour; if (v[0] === "j") c.jour = Number(v.slice(1)); else c.heures = Number(v.slice(1)); }));
         c.op = c.op === "change" ? "<" : c.op;
         const sauve = c.op; champsComparaison(f, c, "nombre", null, PREVS[c.mesure][1]); if (sauve === "change") c.op = "<";
+      } else if (c.source === "transport") {
+        const ss = (cat && cat.transports) || [];
+        c.mesure = "prochain";
+        if (!ss.length) { f.appendChild(el("div", "hb-note", "Aucun arrêt suivi : ajoutez-en un dans Plus › Transports.")); return; }
+        f.appendChild(champSelect("Arrêt suivi", [["", "Choisir…"]].concat(ss.map((x) => [x.id, x.nom + (x.arret && x.arret !== x.nom ? " (" + x.arret + ")" : "")])), c.suivi || "", (v) => { if (v) c.suivi = v; else delete c.suivi; delete c.ligne; f.refaire(); }));
+        const s = suiviDe(c.suivi);
+        if (!s) return;
+        if (s.lignes.length > 1) f.appendChild(champSelect("Ligne", [["", "Toutes les lignes suivies"]].concat(s.lignes.map((l) => [l.route, l.court || l.route])), c.ligne || "", (v) => { if (v) c.ligne = v; else delete c.ligne; }));
+        champsComparaison(f, c, "nombre", null, "min", true);
+        champDepuis(f, c);
+        f.appendChild(el("div", "hb-note", "Minutes avant le prochain départ (horaires théoriques). Sans départ prévu, la condition n'est pas remplie."));
       } else if (c.source === "heure") {
         const l = el("label", "hb-lab", "À"), i = el("input", "hb-in"); i.type = "time"; i.value = c.a || "07:00"; i.onchange = () => { c.a = i.value; }; l.appendChild(i); f.appendChild(l);
         f.appendChild(el("div", "hb-note", "Instant précis : pour une période, utilisez « Pendant ». Jours choisis dans « Pendant »."));
@@ -552,7 +568,8 @@
       }
     }, (c) => {
       if (c.source === "equipement" && (!c.id || !c.cap)) return "Choisissez un appareil et une donnée.";
-      if (["equipement", "meteo", "prevision"].includes(c.source) && !(c.source === "meteo" && c.mesure === "jour")) { const e = verifierComparaison(c); if (e) return e; }
+      if (c.source === "transport" && !suiviDe(c.suivi)) return "Choisissez un arrêt suivi.";
+      if (["equipement", "meteo", "prevision", "transport"].includes(c.source) && !(c.source === "meteo" && c.mesure === "jour")) { const e = verifierComparaison(c); if (e) return e; }
       if (c.source === "soleil" && c.evenement && !(Number.isInteger(c.decalage) && Math.abs(c.decalage) <= 180)) return "Décalage de -180 à 180 min.";
       return c;
     }, fini);

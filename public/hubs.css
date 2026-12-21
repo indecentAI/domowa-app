@@ -68,7 +68,7 @@ html.role-usage #status::after{content:none}
 .hb-precedent{flex:none;min-height:44px;margin:0;padding:0 16px}
 .hb-ecran .hb-ics{margin-left:auto}
 .hb-ecran .hb-body{padding:4px 12px 24px}
-/* V1.6 : smartphone (classe tel) : fenêtres à cadre hb- (Hubs, Nouvelle pièce, Pièces, Ranger, choix de pièce, éditeur d'animation, Mise à jour, Appareils autorisés) en plein écran ;
+/* V1.6 : smartphone (classe tel) : fenêtres à cadre hb- (Hubs, Nouvelle pièce, Pièces, Ranger, choix de pièce, éditeur d'animation, Mise à jour, Clients autorisés) en plein écran ;
    tête en haut, corps qui défile, marges de l'encoche et de la barre de gestes. */
 .tel .hb-scrim:not(.fc-voile):not(.hb-ecran){align-items:stretch;justify-content:stretch}
 .tel .hb-panel:not(.fc-panel):not(.hb-ecran-p){width:100%;max-width:none;height:100%;max-height:none;border:0;border-radius:0;background:var(--fenetre-plein);box-shadow:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}

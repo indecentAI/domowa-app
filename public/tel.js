@@ -15,7 +15,8 @@
     outlet: '<path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
     cat: '<path d="M4 6h16M4 12h16M4 18h10"/>',
     cameras: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>', // étape barre-onglets : rubriques principales Caméras et Pièces
-    pieces: '<path d="M3 10l9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M12 21v-6M12 15h7"/>'
+    pieces: '<path d="M3 10l9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M12 21v-6M12 15h7"/>',
+    reglages: '<path d="M18.9 10.6L21.4 10.8L21.4 13.2L18.9 13.4L17.8 15.9L19.5 17.8L17.8 19.5L15.9 17.8L13.4 18.9L13.2 21.4L10.8 21.4L10.6 18.9L8.1 17.8L6.2 19.5L4.5 17.8L6.2 15.9L5.1 13.4L2.6 13.2L2.6 10.8L5.1 10.6L6.2 8.1L4.5 6.2L6.2 4.5L8.1 6.2L10.6 5.1L10.8 2.6L13.2 2.6L13.4 5.1L15.9 6.2L17.8 4.5L19.5 6.2L17.8 8.1z"/><circle cx="12" cy="12" r="3"/>' // étape plus-reglages : roue crantée (8 dents), ligne « Réglages » en tête de l'écran Plus
   };
   // V2.3 étape onglets : onglets personnalisables, réglage propre à cet appareil (localStorage « onglets » : {v: 1, liste: [clés]}, comme Affichage et Thème ; aucune route ni fichier dans donnees/).
   // Clés : home, appareils, scenes, animations (onglets d'origine), cameras, pieces (étape barre-onglets : rubriques principales Caméras et Pièces), equip (Tous les appareils, vue Équipements),
@@ -213,28 +214,31 @@
     const box = $("viewAppareils"), l = el("div", "tf-liste");
     box.replaceChildren();
     l.appendChild(el("div", "tf-sec", "Scénario"));
-    l.appendChild(ligne("Scènes", null, () => APP.nav.scenes(), "tf-scenario"));
+    // Étape plus-reglages (demande du 21/12) : sous-menus par ordre alphabétique
     l.appendChild(ligne("Animations", null, () => APP.nav.vue("animations"), "tf-scenario"));
     l.appendChild(ligne("Automatisations", null, () => APP.nav.vue("automatisations"), "tf-scenario")); // étape auto-ecran
+    l.appendChild(ligne("Scènes", null, () => APP.nav.scenes(), "tf-scenario"));
     box.appendChild(l);
   }
 
   // Écran « Plus » : gestion et réglages (contenu de l'ancien menu « ⋯ », plus les fenêtres de gestion ; seul accès des deux versions depuis la V2.3 étape onglets-tablette)
   // Étape retour-fenetres (demande de l'utilisateur) : réglages de l'application et du serveur regroupés dans le sous-écran « Réglages » (vue reglages, rendue dans
-  // #viewPlus) : Réglages de l'application (APK), Serveur (V2.4, Admin), Mises à jour, Appareils visibles (V2.5, Admin), Appareils autorisés, Compte SmartThings, Simulateur (Météo : Plus › Gestion depuis l'étape meteo-gestion), Guide (étape guide-socle), Signaler un problème ; « ← Plus » en haut (écran précédent, comme le Retour d'Android)
+  // #viewPlus) : À propos (APK ; étape plus-reglages : ancien « Réglages de l'application »), Serveur (V2.4, Admin), Mises à jour, Appareils visibles (V2.5, Admin), Clients autorisés (étape plus-reglages : ancien « Appareils autorisés »), Compte SmartThings, Simulateur (Météo : Plus › Gestion depuis l'étape meteo-gestion), Guide (étape guide-socle), Signaler un problème ; « ← Plus » en haut (écran précédent, comme le Retour d'Android).
+  // Étape plus-reglages (demande du 21/12) : lignes par ordre alphabétique (tri du français, majuscules et accents ignorés : « À propos » en tête)
   function lignesReglages(adm) {
     const L = [];
-    if (APP.apk && APP.apk.present) L.push(ligne("Réglages de l'application", null, () => APP.apk.reglages(), "tf-apk")); // V1.9 : APK seulement
+    if (APP.apk && APP.apk.present) L.push(ligne("À propos", null, () => APP.apk.reglages(), "tf-apk")); // V1.9 : APK seulement (réglages de l'application, caractéristiques en tête)
     if (adm && APP.serveur) L.push(ligne("Serveur", null, () => APP.serveur.ouvrir(), "tf-serveur")); // V2.4 étape serveur-etat : état, redémarrage, raccourcis (Admin)
     // V2.3 révision 3 (maj-unique) : « Mises à jour », serveur et application au même endroit ; appareil Usage : dans l'APK seulement (son application), serveur en lecture
     if (APP.maj && (adm || (APP.apk && APP.apk.present))) L.push(ligne("Mises à jour", APP.maj.dispo() ? "●" : null, () => APP.maj.ouvrir(), "tf-maj"));
     if (adm && APP.appareilsVisibles) L.push(ligne("Appareils visibles", null, () => APP.appareilsVisibles.ouvrir(), "tf-visibles")); // V2.5 étape appareils-visibles : appareils des hubs affichés (Admin)
-    if (APP.clients) L.push(ligne("Appareils autorisés", null, () => APP.clients.ouvrir()));
+    if (APP.clients) L.push(ligne("Clients autorisés", null, () => APP.clients.ouvrir()));
     if (adm && APP.stCompte) L.push(ligne("Compte SmartThings", null, () => APP.stCompte.ouvrir()));
     if (adm && APP.simulateur) L.push(ligne("Simulateur", null, () => APP.simulateur.ouvrir(), "tf-simu")); // V2.3 : source simulée
     if (APP.guide) L.push(ligne("Guide", null, () => APP.guide.ecran(), "tf-guide")); // étape guide-socle : guide de l'application, recherche, tout rôle
     if (APP.signaler) L.push(ligne("Signaler un problème", null, () => APP.signaler.ouvrir(), "tf-signaler")); // étape signaler : bug ou évolution par mail, tout rôle
-    return L;
+    const nom = (x) => x.querySelector(".tf-nom").textContent;
+    return L.sort((a, b) => nom(a).localeCompare(nom(b), "fr", { sensitivity: "base" }));
   }
   function rendreReglages(box) {
     const l = el("div", "tf-liste"), r = el("button", "b-small tf-retour", "← Plus");
@@ -258,22 +262,24 @@
     const box = $("viewPlus");
     box.replaceChildren();
     if (APP.view === "reglages") { rendreReglages(box); return; }
-    const l = el("div", "tf-liste");
+    const l = el("div", "tf-liste"), adm = APP.admin(); // V2.3 étape droits : appareil Usage, gestion et réglages communs masqués (Clients autorisés en lecture seule)
+    // Étape plus-reglages (demande du 21/12) : « Réglages » (sous-écran) en première ligne, hors rubrique, avec son icône ; point de mise à jour repris de sa ligne « Mises à jour »
+    const lr = lignesReglages(adm);
+    if (lr.length) {
+      const b = ligne("Réglages", lr.some((x) => x.classList.contains("tf-maj") && /●/.test(x.textContent)) ? "●" : null, () => APP.nav.vue("reglages"), "tf-reglages");
+      b.insertBefore(icone(IC.reglages), b.firstChild); l.appendChild(b);
+    }
     // Étape plus-raccourcis (demande de l'utilisateur) : en tête, sans titre, les rubriques principales absentes de la barre (manquants())
     const c = candidats();
     manquants().forEach((k) => { const b = ligne(c[k].nom, null, c[k].aller, "tf-racc"); b.insertBefore(icone(c[k].ic), b.firstChild); l.appendChild(b); }); // icône de l'onglet : distinct de la ligne « Pièces » de Gestion
     l.appendChild(el("div", "tf-sec", "Gestion"));
-    const adm = APP.admin(); // V2.3 étape droits : appareil Usage, gestion et réglages communs masqués (Appareils autorisés en lecture seule)
     // Étape plus-ecrans : plus de ligne « Pièces » ici (doublon) : un seul écran Pièces (onglet, ou raccourci en tête de cet écran), crayon de chaque pièce = fenêtre « Pièces »
     // Étape plus-ordre (demande du 18/12) : lignes de chaque rubrique (Gestion, Écran) par ordre alphabétique
     if (adm && APP.ajout) l.appendChild(ligne("Ajouter un appareil", null, () => APP.ajout.ouvrir(), "tf-ajout-plus")); // étape ajout-socle
     if (adm && APP.camerasOpen) l.appendChild(ligne("Caméras", null, () => APP.camerasOpen()));
     if (adm && APP.hubs) l.appendChild(ligne("Hubs", null, () => APP.hubs.ouvrir()));
     if (adm && APP.meteo) l.appendChild(ligne("Météo", null, () => APP.meteo.reglages(), "tf-meteo")); // étape meteo-gestion (demande du 18/12 : sortie de Réglages) : sources, villes et favoris (Admin)
-    // Étape retour-fenetres : « Réglages » (sous-écran) ; point de mise à jour repris de sa ligne « Mises à jour »
-    const lr = lignesReglages(adm);
-    if (lr.length) l.appendChild(ligne("Réglages", lr.some((x) => x.classList.contains("tf-maj") && /●/.test(x.textContent)) ? "●" : null, () => APP.nav.vue("reglages"), "tf-reglages"));
-    if (adm && APP.transports) l.appendChild(ligne("Transports", null, () => APP.transports.reglages(), "tf-transports")); // étape transports-widget : réseaux et arrêts suivis (Admin ; après Réglages : ordre alphabétique)
+    if (adm && APP.transports) l.appendChild(ligne("Transports", null, () => APP.transports.reglages(), "tf-transports")); // étape transports-widget : réseaux et arrêts suivis (Admin)
     l.appendChild(el("div", "tf-sec", "Écran"));
     l.appendChild(ligne("Barre d'onglets", null, ouvrirReglage, "tf-onglets")); // V2.3 étape onglets : réglage propre à cet appareil, tout rôle (étape barre-onglets : nom « Barre d'onglets »)
     if (adm && APP.accueilOrg) l.appendChild(ligne("Organiser l'accueil", null, () => APP.accueilOrg.ouvrir(), "tf-org")); // V1.9 révision 3
@@ -420,5 +426,12 @@
   }, 25);
   APP.surRole(function () { if (estPlus(APP.view)) rendrePlus(); }, 25); // V2.3 étape droits : rôle lu ou changé, écran Plus refait
   majOnglets();
+  // Étape plus-reglages : page ouverte sur « /#reglages » (retour depuis « À propos » de l'APK : « ← Réglages » ou Retour d'Android) : sous-écran « Réglages »
+  // par-dessus l'écran Plus (son « ← Plus » y ramène) ; l'adresse perd aussitôt son « #reglages » (une page rechargée revient à l'accueil)
+  if (location.hash === "#reglages") {
+    try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* adresse gardée : sans effet sur l'écran */ }
+    const ouvrirReglages = () => { APP.nav.vue("plus"); APP.nav.vue("reglages"); };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ouvrirReglages); else setTimeout(ouvrirReglages, 0);
+  }
 })();
 // FIN

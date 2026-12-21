@@ -1,7 +1,7 @@
 // @zone serveur | Fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, cadre hb- de hubs.css, serveur.css ; Admin seulement : ligne .tf-serveur du sous-écran Plus › Réglages, tel.js) :
 // état (GET /api/serveur/etat : version, durée de marche, mode, mémoire, espace libre ; GET /api/hubs : hubs configurés, simulés, en panne ; jamais d'adresse ni de port), « Redémarrer le serveur »
 // en deux appuis (8 s ; POST /api/serveur/redemarrer, attente : GET /api/serveur/etat toutes les 2 s jusqu'à un nouveau demarre_le, 90 s au plus), raccourcis vers les fenêtres existantes
-// (Mises à jour, Appareils autorisés, Simulateur, Compte SmartThings ; celle-ci se ferme d'abord). Aide « ? » (rubriques « serveur » du guide, APP.guide.aide). APP.serveur {ouvrir}.
+// (Mises à jour, Clients autorisés, Simulateur, Compte SmartThings ; celle-ci se ferme d'abord). Aide « ? » (rubriques « serveur » du guide, APP.guide.aide). APP.serveur {ouvrir}.
 // V2.4 étape serveur-sauvegardes : vue « Sauvegardes » (bouton de la colonne Actions) : GET /api/serveur/sauvegardes (10 dernières, dernière restauration), « Sauvegarder maintenant »
 // (POST /api/serveur/sauvegardes), « Télécharger » (lien vers GET /api/serveur/sauvegardes/<nom> ; navigateur seulement : l'application Android ne télécharge pas), « Restaurer » en deux appuis
 // (POST /api/serveur/sauvegardes/restaurer : sauvegarde « avant restauration » faite par le serveur, redémarrage suivi comme ci-dessus, puis page rechargée et bandeau « Sauvegarde restaurée. »).
@@ -103,7 +103,7 @@
     const g = el("div", "sv-liens");
     const lien = (texte, fn) => g.appendChild(bouton("b-small sv-lien", texte, () => { fermer(); fn(); }));
     if (APP.maj) lien("Mises à jour", () => APP.maj.ouvrir());
-    if (APP.clients) lien("Appareils autorisés", () => APP.clients.ouvrir());
+    if (APP.clients) lien("Clients autorisés", () => APP.clients.ouvrir());
     if (APP.simulateur) lien("Simulateur", () => APP.simulateur.ouvrir());
     if (APP.stCompte) lien("Compte SmartThings", () => APP.stCompte.ouvrir());
     c.appendChild(g);

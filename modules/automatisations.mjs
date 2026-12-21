@@ -33,13 +33,15 @@ export async function catalogue() {
   try { scenes = sc.status === 'fulfilled' ? (await sc.value.listeScenes()).map((s) => ({ id: s.id, nom: String(s.name || s.id) })) : []; } catch (e) { scenes = []; }
   let animations = [];
   try { animations = an.status === 'fulfilled' ? an.value.lireAnimations().liste.map((a) => ({ id: a.id, nom: String(a.nom || a.id) })) : []; } catch (e) { animations = []; }
+  let transports = [];
+  try { transports = (await import('./transports.mjs')).suivisPourConditions(); } catch (e) { transports = []; }
   let lieux = [];
   try { lieux = me.status === 'fulfilled' ? (await me.value.meteo()).lieux : []; } catch (e) { lieux = []; }
   return {
     appareils,
     lumieres: d.map((x) => ({ id: x.id, nom: String(x.name || x.id), piece: x.room ? String(x.room.name || '') : '' })),
     pieces: [...pieces].map(([id, nom]) => ({ id, nom })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
-    scenes, scenes_hub: sh.status === 'fulfilled' ? sh.value.scenes.map((s) => ({ id: s.id, nom: s.nom })) : [], animations, lieux,
+    scenes, scenes_hub: sh.status === 'fulfilled' ? sh.value.scenes.map((s) => ({ id: s.id, nom: s.nom })) : [], animations, lieux, transports,
     regles: moteur().public().regles.map((r) => ({ id: r.id, nom: r.nom })),
     meteo: { mesures: MESURES_METEO, ciels: CIELS, previsions: PREVISIONS }, domowa: DOMOWA,
   };

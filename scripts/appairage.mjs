@@ -1,6 +1,6 @@
 // @zone distant | Code d'appairage en terminal (V1.8, machine sans ecran), serveur demarre en mode distant : node scripts/appairage.mjs affiche l'adresse a ouvrir, l'empreinte du certificat et un code a 8 chiffres (usage unique, 5 min), demande a l'ecoute locale (POST /api/appairage/code). Option « seul » : le code seulement s'il n'y a encore aucun appareil autorise (journal d'un conteneur).
 // V2.3 etape droits : role du futur appareil, « admin » ou « usage » en argument ; sans argument : Admin pour le premier appareil (machine sans ecran : sans lui, aucun appareil
-// ne pourrait regler le serveur), Usage ensuite (comme la fenetre « Appareils autorisés »).
+// ne pourrait regler le serveur), Usage ensuite (comme la fenetre « Clients autorisés »).
 import { LOCAL_HOST, LOCAL_PORT } from '../config.mjs';
 
 const BASE = 'http://' + LOCAL_HOST + ':' + LOCAL_PORT;
@@ -17,7 +17,7 @@ const c = await appel('GET', '/api/clients');
 if (!c.serveur || c.serveur.mode !== 'distant') fin('Mode local : aucun autre appareil ne peut se connecter. Pour ouvrir l\'accès, serveur arrêté : node scripts/serveur.mjs distant');
 if (!c.serveur.ecoute) fin('L\'accès réseau n\'est pas ouvert : ' + (c.serveur.motif || 'voir server.log') + ' Correction, serveur arrêté : node scripts/serveur.mjs distant');
 const args = process.argv.slice(2), choisi = args.find((a) => a === 'admin' || a === 'usage');
-if (args.includes('seul') && c.clients.length) { console.log(c.clients.length + ' appareil(s) autorisé(s) : nouveau code depuis la fenêtre « Appareils autorisés » d\'un appareil autorisé.'); process.exit(0); }
+if (args.includes('seul') && c.clients.length) { console.log(c.clients.length + ' appareil(s) autorisé(s) : nouveau code depuis la fenêtre « Clients autorisés » d\'un appareil autorisé.'); process.exit(0); }
 const role = choisi || (c.clients.length ? 'usage' : 'admin');
 const k = await appel('POST', '/api/appairage/code', { role });
 console.log('Sur l\'appareil à autoriser, ouvrir : ' + c.serveur.url);

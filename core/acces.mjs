@@ -122,7 +122,7 @@ export function creerAcces(o = {}) {
     const n = nomValide(nom);
     if (typeof saisi !== 'string' || !/^\d{8}$/.test(saisi)) throw new HttpError(400, 'Code à 8 chiffres requis.');
     if (!n) throw new HttpError(400, 'Nom de l\'appareil requis (1 à ' + NOM_MAX + ' caractères).');
-    if (!codeEnCours()) throw new HttpError(403, 'Aucun code en cours : en demander un nouveau (fenêtre « Appareils autorisés »).');
+    if (!codeEnCours()) throw new HttpError(403, 'Aucun code en cours : en demander un nouveau (fenêtre « Clients autorisés »).');
     if (!egal(saisi, code.valeur)) {
       code.erreurs++;
       const reste = ERREURS_MAX - code.erreurs;

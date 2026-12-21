@@ -112,6 +112,22 @@ export function creerTransports(d = {}) {
     });
     return { suivis, attribution: ATTRIBUTION, lisible: c.lisible, time: m.toISOString() };
   }
+  // Condition d'automatisation : minutes jusqu'au prochain départ d'un arrêt suivi (filtre du suivi ; ligne : remplace son filtre de lignes) ; undefined si inconnu
+  function prochainDepart(id, ligne) {
+    const s = lire().suivis.find((x) => x.id === id);
+    if (!s || (travail && (travail.suivi === s.id || (travail.type === 'installer' && travail.reseau === s.reseau)))) return undefined;
+    const p = lirePaquet(s);
+    if (!p) return undefined;
+    const d = prochains(p, maintenant(), ligne ? { lignes: [ligne], directions: s.directions } : s, 1)[0];
+    return d ? d.dans : undefined;
+  }
+  // Arrêts suivis pour l'éditeur de conditions (catalogue des automatisations) : nom, arrêt, lignes servies
+  function pourConditions() {
+    return lire().suivis.map((s) => {
+      const p = lirePaquet(s);
+      return { id: s.id, nom: s.nom, arret: p ? p.arret.nom : null, lignes: p ? lignesDuPaquet(p).filter((l) => !s.lignes || !s.lignes.length || s.lignes.includes(l.route)).map((l) => ({ route: l.route, court: (l.ligne && l.ligne.court) || '' })) : [] };
+    });
+  }
   function reglage() {
     const c = lire();
     return {
@@ -219,12 +235,14 @@ export function creerTransports(d = {}) {
     fs.rmSync(path.join(dossierReseau(s.reseau), 'arret-' + s.id + '.json'), { force: true }); paquets.delete(s.reseau + '/' + s.id);
     return reglage();
   }
-  return { transports, reglage, chercherReseaux, installer, retirer, arrets, autour, suivi, retirerSuivi, enCours };
+  return { transports, prochainDepart, pourConditions, reglage, chercherReseaux, installer, retirer, arrets, autour, suivi, retirerSuivi, enCours };
 }
 
 let inst = null;
 const m = () => inst || (inst = creerTransports());
 export const transports = () => m().transports();
+export const prochainDepart = (id, ligne) => m().prochainDepart(id, ligne);
+export const suivisPourConditions = () => m().pourConditions();
 export const routes = [
   ['GET', '/api/transports', async () => m().transports(), { droit: 'usage' }],
   ['GET', '/api/transports/reglage', async () => m().reglage(), { droit: 'admin' }],

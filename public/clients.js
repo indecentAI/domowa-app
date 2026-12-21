@@ -1,4 +1,4 @@
-// @zone distant | Fenêtre « Appareils autorisés » (V1.8, préfixe ca-, cadre hb- de hubs.css) : mode du serveur (local ou distant), adresse à ouvrir depuis un autre appareil, empreinte du certificat, « Autoriser un appareil » (code à 8 chiffres et compte à rebours : POST /api/appairage/code), appareils autorisés (GET /api/clients), « Révoquer » en deux appuis (POST /api/clients/:id/revoquer), aide « ? ». V1.9 révision 2 : sur la machine du serveur (serveur.modifiable), vue « mode » : ouvrir aux autres appareils, changer d'adresse, revenir au mode local (POST /api/serveur/mode, deux appuis). V2.3 étape droits : rôle de chaque appareil (Admin, Usage), « Changer le rôle » en deux appuis (POST /api/clients/:id/role), rôle choisi avant « Autoriser un appareil » (Usage proposé d'office) ; appareil Usage : liste en lecture seule. APP.clients {ouvrir}.
+// @zone distant | Fenêtre « Clients autorisés » (V1.8, préfixe ca-, cadre hb- de hubs.css) : mode du serveur (local ou distant), adresse à ouvrir depuis un autre appareil, empreinte du certificat, « Autoriser un appareil » (code à 8 chiffres et compte à rebours : POST /api/appairage/code), appareils autorisés (GET /api/clients), « Révoquer » en deux appuis (POST /api/clients/:id/revoquer), aide « ? ». V1.9 révision 2 : sur la machine du serveur (serveur.modifiable), vue « mode » : ouvrir aux autres appareils, changer d'adresse, revenir au mode local (POST /api/serveur/mode, deux appuis). V2.3 étape droits : rôle de chaque appareil (Admin, Usage), « Changer le rôle » en deux appuis (POST /api/clients/:id/role), rôle choisi avant « Autoriser un appareil » (Usage proposé d'office) ; appareil Usage : liste en lecture seule. APP.clients {ouvrir}.
 (function () {
   "use strict";
   const el = APP.el, $ = APP.$;
@@ -17,7 +17,7 @@
   }
   function ouvrir() {
     if (root) return;
-    ({ root, body } = APP.cadre({ id: "caFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Appareils autorisés", panneau: "ca-panel", corps: "ca-body", fermer, aide: () => { vue = vue === "aide" ? "main" : "aide"; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    ({ root, body } = APP.cadre({ id: "caFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Clients autorisés", panneau: "ca-panel", corps: "ca-body", fermer, aide: () => { vue = vue === "aide" ? "main" : "aide"; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     d = null; rendre(); lire();
   }
   // V1.9 révision 2 : chaque échec affiché a sa rubrique d'aide (« Que faire ? » : rubrique du guide, étape guide-reglages) ; messages du serveur : modules/appairage.mjs, core/acces.mjs, core/serveur.mjs
@@ -104,7 +104,7 @@
     ["Admin seulement : suppressions", [
       "Supprimer une scène, une animation, une couleur ou une caméra."]],
     ["Admin seulement : serveur et accès", [
-      "Appareils autorisés : créer un code, changer un rôle, retirer un appareil, changer le mode du serveur.",
+      "Clients autorisés : créer un code, changer un rôle, retirer un appareil, changer le mode du serveur.",
       "Mises à jour du serveur ; panneau Serveur (état, redémarrage, sauvegardes et restauration, réglages d'usine, journaux, sources, démarrage) ; simulateur."]],
     ["Bon à savoir", [
       "Le serveur vérifie le rôle à chaque demande : un appareil Usage qui essaie reçoit « Réservé à un appareil Admin. ».",
@@ -239,7 +239,7 @@
   }
   function liste(box) {
     const admin = !d.moi || d.moi.role === "admin"; // V2.3 étape droits : appareil Usage, liste en lecture seule
-    box.appendChild(el("div", "hb-sec", "Appareils autorisés (" + d.clients.length + " sur " + d.max + ")"));
+    box.appendChild(el("div", "hb-sec", "Clients autorisés (" + d.clients.length + " sur " + d.max + ")"));
     const l = el("div", "ca-liste");
     if (!d.clients.length) l.appendChild(el("div", "hb-note", d.serveur.mode === "distant" ? "Aucun appareil autorisé pour l'instant." : "Aucun."));
     d.clients.forEach((c) => {

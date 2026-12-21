@@ -1,4 +1,4 @@
-/* @zone distant | fenêtre « Appareils autorisés » (V1.8, préfixe ca-, construite par clients.js ; cadre et éléments communs : classes hb- de hubs.css) : deux colonnes en paysage (serveur et code à gauche, appareils à droite ; la liste défile en elle-même), empilées à 820 px ou moins et sur le téléphone. */
+/* @zone distant | fenêtre « Clients autorisés » (V1.8, préfixe ca-, construite par clients.js ; cadre et éléments communs : classes hb- de hubs.css) : deux colonnes en paysage (serveur et code à gauche, appareils à droite ; la liste défile en elle-même), empilées à 820 px ou moins et sur le téléphone. */
 .ca-panel{width:820px}
 .ca-body{display:flex;flex-direction:column}
 .ca-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;min-height:0;flex:1}

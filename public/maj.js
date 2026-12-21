@@ -136,7 +136,7 @@
     if (!A.capable) {
       col.appendChild(el("div", "hb-note", "Cette version de l'application vérifie ses mises à jour dans ses propres réglages (À propos)."));
       const act = el("div", "mj-actions");
-      act.appendChild(bouton("b-small hb-large mj-apk-reglages", "Réglages de l'application", () => APP.apk.reglages()));
+      act.appendChild(bouton("b-small hb-large mj-apk-reglages", "À propos", () => APP.apk.reglages()));
       col.appendChild(act);
       return col;
     }
