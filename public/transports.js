@@ -13,6 +13,7 @@
   // Étape transports-proximite (demande du 20/12 : « Autour de moi ») : position de cet appareil, envoyée seulement au serveur (jamais gardée ici)
   let autour = { cours: false, res: null, err: "", sans: [] };
   let retirerArme = null;
+  let plan = null, planArme = -1; // plan de ligne ouvert (demande du 22/12) : {suivi, cle (route|direction), depart (index du départ choisi)} ; arrêt armé (arrivée, deux appuis)
   const CLE = "transports.accueil";
   const suivis = () => (d && Array.isArray(d.suivis) ? d.suivis : []);
   const minutes = (n) => (n <= 0 ? "maintenant" : n < 60 ? n + " min" : null);
@@ -113,8 +114,10 @@
   function rendreDetail(b) {
     if (!d) { b.appendChild(el("div", "hb-note", "Lecture…")); return; }
     if (!suivis().length) b.appendChild(el("div", "hb-note", "Aucun arrêt suivi." + (APP.admin && APP.admin() ? " Touchez « Régler » pour en choisir un." : "")));
-    const g = el("div", "tp-arrets");
-    suivis().forEach((s) => {
+    const sp = plan && suivis().find((s) => s.id === plan.suivi && s.etat === "pret" && s.plans && s.plans[plan.cle] && s.departs[plan.depart] && s.departs[plan.depart].plan === plan.cle);
+    if (plan && !sp) plan = null;
+    const g = el("div", "tp-arrets" + (sp ? " tp-avec-plan" : ""));
+    (sp ? [sp] : suivis()).forEach((s) => {
       const c = el("section", "tp-arret");
       const t = el("div", "tp-at");
       t.appendChild(el("span", "tp-an", s.nom));
@@ -125,8 +128,13 @@
       else if (!s.departs.length) c.appendChild(el("div", "hb-note", "Aucun départ dans les 24 heures."));
       else {
         const l = el("ul", "tp-liste");
-        s.departs.forEach((x) => {
-          const li = el("li", "tp-li");
+        s.departs.forEach((x, i) => {
+          const li = el("li", "tp-li" + (sp && i === plan.depart ? " tp-lisel" : "") + (s.plans && s.plans[x.plan] ? " tp-liplan" : ""));
+          if (s.plans && s.plans[x.plan]) { // toucher un départ : plan de sa ligne dans son sens
+            li.tabIndex = 0; li.setAttribute("role", "button"); li.setAttribute("aria-label", "Plan de la ligne " + ((x.ligne && x.ligne.court) || "") + " vers " + (x.direction || ""));
+            const ouvrirPlan = () => { plan = { suivi: s.id, cle: x.plan, depart: i }; planArme = -1; rendre(); };
+            li.onclick = ouvrirPlan; li.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrirPlan(); } };
+          }
           li.appendChild(pastille(x.ligne));
           li.appendChild(el("span", "tp-dir", x.arrivee ? "Arrivée " + x.arrivee + " (" + x.duree + " min)" + (x.direction ? " · " + x.direction : "") : x.direction || "—"));
           li.appendChild(el("span", "tp-dm", minutes(x.dans) || ""));
@@ -137,13 +145,61 @@
       }
       g.appendChild(c);
     });
+    if (sp) g.appendChild(cartePlan(sp));
     b.appendChild(g);
+    const ici = b.querySelector(".tp-pa.tp-ici"), ul = b.querySelector(".tp-planl");
+    if (ici && ul) ul.scrollTop = Math.max(0, ici.offsetTop - ul.offsetTop - 44 * 2); // s'ouvre sur l'arrêt suivi
     const pied = el("div", "tp-pied");
     pied.appendChild(el("span", "tp-attr", "Horaires théoriques. " + ((d && d.attribution) || "")));
     if (APP.admin && APP.admin()) { const x = el("button", "b-small tp-regler", "Régler"); x.onclick = () => ouvrir(true); pied.appendChild(x); }
     b.appendChild(pied);
   }
 
+  // Plan de ligne (demande du 22/12) : arrêts de la course la plus complète, heures depuis le départ choisi ; en portrait, à la place des départs (« ← Départs »)
+  const plus = (hm, sec) => { const m = /^(\d\d):(\d\d)$/.exec(hm || ""); if (!m || typeof sec !== "number") return ""; const t = ((Number(m[1]) * 60 + Number(m[2]) + Math.round(sec / 60)) % 1440 + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); };
+  function cartePlan(s) {
+    const p = s.plans[plan.cle], dep = s.departs[plan.depart], c = el("section", "tp-arret tp-plan");
+    const r = el("button", "b-small tp-retour", "← Départs"); r.onclick = () => { plan = null; rendre(); }; c.appendChild(r);
+    const t = el("div", "tp-at"), n = el("span", "tp-an");
+    n.appendChild(pastille(dep.ligne)); n.appendChild(document.createTextNode(" " + (dep.direction || "")));
+    t.appendChild(n);
+    const der = p.arrets[p.arrets.length - 1], fin = der && typeof der[2] === "number" ? Math.round(der[2] / 60) : null;
+    t.appendChild(el("span", "tp-ar", ["Départ " + dep.heure, p.arrets.length + " arrêts", fin !== null && fin > 0 ? fin + " min jusqu'au terminus" : ""].filter(Boolean).join(" · ")));
+    c.appendChild(t);
+    const vus = [], choix = el("div", "tp-puces tp-planchoix");
+    s.departs.forEach((x, i) => {
+      if (!s.plans[x.plan] || vus.indexOf(x.plan) >= 0) return;
+      vus.push(x.plan);
+      const b = el("button", "b-small tp-puce tp-pplan", ((x.ligne && x.ligne.court) || "?") + " → " + (x.direction || "?"));
+      b.setAttribute("aria-pressed", x.plan === plan.cle ? "true" : "false");
+      b.onclick = () => { plan = { suivi: s.id, cle: x.plan, depart: i }; planArme = -1; rendre(); };
+      choix.appendChild(b);
+    });
+    if (vus.length > 1) c.appendChild(choix);
+    const ul = el("ul", "tp-planl"), admin = APP.admin && APP.admin();
+    p.arrets.forEach((a, i) => {
+      const li = el("li", "tp-pa" + (i < p.ici ? " tp-passe" : "") + (i === p.ici ? " tp-ici" : "") + (i === p.arr ? " tp-parr" : ""));
+      li.appendChild(el("span", "tp-pt"));
+      li.appendChild(el("span", "tp-pn", a[1]));
+      if (i === p.ici) li.appendChild(el("span", "tp-tag", "Votre arrêt"));
+      else if (i === p.arr) li.appendChild(el("span", "tp-tag tp-tagv", "Arrivée"));
+      else if (i === planArme) li.appendChild(el("span", "tp-tag tp-tagv", "Toucher encore : arrivée"));
+      li.appendChild(el("span", "tp-ph", plus(dep.heure, a[2])));
+      if (admin && i > p.ici && i !== p.arr) { // arrêt après le vôtre : arrivée de l'itinéraire, en deux appuis
+        li.tabIndex = 0; li.setAttribute("role", "button"); li.classList.add("tp-pchoix");
+        const choisir = () => {
+          if (planArme !== i) { planArme = i; rendre(); return; }
+          planArme = -1;
+          APP.api("POST", "/api/transports/suivi", { id: s.id, vers: a[0] }, (err) => { if (err) APP.banner(String(err)); plan = null; charger(true); });
+        };
+        li.onclick = choisir; li.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choisir(); } };
+      }
+      ul.appendChild(li);
+    });
+    c.appendChild(ul);
+    if (admin) c.appendChild(el("div", "tp-attr", "Touchez un arrêt après le vôtre pour en faire l'arrivée."));
+    return c;
+  }
   // Réglage : relu pendant une opération longue (téléchargement, index, extraction) toutes les 1,5 s
   function lireReglage() {
     APP.api("GET", "/api/transports/reglage", null, (err, r) => {

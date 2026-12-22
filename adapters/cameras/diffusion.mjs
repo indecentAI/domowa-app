@@ -1,4 +1,4 @@
-// @zone cameras | Flux partagé d'une caméra (V1.9) : un seul ffmpeg (une seule session RTSP) par caméra, sa sortie MP4 fragmentée envoyée à chaque appareil qui regarde (4 au plus par caméra, 2 caméras à la fois). Un appareil qui arrive en cours reçoit l'en-tête gardé (ftyp, moov) puis commence au prochain fragment qui s'ouvre sur une image clé (mp4.mjs) ; un appareil en retard (plus de 1,5 Mo en attente d'envoi) saute des fragments et reprend à une image clé, coupé après 20 s de retard ; il ne ralentit jamais les autres. Qualité : une demande sans choix rejoint le flux en cours, quelle que soit sa qualité ; un choix explicite (choix=1, bouton SD/HD) d'une autre qualité relance ffmpeg pour tous (les autres se reconnectent d'eux-mêmes) ; un appareil seul change toujours de qualité. Identifiant de lecteur v (une carte de l'accueil) : sa nouvelle demande remplace l'ancienne. Dernier appareil parti : ffmpeg arrêté ; un nouveau ffmpeg ne démarre qu'une fois l'ancien terminé (3 s au plus). Journal : fin de chaque flux et sa raison, nombre d'appareils au plus ; jamais d'adresse ni d'identifiant. Dépendances remplaçables (lancer, journal) ; essais : banc/unitaires/diffusion.test.mjs.
+// @zone cameras | Flux partagé d'une caméra (V1.9) : un seul ffmpeg (une seule session RTSP) par caméra, sa sortie MP4 fragmentée envoyée à chaque appareil qui regarde (4 au plus par caméra, 2 caméras à la fois). Un appareil qui arrive en cours reçoit l'en-tête gardé (ftyp, moov) puis commence au prochain fragment qui s'ouvre sur une image clé (mp4.mjs) ; un appareil en retard (plus de 1,5 Mo en attente d'envoi) saute des fragments et reprend à une image clé, coupé après 20 s de retard ; il ne ralentit jamais les autres. Qualité : une demande sans choix rejoint le flux en cours, quelle que soit sa qualité ; un choix explicite (choix=1, bouton SD/HD) d'une autre qualité relance ffmpeg pour tous (les autres se reconnectent d'eux-mêmes) ; un appareil seul change toujours de qualité. Identifiant de lecteur v (une carte de l'accueil) : sa nouvelle demande remplace l'ancienne. Dernier appareil parti : ffmpeg arrêté ; un nouveau ffmpeg ne démarre qu'une fois l'ancien terminé (3 s au plus). Surveillance bébé : surveiller(cam, sec, fn) ajoute au ffmpeg de la caméra une sortie de son brut (proc.stdio[3]) et garde le flux ouvert sans appareil ; flux déjà ouvert sans cette sortie : relancé une fois, même qualité (les lecteurs se reconnectent). Journal : fin de chaque flux et sa raison, nombre d'appareils au plus ; jamais d'adresse ni d'identifiant. Dépendances remplaçables (lancer, journal) ; essais : banc/unitaires/diffusion.test.mjs.
 import { HttpError } from '../../core/http.mjs';
 import { creerDecoupeur, pisteVideo, imageCle } from './mp4.mjs';
 
@@ -13,11 +13,12 @@ const ARRET_MS = 3000;
 const ENTETES = { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store', 'Accept-Ranges': 'none', 'X-Content-Type-Options': 'nosniff' };
 const NAVIGATEUR = 'navigateur (page fermée, arrêt ou flux remplacé)';
 
-// lancer(cam, sec, hd) -> {proc (stdout, stderr, kill, on), masquer(texte)} ; journal(...morceaux).
+// lancer(cam, sec, hd, son) -> son : avec la sortie de son brut, stdio[3] ; {proc (stdout, stderr, kill, on), masquer(texte)} ; journal(...morceaux).
 export function creerDiffusions({ lancer, journal }) {
   const actives = new Map(); // id caméra -> diffusion en cours
   const dernieres = new Map(); // id caméra -> dernière diffusion lancée (attendre la fin de son ffmpeg)
   const finis = new Map(); // id caméra -> fin du dernier ffmpeg
+  const oreilles = new Map(); // id caméra -> fn(morceau de son) | fn(null, 'fin' | 'sans son') : surveillance bébé
   const chaines = new Map(); // id caméra -> dernière demande traitée (demandes d'une caméra une à la fois, dans l'ordre)
 
   function enfiler(id, fn) {
@@ -47,7 +48,7 @@ export function creerDiffusions({ lancer, journal }) {
     if (c.parti) return;
     c.parti = true;
     D.clients.delete(c);
-    if (!D.clients.size && actives.get(D.cam.id) === D) couper(D, NAVIGATEUR);
+    if (!D.clients.size && !D.ecoute && actives.get(D.cam.id) === D) couper(D, NAVIGATEUR);
   }
   function retard(D, c) {
     c.attente = true;
@@ -91,9 +92,10 @@ export function creerDiffusions({ lancer, journal }) {
   }
 
   function demarrer(cam, sec, hd) {
-    const { proc, masquer } = lancer(cam, sec, hd);
+    const ecoute = oreilles.has(cam.id);
+    const { proc, masquer } = lancer(cam, sec, hd, ecoute);
     let resoudre;
-    const D = { cam, hd, proc, clients: new Set(), decoupeur: creerDecoupeur(), init: [], tailleInit: 0, initPret: false, piste: null, frag: null,
+    const D = { cam, hd, proc, ecoute, clients: new Set(), decoupeur: creerDecoupeur(), init: [], tailleInit: 0, initPret: false, piste: null, frag: null,
       started: false, coupe: false, termine: false, why: 'fin de ffmpeg', timer: null, t0: Date.now(), bytes: 0, max: 0, err: '',
       fin: new Promise((r) => { resoudre = r; }) };
     actives.set(cam.id, D); dernieres.set(cam.id, D);
@@ -107,6 +109,11 @@ export function creerDiffusions({ lancer, journal }) {
       finis.set(cam.id, Date.now());
       for (const c of D.clients) { c.parti = true; if (D.started) { if (!c.res.destroyed) c.res.end(); } else echec(c, status, message); }
       D.clients.clear();
+      if (D.ecoute && oreilles.has(cam.id)) {
+        const fn = oreilles.get(cam.id), sansSon = !D.started && /matches no streams|does not contain any stream/i.test(D.err);
+        if (sansSon) oreilles.delete(cam.id); // caméra sans piste son : les appareils qui regardent gardent un flux normal
+        fn(null, sansSon ? 'sans son' : 'fin');
+      }
       resoudre();
       journal('camera', cam.id + (hd ? ' (HD)' : ''), D.started ? 'fin' : 'échec', 'raison:', D.why, 'sortie:', code === null ? signal : code, 'octets:', D.bytes,
         'durée:', Math.round((Date.now() - D.t0) / 1000) + ' s', 'appareils:', D.max, masquer(D.err).replace(/\s+/g, ' ').slice(-300));
@@ -119,6 +126,10 @@ export function creerDiffusions({ lancer, journal }) {
       for (const b of D.decoupeur.pousser(d)) { boite(D, b); if (D.coupe) break; }
       if (D.decoupeur.erreur) couper(D, 'flux illisible (' + D.decoupeur.erreur + ')');
     });
+    if (D.ecoute && proc.stdio && proc.stdio[3]) { // toujours lu, sinon ffmpeg se bloquerait
+      proc.stdio[3].on('data', (d) => { const fn = oreilles.get(cam.id); if (fn && !D.termine && !D.coupe) fn(d); });
+      proc.stdio[3].on('error', () => { /* la fin de ffmpeg suit */ });
+    }
     proc.stderr.on('data', (d) => { D.err = (D.err + masquer(d)).slice(-600); }); // garde la fin des avertissements de ffmpeg
     proc.on('error', () => { D.why = 'ffmpeg introuvable ou non lançable'; terminer(null, null, 500, 'ffmpeg introuvable ou non lançable.'); });
     proc.on('close', (code, signal) => terminer(code, signal, 504, 'La caméra ne répond pas (flux non reçu).'));
@@ -153,11 +164,31 @@ export function creerDiffusions({ lancer, journal }) {
         if (D) couper(D, D.clients.size ? 'qualité changée par un autre appareil' : NAVIGATEUR);
         await attendreFin(cam.id);
         if (res.destroyed || req.destroyed) { res.destroy(); return; } // abandonnée pendant l'attente
-        if (actives.size >= MAX_FLUX) throw new HttpError(503, 'Trop de flux ouverts.');
+        if ([...actives.values()].filter((x) => x.clients.size).length >= MAX_FLUX) throw new HttpError(503, 'Trop de flux ouverts.');
         D = demarrer(cam, sec, hd);
         rejoindre(D, res, v);
       });
     },
+    // Surveillance bébé : son brut de la caméra vers fn, tant que relacher(id) n'est pas appelé ; ffmpeg terminé : fn(null, raison), à l'appelant de redemander.
+    surveiller(cam, sec, fn) {
+      return enfiler(cam.id, async () => {
+        oreilles.set(cam.id, fn);
+        const D = actives.get(cam.id);
+        if (D && D.ecoute) return;
+        const hd = !!D && D.hd;
+        if (D) couper(D, 'surveillance bébé : flux relancé avec le son');
+        await attendreFin(cam.id);
+        if (oreilles.get(cam.id) === fn) demarrer(cam, sec, hd);
+      });
+    },
+    relacher(id) {
+      const D = actives.get(id);
+      oreilles.delete(id);
+      if (!D || !D.ecoute) return;
+      D.ecoute = false; // les appareils qui regardent gardent leur flux
+      if (!D.clients.size) couper(D, 'surveillance bébé OFF');
+    },
+    ecoutee: (id) => { const D = actives.get(id); return !!(D && D.ecoute); },
     // Coupe le flux d'une caméra pour tous ses appareils (suppression de la caméra) ; la promesse se termine quand ffmpeg a quitté (3 s au plus).
     arreter(id) {
       const D = actives.get(id);
@@ -166,7 +197,7 @@ export function creerDiffusions({ lancer, journal }) {
     },
     occupe: (id) => actives.has(id) || !!(dernieres.get(id) && !dernieres.get(id).termine),
     finiLe: (id) => finis.get(id) || 0,
-    etat(id) { const D = actives.get(id); return D ? { qualite: D.hd ? 'hd' : 'sd', appareils: D.clients.size } : null; },
+    etat(id) { const D = actives.get(id); return D && D.clients.size ? { qualite: D.hd ? 'hd' : 'sd', appareils: D.clients.size } : null; },
   };
 }
 // FIN

@@ -14,6 +14,7 @@
 // Etape apk-pip : dans l'APK, camera en direct annoncee a l'application (image dans l'image d'Android 8 et plus) ; en image dans l'image, la video seule (APP.camPip).
 // Etape cam-vignette-retour : a l'accueil, vignette tenue et doigt (ou souris) immobile au-dessus de la colonne des cameras SURVOL_MS : colonne en surbrillance (.hcams.ccible) ;
 // lachee alors, chaque carte en vignette retourne a sa place dans la colonne sans arret du flux (position gardee inchangee) ; doigt sorti de la colonne : surbrillance retiree.
+// Etape cam-zoom : zoom a deux doigts dans l image (cameras-zoom.js, APP.camZoom) ; image entiere a chaque demarrage, en vignette et en image dans l image.
 (function () {
   var $ = APP.$, el = APP.el, box = $("homeCams"), cards = [], loaded = false, loading = false, visible = true, flot = null; // visible : accueil affiche (premier ecran ; home.js l affiche avant ce script)
   var MAX_ESSAIS = 3;
@@ -57,9 +58,9 @@
   // rien d'autre ne change (la carte garde sa place, sa vignette, sa lecture) ; sortie : classes retirees.
   APP.camPip = function (actif) {
     var i, j;
-    for (i = 0; i < cards.length; i++) cards[i].root.classList.remove("cpip");
+    for (i = 0; i < cards.length; i++) { cards[i].root.classList.remove("cpip"); cards[i].zoom.poser(); }
     j = actif ? enDirect() : null;
-    if (j) j.root.classList.add("cpip");
+    if (j) { j.root.classList.add("cpip"); j.zoom.poser(); }
     document.documentElement.classList.toggle("cam-pip", !!j);
   };
   function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement; }
@@ -70,6 +71,7 @@
       on = fsEl() === cards[i].root;
       cards[i].fs.innerHTML = on ? ICON_FS_OFF : ICON_FS_ON;
       cards[i].fs.setAttribute("aria-label", on ? "Quitter le plein écran" : "Plein écran");
+      cards[i].zoom.poser(); // vignette : image entiere, plein ecran : zoom permis
       cards[i].plein.innerHTML = cards[i].fs.innerHTML; // bouton de la vignette (etape cam-vignette-plein)
       cards[i].plein.setAttribute("aria-label", (on ? "Quitter le plein \u00e9cran : " : "Plein \u00e9cran : ") + cards[i].name);
     }
@@ -251,7 +253,7 @@
     c.place = el("div", "cplace hidden", "");
     c.root.parentNode.insertBefore(c.place, c.root);
     conteneur().appendChild(c.root);
-    c.flot = true; c.root.classList.add("cvign");
+    c.flot = true; c.root.classList.add("cvign"); c.zoom.poser();
     placer();
   }
   function rentrer(c) {
@@ -259,7 +261,7 @@
     c.flot = false; c.force = false; c.root.classList.remove("cvign");
     if (c.place && c.place.parentNode) c.place.parentNode.replaceChild(c.root, c.place);
     else if (c.root.parentNode) c.root.parentNode.removeChild(c.root); // colonne reconstruite entre-temps : carte retiree
-    c.place = null;
+    c.place = null; c.zoom.poser();
   }
   // Coupe la lecture en cours (lecteur MediaSource compris) et vide la balise.
   function couper(c) {
@@ -273,7 +275,7 @@
     if (c.timer) { clearTimeout(c.timer); c.timer = null; }
     c.v.pause(); couper(c);
     if (fsEl() === c.root) fsExit();
-    show(c, false); setState(c, msg || "");
+    show(c, false); setState(c, msg || ""); c.zoom.remettre();
     repos(c);
   }
   // V1.7 : carte a l'arret d'une camera hors ligne : « Hors ligne » (sauf message d'arret) et motif sous l'en-tete ; retour en ligne : effaces
@@ -373,6 +375,7 @@
     c.v.onerror = function () { reconnect(c); };
     c.v.onended = function () { reconnect(c); };
     view.appendChild(c.v);
+    c.zoom = APP.camZoom.attacher(view, c.v, function () { return c.live && !c.root.classList.contains("cpip") && (!c.flot || fsEl() === c.root); });
     c.pad = el("div", "cpadbox hidden"); pad = el("div", "cpad");
     for (i = 0; i < ARROWS.length; i++) pad.appendChild(arrow(c, ARROWS[i]));
     pad.appendChild(boutonCentre(c));
@@ -405,6 +408,7 @@
     c.btns.appendChild(c.pp); c.btns.appendChild(c.ctl);
     if (c.hd) view.appendChild(c.qb);
     c.root.appendChild(head); c.root.appendChild(c.motif); c.root.appendChild(view); c.root.appendChild(c.btns);
+    if (APP.bebe) c.root.appendChild(APP.bebe.ligne(cam.id, cam.name)); // surveillance bébé (bebe.js)
     soundLabel(c); ptzLabel(c); qLabel(c); majEtat(c, cam);
     return c;
   }

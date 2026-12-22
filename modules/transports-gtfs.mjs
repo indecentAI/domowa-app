@@ -7,7 +7,7 @@ import zlib from 'node:zlib';
 import { StringDecoder } from 'node:string_decoder';
 import { Readable } from 'node:stream';
 
-export const ARRETS_MAX = 60000, DEPARTS_MAX = 400000, PROCHAINS = 8, HORIZON = 24 * 3600, REGROUPEMENT_M = 400; // REGROUPEMENT_M : arrêts de même nom regroupés à moins de 400 m
+export const ARRETS_MAX = 60000, DEPARTS_MAX = 400000, PROCHAINS = 8, HORIZON = 24 * 3600, REGROUPEMENT_M = 400, PLANS_MAX = 200, PLAN_ARRETS_MAX = 150; // REGROUPEMENT_M : arrêts de même nom regroupés à moins de 400 m
 
 // ---------- ZIP (APPNOTE de PKWARE : en-tête local, répertoire central, fin de répertoire et ZIP64) ----------
 function lire(fd, pos, n) { const b = Buffer.alloc(n); const lu = fs.readSync(fd, b, 0, n, pos); return lu === n ? b : b.subarray(0, lu); }
@@ -205,12 +205,13 @@ export function proches(arrets, lat, lon, rayon, max = 30) {
 export async function extraire(fichier, arretIds, avance = () => {}, versIds0 = null) {
   const zip = lireZip(fichier);
   const dep = [].concat(arretIds), arr = versIds0 ? [].concat(versIds0) : null, arretId = dep[0], versId = arr ? arr[0] : null;
-  const ids = new Set(dep), noms = new Map(), versIds = arr ? new Set(arr) : null, depSet = new Set(dep), arrSet = new Set(arr || []);
+  const ids = new Set(dep), noms = new Map(), parents = new Map(), versIds = arr ? new Set(arr) : null, depSet = new Set(dep), arrSet = new Set(arr || []);
   let nomArret = '', tz = null;
   await lireCsv(fluxZip(fichier, exiger(zip, 'agency.txt')), (r, col) => { if (!tz) tz = v(r, col, 'agency_timezone') || null; });
   await lireCsv(fluxZip(fichier, exiger(zip, 'stops.txt')), (r, col) => {
-    const id = v(r, col, 'stop_id');
+    const id = v(r, col, 'stop_id'), par = v(r, col, 'parent_station');
     noms.set(id, nomPropre(v(r, col, 'stop_name'), 80));
+    if (par) parents.set(id, par);
     if (id === arretId) nomArret = noms.get(id);
     if (depSet.has(v(r, col, 'parent_station'))) ids.add(id);
     if (versIds && arrSet.has(v(r, col, 'parent_station'))) versIds.add(id);
@@ -267,6 +268,7 @@ export async function extraire(fichier, arretIds, avance = () => {}, versIds0 = 
     }
   }
   departs.sort((a, b) => a[0] - b[0]);
+  const plans = await plansDe(fichier, zip, passages, courses, suite, dirIdx, ids, versIds, noms, parents);
   const lignes = {};
   await lireCsv(fluxZip(fichier, exiger(zip, 'routes.txt')), (r, col) => {
     const id = v(r, col, 'route_id');
@@ -293,7 +295,7 @@ export async function extraire(fichier, arretIds, avance = () => {}, versIds0 = 
     });
   }
   if (!zip.has('calendar.txt') && !zip.has('calendar_dates.txt')) throw new Error('calendrier absent du réseau');
-  return { v: 1, arret: { id: arretId, nom: nomArret || arretId, ...(dep.length > 1 ? { ids: dep } : {}) }, ...(versIds ? { vers: { id: versId, nom: noms.get(versId) || versId, ...(arr.length > 1 ? { ids: arr } : {}) } } : {}), tz, lignes, services, directions: dirs, departs };
+  return { v: 1, arret: { id: arretId, nom: nomArret || arretId, ...(dep.length > 1 ? { ids: dep } : {}) }, ...(versIds ? { vers: { id: versId, nom: noms.get(versId) || versId, ...(arr.length > 1 ? { ids: arr } : {}) } } : {}), tz, lignes, services, directions: dirs, departs, plans };
 }
 
 // ---------- Prochains départs (pur) ----------
@@ -341,10 +343,41 @@ export function prochains(paquet, maintenant, filtre = {}, n = PROCHAINS) {
   const z = (k) => String(k).padStart(2, '0'), hhmm = (t) => { const m = ((t % 86400) + 86400) % 86400; return z(Math.floor(m / 3600)) + ':' + z(Math.floor((m % 3600) / 60)); };
   return r.slice(0, n).map((x) => {
     const m = ((x.t % 86400) + 86400) % 86400;
-    return { ligne: paquet.lignes[x.route] || { court: '', long: '', type: 0, couleur: null, texte: null }, route: x.route, direction: paquet.directions[x.d] || '',
+    return { ligne: paquet.lignes[x.route] || { court: '', long: '', type: 0, couleur: null, texte: null }, route: x.route, direction: paquet.directions[x.d] || '', plan: x.route + '|' + x.d,
       heure: z(Math.floor(m / 3600)) + ':' + z(Math.floor((m % 3600) / 60)), dans: Math.max(0, Math.floor((x.t - s) / 60)), theorique: true,
       ...(x.arr === null ? {} : { arrivee: hhmm(x.arr), duree: Math.round((x.arr - x.t) / 60) }) };
   });
+}
+// Plan de ligne (demande du 22/12 : « une liste qui affiche le plan de la ligne sélectionnée, dans le sens sélectionné ») : pour chaque ligne et direction
+// (clé « route|index de direction », comme le champ plan des départs), la course la plus complète (plus grand stop_sequence vu) relue dans stop_times :
+// {arrets: [[id de l'arrêt (station parente si quai), nom, secondes depuis l'arrêt suivi]], ici (index de l'arrêt suivi), arr? (index de l'arrivée)}.
+// Second passage sur stop_times (quelques secondes) ; PLANS_MAX plans, PLAN_ARRETS_MAX arrêts chacun.
+async function plansDe(fichier, zip, passages, courses, suite, dirIdx, ids, versIds, noms, parents) {
+  const choix = new Map(); // clé -> {trip, rang}
+  for (const t of passages.keys()) {
+    const c = courses.get(t), fin = suite.get(t);
+    if (!c || !fin || !dirIdx.has(c.direction)) continue;
+    const k = c.route + '|' + dirIdx.get(c.direction), x = choix.get(k);
+    if (!x || fin.rang > x.rang) choix.set(k, { trip: t, rang: fin.rang });
+  }
+  const voulus = new Map(), lignes = new Map();
+  for (const [k, x] of choix) { if (voulus.size >= PLANS_MAX) break; voulus.set(x.trip, k); lignes.set(x.trip, []); }
+  if (!voulus.size) return {};
+  await lireCsv(fluxZip(fichier, exiger(zip, 'stop_times.txt')), (r, col) => {
+    const l = lignes.get(v(r, col, 'trip_id'));
+    if (!l || l.length >= PLAN_ARRETS_MAX * 2) return;
+    const sec = secondes(v(r, col, 'departure_time')) ?? secondes(v(r, col, 'arrival_time'));
+    l.push([Number(v(r, col, 'stop_sequence')), v(r, col, 'stop_id'), sec]);
+  });
+  const plans = {};
+  for (const [t, k] of voulus) {
+    const l = lignes.get(t).sort((a, b) => a[0] - b[0]).slice(0, PLAN_ARRETS_MAX), ici = l.findIndex((x) => ids.has(x[1]));
+    if (ici < 0) continue;
+    const base = l[ici][2], plan = { arrets: l.map(([, stop, sec]) => { const h = parents.get(stop) || stop; return [h, noms.get(h) || noms.get(stop) || h, sec === null || base === null ? null : sec - base]; }), ici };
+    if (versIds) { const a = l.findIndex((x, i) => i > ici && versIds.has(x[1])); if (a > 0) plan.arr = a; }
+    plans[k] = plan;
+  }
+  return plans;
 }
 // Lignes et directions servies par le paquet (choix du filtre dans le réglage)
 export function lignesDuPaquet(p) {

@@ -58,3 +58,26 @@
 .tp-autourb{min-height:44px;margin:0;align-self:flex-start}
 .tel .tp-reg{grid-template-columns:minmax(0,1fr)}
 @media (max-width:760px){.tp-reg{grid-template-columns:minmax(0,1fr)}}
+/* Plan de ligne (demande du 22/12) : départs à gauche, plan à droite (hauteur de la carte des départs : contain:size) ; en portrait, plan à la place des départs */
+.tp-avec-plan{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+.tp-liplan{position:relative;cursor:pointer;border-radius:var(--r-etiquette);padding:0 4px;margin:0 -4px}
+.tp-liplan::after{content:"";position:absolute;inset:-7px 0}
+.tp-lisel{background:var(--accent-63-a18);outline:2px solid var(--accent-63);outline-offset:-2px}
+.tp-plan{display:flex;flex-direction:column;contain:size;min-height:0}
+.tp-retour{min-height:44px;margin:0 0 6px;align-self:flex-start}
+.tp-planchoix{margin:2px 0 6px;flex:none}
+.tp-planl{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow-y:auto}
+.tp-pa{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;color:var(--text);padding-left:26px}
+.tp-pa::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:4px;background:var(--accent-63)}
+.tp-pa:first-child::before{top:50%}.tp-pa:last-child::before{bottom:50%}
+.tp-pt{position:absolute;left:2px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;border:3px solid var(--accent-63);background:var(--carte-fond-2);box-sizing:border-box}
+.tp-passe{color:var(--muted)}.tp-passe::before{background:var(--carte-bord)}.tp-passe .tp-pt{border-color:var(--carte-bord)}
+.tp-ici{font-weight:700}.tp-ici .tp-pt{background:var(--accent-63)}
+.tp-parr .tp-pt{background:var(--succes-59);border-color:var(--succes-59)}
+.tp-pn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-tag{flex:none;font-size:12px;font-weight:600;border-radius:var(--r-case);padding:2px 6px;background:var(--accent-63-a18);color:var(--text)}
+.tp-tagv{background:var(--succes-59);color:#06170d}
+.tp-ph{margin-left:auto;flex:none;font-size:13px;color:var(--text);font-variant-numeric:tabular-nums}
+.tp-passe .tp-ph{color:var(--muted)}
+.tp-pchoix{cursor:pointer;border-radius:var(--r-etiquette)}
+@media (orientation:portrait){.tp-avec-plan{grid-template-columns:minmax(0,1fr)}.tp-avec-plan .tp-arret:not(.tp-plan){display:none}.tp-plan{contain:none}.tp-planl{overflow:visible}}

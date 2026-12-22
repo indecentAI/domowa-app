@@ -106,9 +106,9 @@ export function creerTransports(d = {}) {
   }
 
   // Lecture commune (Usage) : prochains départs de chaque arrêt suivi
-  // Paquet d'avant le regroupement (22/12) : membres différents de ceux de l'arrêt regroupé -> réextrait d'office, un suivi à la fois (migration sans perte)
+  // Paquet d'avant le regroupement ou le plan de ligne (22/12) : sans plans, ou membres différents de ceux de l'arrêt regroupé -> réextrait d'office, un suivi à la fois (migration sans perte)
   const nb = (reseau, id) => { const a = arretDe(reseau, id); return a && a.ids ? a.ids.length : 1; };
-  const perime = (s, p) => (p.arret.ids ? p.arret.ids.length : 1) !== nb(s.reseau, s.arret) || (!!s.vers && (p.vers && p.vers.ids ? p.vers.ids.length : 1) !== nb(s.reseau, s.vers));
+  const perime = (s, p) => !p.plans || (p.arret.ids ? p.arret.ids.length : 1) !== nb(s.reseau, s.arret) || (!!s.vers && (p.vers && p.vers.ids ? p.vers.ids.length : 1) !== nb(s.reseau, s.vers));
   const tentes = new Set(); // une tentative par suivi et par démarrage (un échec ne relance pas l'extraction à chaque lecture)
   function regrouperAncien() {
     if (travail) return;
@@ -124,7 +124,9 @@ export function creerTransports(d = {}) {
       const base = { id: s.id, nom: s.nom, reseau: r ? r.titre : '', arret: p ? p.arret.nom : null, vers: p && p.vers ? p.vers.nom : null };
       if (travail && (travail.suivi === s.id || (travail.type === 'installer' && travail.reseau === s.reseau))) return { ...base, etat: 'en_cours', departs: [] };
       if (!p) return { ...base, etat: dernier && dernier.suivi === s.id && dernier.resultat === 'echec' ? 'panne' : 'absent', departs: [] };
-      return { ...base, etat: 'pret', departs: prochains(p, m, s) };
+      const departs = prochains(p, m, s), plans = {}; // plans des seules lignes et directions affichées (demande du 22/12)
+      for (const x of departs) if (p.plans && p.plans[x.plan]) plans[x.plan] = p.plans[x.plan];
+      return { ...base, etat: 'pret', departs, plans };
     });
     return { suivis, attribution: ATTRIBUTION, lisible: c.lisible, time: m.toISOString() };
   }
