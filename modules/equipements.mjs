@@ -17,7 +17,8 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { HttpError } from '../core/http.mjs';
 import { DONNEES, ecrireJson } from '../core/outils.mjs';
-import { equipements, codeAppairage, ecrireCapacite, masques, renommerEquipement } from '../core/appareils.mjs';
+import { equipements, codeAppairage, ecrireCapacite, masques, renommerEquipement, surChangement } from '../core/appareils.mjs';
+import { declarerAlertes, signalerAlertes } from '../core/alertes.mjs';
 import { lireRegistre } from './pieces-registre.mjs';
 import { roleDemande } from '../core/routeur.mjs';
 import { reservee } from '../core/capacites.mjs';
@@ -315,6 +316,17 @@ export function aPart(tous) {
   for (const e of tous || []) if (e && e.systeme === true) systeme.push({ ...e, nouveau: false }); else liste.push(e);
   return { liste, systeme };
 }
+const alarmesDe = (r) => alarmes(avecPieces(masquerTous(r.equipements, lireMasques().masques)));
+// Notifications (core/alertes.mjs) : alarmes en cours, relues toutes les 15 s et dès qu'un hub annonce un changement ; hub muet : ses alarmes déjà connues sont gardées
+// (une panne ne retire jamais la notification d'une fuite). Pur (banc/unitaires/alertes.test.mjs) : precedentes, actuelles : [alarme], repondu : [ids d'adaptateurs].
+export const alarmesTenues = (precedentes, actuelles, repondu) => actuelles.concat(precedentes.filter((a) => !repondu.includes(a.id.split(':')[0])));
+let connues = [];
+declarerAlertes('alarmes', { lire: async () => {
+  const r = await equipements(false);
+  connues = alarmesTenues(connues, alarmesDe(r), r.repondu);
+  return { alertes: connues.map((a) => ({ id: 'alarme|' + a.id + '|' + a.cap + '|' + (a.depuis || ''), type: a.cap, nom: a.nom, piece: a.piece, le: a.depuis ? Date.parse(a.depuis) : null })) };
+} });
+surChangement(() => signalerAlertes('alarmes'));
 export const routes = [
   // ?frais=1 : sans le cache court (bouton Actualiser de la vue)
   ['GET', '/api/equipements', async (c) => {
@@ -350,8 +362,7 @@ export const routes = [
   }],
   // Alarmes en cours (bandeau de toutes les vues, public/alarmes.js) : liste courte, depuis le cache court des equipements
   ['GET', '/api/equipements/alarmes', async () => {
-    const r = await equipements(false);
-    return { alarmes: alarmes(avecPieces(masquerTous(r.equipements, lireMasques().masques))), time: new Date().toISOString() };
+    return { alarmes: alarmesDe(await equipements(false)), time: new Date().toISOString() };
   }],
   // Presence (V2.2 ha-localisation) : carte « Présence » de l'accueil, depuis le cache court des equipements ; zone seulement, jamais de coordonnees
   ['GET', '/api/equipements/presence', async () => {

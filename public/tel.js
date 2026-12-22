@@ -236,6 +236,7 @@
     if (adm && APP.stCompte) L.push(ligne("Compte SmartThings", null, () => APP.stCompte.ouvrir()));
     if (adm && APP.simulateur) L.push(ligne("Simulateur", null, () => APP.simulateur.ouvrir(), "tf-simu")); // V2.3 : source simulée
     if (APP.guide) L.push(ligne("Guide", null, () => APP.guide.ecran(), "tf-guide")); // étape guide-socle : guide de l'application, recherche, tout rôle
+    if (APP.notifications && APP.apk.notif.capable) L.push(ligne("Notifications", null, () => APP.notifications.ouvrir(), "tf-notif")); // étape notifications : APK qui sait le faire, réglage propre à cet appareil, tout rôle
     if (APP.signaler) L.push(ligne("Signaler un problème", null, () => APP.signaler.ouvrir(), "tf-signaler")); // étape signaler : bug ou évolution par mail, tout rôle
     const nom = (x) => x.querySelector(".tf-nom").textContent;
     return L.sort((a, b) => nom(a).localeCompare(nom(b), "fr", { sensitivity: "base" }));

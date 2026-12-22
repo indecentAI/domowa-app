@@ -203,6 +203,11 @@
   APP.maj = { ouvrir: ouvrir, etat: () => d, dispo: unDispo, rubrique: rubrique, rubriques: () => APP.guide.ids() }; // rubrique, rubriques : essais (chaque échec a sa rubrique du guide ; ids après APP.guide.charger)
   const m = $("majBtn"); if (m) m.onclick = ouvrir;
   try { const f = sessionStorage.getItem("majFaite"); if (f) { sessionStorage.removeItem("majFaite"); setTimeout(() => APP.banner("Mise à jour faite : " + f + ".", "ok"), 1500); } } catch (e) { /* rien */ }
+  // Étape notifications : page ouverte sur « /#maj » par l'appui sur la notification de l'application ; l'adresse perd aussitôt son « #maj »
+  if (location.hash === "#maj") {
+    try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* adresse gardée */ }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ouvrir); else setTimeout(ouvrir, 0);
+  }
   APP.surRole(() => point(), 50); // V2.3 étape droits : rôle lu ou changé
   // V2.5 révision 7 (apk-obsolete) : à chaque démarrage de l'APK (chargement de la page), une fois, bandeau « Application Android obsolète » avec « Cliquer pour télécharger »
   // quand l'application connaît une version plus récente ; serveur plus récent que l'application et dernière vérification de plus d'une heure : une vérification demandée

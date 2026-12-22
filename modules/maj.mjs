@@ -1,13 +1,14 @@
 // @zone distribution | Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible, dernier resultat), POST /api/maj/verifier, /api/maj/appliquer, /api/maj/retour. Tout passe par maj.sh (info, application sans question, retour) : meme controle, meme retour automatique qu'en terminal.
 // @ts-check (qualite 2026-11-28 : contrat verifie par tsc --checkJs, banc/LISEZMOI.md « Typage »)
 // Reseau : seule la lecture du depot de distribution par git (maj.sh info ; exception ecrite dans CLAUDE.md) ; au plus une par minute a la demande, et une par 24 h a la
-// lecture de GET /api/maj (aucune tache de fond). Rien n'est applique sans POST /appliquer confirme. gere_par : application (clone Git avec maj.sh),
+// lecture de GET /api/maj, ou tant qu'une application Android attend les notifications (etape notifications). Rien n'est applique sans POST /appliquer confirme. gere_par : application (clone Git avec maj.sh),
 // home_assistant (DOMOWA_GERE_PAR : l'image est mise a jour par Home Assistant), aucun (dossier qui n'est pas un clone).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { HttpError } from '../core/http.mjs';
 import { DIR, log } from '../core/outils.mjs';
+import { declarerAlertes, signalerAlertes } from '../core/alertes.mjs';
 import { toutArreter } from './animations-moteur.mjs';
 import { verrou } from './pieces-creation.mjs';
 import { appairageEnCours } from './hubs.mjs';
@@ -245,6 +246,13 @@ export function creerMaj(d = {}) {
 
 const maj = creerMaj();
 export const majEnCours = () => maj.enCours();
+// Notifications (core/alertes.mjs) : version disponible, pour les appareils Admin ; état relu chaque heure tant qu'un appareil attend, dépôt lu une fois par 24 h au plus (etat)
+export const alerteMaj = (e) => (e && e.etat === 'disponible' && e.disponible ? [{ id: 'maj|' + (e.disponible.cle || e.disponible.nom), type: 'maj', nom: e.disponible.nom }] : []);
+declarerAlertes('maj', { pas: 3600 * 1000, admin: true, lire: async () => {
+  const e = await maj.etat();
+  if (e.verification) setTimeout(() => signalerAlertes('maj'), MINUTE).unref();
+  return { alertes: alerteMaj(e) };
+} });
 export const routes = [
   ['GET', '/api/maj', async () => maj.etat()],
   ['POST', '/api/maj/verifier', async () => maj.verifier(), { droit: 'admin' }],

@@ -12,6 +12,8 @@
   const pos = present && /Domowa-APK\/\S+ \([^)]*\bpos\b[^)]*\)/.test(navigator.userAgent || "");
   // Étape barre-etat : « barre », l'APK montre la barre d'état d'Android en portrait
   const barreOk = present && /Domowa-APK\/\S+ \([^)]*\bbarre\b[^)]*\)/.test(navigator.userAgent || "");
+  // Étape notifications : « notif », l'APK reçoit les alertes en arrière-plan (fenêtre « Notifications », notifications.js)
+  const notifOk = present && /Domowa-APK\/\S+ \([^)]*\bnotif\b[^)]*\)/.test(navigator.userAgent || "");
   // Nom d'une étiquette vX.Y-N (« 2.3 », « 2.3 révision 2 »), comme Version.nom de l'APK ; version du User-Agent : « 2.3-2 » (nomApk) ou un nom d'essai
   const ETIQ = /^v([0-9]{1,2})\.([0-9]{1,2})-([0-9]{1,2})$/;
   // Noms affichés comme ceux du serveur (« V2.3 », « V2.3 révision 2 »)
@@ -26,7 +28,7 @@
     return /^[0-9][0-9A-Za-z.-]{0,24}$/.test(v) ? v : null;
   })();
   const majVide = { present: false, capable: false, version: null, rang: 0, rangDe: rang, etat() { return null; }, verifier() {}, telecharger() {}, surEtat() {} };
-  if (!present) { APP.apk = { present: false, geo: false, mail: false, pos: false, maj: majVide, barre: { capable: false, affichee() { return false; }, regler() {} }, reglages() {}, retour() {}, video() {} }; return; }
+  if (!present) { APP.apk = { present: false, geo: false, mail: false, pos: false, maj: majVide, barre: { capable: false, affichee() { return false; }, regler() {} }, notif: { capable: false, etat: () => null, demander() {}, surEtat() {} }, reglages() {}, retour() {}, video() {} }; return; }
   let majEtat = null, majAttente = false, majT = null; const majFns = [];
   const ETATS = ["a_jour", "disponible", "aucune", "injoignable"];
   function majRecu(r) {
@@ -43,6 +45,21 @@
     majAttente = false; clearTimeout(majT);
     majFns.forEach((f) => { try { f(majEtat); } catch (x) { console.error(x); } });
   }
+  // Étape notifications : état des notifications de cet appareil, tel que l'application le tient (null avant sa première réponse) ; valeurs hors forme : ignorées
+  let notifEtat = null; const notifFns = [];
+  const LIENS = ["arret", "connexion", "relie", "perdu", "refuse", "ancien"];
+  function notifRecu(r) {
+    notifEtat = { actif: r.actif === true, permise: r.permise === true, urgentCoupe: r.urgentCoupe === true, batterie: r.batterie === true,
+      lien: LIENS.indexOf(r.lien) >= 0 ? r.lien : "arret", coupes: Array.isArray(r.coupes) ? r.coupes.filter((x) => typeof x === "string") : [] };
+    notifFns.forEach((f) => { try { f(notifEtat); } catch (x) { console.error(x); } });
+  }
+  const notif = {
+    capable: notifOk,
+    etat: () => notifEtat,
+    // quoi : etat | actif {on} | type {type, on} | essai | android (réglages d'Android) | batterie (exclusion de l'économie de batterie)
+    demander(quoi, args) { if (notifOk) envoyer("notif", Object.assign({ quoi }, args || {})); },
+    surEtat(fn) { if (typeof fn === "function") notifFns.push(fn); }
+  };
   let port = null, n = 0, attente = [], dernier = null, video = null; // video : dernier état annoncé ({joue, l, h}) ; null tant qu'aucune caméra n'a joué
   function envoyer(op, args) {
     const m = JSON.stringify({ id: "w" + (++n), op, args: args || {} });
@@ -81,6 +98,8 @@
       else if (r && r.evt === "barreEtat" && barreOk) { // étape barre-etat : hauteur en px, 0 quand la barre est masquée (paysage, réglage OFF)
         if (Number.isInteger(r.haut) && r.haut >= 0 && r.haut <= 120) document.documentElement.style.setProperty("--barre-etat", r.haut + "px");
       }
+      else if (r && r.evt === "notif" && notifOk) notifRecu(r);
+      else if (r && r.evt === "ouvrir" && r.ecran === "maj" && APP.maj) APP.maj.ouvrir(); // appui sur la notification « Mise à jour disponible »
       else if (r && r.evt === "majApk" && capable) majRecu(r); // V2.3 révision 3 (maj-unique) : état de la mise à jour de l'APK
     };
     const L = attente.splice(0);
@@ -118,6 +137,7 @@
     pos,
     maj,
     barre,
+    notif,
     reglages() {
       // Version du serveur pour les réglages de l'application (1,5 s au plus : sinon sans version)
       let fait = false;

@@ -2,8 +2,9 @@
 Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe, L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).
 Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones demandees.
 
-## socle (~55.9k tok)
+## socle (~57.4k tok)
 - config.mjs 84 : Constantes LOCAL_HOST, LOCAL_PORT. L'adresse du hub DIRIGERA (ancienne constante HUB_IP) est dans donnees/d... E: LOCAL_HOST LOCAL_PORT
+- core/alertes.mjs 1.5k : Alertes importantes (étape notifications) : registre des sources, lues seulement tant qu'un appareil attend... E: ATTENTE_MAX creerAlertes declarerAlertes signalerAlertes attendreAlertes I: outils.mjs
 - core/file.mjs 2.0k : File d'ecritures commune (qualite 2026-11-12, socle de la proposition P2) : plafond d'ecritures par seconde... E: creerFile
 - core/http.mjs 982 : Outils HTTP : HOSTS/ORIGINS autorises, HttpError, send (JSON no-store), readBody (JSON, 4 Ko max par defaut... E: ORIGINS reglerReseau hoteValide HttpError send CORPS_MAX readBody checkWrite ajouterTraducteur describe I: ../config.mjs
 - core/ipv4.mjs 283 : Adresses IPv4, fonctions pures sans dependance (qualite 2026-11-12 : une seule definition, partagee par cor... E: estIPv4 vers depuis privee
@@ -45,7 +46,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - modules/pieces.mjs 874 : Route ON/OFF d'une piece {on, kind: light|outlet} : commande de piece native (V2.3 : appareils simules, et ... R: POST /rooms/:id/power E: routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs ../core/confirmation.mjs animations-moteur.mjs
 - modules/tout-off.mjs 1.2k : Route Tout OFF {confirm: true} : une commande de piece par piece pour les lumieres, puis appareil par appar... R: POST /actions/all-off E: toutOff routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs ../core/confirmation.mjs animations-moteur.mjs
 
-## equipements (~84.7k tok)
+## equipements (~85.0k tok)
 - adapters/dirigera/ecriture.mjs (voir appareils)
 - adapters/dirigera/evenements.mjs (voir appareils)
 - adapters/dirigera/modele.mjs (voir appareils)
@@ -61,7 +62,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - core/capacites.mjs 5.3k : Referentiel des capacites (V2.1) : rang, famille, widget attendu, type de valeur, bornes par defaut ; valid... E: REFERENTIEL ROLES ENVELOPPES definition connue secrete privee sensible securite reservee SCENE_CAPS pourScene phaseScene sansSecret famille groupe bornes valider trier absorber composer nb tx bo copieInconnue texteCoordonnees I: http.mjs
 - modules/appareils-visibles.mjs 2.1k : Appareils visibles (V2.5 etape appareils-visibles, demande du 10/12 ; regle « Appareils visibles » de .clau... R: GET /appareils/masques ; POST /appareils/visibles E: FICHIER MAX_MASQUES CORPS_VISIBLES masquable analyser poser lire routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs
 - modules/capacites-masquees.mjs 2.2k : Capacites masquees (V2.5 etape capacites-masquees, demande du 10/12) : par equipement, capacites que l'appl... R: GET /equipements/masquees ; POST /equipements/masquer E: CORPS_MASQUER averti analyserMasques poserMasques masquer masquerTous parElement estMasquee lireMasques routes I: ../core/http.mjs ../core/outils.mjs
-- modules/equipements.mjs 11.2k : Vue Equipements (V2.1 etape equipements-vue) : GET /api/equipements (equipements composes de tous les hubs,... R: GET /equipements /equipements/alarmes /equipements/presence /equipements/icones /equipements/positions ; POST /equipements/icone /equipements/categorie /equipements/categories/creer /equipements/categories/renommer /equipements/categories/supprimer /equipements/vus /equipements/oublier /equipements/positions /equipements/positions/supprimer /equipements/:id/capacite /equipements/:id/nom /equipements/code E: MAX_CONNUS analyser suivre MAX_POSITIONS analyserPositions ajouterPosition retirerPosition ICONES_EQUIPEMENTS analyserIcones poserIcone CATEGORIES_EQUIPEMENTS analyserCategories poserCategorie MAX_PERSO PERSO_RE LIBELLES_CATEGORIES nomPerso analyserPerso creerPerso renommerPerso supprimerPerso rangerPerso avecPieces pieceDe alarmes presence vuUsage aPart routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs pieces-registre.mjs ../core/routeur.mjs ../core/capacites.mjs capacites-masquees.mjs appareils-visibles.mjs L: date@31 nom@32 analyser@36 suivre@55 position@85 ranger@86 analyserPositions@87 ajouterPosition@94 retirerPosition@100 lireDonnee@105 lirePositions@110 changerPositions@112 analyserIcones@130 poserIcone@140 lireIcones@147 analyserCategories@153 poserCategorie@158 analyserChoix@166 lireCategories@175 nomPerso@186 videPerso@191 analyserPerso@192 memeNom@208 nomLibre@209 creerPerso@216 trouverPerso@221 renommerPerso@224 supprimerPerso@229 rangerPerso@235 lirePerso@242 ecrirePerso@245 persoPublic@246 changerPerso@247 lire@255 avecPieces@257 ecrire@262 pieceDe@266 pour@277 alarmes@281 presence@291 vuUsage@302 k@303 aPart@313
+- modules/equipements.mjs 11.5k : Vue Equipements (V2.1 etape equipements-vue) : GET /api/equipements (equipements composes de tous les hubs,... R: GET /equipements /equipements/alarmes /equipements/presence /equipements/icones /equipements/positions ; POST /equipements/icone /equipements/categorie /equipements/categories/creer /equipements/categories/renommer /equipements/categories/supprimer /equipements/vus /equipements/oublier /equipements/positions /equipements/positions/supprimer /equipements/:id/capacite /equipements/:id/nom /equipements/code E: MAX_CONNUS analyser suivre MAX_POSITIONS analyserPositions ajouterPosition retirerPosition ICONES_EQUIPEMENTS analyserIcones poserIcone CATEGORIES_EQUIPEMENTS analyserCategories poserCategorie MAX_PERSO PERSO_RE LIBELLES_CATEGORIES nomPerso analyserPerso creerPerso renommerPerso supprimerPerso rangerPerso avecPieces pieceDe alarmes presence vuUsage aPart alarmesTenues routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/alertes.mjs pieces-registre.mjs ../core/routeur.mjs ../core/capacites.mjs capacites-masquees.mjs appareils-visibles.mjs L: date@32 nom@33 analyser@37 suivre@56 position@86 ranger@87 analyserPositions@88 ajouterPosition@95 retirerPosition@101 lireDonnee@106 lirePositions@111 changerPositions@113 analyserIcones@131 poserIcone@141 lireIcones@148 analyserCategories@154 poserCategorie@159 analyserChoix@167 lireCategories@176 nomPerso@187 videPerso@192 analyserPerso@193 memeNom@209 nomLibre@210 creerPerso@217 trouverPerso@222 renommerPerso@225 supprimerPerso@230 rangerPerso@236 lirePerso@243 ecrirePerso@246 persoPublic@247 changerPerso@248 lire@256 avecPieces@258 ecrire@263 pieceDe@267 pour@278 alarmes@282 presence@292 vuUsage@303 k@304 aPart@314 alarmesDe@319 alarmesTenues@322
 - public/icones.js 3.4k : Icônes des équipements (V2.1 étape icones ; cartes du 21/11, section 4) : pack Équipements (32 icônes en tr... E: APP.icones
 - scripts/equipements-diagnostic.mjs 622 : Diagnostic des équipements (V2.1, 21/11) : node scripts/equipements-diagnostic.mjs, serveur démarré. Lit GE...
 
@@ -155,8 +156,8 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/presence.js (voir equipements-vue)
 - public/transports.js 9.3k : Transports en commun (étape transports-widget, demande du 20/12 : « widget et interface » des prochains dép... E: APP.transports L: suivis@18 minutes@19 quand@20 pastille@22 clair@28 choixAccueil@29 resume@35 fabrique@43 choisir@71 charger@75 fermer@92 ouvrir@98 rendre@106 rendreDetail@114 plus@159 cartePlan@160 lireReglage@204 mo@213 travail@215 poster@221 champ@231 rendreReglage@238 autourDeMoi@317 localiser@342 suiviReglage@365 arrivee@395 resultats@431 suggerer@440 chercherVers@453 chercherReseaux@467 chercherArret@480
 
-## cameras (~42.1k tok)
-- adapters/cameras/cameras.mjs 4.0k : flux des caméras RTSP (Tapo) converti par ffmpeg en MP4 fragmenté H.264 + AAC, lu par une balise <video>. R: GET /cameras /cameras/:id/stream /cameras/surveillance ; POST /cameras/surveillance/vu /cameras/:id/surveillance /cameras/:id/move E: cameras cheminHd routes nomDe I: ../../core/http.mjs ../../core/modele.mjs ../../core/outils.mjs cameras-gestion.mjs sonde.mjs diffusion.mjs mp4.mjs surveillance.mjs onvif.mjs
+## cameras (~42.2k tok)
+- adapters/cameras/cameras.mjs 4.2k : flux des caméras RTSP (Tapo) converti par ffmpeg en MP4 fragmenté H.264 + AAC, lu par une balise <video>. R: GET /cameras /cameras/:id/stream /cameras/surveillance ; POST /cameras/surveillance/vu /cameras/:id/surveillance /cameras/:id/move E: cameras cheminHd routes nomDe I: ../../core/http.mjs ../../core/modele.mjs ../../core/outils.mjs cameras-gestion.mjs sonde.mjs diffusion.mjs mp4.mjs ../../core/alertes.mjs surveillance.mjs onvif.mjs
 - adapters/cameras/diffusion.mjs 3.7k : Flux partagé d'une caméra (V1.9) : un seul ffmpeg (une seule session RTSP) par caméra, sa sortie MP4 fragme... E: MAX_APPAREILS RETARD_MAX RETARD_FIN_MS creerDiffusions I: ../../core/http.mjs mp4.mjs
 - adapters/cameras/index.mjs 346 : Adaptateur cameras IP : chaque camera de donnees/cameras.json devient un appareil de type camera (caps stre... E: lister rangement appliquer routes I: cameras.mjs sonde.mjs
 - adapters/cameras/manifest.json 70 : Manifeste : Cameras IP : flux RTSP via ffmpeg, PTZ ONVIF, recherche ONVIF/mDNS/SSDP/scan ; donnees/cameras.json et donnees/camera-secrets/
@@ -195,7 +196,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 
 ## telephone (~14.2k tok)
 - public/tel.css 2.8k : barre d'onglets et écrans « Appareils » et « Plus » (tel.js), communs aux deux versions depuis la V2.3 étap...
-- public/tel.js 11.4k : Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette... E: APP.onglets APP.telFeuille L: cleValide@30 sansFin@31 normaliser@32 lireReglage@44 estPlus@53 enregistrer@54 candidats@68 actif@87 bouton@108 construire@122 placerStatut@155 majOnglets@162 ligne@169 rendreAppareils@176 estApp@192 rendrePieces@193 rendreScenario@213 lignesReglages@228 rendreReglages@243 manquants@254 rendrePlus@261 SV@311 icone@315 petit@316 poser@321 remplir@327 ouvrirChoix@363 ouvrirReglage@391 fermerFeuille@403 ouvrirFeuille@404
+- public/tel.js 11.4k : Barre d'onglets commune aux deux versions (V1.6 smartphone ; tablette depuis la V2.3 étape onglets-tablette... E: APP.onglets APP.telFeuille L: cleValide@30 sansFin@31 normaliser@32 lireReglage@44 estPlus@53 enregistrer@54 candidats@68 actif@87 bouton@108 construire@122 placerStatut@155 majOnglets@162 ligne@169 rendreAppareils@176 estApp@192 rendrePieces@193 rendreScenario@213 lignesReglages@228 rendreReglages@244 manquants@255 rendrePlus@262 SV@312 icone@316 petit@317 poser@322 remplir@328 ouvrirChoix@364 ouvrirReglage@392 fermerFeuille@404 ouvrirFeuille@405
 
 ## distant (~27.7k tok)
 - core/acces.mjs 3.7k : Appareils autorises a joindre l'ecoute reseau (V1.8, mode distant) : code d'appairage (8 chiffres, usage un... E: COOKIE MAX_CLIENTS ROLES roleDe nomValide jetonDe cookie cookieEfface creerAcces acces I: outils.mjs http.mjs
@@ -211,16 +212,19 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - scripts/appairage.mjs 906 : Code d'appairage en terminal (V1.8, machine sans ecran), serveur demarre en mode distant : node scripts/app... I: ../config.mjs
 - scripts/serveur.mjs 1.3k : Mode du serveur (V1.8), serveur arrete : node scripts/serveur.mjs (etat) | distant [adresse] [port] (ouvre ... I: ../config.mjs ../core/serveur.mjs
 
-## distribution (~22.6k tok)
+## distribution (~23.0k tok)
 - distribution/installer.sh 5.2k : Installation en une commande (Termux ou Linux) depuis le depot public : paquets manquants, Node 20 au moins...
 - maj.sh (voir socle)
-- modules/maj.mjs 4.9k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible, dernier resu... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/essai /maj/retour E: estBanc gerePar lisible lireEtiquette lireInfo lireNotes creerMaj majEnCours routes I: ../core/http.mjs ../core/outils.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs
+- modules/maj.mjs 5.1k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible, dernier resu... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/essai /maj/retour E: estBanc gerePar lisible lireEtiquette lireInfo lireNotes creerMaj majEnCours alerteMaj routes I: ../core/http.mjs ../core/outils.mjs ../core/alertes.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs
 - outils/publier.sh 1.8k : Publie un arbre public (node outils/ia.mjs publier <arbre>) dans le depot de distribution : un commit par p...
 - public/maj.css 806 : fenêtre « Mises à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs : classes hb...
-- public/maj.js 5.0k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique) : serveur... E: APP.maj
+- public/maj.js 5.1k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique) : serveur... E: APP.maj
 
-## apk (~3.8k tok)
-- public/apk.js 3.8k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). D... E: APP.apk
+## apk (~6.5k tok)
+- modules/notifications.mjs 367 : Notifications de l'application Android (étape notifications) : GET /api/notifications?rev=<rev>&attente=<s>... R: GET /notifications E: routes I: ../core/alertes.mjs ../core/routeur.mjs
+- public/apk.js 4.3k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur). D... E: APP.apk
+- public/notifications.css 367 : Fenêtre « Notifications » (étape notifications, préfixe nt-, cadre hb- de hubs.css ; interrupteur commun .t...
+- public/notifications.js 1.5k : Fenêtre « Notifications » (étape notifications, préfixe nt-, notifications.css) : alertes reçues par cet ap... E: APP.notifications
 
 ## themes (~9.9k tok)
 - modules/themes.mjs 2.2k : Thèmes personnalisés (V2.2 étape 10) : donnees/themes.json {v: 1, themes: [{id, base, nom?, couleurs: {cle:... R: GET /themes ; POST /themes /themes/supprimer E: CLES POLICES MAX VERROUILLE vide analyser valider routes I: ../core/http.mjs ../core/outils.mjs
@@ -240,8 +244,8 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/serveur.js 10.0k : Fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, cadre hb- de hubs.css, serveur.css ; Admin seule... E: APP.serveur L: fermer@28 armer@29 ouvrir@30 lire@37 virg@45 taille@46 duree@51 ligne@58 bouton@59 colEtat@61 colActions@83 redemarrer@114 suivre@122 rendre@144 lireSauv@169 quand@172 sauvegarder@176 supprimer@184 restaurer@192 rendreSauv@202 reinitialiser@253 rendreUsine@263 lireJourn@290 copier@293 rendreJourn@302 lireSources@344 regler@347 pas@355 rendreSources@363 ecranVoulu@403 garderEcran@404 lacherEcran@408 lireDem@413 inter@416 blocInter@423 rendreDem@429
 - scripts/sauvegardes.mjs 3.7k : Sauvegardes des donnees (V2.4 etape serveur-sauvegardes) : liste des archives de sauvegardes/ (donnees-AAAA... E: LISTE NOM_RE lister MANUELLE LIBELLES etiquetteDe lireEtiquettes normEtiquette etiquetteParDefaut jourLocal noterEtiquette supprimer chemin controler COPIE restaurer GARDES CONNEXIONS DOSSIERS A_EFFACER resteAEffacer reinitialiser I: ../core/outils.mjs
 
-## guide (~33.2k tok)
-- public/guide-textes.js 25.9k : Textes du guide (étape guide-socle ; règle « Guide » de .claude/rules/guide.md) : source unique de l'aide «... E: APP.GUIDE_TEXTES
+## guide (~33.5k tok)
+- public/guide-textes.js 26.2k : Textes du guide (étape guide-socle ; règle « Guide » de .claude/rules/guide.md) : source unique de l'aide «... E: APP.GUIDE_TEXTES
 - public/guide.css 1.2k : guide de l'application (étape guide-socle, guide.js, préfixe gd-) : écran ou fenêtre du guide (recherche, c...
 - public/guide.js 6.2k : Guide de l'application (étape guide-socle ; règle « Guide » de .claude/rules/guide.md) : textes de guide-te... E: APP.guide L: sansAccent@14 racine@15 normaliser@16 indexer@21 variantes@31 chercher@36 copier@59 commande@68 trouver@78 marquer@84 remplir@95 visible@96 depuisHubs@111 pret@121 charger@130 rubriques@152 chapitres@153 nomChap@154 tel@158 accordeon@161 fermer@163 etat@164 aller@166 bouton@167 morceaux@168 entree@173 rendreZone@181 construire@232 ecran@258 ouvrir@259 aide@267 rubriqueDe@301 echec@308
 

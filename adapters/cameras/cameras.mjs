@@ -19,6 +19,7 @@ import { PATH_RE, secretDe, nomDe, routesGestion } from './cameras-gestion.mjs';
 import { sonde, REPOS } from './sonde.mjs';
 import { creerDiffusions } from './diffusion.mjs';
 import { SORTIE, SORTIE_SON } from './mp4.mjs';
+import { declarerAlertes } from '../../core/alertes.mjs';
 import { creerAnalyseur, creerSurveillance, FICHIER as SURVEILLANCE } from './surveillance.mjs';
 import { NS, soap, xaddr, capacites, CORPS, lireCentre } from './onvif.mjs'; // appels SOAP vers la caméra (V1.9 : partagés avec le diagnostic des événements)
 
@@ -113,6 +114,11 @@ function lireSurveillees() { // absent : aucune ; illisible : aucune, jamais ré
 const surveillance = creerSurveillance({ diffusions, journal: log, analyseur: creerAnalyseur(log), lire: lireSurveillees,
   ecrire: (ids) => ecrireJson(SURVEILLANCE, { v: 1, cameras: ids }),
   camera: (id) => { const cam = cameras().find((c) => c.id === id); return cam ? { nom: nomDe(cam), cam, sec: secretDe(id) } : null; } });
+// Notifications (core/alertes.mjs) : pleurs et interruption, relus chaque seconde (état en mémoire) ; veille : une surveillance est en cours, sa perte est une alerte
+declarerAlertes('cameras', { pas: 1000, lire: async () => {
+  const e = surveillance.etat();
+  return { veille: e.cameras.length > 0, alertes: e.alertes.map((a) => ({ id: 'cameras|' + a.id, type: a.type, nom: a.nom, le: a.le })) };
+} });
 setTimeout(() => surveillance.demarrer(), 3000).unref(); // reprise après un démarrage du serveur (rien au chargement à blanc)
 
 function secret(cam) {
