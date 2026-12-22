@@ -1,7 +1,7 @@
 /* @zone telephone */
 /* tel.css : barre d'onglets et écrans « Appareils » et « Plus » (tel.js), communs aux deux versions depuis la V2.3 étape onglets-tablette (portrait : en-tête réduit et barre en bas ;
    paysage : rail à gauche, en-tête masqué, Tout OFF en bas du rail, état des hubs en haut du rail), marges de l'encoche et de la barre de gestes (safe-area : seule prise en compte de l'encoche,
-   l'APK ne pose plus de marge native depuis l'étape encoche ; paysage : rail à gauche, contenu à droite) ; feuille de réglages : smartphone seulement (.tel). */
+   l'APK ne pose plus de marge native depuis l'étape encoche ; étape barre-etat : en haut, le plus grand de l'encoche et de --barre-etat, posée par apk.js ; paysage : rail à gauche, contenu à droite) ; feuille de réglages : smartphone seulement (.tel). */
 #alloffRail{display:none}
 /* Étape plein-ecran (tel.js, #fsTel, hors de l'APK) : portrait, icône ronde de 44 px (hauteur de Tout OFF : en-tête inchangé) à gauche de Tout OFF dans l'en-tête ; paysage, texte au-dessus de Tout OFF dans le rail, masqué si le rail est trop court (téléphone en paysage : Tout OFF reste visible) */
 .tf-fs{width:44px;height:44px}
@@ -22,6 +22,8 @@
 .tf-ligne:active{border-color:var(--sel)}
 .tf-racc,.tf-reglages{justify-content:flex-start} /* étape plus-raccourcis : icône de l'onglet, puis le nom (étape plus-reglages : ligne « Réglages » de même) */
 .tf-reglages .tf-nb{margin-left:auto} /* étape plus-reglages : point de mise à jour de la ligne « Réglages » (avec icône) à droite */
+/* Étape barre-etat : ligne à interrupteur « Barre d'état (portrait) » (APK) : toute la ligne se touche, dessin de l'interrupteur commun (.tl-inter, plan.css) */
+.tf-barre .tl-inter{min-height:0;margin-right:-14px}
 .tf-prang{display:flex;align-items:stretch;gap:8px} /* étape plus-ecrans : ligne d'une pièce et son crayon (Admin) dans l'écran Pièces */
 .tf-prang .tf-piece{flex:1;min-width:0}
 .tf-pmod{flex:none;display:inline-flex;align-items:center;justify-content:center;width:56px;min-height:56px;padding:0;border-radius:16px;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-84-b)}

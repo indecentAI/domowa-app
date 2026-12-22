@@ -287,6 +287,7 @@
     updatePower();
     updateScn();
     majDefils();
+    if (org) org.apercus(); // etape apercu-ajout : cartes de la fenetre « Ajouter une carte »
   };
 
   loadFavs();

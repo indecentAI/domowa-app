@@ -71,7 +71,7 @@ html.role-usage #status::after{content:none}
 /* V1.6 : smartphone (classe tel) : fenêtres à cadre hb- (Hubs, Nouvelle pièce, Pièces, Ranger, choix de pièce, éditeur d'animation, Mise à jour, Clients autorisés) en plein écran ;
    tête en haut, corps qui défile, marges de l'encoche et de la barre de gestes. */
 .tel .hb-scrim:not(.fc-voile):not(.hb-ecran){align-items:stretch;justify-content:stretch}
-.tel .hb-panel:not(.fc-panel):not(.hb-ecran-p){width:100%;max-width:none;height:100%;max-height:none;border:0;border-radius:0;background:var(--fenetre-plein);box-shadow:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.tel .hb-panel:not(.fc-panel):not(.hb-ecran-p){width:100%;max-width:none;height:100%;max-height:none;border:0;border-radius:0;background:var(--fenetre-plein);box-shadow:none;padding:max(env(safe-area-inset-top),var(--barre-etat,0px)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .tel .hb-head{padding:10px 14px 8px}
 .tel .hb-head .hb-titre{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tel .hb-body{padding:4px 14px 18px}

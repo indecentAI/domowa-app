@@ -149,3 +149,7 @@
  .tab .hwrap:has(.hscnb){padding-bottom:14px;background:var(--carte-fond);border:1px solid var(--carte-bord);border-radius:22px;box-shadow:var(--carte-ombre)}
  .tab .hwrap:has(.hscnb)>.hscen{background:transparent;border-color:transparent;box-shadow:none}
 }
+/* Étape apercu-ajout : fenêtre « Ajouter une carte » : sous chaque nom, la carte elle-même (inerte) dans une ligne .hline (règles de taille de l'accueil, en grille sur le smartphone et en portrait) */
+.horg-lapercu{flex-wrap:wrap}
+.horg-apercu.hline{flex:1 0 100%;min-width:0;padding:4px 2px 12px}
+.tel .horg-apercu.hline{flex-basis:calc(100% + 4px);margin:0 -2px;padding:4px 0 10px}

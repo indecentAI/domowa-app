@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { HttpError } from '../core/http.mjs';
 import { lireStrict, ecrireSecret, ecrireAtomique, log, DONNEES } from '../core/outils.mjs';
 import { catalogue as lireCatalogueDistant, telecharger, ATTRIBUTION, ID_RESEAU } from './transports-source.mjs';
-import { indexer, extraire, chercherArrets, prochains, lignesDuPaquet, plat, proches } from './transports-gtfs.mjs';
+import { indexer, extraire, chercherArrets, prochains, lignesDuPaquet, plat, proches, regrouper } from './transports-gtfs.mjs';
 
 export const RAYON_MAX = 2000, PROCHES_MAX = 30;
 export const FICHIER = 'transports.json', MAX_RESEAUX = 4, MAX_SUIVIS = 12, NOM_MAX = 40, CATALOGUE_FRAIS = 24 * 3600000, CATALOGUE_REPRISE = 60000, RESULTATS = 20;
@@ -54,7 +54,11 @@ export function creerTransports(d = {}) {
     if (!lire().lisible) throw new HttpError(409, ILLISIBLE);
     ecrireSecret(fichier, JSON.stringify({ v: 1, reseaux: c.reseaux, suivis: c.suivis, change_le: maintenant().toISOString() }, null, 1));
   }
-  const lireIndex = (id) => { if (!index.has(id)) { const x = lireFichier(path.join(dossierReseau(id), 'index.json')); if (x && Array.isArray(x.arrets)) index.set(id, x); else return null; } return index.get(id); };
+  // Index en mémoire : arrêts regroupés (regrouper, demande du 22/12) ; membre : tout identifiant d'arrêt (membre d'un groupe compris) -> son entrée
+  const garder = (id, x) => { const arrets = regrouper(x.arrets), membre = new Map(); for (const a of arrets) for (const i of a.ids || [a.id]) membre.set(i, a); index.set(id, { ...x, arrets, membre }); };
+  const lireIndex = (id) => { if (!index.has(id)) { const x = lireFichier(path.join(dossierReseau(id), 'index.json')); if (x && Array.isArray(x.arrets)) garder(id, x); else return null; } return index.get(id); };
+  const arretDe = (reseau, id) => { const ix = lireIndex(reseau); return (ix && ix.membre.get(id)) || null; };
+  const membres = (reseau, id) => { const a = arretDe(reseau, id); return a && a.ids ? [id, ...a.ids.filter((x) => x !== id)] : id; };
   const lirePaquet = (s) => {
     const k = s.reseau + '/' + s.id;
     if (!paquets.has(k)) { const x = lireFichier(path.join(dossierReseau(s.reseau), 'arret-' + s.id + '.json')); if (x && x.v === 1 && Array.isArray(x.departs)) paquets.set(k, x); else return null; }
@@ -76,7 +80,7 @@ export function creerTransports(d = {}) {
   }
   async function extraireSuivi(t, s) {
     t.etape = 'extraction'; t.suivi = s.id; t.avance = 0;
-    const p = await extraire(path.join(dossierReseau(s.reseau), 'gtfs.zip'), s.arret, (n) => { t.avance = n; }, s.vers || null);
+    const p = await extraire(path.join(dossierReseau(s.reseau), 'gtfs.zip'), membres(s.reseau, s.arret), (n) => { t.avance = n; }, s.vers ? membres(s.reseau, s.vers) : null);
     ecrireFichier(path.join(dossierReseau(s.reseau), 'arret-' + s.id + '.json'), p);
     paquets.set(s.reseau + '/' + s.id, p);
   }
@@ -102,7 +106,18 @@ export function creerTransports(d = {}) {
   }
 
   // Lecture commune (Usage) : prochains départs de chaque arrêt suivi
+  // Paquet d'avant le regroupement (22/12) : membres différents de ceux de l'arrêt regroupé -> réextrait d'office, un suivi à la fois (migration sans perte)
+  const nb = (reseau, id) => { const a = arretDe(reseau, id); return a && a.ids ? a.ids.length : 1; };
+  const perime = (s, p) => (p.arret.ids ? p.arret.ids.length : 1) !== nb(s.reseau, s.arret) || (!!s.vers && (p.vers && p.vers.ids ? p.vers.ids.length : 1) !== nb(s.reseau, s.vers));
+  const tentes = new Set(); // une tentative par suivi et par démarrage (un échec ne relance pas l'extraction à chaque lecture)
+  function regrouperAncien() {
+    if (travail) return;
+    const s = lire().suivis.find((x) => { if (tentes.has(x.id)) return false; const p = lirePaquet(x); return p && lireIndex(x.reseau) && perime(x, p); });
+    if (s) tentes.add(s.id);
+    if (s) lancer({ type: 'extraire', reseau: s.reseau, suivi: s.id }, (t) => extraireSuivi(t, s));
+  }
   function transports() {
+    regrouperAncien();
     const c = lire(), m = maintenant();
     const suivis = c.suivis.map((s) => {
       const r = c.reseaux.find((x) => x.id === s.reseau), p = lirePaquet(s);
@@ -130,10 +145,11 @@ export function creerTransports(d = {}) {
     });
   }
   function reglage() {
+    regrouperAncien();
     const c = lire();
     return {
       reseaux: c.reseaux.map((r) => { const x = lireIndex(r.id); return { ...r, arrets: x ? x.arrets.length : 0, pret: !!x }; }),
-      suivis: c.suivis.map((s) => { const p = lirePaquet(s), x = s.vers ? lireIndex(s.reseau) : null, v = x && x.arrets.find((y) => y.id === s.vers);
+      suivis: c.suivis.map((s) => { const p = lirePaquet(s), v = s.vers ? arretDe(s.reseau, s.vers) : null;
         return { ...s, ...(s.vers ? { vers_nom: v ? v.nom : s.vers } : {}), pret: !!p, choix: p ? lignesDuPaquet(p) : [] }; }),
       catalogue: catalogue ? { maj_le: catalogue.maj_le, nombre: catalogue.reseaux.length } : null,
       travail: enCours(), dernier, max_reseaux: MAX_RESEAUX, max_suivis: MAX_SUIVIS, attribution: ATTRIBUTION, lisible: c.lisible,
@@ -167,7 +183,7 @@ export function creerTransports(d = {}) {
       t.etape = 'index'; t.avance = 0; t.total = null;
       const ix = await indexer(path.join(dr, 'gtfs.zip'));
       if (!ix.arrets.length) throw new Error('aucun arrêt dans ce réseau');
-      ecrireFichier(path.join(dr, 'index.json'), ix); index.set(id, ix);
+      ecrireFichier(path.join(dr, 'index.json'), ix); index.delete(id); garder(id, ix);
       const c2 = lire(), r = { id, titre: x.titre, maj_le: maintenant().toISOString(), gtfs_maj: x.gtfs.maj };
       ecrire({ ...c2, reseaux: c2.reseaux.some((y) => y.id === id) ? c2.reseaux.map((y) => (y.id === id ? r : y)) : [...c2.reseaux, r] });
       log('transports : réseau installé,', ix.arrets.length, 'arrêts');
@@ -231,7 +247,7 @@ export function creerTransports(d = {}) {
     }
     if (!c.reseaux.some((r) => r.id === b.reseau)) throw new HttpError(404, 'Réseau introuvable.');
     if (typeof b.arret !== 'string' || !ID_ARRET.test(b.arret)) throw new HttpError(400, 'Arrêt invalide.');
-    const ix = lireIndex(b.reseau), a = ix && ix.arrets.find((x) => x.id === b.arret);
+    const a = arretDe(b.reseau, b.arret);
     if (!a) throw new HttpError(404, 'Arrêt introuvable dans ce réseau.');
     if (c.suivis.length >= MAX_SUIVIS) throw new HttpError(400, MAX_SUIVIS + ' arrêts suivis au plus : retirez-en un.');
     const v = b.vers === undefined || b.vers === null ? null : arretVers(b.vers, b.reseau, b.arret);
@@ -243,8 +259,9 @@ export function creerTransports(d = {}) {
   // Arrivée d'un itinéraire : arrêt du même réseau, autre que le départ
   function arretVers(id, reseau, depart) {
     if (typeof id !== 'string' || !ID_ARRET.test(id) || id === depart) throw new HttpError(400, 'Arrêt d\'arrivée invalide.');
-    const ix = lireIndex(reseau), x = ix && ix.arrets.find((y) => y.id === id);
+    const x = arretDe(reseau, id);
     if (!x) throw new HttpError(404, 'Arrêt d\'arrivée introuvable dans ce réseau.');
+    if (x === arretDe(reseau, depart)) throw new HttpError(400, 'Arrêt d\'arrivée invalide.'); // même arrêt regroupé que le départ
     return x;
   }
   function retirerSuivi(b) {

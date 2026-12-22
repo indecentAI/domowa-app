@@ -7,7 +7,7 @@ import zlib from 'node:zlib';
 import { StringDecoder } from 'node:string_decoder';
 import { Readable } from 'node:stream';
 
-export const ARRETS_MAX = 60000, DEPARTS_MAX = 400000, PROCHAINS = 8, HORIZON = 24 * 3600;
+export const ARRETS_MAX = 60000, DEPARTS_MAX = 400000, PROCHAINS = 8, HORIZON = 24 * 3600, REGROUPEMENT_M = 400; // REGROUPEMENT_M : arrêts de même nom regroupés à moins de 400 m
 
 // ---------- ZIP (APPNOTE de PKWARE : en-tête local, répertoire central, fin de répertoire et ZIP64) ----------
 function lire(fd, pos, n) { const b = Buffer.alloc(n); const lu = fs.readSync(fd, b, 0, n, pos); return lu === n ? b : b.subarray(0, lu); }
@@ -160,6 +160,27 @@ export function chercherArrets(arrets, q, max = 20) {
   return r.sort((a, b) => (plat(a.nom).startsWith(m) ? 0 : 1) - (plat(b.nom).startsWith(m) ? 0 : 1)).slice(0, max);
 }
 
+// Regroupement (demande du 22/12 : « concaténer les arrêts qui portent le même nom sur la même ligne ») : arrêts de même nom (plat) à moins de rayon mètres
+// l'un de l'autre (un quai par sens, sans station parente dans le GTFS) -> une seule entrée {id (premier membre), nom, lat?, lon? (moyenne), ids? (tous les membres, si
+// plusieurs)}. La proximité tient lieu de « même ligne » : deux « Gare » de deux communes du réseau restent séparées. Fait à la lecture de l'index (index.json inchangé).
+export function regrouper(arrets, rayon = REGROUPEMENT_M) {
+  const parNom = new Map(), out = [];
+  for (const a of arrets) {
+    const k = plat(a.nom), l = parNom.get(k) || [];
+    if (!parNom.has(k)) parNom.set(k, l);
+    const pos = typeof a.lat === 'number';
+    let g = l.find((x) => (pos ? x.pos && distance(x.lat0, x.lon0, a.lat, a.lon) <= rayon : !x.pos));
+    if (!g) { g = { pos, lat0: a.lat, lon0: a.lon, membres: [] }; l.push(g); out.push(g); }
+    g.membres.push(a);
+  }
+  return out.map((g) => {
+    const m = g.membres, a = { id: m[0].id, nom: m[0].nom };
+    if (g.pos) { a.lat = Math.round(m.reduce((s, x) => s + x.lat, 0) / m.length * 1e5) / 1e5; a.lon = Math.round(m.reduce((s, x) => s + x.lon, 0) / m.length * 1e5) / 1e5; }
+    if (m.length > 1) a.ids = m.map((x) => x.id);
+    return a;
+  });
+}
+
 // Distance en mètres entre deux positions (haversine, rayon terrestre moyen)
 export function distance(la1, lo1, la2, lo2) {
   const r = Math.PI / 180, a = Math.sin((la2 - la1) * r / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin((lo2 - lo1) * r / 2) ** 2;
@@ -180,17 +201,19 @@ export function proches(arrets, lat, lon, rayon, max = 30) {
 //  directions: [texte], departs: [[secondes, route_id, service_id, index de direction]] triés}
 // versId (itinéraire, demande du 21/12 : « l'utilisateur saisit un itinéraire, l'application propose les lignes qui permettent d'y arriver ») : seules les courses
 // qui passent ensuite par versId (station ou arrêt) sans changer, toutes missions confondues ; chaque départ porte alors l'heure d'arrivée (5e valeur)
-export async function extraire(fichier, arretId, avance = () => {}, versId = null) {
+// arretId et versId : un identifiant, ou la liste des membres d'un arrêt regroupé (regrouper ; le premier donne le nom)
+export async function extraire(fichier, arretIds, avance = () => {}, versIds0 = null) {
   const zip = lireZip(fichier);
-  const ids = new Set([arretId]), noms = new Map(), versIds = versId ? new Set([versId]) : null;
+  const dep = [].concat(arretIds), arr = versIds0 ? [].concat(versIds0) : null, arretId = dep[0], versId = arr ? arr[0] : null;
+  const ids = new Set(dep), noms = new Map(), versIds = arr ? new Set(arr) : null, depSet = new Set(dep), arrSet = new Set(arr || []);
   let nomArret = '', tz = null;
   await lireCsv(fluxZip(fichier, exiger(zip, 'agency.txt')), (r, col) => { if (!tz) tz = v(r, col, 'agency_timezone') || null; });
   await lireCsv(fluxZip(fichier, exiger(zip, 'stops.txt')), (r, col) => {
     const id = v(r, col, 'stop_id');
     noms.set(id, nomPropre(v(r, col, 'stop_name'), 80));
     if (id === arretId) nomArret = noms.get(id);
-    if (v(r, col, 'parent_station') === arretId) ids.add(id);
-    if (versIds && v(r, col, 'parent_station') === versId) versIds.add(id);
+    if (depSet.has(v(r, col, 'parent_station'))) ids.add(id);
+    if (versIds && arrSet.has(v(r, col, 'parent_station'))) versIds.add(id);
   });
   if (!noms.has(arretId)) throw new Error('arrêt introuvable dans ce réseau');
   if (versIds && !noms.has(versId)) throw new Error('arrêt d\'arrivée introuvable dans ce réseau');
@@ -270,7 +293,7 @@ export async function extraire(fichier, arretId, avance = () => {}, versId = nul
     });
   }
   if (!zip.has('calendar.txt') && !zip.has('calendar_dates.txt')) throw new Error('calendrier absent du réseau');
-  return { v: 1, arret: { id: arretId, nom: nomArret || arretId }, ...(versIds ? { vers: { id: versId, nom: noms.get(versId) || versId } } : {}), tz, lignes, services, directions: dirs, departs };
+  return { v: 1, arret: { id: arretId, nom: nomArret || arretId, ...(dep.length > 1 ? { ids: dep } : {}) }, ...(versIds ? { vers: { id: versId, nom: noms.get(versId) || versId, ...(arr.length > 1 ? { ids: arr } : {}) } } : {}), tz, lignes, services, directions: dirs, departs };
 }
 
 // ---------- Prochains départs (pur) ----------

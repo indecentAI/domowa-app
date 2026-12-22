@@ -102,7 +102,7 @@
 .au-fpied{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
 .au-fpied .b-small,.au-fpied .b-main{margin-right:0}
 /* Bandeaux des automatisations, sur tous les écrans (étape auto-bandeaux) ; fermés d'un appui (croix ::after) */
-.au-bandeaux{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;width:max-content;max-width:min(560px,calc(100vw - 24px))}
+.au-bandeaux{position:fixed;top:calc(12px + max(env(safe-area-inset-top),var(--barre-etat,0px)));left:50%;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;width:max-content;max-width:min(560px,calc(100vw - 24px))}
 .au-band{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 44px 8px 16px;text-align:left;border-radius:var(--r-bouton);border:1px solid var(--alerte-64-a40);background:var(--alerte-13);color:var(--alerte-74);font-size:15px;font-weight:500;box-shadow:var(--relief-ombre)}
 .au-band::after{content:"\00d7";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:20px;opacity:.7}
 .au-btxt{flex:1;min-width:0}

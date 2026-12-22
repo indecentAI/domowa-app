@@ -281,6 +281,14 @@
     if (adm && APP.meteo) l.appendChild(ligne("Météo", null, () => APP.meteo.reglages(), "tf-meteo")); // étape meteo-gestion (demande du 18/12 : sortie de Réglages) : sources, villes et favoris (Admin)
     if (adm && APP.transports) l.appendChild(ligne("Transports", null, () => APP.transports.reglages(), "tf-transports")); // étape transports-widget : réseaux et arrêts suivis (Admin)
     l.appendChild(el("div", "tf-sec", "Écran"));
+    // Étape barre-etat (demande du 22/12) : heure, réseau et batterie d'Android en portrait ; APK qui sait le faire seulement, réglage propre à cet appareil, tout rôle
+    if (APP.apk && APP.apk.barre && APP.apk.barre.capable) {
+      const b = ligne("Barre d'état (portrait)", null, () => { APP.apk.barre.regler(!APP.apk.barre.affichee()); peindre(); }, "tf-barre"), it = el("span", "tl-inter", "");
+      it.innerHTML = '<span class="tl-bille"></span>'; it.setAttribute("aria-hidden", "true"); b.appendChild(it);
+      b.setAttribute("role", "switch"); b.setAttribute("aria-label", "Barre d'état d'Android en portrait");
+      const peindre = () => { const on = APP.apk.barre.affichee(); it.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); };
+      peindre(); l.appendChild(b);
+    }
     l.appendChild(ligne("Barre d'onglets", null, ouvrirReglage, "tf-onglets")); // V2.3 étape onglets : réglage propre à cet appareil, tout rôle (étape barre-onglets : nom « Barre d'onglets »)
     if (adm && APP.accueilOrg) l.appendChild(ligne("Organiser l'accueil", null, () => APP.accueilOrg.ouvrir(), "tf-org")); // V1.9 révision 3
     // Étape plus-ordre : plus de ligne « Actualiser » (ni d'heure de la dernière lecture) : tirer la page vers le bas (tirer.js)

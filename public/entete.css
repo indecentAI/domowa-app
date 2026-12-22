@@ -7,7 +7,7 @@ h1{margin:0 14px 0 0;font-size:24px;font-weight:600}
 .scrim.open{display:block}
 .mcount{color:var(--muted);font-size:15px}
 .mitem.sel .mcount{color:var(--neutre-100)}
-header{padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left));min-height:56px;display:flex;justify-content:space-between;align-items:center;flex:none;position:relative;z-index:2;background:linear-gradient(180deg,var(--surface-11),var(--card));border-bottom:1px solid var(--ligne-a14);box-shadow:0 4px 14px var(--ombre-a40)}
+header{padding:calc(6px + max(env(safe-area-inset-top),var(--barre-etat,0px))) calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left));min-height:56px;display:flex;justify-content:space-between;align-items:center;flex:none;position:relative;z-index:2;background:linear-gradient(180deg,var(--surface-11),var(--card));border-bottom:1px solid var(--ligne-a14);box-shadow:0 4px 14px var(--ombre-a40)}
 .where{flex:0 1 auto;min-width:0;margin:0 10px 0 4px;font-size:18px;font-weight:500;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .status{flex:none;white-space:nowrap;padding:6px 12px;border-radius:16px;background:var(--card2);color:var(--muted);margin-right:8px;font-size:13px;font-weight:500;border:1px solid var(--encre-a8)}
 .stamp{font-size:12px;color:var(--muted)}

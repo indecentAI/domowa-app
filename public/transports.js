@@ -63,7 +63,8 @@
       b.classList.add("tp-hsuivi"); if (on) b.classList.add("sel");
       b.textContent = l[i].nom; b.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    if (r.boutons.length) setTimeout(() => { const bar = r.boutons[0].parentNode, pl = r.carte.querySelector(".hscnplace"); if (bar && pl && bar.offsetWidth) pl.style.width = bar.offsetWidth + "px"; }, 0);
+    r.w.mesurer = () => { if (!r.boutons.length) return; const bar = r.boutons[0].parentNode, pl = r.carte.querySelector(".hscnplace"); if (bar && pl && bar.offsetWidth) pl.style.width = bar.offsetWidth + "px"; }; // refait par l'aperçu avant ajout
+    if (r.boutons.length) setTimeout(r.w.mesurer, 0);
     return r.w;
   }
   function choisir(id) {
@@ -240,22 +241,17 @@
       const a = arrets[r.id] || (arrets[r.id] = { q: "", res: null, cours: false, err: "" });
       ca.appendChild(el("label", "hb-lab", "Suivre un arrêt" + (reg.reseaux.length > 1 ? " · " + r.titre : "")));
       const z = el("div", "tp-q");
-      z.appendChild(champ("tp-ain", a.q, "Nom de l'arrêt ou de la gare", (v) => { a.q = v; }, () => chercherArret(r.id)));
+      z.appendChild(champ("tp-ain", a.q, "Nom de l'arrêt ou de la gare", (v) => { a.q = v; suggerer(a, r.id); }, () => chercherArret(r.id)));
       const go2 = el("button", "b-small tp-chercher", a.cours ? "Recherche…" : "Chercher");
       go2.disabled = a.cours; go2.onclick = () => chercherArret(r.id); z.appendChild(go2);
       ca.appendChild(z);
-      if (a.err) ca.appendChild(el("div", "hb-err", a.err));
-      if (a.res && !a.res.length) ca.appendChild(el("div", "hb-note", "Aucun arrêt de ce nom dans ce réseau."));
-      if (a.res && a.res.length) {
-        const l = el("div", "tp-puces");
-        a.res.forEach((x) => {
-          const p = el("button", "b-small tp-puce", x.nom);
-          p.disabled = occupe || !!reg.travail || reg.suivis.length >= reg.max_suivis;
-          p.onclick = () => poster("/api/transports/suivi", { reseau: r.id, arret: x.id }, () => { a.res = null; a.q = ""; });
-          l.appendChild(p);
-        });
-        ca.appendChild(l);
-      }
+      a.puce = (x) => {
+        const p = el("button", "b-small tp-puce", x.nom);
+        p.disabled = occupe || !!reg.travail || reg.suivis.length >= reg.max_suivis;
+        p.onclick = () => poster("/api/transports/suivi", { reseau: r.id, arret: x.id }, () => { a.res = null; a.q = ""; });
+        return p;
+      };
+      ca.appendChild(resultats(a));
     });
     w.appendChild(ca);
     b.appendChild(w);
@@ -359,23 +355,44 @@
       return z;
     }
     const q = el("div", "tp-q");
-    q.appendChild(champ("tp-vin", a.q, "Arrêt d'arrivée", (v) => { a.q = v; }, () => chercherVers(s)));
+    q.appendChild(champ("tp-vin", a.q, "Arrêt d'arrivée", (v) => { a.q = v; suggerer(a, s.reseau); }, () => chercherVers(s)));
     const go = el("button", "b-small tp-chercher", a.cours ? "Recherche…" : "Chercher");
     go.disabled = a.cours; go.onclick = () => chercherVers(s); q.appendChild(go);
     z.appendChild(q);
-    if (a.err) z.appendChild(el("div", "hb-err", a.err));
-    if (a.res && !a.res.length) z.appendChild(el("div", "hb-note", "Aucun arrêt de ce nom dans ce réseau."));
-    if (a.res && a.res.length) {
-      const l = el("div", "tp-puces");
-      a.res.filter((x) => x.id !== s.arret).forEach((x) => {
-        const p = el("button", "b-small tp-puce tp-pvers", x.nom);
-        p.disabled = occupe || !!reg.travail;
-        p.onclick = () => poster("/api/transports/suivi", { id: s.id, vers: x.id }, () => { delete versQ[s.id]; });
-        l.appendChild(p);
-      });
-      z.appendChild(l);
-    }
+    a.sauf = s.arret;
+    a.puce = (x) => {
+      const p = el("button", "b-small tp-puce tp-pvers", x.nom);
+      p.disabled = occupe || !!reg.travail;
+      p.onclick = () => poster("/api/transports/suivi", { id: s.id, vers: x.id }, () => { delete versQ[s.id]; });
+      return p;
+    };
+    z.appendChild(resultats(a));
     return z;
+  }
+  // Auto-complétion (demande du 22/12) : propositions pendant la frappe (2 lettres au moins, 250 ms après la dernière touche) ; seule la boîte des résultats
+  // est refaite (le champ garde le focus et le clavier) ; une réponse dépassée par une frappe plus récente est ignorée
+  let nResultats = 0;
+  function resultats(a) {
+    if (!a.k) a.k = "r" + (++nResultats);
+    const b = el("div", "tp-res"); b.setAttribute("data-k", a.k);
+    if (a.err) b.appendChild(el("div", "hb-err", a.err));
+    if (a.res && !a.res.length) b.appendChild(el("div", "hb-note", "Aucun arrêt de ce nom dans ce réseau."));
+    const l = a.res ? a.res.filter((x) => x.id !== a.sauf) : [];
+    if (l.length) { const p = el("div", "tp-puces"); l.forEach((x) => p.appendChild(a.puce(x))); b.appendChild(p); }
+    return b;
+  }
+  function suggerer(a, reseau) {
+    clearTimeout(a.minuterie);
+    const n = a.n = (a.n || 0) + 1, q = a.q.trim();
+    const refaire = () => { const v = document.querySelector('#tpFenetre .tp-res[data-k="' + a.k + '"]'); if (v && a.puce) v.parentNode.replaceChild(resultats(a), v); };
+    if (q.length < 2) { a.res = null; a.err = ""; refaire(); return; }
+    a.minuterie = setTimeout(() => {
+      APP.api("POST", "/api/transports/arrets", { reseau: reseau, q: q }, (err, r) => {
+        if (!f || n !== a.n) return;
+        if (err) { a.err = String(err); a.res = null; } else { a.err = ""; a.res = (r && r.arrets) || []; }
+        refaire();
+      });
+    }, 250);
   }
   function chercherVers(s) {
     const a = versQ[s.id];
