@@ -2,7 +2,7 @@
 Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe, L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).
 Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones demandees.
 
-## socle (~55.7k tok)
+## socle (~55.9k tok)
 - config.mjs 84 : Constantes LOCAL_HOST, LOCAL_PORT. L'adresse du hub DIRIGERA (ancienne constante HUB_IP) est dans donnees/d... E: LOCAL_HOST LOCAL_PORT
 - core/file.mjs 2.0k : File d'ecritures commune (qualite 2026-11-12, socle de la proposition P2) : plafond d'ecritures par seconde... E: creerFile
 - core/http.mjs 982 : Outils HTTP : HOSTS/ORIGINS autorises, HttpError, send (JSON no-store), readBody (JSON, 4 Ko max par defaut... E: ORIGINS reglerReseau hoteValide HttpError send CORPS_MAX readBody checkWrite ajouterTraducteur describe I: ../config.mjs
@@ -12,7 +12,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - core/reseau.mjs 1.1k : Adresses IPv4 du reseau local : estIPv4, privee (10/8, 172.16/12, 192.168/16 ; definies dans core/ipv4.mjs)... E: reseaux adresseLocale ADRESSE_REFUSEE rechercherMdns estIPv4 vers depuis privee I: appareils.mjs http.mjs ipv4.mjs
 - core/routeur.mjs 2.4k : Registre de routes : charge modules/*.mjs puis les routes apportees par les adaptateurs. Un module exporte ... E: REFUS_DROIT droitDeclare roleDemande tailleCorps defaut enregistrer preparer inventaire droits droitPour cheminJournal repondre api I: outils.mjs http.mjs appareils.mjs
 - maj.sh 4.9k : Mise a jour depuis le depot : etapes ou version affichees puis confirmees, avance seule (jamais de fusion),...
-- public/app.js 4.4k : Objet global APP : $, el, api (XHR ; crochets APP.surRequete), bandeau, statut, setBusy, distant et lieu (V... E: APP.el APP.lieu APP.admin APP.lireRole APP.api APP.banner APP.setBusy APP.colorOf APP.find APP.lights APP.selIds APP.roomKey APP.refresh APP.actualiserTout APP.render APP.showTab
+- public/app.js 4.6k : Objet global APP : $, el, api (XHR ; crochets APP.surRequete), bandeau, statut, setBusy, distant et lieu (V... E: APP.el APP.lieu APP.admin APP.lireRole APP.api APP.banner APP.setBusy APP.colorOf APP.find APP.lights APP.selIds APP.roomKey APP.refresh APP.actualiserTout APP.render APP.showTab
 - public/base.css 3.3k : variables, polices, page figée, boutons génériques, bandeau, vues. Charger en premier.
 - public/commandes.js 824 : Verification apres commande et compte rendu : APP.verify(devices, items) -> noms en ecart, APP.report(repon... E: APP.verify APP.report APP.applyLights
 - public/entete.css 1.3k : en-tête (portrait ; règles du téléphone, communes depuis la V2.3 étape onglets-tablette), boutons ronds, st...

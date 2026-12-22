@@ -240,7 +240,18 @@ var APP = window.APP = {
     $("viewLights").className = "view" + (name === "lights" ? "" : " hidden");
     $("viewScenes").className = "view" + (name === "scenes" ? "" : " hidden");
     if (name === "scenes" && APP.loadScenes) APP.loadScenes();
+    enHaut();
   };
+  // Etape haut-de-page (demande du 22/12) : toute vue ouverte (onglet, menu, Retour) arrive en haut de page : la vue affichee et ses zones qui defilent
+  // en elles-memes reviennent a 0 (une vue cachee gardait sa position, ex. ecran Plus)
+  function enHaut() {
+    var vs = document.querySelectorAll("body > .view:not(.hidden)");
+    for (var i = 0; i < vs.length; i++) {
+      vs[i].scrollTop = 0;
+      var l = vs[i].querySelectorAll("*");
+      for (var j = 0; j < l.length; j++) if (l[j].scrollTop) l[j].scrollTop = 0;
+    }
+  }
 
   $("refresh").onclick = function () { APP.refresh(); };
 
