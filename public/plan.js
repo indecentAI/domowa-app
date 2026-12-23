@@ -290,7 +290,7 @@
     if (ici !== lieu) { if (lieu) APP.selVider(); lieu = ici; }
     suivre(pieceAffichee());
     var flow = (APP.room === "all" || !!APP.cat), v = elements(APP.room), i, w, bb, pos, p, org = APP.organize && !flow;
-    // Étape piece-entete (demande du 10/12) : ligne du haut « ← Retour », « Widgets » (pieces-tuiles.js), affichage Plan | Liste (deux segments, tablette
+    // Étape piece-entete (demande du 10/12) : ligne du haut flèche de retour, « Widgets » (pieces-tuiles.js), affichage Plan | Liste (deux segments, tablette
     // comme smartphone) ; titre « Plan » (plan choisi) avec le crayon au bout de la ligne, pour le plan seulement ; commandes du plan sous ce titre (#plCmd) :
     // Tout sélectionner, Aucune, compteur ; en mode Organiser : dimensions et Réinitialiser à leur place. Liste : commandes de la sélection multiple seulement.
     var piece = !flow, liste = flow ? !!APP.tel : !APP.telPlan;
@@ -308,7 +308,7 @@
     $("plDimLibre").style.display = ratioPiece(APP.room) ? "" : "none";
     $("plTete").style.display = piece && v.length && !liste ? "" : "none";
     $("plTete").classList.toggle("pl-org", !!org);
-    // Étape piece-retour (demande du 06/12) : « ← Retour » (écran précédent de la pile, comme le Retour d'Android, sinon l'accueil) ; la barre reste montrée
+    // Étape piece-retour (demande du 06/12) : flèche de retour (écran précédent de la pile, comme le Retour d'Android, sinon l'accueil) ; la barre reste montrée
     // dans une pièce sans appareil, réduite à ce bouton et à « Widgets » (classe pl-vide)
     var bar = document.querySelector(".selbar"), cmd = $("plCmd");
     $("plRetour").style.display = flow ? "none" : "";

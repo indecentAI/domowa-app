@@ -435,7 +435,7 @@
   }
 
   // ---------- aperçu avant ajout (étape apercu-ajout, demande du 22/12 : « une prévisualisation fidèle […] avant de décider de l'ajouter ») ----------
-  // Sous-écran de la fenêtre « Widgets » (« ← Retour » .hb-retour : liste) : le widget lui-même (bloc, mêmes données, même largeur de grille, même taille), inerte, tenu à jour
+  // Sous-écran de la fenêtre « Widgets » (flèche .hb-retour : liste) : le widget lui-même (bloc, mêmes données, même largeur de grille, même taille), inerte, tenu à jour
   // comme dans la pièce ; réduit (transform) s'il dépasse la place, taille dite. Météo : ville choisie ici (Maison, lieux réglés, « Autre ville » : choisie dans le widget posé).
   let ap = null, apSig = "", apInst = [];
   function oublierApercu() { ap = null; apSig = ""; apInst.forEach((R) => { if (APP.reglagesRetirer) APP.reglagesRetirer(R); }); apInst = []; }
@@ -487,7 +487,7 @@
     apSig = s;
     const act = document.activeElement, foc = act && fen.body.contains(act) ? act.getAttribute("data-ap") : null, haut = fen.body.scrollTop;
     const c = el("div", "pv-ap"), inf = el("div", "pv-apinfo"), vue = el("div", "pv-apvue"), g = el("div", "pv-grille");
-    const re = bouton("b-small hb-retour", "← Retour", "Retour à la liste, sans ajouter", fermerApercu); re.setAttribute("data-ap", "retour");
+    const re = APP.retour(fermerApercu);
     inf.appendChild(el("div", "pv-apnom", o.nom));
     inf.appendChild(el("div", "pv-dim", o.txt + " · " + fois(o.t[0], o.t[1])));
     if (meteo) inf.appendChild(villesApercu());
@@ -516,7 +516,7 @@
     if (foc) { const e = fen.body.querySelector('[data-ap="' + foc + '"]'); if (e && !e.disabled) e.focus({ preventScroll: true }); }
   }
   // Aide « ? » (routes et étapes réelles)
-  // Étape fenetres-cadre (une fenêtre n'en ouvre jamais une autre) : l'aide « ? » est un sous-écran de la fenêtre (« ← Retour » .hb-retour : retour à la liste)
+  // Étape fenetres-cadre (une fenêtre n'en ouvre jamais une autre) : l'aide « ? » est un sous-écran de la fenêtre (flèche .hb-retour : retour à la liste)
   function fermerAide() {
     if (!aideOuverte) return;
     aideOuverte = false;

@@ -46,7 +46,7 @@
     if (!body) return;
     body.replaceChildren();
     if (aide) {
-      APP.guide.aide(body, "simulateur", () => { aide = false; rendre(); }); // « ← Retour » en haut (gd-atete), comme les autres fenêtres
+      APP.guide.aide(body, "simulateur", () => { aide = false; rendre(); }); // flèche en tête, comme les autres écrans
       return;
     }
     if (erreur) body.appendChild(el("div", "hb-err", erreur));

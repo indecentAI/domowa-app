@@ -32,6 +32,8 @@
  '<polygon points="21.5 12 18 9.5 18 14.5" fill="currentColor" stroke-width="1"/></svg>';
  var ARROWS = [["up", "Haut", "M6 15l6-6 6 6"], ["left", "Gauche", "M15 6l-6 6 6 6"], ["right", "Droite", "M9 6l6 6-6 6"], ["down", "Bas", "M6 9l6 6 6-6"]];
 
+  // Etape cam-poster : affiche vide (un point transparent). Sans affiche, la WebView de l'APK dessine la sienne avant la premiere image : une grande icone de lecture grise, etiree.
+  var AFFICHE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
   function now() { return new Date().getTime(); }
   function lecteur() { var t = "", i; for (i = 0; i < 12; i++) t += "abcdefghijklmnopqrstuvwxyz0123456789".charAt(Math.floor(Math.random() * 36)); return t; } // identifiant du lecteur d'une carte (aucun secret)
   // En-tête : l'état s'affiche dans c.stxt ; le point rouge (c.dot) précède « EN DIRECT ».
@@ -275,7 +277,7 @@
     if (c.timer) { clearTimeout(c.timer); c.timer = null; }
     c.v.pause(); couper(c);
     if (fsEl() === c.root) fsExit();
-    show(c, false); setState(c, msg || ""); c.zoom.remettre();
+    show(c, false); setState(c, msg || ""); c.zoom.remettre(); c.attente.montrer(false);
     repos(c);
   }
   // V1.7 : carte a l'arret d'une camera hors ligne : « Hors ligne » (sauf message d'arret) et motif sous l'en-tete ; retour en ligne : effaces
@@ -309,7 +311,7 @@
     var cle = c.hd && c.q === "hd" ? "hd" : "sd", d;
     c.wait = false; c.ok = false; c.lastT = 0; c.moved = now(); c.since = c.moved;
     setState(c, msg);
-    couper(c);
+    couper(c); c.attente.montrer(true); // halos jusqu'a la premiere image (playing)
     if (!c.nu[cle] && APP.camDirect && APP.camDirect.dispo()) {
       c.v.setAttribute("data-lecture", "direct");
       d = c.direct = APP.camDirect.lecteur(c.v, adresse(c, choix), {
@@ -364,17 +366,19 @@
     c.plein.onclick = function () { toggleFs(c); };
     head.appendChild(c.plein);
     c.ferme = el("button", "cfermer", ""); // croix de la vignette flottante (visible en vignette seulement, cameras.css) : arret du flux
-    c.ferme.innerHTML = SV + '<path d="M6 6l12 12M18 6L6 18"/></svg>';
+    c.ferme.innerHTML = APP.CROIX;
     c.ferme.setAttribute("aria-label", "Fermer : " + cam.name);
     c.ferme.onclick = function () { stop(c, ""); };
     head.appendChild(c.ferme);
     c.motif = el("div", "cmotif hidden", ""); c.hl = false; c.motifTxt = "";
     view = el("div", "cview"); c.view = view;
-    c.v = el("video", "cvideo"); c.v.setAttribute("playsinline", "");
+    c.v = el("video", "cvideo"); c.v.setAttribute("playsinline", ""); c.v.poster = AFFICHE;
     c.v.onwaiting = function () { if (c.live && !c.wait && c.ok) setState(c, "Chargement…"); };
     c.v.onerror = function () { reconnect(c); };
     c.v.onended = function () { reconnect(c); };
+    c.v.onplaying = function () { c.attente.montrer(false); };
     view.appendChild(c.v);
+    c.attente = APP.camAttente.creer(); view.appendChild(c.attente.el); // etape cam-halos : fond d attente aux couleurs du theme (cameras-attente.js)
     c.zoom = APP.camZoom.attacher(view, c.v, function () { return c.live && !c.root.classList.contains("cpip") && (!c.flot || fsEl() === c.root); });
     c.pad = el("div", "cpadbox hidden"); pad = el("div", "cpad");
     for (i = 0; i < ARROWS.length; i++) pad.appendChild(arrow(c, ARROWS[i]));

@@ -13,19 +13,20 @@
 // .tl-inter (ON = lu et commandé), cadence et délai en - / + (POST /api/serveur/sources), appliqués sans redémarrage.
 // V2.4 étape serveur-demarrage : bouton « Démarrage » -> vue : démarrage avec l'appareil (GET et POST /api/serveur/demarrage : script Termux:Boot, Termux seulement), écran gardé allumé
 // (réglage de cet appareil, localStorage domowaEcran ; navigator.wakeLock, repris au retour au premier plan ; absent, WebView de l'APK : interrupteur grisé et note).
+// V2.6 étape vider-cache : bouton « Cache » -> vue : taille de ce qui est temporaire (GET /api/serveur/cache), « Vider le cache » en deux appuis (POST /api/serveur/cache/vider).
 // V2.4 étape serveur-reinitialiser : bouton « Réglages d'usine » (à la place d'« Actualiser » : état relu toutes les 15 s) -> vue : effacé / gardé, RÉINITIALISER à taper, POST /api/serveur/reinitialiser, même suivi. Règle « Serveur » de .claude/rules/serveur.md.
 (function () {
   "use strict";
   const el = APP.el;
   // Aide « ? » : rubriques du guide (étape guide-socle, guide-textes.js, fenêtre « serveur »)
-  let dm = null, dmErreur = "", dmOk = "";
+  let dm = null, dmErreur = "", dmOk = "", ca = null, caErreur = "", caOk = "";
   let jr = null, jrErreur = "", jrOk = "", so = null, soErreur = "", soOk = "";
   let root = null, body = null, aide = false, d = null, hubs = null, erreur = "", arme = false, armeT = 0, attente = null;
   let vue = "main", sv = null, svErreur = "", svOk = "", occupe = false; // vue Sauvegardes ; arme : true (redémarrage) ou nom de l'archive (restauration)
 
   let suiviT = 0, usineTexte = "";
   const MOT = "RÉINITIALISER", norme = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase(); // même règle que le serveur
-  function fermer() { if (!root) return; clearInterval(suiviT); usineTexte = ""; clearTimeout(armeT); arme = false; root.remove(); root = null; body = null; aide = false; erreur = ""; vue = "main"; svErreur = ""; svOk = ""; jr = null; jrErreur = ""; jrOk = ""; so = null; soErreur = ""; soOk = ""; dm = null; dmErreur = ""; dmOk = ""; }
+  function fermer() { if (!root) return; clearInterval(suiviT); usineTexte = ""; clearTimeout(armeT); arme = false; root.remove(); root = null; body = null; aide = false; erreur = ""; vue = "main"; svErreur = ""; svOk = ""; jr = null; jrErreur = ""; jrOk = ""; so = null; soErreur = ""; soOk = ""; dm = null; dmErreur = ""; dmOk = ""; ca = null; caErreur = ""; caOk = ""; }
   function armer(cle) { arme = cle; clearTimeout(armeT); armeT = setTimeout(() => { arme = false; rendre(); }, 8000); rendre(); }
   function ouvrir() {
     if (root) return;
@@ -98,10 +99,11 @@
     rang.appendChild(bouton("b-small sv-lien sv-ouvjourn", "Journaux", () => { vue = "journ"; arme = false; jrErreur = ""; jrOk = ""; rendre(); lireJourn(); }));
     rang.appendChild(bouton("b-small sv-lien sv-ouvsources", "Sources", () => { vue = "sources"; arme = false; soErreur = ""; soOk = ""; rendre(); lireSources(); }));
     rang.appendChild(bouton("b-small sv-lien sv-ouvdem", "Démarrage", () => { vue = "dem"; arme = false; dmErreur = ""; dmOk = ""; rendre(); lireDem(); }));
+    rang.appendChild(bouton("b-small sv-lien sv-ouvcache", "Cache", () => { vue = "cache"; arme = false; ca = null; caErreur = ""; caOk = ""; rendre(); lireCache(); }));
     c.appendChild(rang);
     c.appendChild(el("div", "hb-sec", "Autres réglages"));
     const g = el("div", "sv-liens");
-    const lien = (texte, fn) => g.appendChild(bouton("b-small sv-lien", texte, () => { fermer(); fn(); }));
+    const lien = (texte, fn) => g.appendChild(bouton("b-small sv-lien", texte, () => APP.depuis(ouvrir, fn)));
     if (APP.maj) lien("Mises à jour", () => APP.maj.ouvrir());
     if (APP.clients) lien("Clients autorisés", () => APP.clients.ouvrir());
     if (APP.simulateur) lien("Simulateur", () => APP.simulateur.ouvrir());
@@ -160,6 +162,7 @@
     if (vue === "journ") { rendreJourn(); return; }
     if (vue === "sources") { rendreSources(); return; }
     if (vue === "dem") { rendreDem(); return; }
+    if (vue === "cache") { rendreCache(); return; }
     const duo = el("div", "sv-duo");
     duo.appendChild(colEtat()); duo.appendChild(colActions());
     body.appendChild(duo);
@@ -200,7 +203,7 @@
     });
   }
   function rendreSauv() {
-    body.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = "main"; arme = false; rendre(); }));
+    body.appendChild(APP.retour(() => { vue = "main"; arme = false; rendre(); }));
     body.appendChild(el("div", "hb-note sv-snote", APP.lieu("Réglages seulement, jamais les jetons ni les mots de passe. Les 10 dernières automatiques sont gardées sur cet appareil ; les manuelles, jusqu'à leur suppression.")));
     const tete = el("div", "sv-stete"), zone = el("div", "sv-nomz"), inp = el("input", "hb-in sv-nom"), x = el("button", "sv-efface", "×");
     const defaut = (sv && sv.etiquette_defaut) || "Manuelle";
@@ -261,7 +264,7 @@
     });
   }
   function rendreUsine() {
-    body.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = "main"; rendre(); }));
+    body.appendChild(APP.retour(() => { vue = "main"; rendre(); }));
     body.appendChild(el("div", "hb-sec", "Revenir aux réglages d'usine"));
     const g = el("div", "sv-usine");
     const b1 = el("div", "hb-bloc sv-ubloc"); b1.appendChild(el("div", "sv-utitre", "Effacé"));
@@ -300,7 +303,7 @@
     else repli();
   }
   function rendreJourn() {
-    body.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = "main"; rendre(); }));
+    body.appendChild(APP.retour(() => { vue = "main"; rendre(); }));
     const tete = el("div", "sv-stete sv-jtete");
     const on = !!(jr && jr.niveau === "detaille");
     const nv = el("div", "sv-jniv"), txt = el("div", "sv-jtxt");
@@ -361,7 +364,7 @@
     return r;
   }
   function rendreSources() {
-    body.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = "main"; rendre(); }));
+    body.appendChild(APP.retour(() => { vue = "main"; rendre(); }));
     body.appendChild(el("div", "hb-sec", "Sources"));
     if (!so) { body.appendChild(el("div", "hb-p", soErreur || "Lecture…")); return; }
     if (so.lisible === false) body.appendChild(el("div", "hb-note", "Réglage des sources illisible (donnees/sources.json) : valeurs d'office, rien n'est réécrit."));
@@ -427,7 +430,7 @@
     return k;
   }
   function rendreDem() {
-    body.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = "main"; rendre(); }));
+    body.appendChild(APP.retour(() => { vue = "main"; rendre(); }));
     body.appendChild(el("div", "hb-sec", "Démarrage"));
     const l = el("div", "sv-sources");
     const on = !!(dm && dm.actif);
@@ -450,6 +453,39 @@
     body.appendChild(l);
     if (dmErreur) body.appendChild(APP.guide.echec(dmErreur, "hb-err sv-msg", "serveur"));
     else if (dmOk) body.appendChild(el("div", "hb-ok sv-msg", dmOk));
+  }
+
+  // Vue « Cache » (V2.6 étape vider-cache)
+  const CACHE = { archives: "Archives des horaires de transport", catalogue: "Catalogue des réseaux de transport", journal: "Journal du serveur", traces: "Traces de mise à jour, fichiers inachevés" };
+  const poids = (o) => (o >= 1e6 ? taille(o) : o ? Math.max(1, Math.round(o / 1e3)) + " Ko" : "vide");
+  function lireCache() {
+    APP.api("GET", "/api/serveur/cache", null, (err, r) => { if (!err && r && Array.isArray(r.elements)) ca = r; else caErreur = String(err || "Lecture impossible."); rendre(); });
+  }
+  function viderCache() {
+    occupe = true; caErreur = ""; caOk = ""; rendre();
+    APP.api("POST", "/api/serveur/cache/vider", { confirm: true }, (err, r) => {
+      occupe = false;
+      if (err) caErreur = String(err);
+      else { ca = r; caOk = "Cache vidé : " + (r.libere ? poids(r.libere) + " libérés." : "rien à libérer.") + (r.echecs ? " " + r.echecs + " fichier(s) non retiré(s)." : ""); }
+      rendre();
+    });
+  }
+  function rendreCache() {
+    body.appendChild(APP.retour(() => { vue = "main"; arme = false; rendre(); }));
+    body.appendChild(el("div", "hb-sec", "Fichiers temporaires"));
+    if (!ca) { body.appendChild(el("div", "hb-p", caErreur || "Lecture…")); return; }
+    const b = el("div", "hb-bloc sv-cache");
+    ca.elements.forEach((x) => { if (CACHE[x.id]) b.appendChild(ligne(CACHE[x.id], poids(x.octets))); });
+    b.appendChild(ligne("Total", poids(ca.total)));
+    body.appendChild(b);
+    body.appendChild(el("div", "hb-note", "Le cache du navigateur de l'appareil qui affiche cette page est vidé aussi. Réglages, comptes, sauvegardes, réseaux et arrêts suivis sont gardés."));
+    const v = bouton("hb-deco sv-vider" + (arme === "cache" ? " arme" : ""), occupe ? "Nettoyage…" : arme === "cache" ? "Confirmer" : "Vider le cache", () => {
+      if (arme !== "cache") { caOk = ""; armer("cache"); return; }
+      clearTimeout(armeT); arme = false; viderCache();
+    });
+    v.disabled = occupe; body.appendChild(v);
+    if (caErreur) body.appendChild(APP.guide.echec(caErreur, "hb-err sv-msg", "serveur"));
+    else if (caOk) { const m = el("div", "hb-ok sv-msg", caOk); m.setAttribute("role", "status"); body.appendChild(m); }
   }
 
   // Après une restauration ou les réglages d'usine : page rechargée, bandeau

@@ -260,7 +260,7 @@
   ];
   function rendreAide() {
     const box = el("div", "");
-    box.appendChild(bouton("b-small hb-retour sc-retour", "← Retour", () => { vue = "main"; rendre(); }));
+    box.appendChild(APP.retour(() => { vue = "main"; rendre(); }));
     AIDE.forEach((s) => {
       box.appendChild(el("div", "sc-sec", s[0]));
       const b = el("div", "sc-bloc");
@@ -377,11 +377,13 @@
   function fenetre(titre, surFermeture, large, ecran) {
     let r = null;
     const fin = () => { if (!r || !r.parentNode) return; r.parentNode.removeChild(r); if (surFermeture) surFermeture(); };
-    const f = APP.cadre({ titre, reperes: "sc", large: !!large, tete: true, fermer: fin, ecran: ecran || null }); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    const f = APP.cadre({ titre, reperes: "sc", large: !!large, tete: true, fermer: fin, ecran: ecran || null, modifie: () => !!(rendu.modifie && rendu.modifie()) }); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     r = f.root;
     const t = f.titre, te = f.tete, c = f.body;
     // tete(element) : à côté du titre (pastille de la pièce de l'appareil, V1.4)
-    return { corps: c, titre: (x) => { t.textContent = x; }, tete: (x) => { te.innerHTML = ""; if (x) te.appendChild(x); }, fermer: fin };
+    // modifie (posé par l'appelant) : fn, changements non enregistrés (APP.cadre o.modifie)
+    const rendu = { corps: c, titre: (x) => { t.textContent = x; }, tete: (x) => { te.innerHTML = ""; if (x) te.appendChild(x); }, fermer: fin, modifie: null };
+    return rendu;
   }
   const visibleTous = () => APP.view === "lights" && APP.room === "all" && !APP.cat && familles.some((f) => f.existe()) && !(etat && etat.actif === false); // V2.4 : fonction OFF, carte masquée
   function majTous() {

@@ -9,7 +9,7 @@
 .hlabel::after{content:"";flex:1 1 0;min-width:24px;height:1px;margin-left:14px;background:var(--sec-trait)}
 .hfleches{display:none;order:1;margin-left:12px;gap:8px}
 .hrow.hdeborde .hfleches{display:flex}
-.hfl{position:relative;width:30px;height:26px;min-height:0;padding:0;border-radius:13px;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid var(--trait-18);color:var(--muted)}
+.hfl{position:relative;width:30px;height:26px;min-height:0;padding:0;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--bouton);border:1px solid transparent;color:var(--text)}
 .hfl::after{content:"";position:absolute;inset:-9px -7px}
 .hfl:disabled{opacity:.3}
 .hfl:active{border-color:var(--sel);color:var(--neutre-100)}
@@ -41,7 +41,7 @@
 .hscnplace{flex:none;width:calc(var(--n, 0) * 52px - 8px);margin-left:8px}
 .hscnb{position:absolute;right:16px;top:50%;transform:translateY(-50%);display:flex;gap:8px}
 /* V1.4 : crayon de chaque carte de pièce (fenêtre « Pièces », home.js) ; pièce sans lumière ni prise (.hsans : sans boutons) ; carte « + » au bout de la ligne */
-.hedit{position:absolute;top:10px;right:10px;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-70)}
+.hedit{position:absolute;top:10px;right:10px;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bouton);border:1px solid transparent;color:var(--text)}
 .hedit::after{content:"";position:absolute;inset:-7px;border-radius:50%}
 .hedit:active{border-color:var(--sel);color:var(--neutre-100);box-shadow:0 0 0 1px var(--sel),var(--sel-lueur)}
 .hwrap.hplusw{display:flex}
@@ -55,7 +55,7 @@
 .horg-act{flex:0 1 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;margin-left:auto}
 .horg-defaut{margin:0;padding:0 16px}
 .horg-defaut.horg-arme{border-color:var(--chaud-71);color:var(--chaud-83)}
-.horg-aide{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;font-size:18px;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-85)}
+.horg-aide{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;font-size:18px;background:var(--bouton);border:1px solid transparent;color:var(--texte-85)}
 .horg-fin{min-height:46px;padding:0 22px;font-size:15px}
 .horg-aidel{margin:0 0 8px;font-size:15px;line-height:1.45}
 .horg-affb{margin:0;padding:0 16px}
@@ -68,19 +68,18 @@
 .horg-ligne{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .horg-lnom{flex:1;min-width:0;display:flex;flex-direction:column;font-size:16px}
 .horg-lnote{font-size:13px;color:var(--muted)}
-.horg-bascule{flex:none;display:inline-flex;align-items:center;gap:8px;min-width:132px;min-height:40px;margin:0;padding:0 14px;border-radius:var(--r-pilule);background:var(--surface-7);border:1px solid var(--trait-27);color:var(--text);font-size:15px;position:relative}
+.horg-bascule{flex:none;display:inline-flex;align-items:center;gap:8px;min-width:132px;min-height:40px;margin:0;padding:0 14px;border-radius:var(--r-pilule);background:var(--bouton);border:1px solid transparent;color:var(--text);font-size:15px;position:relative}
 .horg-bascule::after{content:"";position:absolute;left:-1px;right:-1px;top:-3px;bottom:-3px}
 .horg-bascule.horg-off{color:var(--muted);border-style:dashed}
 /* Étape accueil-appui-long : fenêtre de la carte (appui long) : choix en liste, 52 px de haut, nom et précision ; « Retirer » en teinte chaude */
 .horg-menu{min-width:min(440px,80vw)}
 .horg-mliste{display:flex;flex-direction:column;gap:8px}
-.horg-mb{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;width:100%;min-height:52px;margin:0;padding:6px 16px;text-align:left;border-radius:14px;background:var(--surface-7);border:1px solid var(--trait-27);color:var(--text)}
+.horg-mb{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;width:100%;min-height:52px;margin:0;padding:6px 16px;text-align:left;border-radius:14px;background:var(--surface-7);border:1px solid transparent;color:var(--text)}
 .horg-mtx{font-size:16px;font-weight:500}
 .horg-mb.horg-mret{border-color:var(--chaud-71)}
 .horg-mb.horg-mret .horg-mtx{color:var(--chaud-83)}
 .horg-mb:disabled{opacity:.45}
 .horg-ajb{flex:none;margin:0;padding:0 16px}
-.horg-mrev{margin:12px 0 0;padding:0 16px}
 #viewHome.horg .horg-w>.hcard,#viewHome.horg .hplusw{pointer-events:none}
 #viewHome.horg .hplusw{opacity:.35}
 #viewHome.horg .hbtns,#viewHome.horg .hedit,#viewHome.horg .horg-w>.hcard>*{visibility:hidden}
@@ -91,10 +90,10 @@
 .horg-tete{display:flex;align-items:center;gap:6px;min-width:0}
 .horg-nom{min-width:0;font-size:15px;font-weight:500;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .horg-ctl{display:flex;align-items:center;gap:6px}
-.horg-b{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-85)}
+.horg-b{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface-7);border:1px solid transparent;color:var(--texte-85)}
 .horg-b:active{border-color:var(--sel);color:var(--neutre-100);box-shadow:0 0 0 1px var(--sel),var(--sel-lueur)}
 .horg-b:disabled{opacity:.35}
-.horg-poig{flex:none;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--surface-7);border:1px solid var(--trait-21);color:var(--texte-70);touch-action:none;cursor:grab}
+.horg-poig{flex:none;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--surface-7);border:1px solid transparent;color:var(--texte-70);touch-action:none;cursor:grab}
 .horg-poig.horg-inactif{opacity:.35;cursor:default}
 .hwrap.horg-tenue{z-index:3}
 .horg-tenue .horg-ov{border:2px solid var(--sel);box-shadow:var(--sel-lueur)}

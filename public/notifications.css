@@ -1,9 +1,9 @@
 /* @zone apk | Fenêtre « Notifications » (étape notifications, préfixe nt-, cadre hb- de hubs.css ; interrupteur commun .tl-inter de plan.css) */
 .nt-panel{width:760px}
-.nt-ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;margin:0;padding:4px 0 4px 16px;text-align:left;font-size:15px;font-weight:500;color:var(--text);background:var(--surface-7);border:1px solid var(--trait-18);border-radius:14px}
+.nt-ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;margin:0;padding:4px 0 4px 16px;text-align:left;font-size:15px;font-weight:500;color:var(--text);background:var(--bouton);border:1px solid transparent;border-radius:14px}
 .nt-ligne .tl-inter{min-height:0;align-self:stretch}
 .nt-nom{min-width:0}
-.nt-etat{margin:8px 2px 0;font-size:14px;color:var(--muted)}
+.nt-etat{margin:8px 2px 0;font-size:14px;color:var(--bouton-attenue)}
 .nt-alerte{color:var(--alerte)}
 .nt-avis{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding:8px 12px 8px 16px;border:1px solid var(--alerte);border-radius:14px}
 .nt-avis-t{font-size:14px;color:var(--text)}

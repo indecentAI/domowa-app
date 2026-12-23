@@ -69,6 +69,9 @@
   };
   ICONES.absent = ICONES.repli;
   const POWER = S('<path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/>');
+  // ▲ ■ ▼ des boutons ronds dessinés, jamais en caractères : la police de l'appareil les décentre
+  const forme = (d) => '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>';
+  const HAUT = forme("M10 5.5 15 14.5H5z"), CARRE = forme("M6 6h8v8H6z"), BAS = forme("M10 14.5 5 5.5h10z");
   const LECT = S('<path d="M8 5v14l11-7z"/>'), PAUSE = S('<path d="M8 5v14M16 5v14"/>');
 
   // ---------- commandes (lampe, prise : routes existantes de la vue Lumières) ----------
@@ -165,12 +168,12 @@
       // ▲ ▼ directs (ouverture up / down) ; le sens en cours devient ■ (stopped)
       // V2.2 ha-ouvrants : code de l'option selon le hub (up / open, down / close, stopped / stop) ; ouvrant sensible (porte de garage, portail ; demande du 25/11) : un seul bouton,
       // ▼ (fermer, un appui) ou ■ pendant un mouvement ; l'ouverture passe par la configuration (deux appuis)
-      const ov = de(eq, "ouverture"), sens = (x) => C.codeOuverture(ov, x), stopR = () => rapide(rond("eq-stop", "■", "Stop"), eq, ov, sens("stop"));
+      const ov = de(eq, "ouverture"), sens = (x) => C.codeOuverture(ov, x), stopR = () => rapide(rond("eq-stop", CARRE, "Stop"), eq, ov, sens("stop"));
       const mettre = (b) => { if (b.tagName === "BUTTON") act.appendChild(b); };
-      if (ov && ov.sensible) mettre(m ? stopR() : rapide(rond("", "▼", "Fermer"), eq, ov, sens("descend")));
+      if (ov && ov.sensible) mettre(m ? stopR() : rapide(rond("", BAS, "Fermer"), eq, ov, sens("descend")));
       else {
-        mettre(m === "monte" ? stopR() : rapide(rond("", "▲", "Monter"), eq, ov, sens("monte")));
-        mettre(m === "descend" ? stopR() : rapide(rond("", "▼", "Descendre"), eq, ov, sens("descend")));
+        mettre(m === "monte" ? stopR() : rapide(rond("", HAUT, "Monter"), eq, ov, sens("monte")));
+        mettre(m === "descend" ? stopR() : rapide(rond("", BAS, "Descendre"), eq, ov, sens("descend")));
       }
       // V2.2 ha-ouvrants : sans position (porte de garage), l'état lu (Ouverte, Fermée…) ; position : barre sur toute la largeur du pied
       val(pos !== null ? nb(pos, 0) + " %" : ov1 && C.ETATS.ouverture[ov1.valeur] ? C.ETATS.ouverture[ov1.valeur] : "—");
@@ -533,7 +536,7 @@
       }
       if (hs) c.setAttribute("inert", ""); box.appendChild(c); inclinaison(eq, box, hs); return;
     }
-    const r = el("div", "eq-posrow"), haut = rond("", "▲", "Position visée : monter de 5 %"), bas = rond("", "▼", "Position visée : descendre de 5 %");
+    const r = el("div", "eq-posrow"), haut = rond("", HAUT, "Position visée : monter de 5 %"), bas = rond("", BAS, "Position visée : descendre de 5 %");
     const s = document.createElement("input"); s.type = "range"; s.min = 0; s.max = 100; s.step = 1; s.value = cible(); s.className = "eq-rng eq-cible"; s.setAttribute("aria-label", "Position visée");
     const stop = !!m && C.expose(de(eq, "ouverture")); // « Stop » seulement si l'arrêt est exposé
     const aller = el("button", "b-main eq-aller" + (stop ? " stop" : ""), "");
@@ -651,13 +654,13 @@
   }
 
   // ---------- aide ----------
-  // Aide « ? » : rubriques du guide (étape guide-maison, guide-textes.js, fenêtre « equipements ») ; « ← Retour » revient à la configuration
+  // Aide « ? » : rubriques du guide (étape guide-maison, guide-textes.js, fenêtre « equipements ») ; la flèche revient à la configuration
   function rendreAide(box) {
     const p = el("div", "eq-carte eq-aidebox");
-    const t = el("div", "pc-un eq-tete"); t.appendChild(el("span", "pc-unnom", "Aide : Appareils"));
+    const t = el("div", "pc-un eq-tete"); t.appendChild(APP.fleche(() => { aide = false; rendreDetail(); }, "hb-retour")); t.appendChild(el("span", "pc-unnom", "Aide : Appareils"));
     p.appendChild(t);
     const c = el("div", "eq-aidecorps");
-    APP.guide.aide(c, "equipements", () => { aide = false; rendreDetail(); });
+    APP.guide.aide(c, "equipements");
     p.appendChild(c);
     box.appendChild(p);
   }
@@ -790,9 +793,9 @@
       if (c) d.appendChild(c);
       else if (echec && selOuvert) d.appendChild(repli(eq));
     }
-    // Étape retour-fenetres : « × » en haut de la feuille, au bout de la tête de la configuration (masqué hors feuille) ; l'aide a son « ← Retour » (retour à la configuration, étape guide-maison)
+    // Étape retour-fenetres : « × » en haut de la feuille, au bout de la tête de la configuration (masqué hors feuille) ; l'aide a sa flèche (retour à la configuration, étape guide-maison)
     const tete = aide ? null : d.querySelector(".eq-tete");
-    if (tete) { const fermer = el("button", "eq-fermer", "×"); fermer.title = "Fermer"; fermer.setAttribute("aria-label", "Fermer"); fermer.onclick = fermerFeuille; tete.appendChild(fermer); }
+    if (tete) tete.appendChild(APP.croix(fermerFeuille, "Fermer", "eq-fermer"));
     d.scrollTop = defil;
   }
   // Carte de repli (étape feuille-vide) : nom et motif, la tête reçoit le « × » comme une configuration

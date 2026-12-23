@@ -21,6 +21,11 @@
 .cview.open{padding-top:56.25%;touch-action:pan-x pan-y}
 .ccard:fullscreen .cview{flex:1;min-height:0;height:auto;padding-top:0;transition:none}
 .cvideo{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#05070a;transform-origin:0 0}
+/* étape cam-halos (cameras-attente.js) : fond d'attente noir dans tous les thèmes (demande du 23/12), halos aux couleurs du thème, sur la vidéo et sous ses boutons ; chaque halo est une couche de la taille du cadre, déplacée par transform */
+.cattente{position:absolute;inset:0;overflow:hidden;background:#000;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s ease,visibility 0s .4s}
+.cattente.cvu{opacity:1;visibility:visible;transition:none}
+.chalo{position:absolute;inset:0;opacity:.6;background:radial-gradient(circle,var(--accent),transparent 42%)}
+.chalo+.chalo{background:radial-gradient(circle,var(--local),transparent 42%)}
 /* étape cam-zoom (cameras-zoom.js) : deux doigts = zoom de l'image, jamais de la page (touch-action de .cview.open) ; un doigt défile la page, sauf image agrandie (déplacée) ou plein écran */
 .cview.czoom,.ccard:fullscreen .cview{touch-action:none}
 .cbtns{display:flex;align-items:center;padding:10px 6px 14px 16px}
@@ -32,7 +37,7 @@
 .cq{font:600 14px/1 var(--police),sans-serif}
 .cview .cq{position:absolute;right:10px;top:10px;width:40px;height:40px;margin:0;background:rgba(13,17,23,.6);border-color:rgba(255,255,255,.28)}
 .cview .cq.on{color:#fff;border-color:var(--actif-contour);box-shadow:var(--halo-blanc)}
-.cbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;padding:0;margin-right:10px;vertical-align:middle;border-radius:50%;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--text)}
+.cbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;padding:0;margin-right:10px;vertical-align:middle;border-radius:50%;background:var(--bouton);border:1px solid transparent;color:var(--text)}
 .cbtn.on{color:var(--succes-59);border-color:var(--succes-59);box-shadow:0 0 0 1px var(--succes-59),var(--halo-vert)}
 .cbtn.off{color:var(--danger-60);border-color:var(--danger-31);box-shadow:none}
 .cvol+.cbtn{margin-left:auto}

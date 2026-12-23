@@ -17,13 +17,34 @@
   const CLE = "transports.accueil";
   const suivis = () => (d && Array.isArray(d.suivis) ? d.suivis : []);
   const minutes = (n) => (n <= 0 ? "maintenant" : n < 60 ? n + " min" : null);
-  const quand = (x) => minutes(x.dans) || x.heure;
+  const quand = (x) => (x.supprime ? "supprimé" : minutes(x.dans) || x.heure);
+  // Temps réel (étape transports-temps-reel) : retard, en avance, à l'heure, supprimé ; rien pour un horaire théorique
+  const etatTr = (x) => (x.supprime ? ["Supprimé", "tp-rtsup"] : x.theorique || typeof x.retard !== "number" ? null : x.retard >= 1 ? ["+" + x.retard + " min", "tp-rtard"] : x.retard <= -1 ? [x.retard + " min", "tp-rtard"] : ["à l'heure", "tp-rtok"]);
   // Pastille de ligne : couleurs du réseau (hexadécimales vérifiées par le serveur), sinon pastille neutre
   function pastille(l) {
     const p = el("span", "tp-lg", (l && l.court) || "?");
     if (l && l.couleur) { p.style.background = "#" + l.couleur; p.style.borderColor = "#" + l.couleur; p.style.color = "#" + (l.texte || (clair(l.couleur) ? "000000" : "FFFFFF")); }
     if (l && l.long) p.title = l.long;
     return p;
+  }
+  // Icône « temps réel reçu » (demande du 23/12 : « un petit icône type wifi en haut à droite de l'horaire temps réel lorsque celui-ci est bien reçu » ; dessin de la photo envoyée : point en bas à gauche et trois ondes en quart de cercle)
+  const NS = "http://www.w3.org/2000/svg";
+  function iconeTr() {
+    const v = document.createElementNS(NS, "svg");
+    v.setAttribute("viewBox", "0 0 12 12"); v.setAttribute("class", "tp-ico"); v.setAttribute("aria-hidden", "true");
+    [["M2.2 9.8a.95.95 0 1 0 0-.01", "tp-o0"], ["M2 6.4a3.6 3.6 0 0 1 3.6 3.6", "tp-o1"], ["M2 3.6a6.4 6.4 0 0 1 6.4 6.4", "tp-o2"], ["M2 .8a9.2 9.2 0 0 1 9.2 9.2", "tp-o3"]].forEach((x) => {
+      const p = document.createElementNS(NS, "path"); p.setAttribute("d", x[0]); p.setAttribute("class", x[1]); v.appendChild(p);
+    });
+    return v;
+  }
+  // Heure d'un départ : réelle avec l'icône si le temps réel la donne (le décalage est dans la colonne d'état, demande du 23/12 : « inutile de barrer l'horaire initial ») ; sinon l'heure prévue seule
+  function heureDepart(x, cls) {
+    const h = el("span", cls + (x.theorique || x.supprime ? "" : " tp-hrt"));
+    const r = el("span", "tp-hr", x.heure);
+    if (!x.theorique && !x.supprime) r.appendChild(iconeTr());
+    h.appendChild(r);
+    h.setAttribute("aria-label", x.theorique ? "Horaire prévu " + x.heure : x.supprime ? "Supprimé, prévu " + x.heure : "Temps réel " + x.heure + (x.prevue ? ", prévu " + x.prevue : ""));
+    return h;
   }
   const clair = (h) => { const n = parseInt(h, 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
   function choixAccueil() {
@@ -36,8 +57,8 @@
     if (!s) return "Aucun arrêt suivi";
     if (s.etat === "en_cours") return s.nom + " · mise à jour…";
     if (s.etat !== "pret") return s.nom + " · horaires indisponibles";
-    const x = s.departs[0];
-    return s.nom + " · " + (x ? ((x.ligne && x.ligne.court) || "") + " " + quand(x) : "aucun départ dans les 24 h");
+    const x = s.departs.filter((y) => !y.supprime)[0];
+    return s.nom + " · " + (s.alertes && s.alertes.length ? "perturbé · " : "") + (x ? ((x.ligne && x.ligne.court) || "") + " " + quand(x) : "aucun départ dans les 24 h");
   }
   // Carte de l'accueil (forme des cartes à favoris : nom, résumé de l'arrêt choisi, un bouton par arrêt suivi s'il y en a plusieurs)
   function fabrique() {
@@ -52,7 +73,10 @@
         const c = el("span", "tp-d");
         c.appendChild(pastille(x.ligne));
         c.appendChild(el("span", "tp-dir", x.direction));
-        c.appendChild(el("span", "tp-dm", quand(x)));
+        const e = etatTr(x);
+        const dm = el("span", "tp-dm" + (e && e[1] !== "tp-rtok" ? " " + e[1] : ""), quand(x));
+        if (!x.theorique && !x.supprime) dm.appendChild(iconeTr());
+        c.appendChild(dm);
         c.setAttribute("aria-label", ((x.ligne && x.ligne.court) || "") + " vers " + x.direction + " : " + quand(x));
         row.appendChild(c);
       });
@@ -121,15 +145,23 @@
       const c = el("section", "tp-arret");
       const t = el("div", "tp-at");
       t.appendChild(el("span", "tp-an", s.nom));
-      t.appendChild(el("span", "tp-ar", [s.arret && s.vers ? s.arret + " → " + s.vers : s.arret && s.arret !== s.nom ? s.arret : "", s.reseau].filter(Boolean).join(" · ")));
+      const ar = el("span", "tp-ar", [s.arret && s.vers ? s.arret + " → " + s.vers : s.arret && s.arret !== s.nom ? s.arret : "", s.reseau].filter(Boolean).join(" · "));
+      if (s.temps_reel === "ok" || s.temps_reel === "panne") ar.appendChild(el("span", s.temps_reel === "ok" ? "tp-trok" : "tp-trko", " · " + (s.temps_reel === "ok" ? "temps réel" : "temps réel indisponible")));
+      t.appendChild(ar);
       c.appendChild(t);
+      (s.etat === "pret" && !sp && s.alertes ? s.alertes : []).forEach((a) => {
+        const z = el("div", "tp-alerte" + (a.effet === "interrompu" ? " tp-alinter" : ""));
+        z.appendChild(el("b", "tp-alt", (a.lignes && a.lignes.length ? a.lignes.join(", ") + " · " : "") + a.titre));
+        if (a.texte) z.appendChild(el("span", "tp-alx", a.texte));
+        c.appendChild(z);
+      });
       if (s.etat === "en_cours") c.appendChild(el("div", "hb-note", "Mise à jour des horaires…"));
       else if (s.etat !== "pret") c.appendChild(el("div", "hb-err", "Horaires indisponibles : mettez le réseau à jour dans le réglage."));
       else if (!s.departs.length) c.appendChild(el("div", "hb-note", "Aucun départ dans les 24 heures."));
       else {
         const l = el("ul", "tp-liste");
         s.departs.forEach((x, i) => {
-          const li = el("li", "tp-li" + (sp && i === plan.depart ? " tp-lisel" : "") + (s.plans && s.plans[x.plan] ? " tp-liplan" : ""));
+          const li = el("li", "tp-li" + (sp && i === plan.depart ? " tp-lisel" : "") + (s.plans && s.plans[x.plan] ? " tp-liplan" : "") + (x.supprime ? " tp-supp" : ""));
           if (s.plans && s.plans[x.plan]) { // toucher un départ : plan de sa ligne dans son sens
             li.tabIndex = 0; li.setAttribute("role", "button"); li.setAttribute("aria-label", "Plan de la ligne " + ((x.ligne && x.ligne.court) || "") + " vers " + (x.direction || ""));
             const ouvrirPlan = () => { plan = { suivi: s.id, cle: x.plan, depart: i }; planArme = -1; rendre(); };
@@ -137,8 +169,10 @@
           }
           li.appendChild(pastille(x.ligne));
           li.appendChild(el("span", "tp-dir", x.arrivee ? "Arrivée " + x.arrivee + " (" + x.duree + " min)" + (x.direction ? " · " + x.direction : "") : x.direction || "—"));
-          li.appendChild(el("span", "tp-dm", minutes(x.dans) || ""));
-          li.appendChild(el("span", "tp-h", x.heure));
+          const e = etatTr(x);
+          li.appendChild(el("span", "tp-rt" + (e ? " " + e[1] : ""), e ? e[0] : ""));
+          li.appendChild(el("span", "tp-dm", x.supprime ? "" : minutes(x.dans) || ""));
+          li.appendChild(heureDepart(x, "tp-h"));
           l.appendChild(li);
         });
         c.appendChild(l);
@@ -150,16 +184,16 @@
     const ici = b.querySelector(".tp-pa.tp-ici"), ul = b.querySelector(".tp-planl");
     if (ici && ul) ul.scrollTop = Math.max(0, ici.offsetTop - ul.offsetTop - 44 * 2); // s'ouvre sur l'arrêt suivi
     const pied = el("div", "tp-pied");
-    pied.appendChild(el("span", "tp-attr", "Horaires théoriques. " + ((d && d.attribution) || "")));
+    pied.appendChild(el("span", "tp-attr", (suivis().some((s) => s.temps_reel === "ok") ? "Horaires théoriques, temps réel du réseau quand il est publié. " : "Horaires théoriques. ") + ((d && d.attribution) || "")));
     if (APP.admin && APP.admin()) { const x = el("button", "b-small tp-regler", "Régler"); x.onclick = () => ouvrir(true); pied.appendChild(x); }
     b.appendChild(pied);
   }
 
-  // Plan de ligne (demande du 22/12) : arrêts de la course la plus complète, heures depuis le départ choisi ; en portrait, à la place des départs (« ← Départs »)
+  // Plan de ligne (demande du 22/12) : arrêts de la course la plus complète, heures depuis le départ choisi ; en portrait, à la place des départs (flèche : départs)
   const plus = (hm, sec) => { const m = /^(\d\d):(\d\d)$/.exec(hm || ""); if (!m || typeof sec !== "number") return ""; const t = ((Number(m[1]) * 60 + Number(m[2]) + Math.round(sec / 60)) % 1440 + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); };
   function cartePlan(s) {
     const p = s.plans[plan.cle], dep = s.departs[plan.depart], c = el("section", "tp-arret tp-plan");
-    const r = el("button", "b-small tp-retour", "← Départs"); r.onclick = () => { plan = null; rendre(); }; c.appendChild(r);
+    c.appendChild(APP.retour(() => { plan = null; rendre(); }));
     const t = el("div", "tp-at"), n = el("span", "tp-an");
     n.appendChild(pastille(dep.ligne)); n.appendChild(document.createTextNode(" " + (dep.direction || "")));
     t.appendChild(n);
@@ -211,11 +245,11 @@
     });
   }
   const mo = (n) => (typeof n === "number" ? (n >= 1048576 ? Math.round(n / 104857.6) / 10 + " Mo" : Math.max(1, Math.round(n / 1024)) + " Ko").replace(".", ",") : "");
-  const ETAPES = { attente: "En attente", telechargement: "Téléchargement des horaires", index: "Lecture des arrêts", extraction: "Calcul des départs de l'arrêt" };
+  const ETAPES = { attente: "En attente", telechargement: "Téléchargement des horaires", index: "Lecture des arrêts", preparation: "Préparation des horaires du réseau (une seule fois)", extraction: "Calcul des départs de l'arrêt" };
   function travail(t) {
     let x = ETAPES[t.etape] || "En cours";
     if (t.etape === "telechargement") x += " : " + mo(t.avance) + (t.total ? " sur " + mo(t.total) : "");
-    else if (t.etape === "extraction" && t.avance) x += " : " + Math.round(t.avance / 1000).toLocaleString("fr-FR") + " k lignes lues";
+    else if ((t.etape === "extraction" || t.etape === "preparation") && t.avance) x += " : " + Math.round(t.avance / 1000).toLocaleString("fr-FR") + " k lignes lues";
     return x + "…";
   }
   function poster(chemin, corps, fin) {
@@ -240,11 +274,17 @@
     if (!reg) { b.appendChild(el("div", "hb-note", "Lecture…")); return; }
     if (!reg.lisible) b.appendChild(el("div", "hb-err", "Fichier transports.json illisible : rien ne peut être enregistré (voir la sauvegarde)."));
     if (reg.travail) b.appendChild(el("div", "hb-note tp-travail", travail(reg.travail)));
-    else if (reg.dernier && reg.dernier.resultat === "echec") b.appendChild(el("div", "hb-err", "Échec : " + reg.dernier.motif));
+    else if (reg.dernier && reg.dernier.resultat === "echec") b.appendChild(el("div", "hb-err", (reg.dernier.auto ? "Mise à jour automatique en échec : " : "Échec : ") + reg.dernier.motif));
     const w = el("div", "tp-reg");
     // Colonne Réseaux
     const cr = el("div", "tp-col");
     cr.appendChild(el("div", "hb-sec", "Réseaux (" + reg.reseaux.length + " / " + reg.max_reseaux + ")"));
+    if (reg.reseaux.length) {
+      const v = reg.catalogue && reg.catalogue.maj_le ? new Date(reg.catalogue.maj_le) : null;
+      const h = (n) => (n < 10 ? "0" : "") + n;
+      cr.appendChild(el("div", "hb-note tp-verif", "Nouveaux horaires cherchés et installés d'office toutes les " + reg.verification_h + " h" +
+        (v && !isNaN(v) ? " (vérifié le " + h(v.getDate()) + "/" + h(v.getMonth() + 1) + " à " + h(v.getHours()) + ":" + h(v.getMinutes()) + ")" : "") + "."));
+    }
     reg.reseaux.forEach((r) => {
       const z = el("div", "tp-res");
       const t = el("div", "tp-rt");
@@ -263,6 +303,35 @@
       const bt = el("div", "tp-rb"); bt.appendChild(maj); bt.appendChild(ret); z.appendChild(bt);
       cr.appendChild(z);
     });
+    // Temps réel Île-de-France (étape transports-prim) : clé PRIM de l'utilisateur, champ masqué, envoyée une fois au serveur, jamais relue ni gardée ici
+    if (reg.prim && reg.prim.idf) {
+      const pr = reg.prim;
+      cr.appendChild(el("div", "hb-sec", "Temps réel Île-de-France"));
+      if (pr.cle) {
+        cr.appendChild(el("div", "hb-note tp-verif", "Clé PRIM enregistrée · " + pr.appels_jour + " / " + pr.max_jour + " requêtes aujourd'hui"));
+        if (pr.etat === "cle_refusee") cr.appendChild(el("div", "hb-err", "Clé refusée par PRIM : collez une nouvelle clé."));
+        else if (pr.etat === "quota") cr.appendChild(el("div", "hb-note", "Quota du jour atteint : horaires prévus jusqu'à minuit."));
+      } else cr.appendChild(el("div", "hb-note tp-verif", APP.lieu ? APP.lieu("Clé API gratuite du portail PRIM (prim.iledefrance-mobilites.fr) ; elle reste sur cet appareil.") : "Clé API gratuite du portail PRIM (prim.iledefrance-mobilites.fr) ; elle reste sur cet appareil."));
+      if (!pr.cle || pr.etat === "cle_refusee") {
+        const z = el("div", "tp-q");
+        const i = el("input", "hb-in tp-prim");
+        i.type = "password"; i.autocomplete = "off"; i.spellcheck = false; i.placeholder = "Clé API PRIM"; i.setAttribute("aria-label", "Clé API PRIM");
+        const ok = el("button", "b-small tp-primok", "Enregistrer");
+        ok.disabled = occupe;
+        const envoyer = () => { const v = i.value.trim(); i.value = ""; if (v) poster("/api/transports/prim", { cle: v }); };
+        ok.onclick = envoyer; i.onkeydown = (e) => { if (e.key === "Enter") envoyer(); };
+        z.appendChild(i); z.appendChild(ok); cr.appendChild(z);
+      }
+      if (pr.cle) {
+        const ret = el("button", "b-small tp-primret" + (retirerArme === "prim" ? " arme" : ""), retirerArme === "prim" ? "Confirmer" : "Retirer la clé");
+        ret.disabled = occupe;
+        ret.onclick = () => {
+          if (retirerArme !== "prim") { retirerArme = "prim"; rendre(); setTimeout(() => { if (retirerArme === "prim") { retirerArme = null; rendre(); } }, 8000); return; }
+          retirerArme = null; poster("/api/transports/prim/retirer", { confirm: true });
+        };
+        cr.appendChild(ret);
+      }
+    }
     // Recherche dans le catalogue national
     const q = el("div", "tp-q");
     q.appendChild(champ("tp-qin", cherche.q, "Ville, réseau ou région", (v) => { cherche.q = v; }, chercherReseaux));

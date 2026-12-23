@@ -303,11 +303,11 @@
     remplir();
   }
 
-  // Aide « ? » : fenêtre à voile (APP.stCompte.fenetre), aide courte du guide (étape guide-maison, fenêtre « accueil-org ») ; « ← Retour » la ferme
+  // Aide « ? » : fenêtre à voile (APP.stCompte.fenetre), aide courte du guide (étape guide-maison, fenêtre « accueil-org ») ; fermée par « × »
   function aide() {
     if (!APP.stCompte || !APP.stCompte.fenetre) return;
     const f = APP.stCompte.fenetre("Aide : organiser l'accueil", null);
-    APP.guide.aide(f.corps, "accueil-org", () => f.fermer());
+    APP.guide.aide(f.corps, "accueil-org");
   }
 
   // Étape accueil-appui-long (demande du 19/12 : ajouter ou retirer des cartes par un appui long) : appui long (0,6 s ; annulé au-delà de 10 px de glissement, au pointercancel
@@ -346,7 +346,7 @@
       masquer(c0.rub, c0.cle, true); menu.fermer();
       APP.banner("« " + c0.nom + " » retirée de l'accueil. Pour la remettre : appui long sur une carte › Ajouter une carte.", "ok");
     }, !lisible || !CLE.test(c0.cle), "horg-mret");
-    choix(l, "Ajouter une carte", n ? n + (n > 1 ? " retirées" : " retirée") + " de l'accueil" : "Rien n'est retiré de l'accueil", () => { rendreAjout(c0); focusMenu(".horg-ajb, .horg-mrev"); }, !lisible, "horg-majout");
+    choix(l, "Ajouter une carte", n ? n + (n > 1 ? " retirées" : " retirée") + " de l'accueil" : "Rien n'est retiré de l'accueil", () => { rendreAjout(c0); focusMenu(".horg-ajb"); }, !lisible, "horg-majout");
     if (c0.edite && APP.homeEdite) choix(l, "Modifier la pièce", "Nom, icône, appareils", () => { menu.fermer(); APP.homeEdite(c0.cle); }, false, "horg-mpiece");
     choix(l, "Organiser l'accueil", "Ordre des cartes et des rubriques", () => { menu.fermer(); ouvrir(); }, false, "horg-morg");
     c.appendChild(l);
@@ -370,7 +370,7 @@
       const b = el("button", "b-small horg-ajb", "Ajouter");
       b.setAttribute("aria-label", "Ajouter " + m.nom + " à l'accueil"); b.setAttribute("data-cle", m.cle);
       b.disabled = !lisible;
-      b.onclick = () => { m.fn(); rendreAjout(c0); focusMenu(".horg-ajb, .horg-mrev"); };
+      b.onclick = () => { m.fn(); rendreAjout(c0); focusMenu(".horg-ajb"); };
       const li = ligneF(m.nom, m.note, [b]);
       c.appendChild(li);
       if (!m.cartes.length) return;
@@ -378,9 +378,7 @@
       z.setAttribute("data-cle", m.cle); li.classList.add("horg-lapercu"); li.appendChild(z);
       montrerCartes(z, m.cartes);
     });
-    const r = el("button", "b-small hb-retour horg-mrev", "← Retour");
-    r.onclick = () => { rendreMenu(c0); focusMenu(".horg-majout"); };
-    c.appendChild(r);
+    c.appendChild(APP.retour(() => { rendreMenu(c0); focusMenu(".horg-majout"); }));
   }
   const focusMenu = (sel) => { const e = menu && menu.corps.querySelector(sel); if (e) e.focus(); };
   function menuCarte(rub, cle, edite) {
