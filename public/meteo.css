@@ -60,11 +60,8 @@
 .me-wh,.me-wj{display:flex;min-width:0;flex-direction:column;align-items:center;gap:1px;padding:3px 0;border-radius:10px;background:var(--carte-fond-2)}
 .me-w-tres-compact{flex-direction:row;align-items:center;gap:8px;padding:6px 10px}
 .me-w-tres-compact .me-wt{font-size:20px}
-.me-w-compact,.me-w-compact-heures{justify-content:space-between}
-.me-w-compact .me-wt,.me-w-compact-heures .me-wt{font-size:22px}
-/* Étape meteo-heures : widget compact heures, une seule rangée d'heures visible (autant que la largeur en tient) */
-.me-wheures.me-wheures-c{grid-template-columns:repeat(auto-fill,minmax(52px,1fr));grid-template-rows:auto;grid-auto-rows:0;overflow:hidden;row-gap:0}
-.me-wheures-c .me-wh{margin-bottom:0}
+.me-w-compact{justify-content:space-between}
+.me-w-compact .me-wt{font-size:22px}
 /* Étape meteo-position : boutons « Position de cet appareil » et « Position du hub » sous les champs */
 .me-posb{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
 .me-posb button{min-height:44px;margin:0}
@@ -102,8 +99,6 @@
 .hpow.me-hville{width:auto;max-width:120px;padding:0 14px;border-radius:22px;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:40px}
 .hscn.off.me-hville{color:var(--muted)}
 .hscn.off.me-hville.sel{color:var(--succes-59);border-color:var(--succes-59)}
-/* Étape meteo-heures : icône du ciel actuel à côté du titre de la carte de l'accueil */
-.me-carte .hname .me-ciel{display:inline-flex;vertical-align:-3px;margin-left:8px;color:var(--text)}
 /* Étape meteo-demain : prévision de demain en haut à droite de la carte de l'accueil (après les boutons des villes, .hscnb décalé par meteo.js ; smartphone : à droite du nom) */
 .me-dem{flex:none;margin-left:auto;padding-left:12px;display:flex;flex-direction:column;align-items:flex-end;gap:2px;line-height:1.2}
 .me-carte .hscnplace + .me-dem{margin-left:12px;border-left:1px solid var(--carte-bord)}

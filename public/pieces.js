@@ -236,7 +236,7 @@
     return box;
   }
 
-  // Aide « ? » commune aux fenêtres de pièces (étape guide-maison) : aide courte du guide pour la fenêtre nommée (guide-textes.js), flèche (retour())
+  // Aide « ? » commune aux fenêtres de pièces (étape guide-maison) : aide courte du guide pour la fenêtre nommée (guide-textes.js), « ← Retour » (retour())
   function aide(fenetre, retour) {
     const box = el("div", "");
     APP.guide.aide(box, fenetre, retour);
@@ -262,7 +262,6 @@
   function ouvrir() {
     if (root) return;
     ({ root, body } = cadre({ id: "piecesFenetre", panneau: "np-panel", titre: "Nouvelle pièce", fermer, fermerCls: "np-fermer",
-      modifie: () => !resultat && !envoi && !!cible && (!!propre(nom) || !vide()),
       aide: () => { if (envoi) return; vue = vue === "aide" ? (resultat ? "resultat" : "form") : "aide"; rendre(); } }));
     vue = "form"; charger();
   }

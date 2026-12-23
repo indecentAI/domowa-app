@@ -318,7 +318,6 @@
   function ouvrir(id) {
     if (root) { if (id) choisir(id); return; }
     ({ root, body } = APP.pieces.cadre({ id: "piecesGestion", panneau: "pg-panel", titre: "Pièces", fermer, fermerCls: "pg-fermer",
-      modifie: () => !envoi && !!etat && !!piece() && changements().n > 0,
       aide: () => { if (envoi) return; vue = vue === "aide" ? "form" : "aide"; rendre(); } })); // cadre commun (pieces.js)
     vue = "form"; sel = id || null; info = ""; charger();
   }

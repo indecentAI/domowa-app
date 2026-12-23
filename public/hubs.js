@@ -142,7 +142,7 @@
   const IDENTITE = ["fabricant", "modele", "serie", "materiel", "code_produit", "logiciel", "maj_installer"];
   function rendreSysteme() {
     const box = el("div", ""), C = APP.cartes;
-    box.appendChild(APP.retour(() => { vue = "main"; rendre(); }, occupe));
+    box.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = "main"; rendre(); }));
     box.appendChild(el("div", "hb-note hb-sysnote", "Éléments propres au hub (modules complémentaires, logiciel, services) : ils ne sont ni des appareils ni dans les pièces."));
     if (!systeme.length || !C) { box.appendChild(el("div", "hb-note", "Aucun élément système.")); return box; }
     const g = el("div", "eq-cartes hb-sys");
@@ -166,7 +166,7 @@
   }
   function rendreForm() {
     const t = form.type ? typeDe(form.type) : null, box = el("div", "");
-    box.appendChild(APP.retour(() => { form = null; trouves = null; erreur = ""; vue = "main"; rendre(); }, occupe));
+    box.appendChild(bouton("b-small hb-retour", "← Retour", () => { form = null; trouves = null; erreur = ""; vue = "main"; rendre(); }));
     if (form.type && (!t || !t.champs)) { box.appendChild(el("div", "hb-note", "Ce type de hub n'est plus disponible.")); return box; }
     box.appendChild(el("div", "hb-sec", form.hub ? "Changer de hub" : "Connecter un hub"));
     const f = el("div", "hb-bloc");
@@ -286,6 +286,7 @@
     if (root) return;
     ecouter();
     ({ root, body } = APP.cadre({ id: "hubsFenetre", ecran: { nom: "Plus", vue: "plus" }, titre: "Hubs", fermer, aide: () => { vue = vue === "aide" ? (form ? "form" : "main") : "aide"; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    root.onclick = (e) => { if (e.target === root && vue !== "session") fermer(); }; // toucher du fond sans effet pendant un appairage
     vue = "main"; rendre();
     charger();
     suivre();

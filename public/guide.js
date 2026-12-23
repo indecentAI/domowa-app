@@ -1,6 +1,6 @@
 // @zone guide | Guide de l'application (étape guide-socle ; règle « Guide » de .claude/rules/guide.md) : textes de guide-textes.js, chargés au premier usage (APP.guide.charger) ;
 // écran « Guide » de Plus › Réglages (APP.guide.ecran, cadre APP.cadre en écran, parent Réglages) ; fenêtre du guide au-dessus de l'écran ou de la fenêtre en cours
-// (APP.guide.ouvrir(id?) : « En savoir plus » d'une aide, « Que faire ? » d'une erreur ; Retour d'Android et Échap le ferment) ;
+// (APP.guide.ouvrir(id?) : « En savoir plus » d'une aide, « Que faire ? » d'une erreur ; « ← Retour » revient en arrière dans le guide, puis le Retour d'Android le ferme) ;
 // aide « ? » courte commune des écrans (APP.guide.aide(body, fenetre, retour) : textes courts des rubriques essentielles, titres des autres, « Ouvrir le guide ») ;
 // recherche hors ligne (APP.guide.moteur : normaliser, indexer, chercher : score par champ pondéré (titre 6, mots clés 4, court 2, texte 1), occurrences saturées, rareté du mot, début de mot, synonymes ; résultats
 // classés, score non affiché). Rien n'est lu au chargement du fichier (essais unitaires dans node:vm). APP.guide {charger, ecran, ouvrir, aide, echec, rubriqueDe, copier, commande ({t, c} -> bloc de commande à copier, champ commandes d'une rubrique), ids, rubrique, variable, moteur} ; echec(texte, cls, fenetre, regles?) : message d'échec et « Que faire ? » (étape guide-depannage).
@@ -162,7 +162,7 @@
   if (mqPortrait && mqPortrait.addEventListener) mqPortrait.addEventListener("change", () => { if (G && G.zone && D) rendreZone(false); });
   function fermer() { if (!G) return; G.root.remove(); G = null; }
   function etat() { return { q: G.q, chap: G.chap, rub: G.rub }; }
-  // Pas de flèche de sous-écran (étape guide-portrait, demande du 14/12/2026) : les chapitres restent à portée, le chapitre ouvert se referme d'un appui ; Retour d'Android et Échap ferment le guide
+  // Pas de « ← Retour » (étape guide-portrait, demande du 14/12/2026) : les chapitres restent à portée, le chapitre ouvert se referme d'un appui ; Retour d'Android et Échap ferment le guide
   function aller(e) { G.avant = null; Object.assign(G, { q: "", chap: null, rub: null }, e); G.champ.value = G.q; rendreZone(true); }
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; return b; }
   function morceaux(box, texte) {
@@ -265,8 +265,8 @@
 
   // --- Aide « ? » courte d'un écran ---
   function aide(body, fenetre, retour) {
-    if (retour) body.appendChild(APP.retour(retour)); // sous-écran : flèche de la tête ; fenêtre d'aide (sans retour) : « × »
     const tete = el("div", "gd-atete");
+    tete.appendChild(bouton("b-small hb-retour", "← Retour", retour));
     tete.appendChild(bouton("b-small gd-ouvrir", "Ouvrir le guide", () => ouvrir()));
     body.appendChild(tete);
     const z = el("div", "gd-aide");

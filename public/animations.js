@@ -97,10 +97,10 @@
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; return b; }
 
   // --- Aide « ? »
-  // Aide « ? » : fenêtre, aide courte du guide (étape guide-maison, fenêtre « animations ») ; fermée par « × »
+  // Aide « ? » : fenêtre, aide courte du guide (étape guide-maison, fenêtre « animations ») ; « ← Retour » la ferme
   function aide() {
     const f = fenetre("Aide : animations");
-    APP.guide.aide(f.body, "animations");
+    APP.guide.aide(f.body, "animations", () => f.fermer());
   }
 
   // --- Choix ordonne des lampes (ordre = ordre du decalage)
@@ -297,9 +297,9 @@
   }
   function quitterEditeur() {
     const quitter = () => { mode = "liste"; brouillon = null; rendre(); };
-    APP.siModifie(modifie, quitter);
+    if (modifie) APP.confirmer({ titre: "Changements non enregistrés", texte: "Quitter sans enregistrer les changements ?", ok: "Quitter", danger: true }, quitter);
+    else quitter();
   }
-  (APP.modesDessus = APP.modesDessus || []).push({ actif: () => APP.view === VUE && mode === "editeur" && !!brouillon, quitter: quitterEditeur, garde: true }); // Retour d'Android et Échap : comme la flèche
   function change() { modifie = true; construireEditeur(); }
   // Changement d'une valeur de l'etape choisie (reglages, sans changement de structure) : formulaire garde tel quel (geste en cours, defilement), frise, liste et controle mis a jour
   function majPartielle() { modifie = true; const l = ed.liste.scrollTop; dessinerFrise(); listeEtapes(); ed.liste.scrollTop = l; verifier(); majBoutonsEditeur(); }
@@ -310,7 +310,7 @@
     if (ed && ed.reglages) APP.reglagesRetirer(ed.reglages);
     v.replaceChildren();
     const box = el("div", "an-ed"), tete = el("div", "an-tete");
-    tete.appendChild(APP.fleche(quitterEditeur, "an-retour"));
+    tete.appendChild(bouton("b-small an-retour", "‹ Animations", quitterEditeur));
     const slot = el("button", "sslot" + (brouillon.icone ? "" : " empty"), ""); slot.innerHTML = (brouillon.icone && APP.sceneIcon(brouillon.icone)) || "+";
     slot.title = "Icône"; slot.onclick = () => choisirIcone(brouillon.icone, (k) => { if (k) brouillon.icone = k; else delete brouillon.icone; change(); });
     // V1.6 : réglages de l'animation et actions regroupés (display:contents sur la tablette : même disposition) ; téléphone en portrait : volet Animation et pied

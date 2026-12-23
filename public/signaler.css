@@ -5,11 +5,12 @@
 .sg-gros{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;min-height:110px;padding:14px 18px;margin:0;text-align:left;border-radius:var(--r-carte-int);background:var(--carte-fond-2);border:1px solid var(--trait-18)}
 .sg-gtitre{font-size:18px;font-weight:500;color:var(--text)}
 .sg-gsous{font-size:14px;font-weight:400;color:var(--muted)}
+.sg-retour{margin:2px 0 4px}
 .sg-chemin{margin:8px 2px 2px;font-size:14px;color:var(--muted)}
 .sg-grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:6px}
 .sg-themes{grid-template-columns:repeat(3,minmax(0,1fr))}
 .sg-sujets{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.sg-choix{min-height:48px;margin:0;padding:6px 12px;font-size:15px;font-weight:500;line-height:1.25;text-align:left;white-space:normal;border-radius:14px;background:var(--bouton);border:1px solid transparent}
+.sg-choix{min-height:48px;margin:0;padding:6px 12px;font-size:15px;font-weight:500;line-height:1.25;text-align:left;white-space:normal;border-radius:14px;background:var(--surface-7);border:1px solid var(--trait-18)}
 .sg-sujets .sg-choix{min-height:44px;font-size:14px}
 .sg-choix.sel{border-color:var(--sel);box-shadow:var(--sel-anneau)}
 .sg-lab{margin-top:10px}

@@ -84,7 +84,7 @@
   }
 
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; return b; }
-  function retour(fn) { return APP.retour(fn); }
+  function retour(fn) { return bouton("b-small hb-retour sg-retour", "← Retour", fn); }
   function chemin() {
     const t = f.type === "bug" ? "Bug" + (f.theme ? " · " + f.theme : "") + (f.precision ? " › " + f.precision : "") : "Évolution";
     return el("div", "sg-chemin", t);

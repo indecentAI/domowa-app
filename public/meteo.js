@@ -43,8 +43,6 @@
     if (t !== null) l.push(nf(t) + " °C");
     if (h !== null) l.push(nf(h, 0) + " %");
     if (!l.length) return !x || (x.internet && x.internet.etat === "attente") ? "Lecture…" : "Aucune mesure";
-    // Étape meteo-heures (demande du 22/12) : tendance actuelle en texte après la température et l'humidité
-    if (x.meteo.ciel && x.meteo.ciel.libelle) l.push(x.meteo.ciel.libelle);
     return l.join(" · ");
   }
   // Favoris de l'accueil : [{id (null : Maison), nom}] ; ville choisie sur cet écran (un favori, sinon le premier, sinon Maison)
@@ -63,9 +61,6 @@
     const nom = fv.length > 1 || ch ? (fv.filter((y) => y.id === ch)[0] || { nom: "Maison" }).nom + " · " : "";
     const r = APP.homeFavoris({ nom: "Météo", compte: nom + resume(x), ouvrir: () => ouvrir(false, ch), favoris: fv.map((y) => ({ titre: y.nom, clic: () => choisir(y.id) })) });
     r.carte.classList.add("me-carte");
-    // Étape meteo-heures (demande du 22/12) : icône du ciel actuel à côté du titre « Météo »
-    const ci = x && x.meteo && x.meteo.ciel, tn = r.carte.querySelector(".hname");
-    if (ci && tn) { const i = el("span", "me-ciel", ""); i.innerHTML = icone(ci, x.meteo.jour, 22); i.title = ci.libelle; tn.appendChild(i); }
     // Étape meteo-tendance (demande du 18/12) : une ligne des prochaines heures de la ville choisie (heure, ciel, température), qui défile en largeur ; toucher : fenêtre
     const hs = x && x.meteo && Array.isArray(x.meteo.heures) ? x.meteo.heures : [];
     if (hs.length) {
@@ -92,9 +87,7 @@
       b.textContent = fv[i].nom; b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("data-lieu", fv[i].id || "");
     });
     // Place des boutons dans la carte : largeur réelle (noms de villes plus larges que les icônes de 44 px)
-    // (refait par l'aperçu avant ajout : w.mesurer)
-    r.w.mesurer = () => { if (!r.boutons.length) return; const bar = r.boutons[0].parentNode, pl = r.carte.querySelector(".hscnplace"); if (bar && pl && bar.offsetWidth) pl.style.width = bar.offsetWidth + "px"; if (bar && dm) bar.style.right = 16 + dm.offsetWidth + 12 + "px"; };
-    if (r.boutons.length) setTimeout(r.w.mesurer, 0);
+    if (r.boutons.length) setTimeout(() => { const bar = r.boutons[0].parentNode, pl = r.carte.querySelector(".hscnplace"); if (bar && pl && bar.offsetWidth) pl.style.width = bar.offsetWidth + "px"; if (bar && dm) bar.style.right = 16 + dm.offsetWidth + 12 + "px"; }, 0);
     return r.w;
   }
   // Bloc « Demain » de la carte : jours[1] (jours[0] = aujourd'hui, fuseau du lieu) ; rien sans prévision
@@ -126,7 +119,7 @@
       Object.keys(dl).forEach((id) => chargerLieu(id));
       signer();
       if (f && mode === "detail" && !aide) rendre();
-      const s = JSON.stringify([r.configure, r.meteo.ciel, r.meteo.jour, r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.favoris, r.meteo.heures, r.meteo.jours && r.meteo.jours[1]]);
+      const s = JSON.stringify([r.configure, r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.favoris, r.meteo.heures, r.meteo.jours && r.meteo.jours[1]]);
       if (s === sig) return;
       sig = s;
       if (!posee) { if (!r.configure) return; posee = true; APP.homeActions(fabrique, "meteo", "infos"); return; }
@@ -147,10 +140,10 @@
       x.lecture = false;
       if (err) { if (/introuvable/i.test(String(err))) { x.absent = true; x.d = null; } signer(); return; }
       if (!r || !r.meteo) return;
-      const av = x.d && JSON.stringify([x.d.meteo.ciel, x.d.meteo.jour, x.d.meteo.actuel.temperature, x.d.meteo.actuel.humidite, x.d.meteo.heures, x.d.meteo.jours && x.d.meteo.jours[1]]);
+      const av = x.d && JSON.stringify([x.d.meteo.actuel.temperature, x.d.meteo.actuel.humidite, x.d.meteo.heures, x.d.meteo.jours && x.d.meteo.jours[1]]);
       x.d = r; x.absent = false;
       signer();
-      if (posee && id === choixAccueil() && av !== JSON.stringify([r.meteo.ciel, r.meteo.jour, r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.meteo.heures, r.meteo.jours && r.meteo.jours[1]]) && APP.homeRafraichir) APP.homeRafraichir();
+      if (posee && id === choixAccueil() && av !== JSON.stringify([r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.meteo.heures, r.meteo.jours && r.meteo.jours[1]]) && APP.homeRafraichir) APP.homeRafraichir();
       if (f && mode === "detail" && !aide && vue === id) rendre();
     });
   }
@@ -468,9 +461,8 @@
     });
   }
   // ---------- widgets « Météo » d'une pièce (étape meteo-widget, demande du 17/12 : complet, compact, très compact) ----------
-  // Rendus par pieces-tuiles.js (genres meteo-<format>, tailles en cases : complet 4 × 4, compact et compact heures 4 × 2, très compact 2 × 1) ; appui = fenêtre « Météo ».
-  // Étape meteo-heures (demande du 22/12) : « compact-heures », comme compact avec les prochaines heures à la place des jours
-  const FORMATS = { complet: "Complet", compact: "Compact", "compact-heures": "Compact heures", "tres-compact": "Très compact" };
+  // Rendus par pieces-tuiles.js (genres meteo-<format>, tailles en cases : complet 4 × 4, compact 4 × 2, très compact 2 × 1) ; appui = fenêtre « Météo ».
+  const FORMATS = { complet: "Complet", compact: "Compact", "tres-compact": "Très compact" };
   const span = (cls, t) => el("span", cls, t === undefined ? "" : t);
   function ic(ciel, jour, t) { const x = span("me-wi"); x.innerHTML = icone(ciel, jour, t); return x; }
   // lieu (étape meteo-lieux) : identifiant d'un lieu nommé, absent = lieu principal ; nom du lieu en tête
@@ -581,8 +573,7 @@
     h.appendChild(ic(m.ciel, m.jour, format === "complet" ? 40 : 34));
     const tx = span("me-wtx"); h.appendChild(tx);
     tx.appendChild(span("me-wt", t));
-    const cpt = format === "compact" || format === "compact-heures";
-    const sous = [nom, m.ciel ? m.ciel.libelle : "", a.humidite ? nf(a.humidite.valeur, 0) + " %" : "", cpt && a.vent ? nf(a.vent.valeur, 0) + " km/h " + (a.direction ? dir(a.direction.valeur) : "") : ""].filter(Boolean);
+    const sous = [nom, m.ciel ? m.ciel.libelle : "", a.humidite ? nf(a.humidite.valeur, 0) + " %" : "", format === "compact" && a.vent ? nf(a.vent.valeur, 0) + " km/h " + (a.direction ? dir(a.direction.valeur) : "") : ""].filter(Boolean);
     tx.appendChild(span("me-wsub", sous.join(" · ")));
     if (format === "complet") {
       const g = ligne("me-wmes");
@@ -598,13 +589,7 @@
         m.heures.slice(0, 6).forEach((x) => { const c = span("me-wh"); c.appendChild(span("me-wml", heure(x.t))); c.appendChild(ic(x.ciel, null, 20)); c.appendChild(span("me-wmv", nf(x.temperature, 0) + "°")); hh.appendChild(c); });
       }
     }
-    if (format === "compact-heures") {
-      // Prochaines heures (autant que la largeur en tient : les suivantes passent sur une rangée masquée)
-      if (m.heures && m.heures.length) {
-        const hh = ligne("me-wheures me-wheures-c");
-        m.heures.slice(0, 8).forEach((x) => { const c = span("me-wh"); c.appendChild(span("me-wml", heure(x.t))); c.appendChild(ic(x.ciel, null, 20)); c.appendChild(span("me-wmv", nf(x.temperature, 0) + "°")); hh.appendChild(c); });
-      }
-    } else if (m.jours && m.jours.length) {
+    if (m.jours && m.jours.length) {
       const jj = ligne("me-wjours");
       m.jours.forEach((x, n) => { const c = span("me-wj"); c.appendChild(span("me-wml", jourDe(x.date, n))); c.appendChild(ic(x.ciel, null, 20)); c.appendChild(span("me-wmv", nf(x.min, 0) + "° / " + nf(x.max, 0) + "°")); jj.appendChild(c); });
     }

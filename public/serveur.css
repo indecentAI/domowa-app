@@ -47,8 +47,6 @@
 .sv-jinter{margin-right:-14px}
 .sv-jact{display:flex;gap:8px}
 .sv-journal{margin-top:10px;padding:10px 12px;border-radius:16px;background:var(--carte-fond-2);border:1px solid var(--carte-bord);font-family:ui-monospace,monospace;font-size:12px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;max-height:min(420px,calc(100vh - 300px));min-height:120px;overflow-y:auto}
-.sv-cache .sv-ligne:last-child{border-top:1px solid var(--trait-18);font-weight:600}
-.sv-vider{min-height:48px;margin-top:12px}
 .sv-copie{position:fixed;left:-9999px;top:0}
 .sv-sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:6px}
 .sv-source{margin:0}

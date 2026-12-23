@@ -2,7 +2,7 @@
 /* cameras-ajout.css : bouton + du panneau des cameras (accueil) et fenetre d'ajout et de gestion des cameras. Charge apres cameras.css. */
 .hcamhead{display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px}
 .hcamhead .hlabel{flex:1 1 auto;min-width:0;margin:0 12px 0 0}
-.cj-plus{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:var(--bouton);border:1px solid transparent;color:var(--text)}
+.cj-plus{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--text)}
 .cj-vide{margin:0 4px;font-size:14px;color:var(--muted)}
 .cj-sec{text-transform:uppercase;margin:16px 4px 8px;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
 .cj-bar{display:flex;align-items:center;margin:4px 0 6px}
@@ -16,7 +16,7 @@
 .cj-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:var(--r-etiquette);border:1px solid var(--ligne-a25);font-size:12px;letter-spacing:.04em;color:var(--texte-70)}
 .cj-tag.cj-hors{color:var(--alerte-65);border-color:var(--alerte-65-a45)} /* V1.7 : caméra hors ligne */
 .cj-done{font-size:14px;color:var(--succes-59)}
-.cj-ic{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;margin-left:6px;padding:0;border-radius:50%;background:var(--bouton);border:1px solid transparent;color:var(--text)}
+.cj-ic{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;margin-left:6px;padding:0;border-radius:50%;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--text)}
 .cj-ic.del{color:var(--danger-60);border-color:var(--danger-31)}
 .cj-link{display:block;margin:14px auto 0;min-height:44px;background:transparent;color:var(--accent);font-weight:500;font-size:16px}
 .cj-lab{display:block;margin:12px 4px 6px;font-size:14px;color:var(--texte-70)}

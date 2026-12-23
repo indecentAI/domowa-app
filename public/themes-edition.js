@@ -54,7 +54,8 @@
   }
   function ouvrir() {
     if (root) return;
-    ({ root, panel, body } = APP.cadre({ id: "thFenetre", ecran: { nom: "Plus", vue: "plus" }, titre: "Thèmes", panneau: "th-panel", corps: "th-body", fermer, modifie })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    ({ root, panel, body } = APP.cadre({ id: "thFenetre", ecran: { nom: "Plus", vue: "plus" }, titre: "Thèmes", panneau: "th-panel", corps: "th-body", fermer })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    root.onclick = (e) => { if (e.target === root) { if (vue !== "liste") versListe(); else fermer(); } };
     vue = "liste"; rendre(); synchroniser();
   }
   function versListe() { desarmer(); ed = null; vue = "liste"; erreur = ""; TH.appliquer(); rendre(); }
@@ -94,7 +95,7 @@
   }
   // Vue « base » : thème de départ d'un nouveau thème
   function vueBase(box) {
-    box.appendChild(APP.retour(versListe, occupe));
+    box.appendChild(bouton("b-small hb-retour", "← Retour", versListe));
     box.appendChild(el("div", "hb-sec", "Nouveau thème à partir de"));
     const l = el("div", "th-liste");
     (window.APP_THEMES || []).forEach((t) => {
@@ -114,11 +115,8 @@
     let nom = t.nom;
     if (copie) { const noms = (window.APP_THEMES || []).map((x) => x.nom); nom = t.nom + " (copie)"; for (let i = 2; noms.includes(nom) && i < 50; i++) nom = t.nom + " (copie " + i + ")"; nom = nom.slice(0, 30); }
     ed = { id: copie ? null : t.id, base, perso: copie || !!t.perso, attr: copie ? (base === "sombre" ? "sombre-copie" : base) : t.attr, nom, origine, couleurs: Object.assign({}, depart), police: t.police || POL[0].id, choisie: "fond", onglet: "couleurs", modele: t };
-    ed.avant = photo();
     vue = "edition"; apercu(); rendre();
   }
-  const photo = () => JSON.stringify([ed.nom, ed.couleurs, ed.police]);
-  const modifie = () => !!ed && ed.avant !== photo();
   // Couleurs envoyées : seulement celles qui diffèrent de la base d'origine
   function differences() { const c = {}; CLES.forEach((k) => { if (ed.couleurs[k] !== ed.origine[k]) c[k] = ed.couleurs[k]; }); return c; }
   function apercu() { TH.poser({ attr: ed.attr, couleurs: differences(), couleur: ed.couleurs.fond, police: ed.police }); }
@@ -150,7 +148,7 @@
     });
   }
 
-  // Éditeur (V2.3 révision 5, ergonomie) : en-tête (titre, onglets Couleurs / Police), nom d'un thème créé, panneau de l'onglet ;
+  // Éditeur (V2.3 révision 5, ergonomie) : en-tête (Retour, titre, onglets Couleurs / Police), nom d'un thème créé, panneau de l'onglet ;
   // pied fixe hors du défilement (construirePied : contrastes, Rétablir / Supprimer, Annuler, Enregistrer). Paysage : deux colonnes ; sous 820 px de large : empilé.
   function choisirOnglet(o, focus) {
     if (ed.onglet === o) return;
@@ -166,7 +164,7 @@
   }
   function vueEdition(box) {
     const tete = el("div", "th-tete");
-    box.appendChild(APP.retour(() => APP.siModifie(modifie(), versListe), occupe));
+    tete.appendChild(bouton("b-small hb-retour", "← Retour", versListe));
     tete.appendChild(el("div", "th-titre", ed.perso ? (ed.id ? "Thème créé" : "Nouveau thème") : "Modifier « " + ed.modele.nom + " »"));
     const ongs = el("div", "th-ongs");
     ongs.setAttribute("role", "tablist"); ongs.setAttribute("aria-label", "Réglages du thème");

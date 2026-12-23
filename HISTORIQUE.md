@@ -17,9 +17,6 @@
 - Révision 6 (21/12/2026) : « Réglages » en première ligne de l'onglet Plus, avec une roue crantée ; Réglages, Gestion, Écran et Scénario par ordre alphabétique ; « Appareils autorisés » devient « Clients autorisés » ; application Android : « Réglages de l'application » devient « À propos », caractéristiques de l'application en tête, « ← Réglages » (et le Retour) ramène aux Réglages.
 - Révision 6 : automatisations : nouvelle condition « Transports » (minutes avant le prochain départ d'un arrêt suivi).
 - Révision 7 (21/12/2026) : transports : itinéraire direct, « Choisir l'arrivée » sous un arrêt suivi ne garde que les trains et bus qui y vont sans changer (toutes missions RER confondues), avec l'heure d'arrivée et la durée ; « APK de test » à la demande dans GitHub Actions (application « Domowa essai », sans banc) ; versions d'essai du serveur : « Versions d'essai » dans Mises à jour (Domowa essai) ou ./maj.sh essai on, étiquettes v2.6-N-essaiK ignorées par les autres installations.
-- Bouton retour (23/12/2026) : une flèche « ← » seule, une par écran, en haut à gauche ; elle ramène à l'écran d'où l'on vient, comme le Retour d'Android (éditeurs d'animation et d'automatisation compris) ; confirmation avant de quitter une scène, un thème ou une pièce avec des changements non enregistrés.
-- Flèche et croix (23/12/2026) : même rond, même taille, même trait fin ; croix de fermeture plus grande et plus fine partout (fenêtres, panneaux, bandeaux, alarme, vignette d'une caméra).
-- Boutons à plat (23/12/2026) : plus de relief ni de contour ; un fond uni distingue chaque bouton, l'action principale est en couleur pleine ; dans tous les thèmes, ceux de l'éditeur compris.
 
 ## V2.5 - Scènes complètes et écrans
 - Scènes : une scène garde aussi l'état des autres appareils (chauffage, volets, ventilateur, lecteur…) et peut allumer les lampes en fondu (jusqu'à 60 s) ; « ↶ Revenir à l'état d'avant » pendant 10 minutes après son lancement.

@@ -26,7 +26,7 @@ export const ILLISIBLE = 'Widgets des pièces illisibles sur le serveur (pieces-
 // ou privée (localisation, GPS) : jamais en tuile (règle « Données sensibles ») ; panneau avec une capacité : invalide. Bloc d'un autre genre (widget à venir : horloge…) : null ici.
 // Étape meteo-widget (demande du 17/12 : « 3 différents : 1 complet, 1 compact, et 1 très compact ») : widget sans équipement {widget: 'meteo', format} (WIDGETS ;
 // lu par meteo() de modules/meteo.mjs, rien de plus côté serveur) ; ignoré (perdu s'il réécrit le fichier) par une version précédente.
-export const WIDGETS = Object.freeze({ meteo: Object.freeze(['complet', 'compact', 'compact-heures', 'tres-compact']) });
+export const WIDGETS = Object.freeze({ meteo: Object.freeze(['complet', 'compact', 'tres-compact']) });
 function bloc(b) {
   if (objet(b) && b.widget !== undefined) {
     const f = Object.prototype.hasOwnProperty.call(WIDGETS, b.widget) ? WIDGETS[b.widget] : null;

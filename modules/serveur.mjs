@@ -37,7 +37,7 @@ export const USINE = 'usine'; // operation « reglages d'usine » de relancer (j
 export const MOT_USINE = 'REINITIALISER'; // texte a taper (accents et casse ignores)
 const sansAccent = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
 // Operation du serveur qu'un redemarrage couperait : message du refus, sinon null
-export function occupeServeur() {
+function occupeServeur() {
   if (majEnCours()) return 'Une mise à jour est en cours : elle redémarre le serveur elle-même.';
   if (appairageEnCours()) return 'Un appairage de hub est en cours : réessayer ensuite.';
   if (verrou.pris) return 'Une opération sur les pièces est en cours : réessayer ensuite.';

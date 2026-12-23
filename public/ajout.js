@@ -71,7 +71,7 @@
     const parAdr = (familles || []).filter((f) => f.parAdresse !== false);
     if (parAdr.length) t.appendChild(tuile("Par adresse", parAdr.map((f) => f.nom).join(", ") + " : adresse IP", () => assistant({}), "aj-t-adresse"));
     (familles || []).forEach((f) => { const w = fenetres[f.famille]; if (f.parAdresse === false && w) t.appendChild(tuile(w.titre, w.sous, w.ouvrir, "aj-t-" + f.famille)); });
-    if (APP.camerasOpen) t.appendChild(tuile("Caméra", "Recherche ONVIF", () => APP.depuis(ouvrir, () => APP.camerasOpen()), "aj-t-camera"));
+    if (APP.camerasOpen) t.appendChild(tuile("Caméra", "Recherche ONVIF", () => { fermer(); APP.camerasOpen(); }, "aj-t-camera"));
     R.appendChild(t);
     g.appendChild(L); g.appendChild(R);
     body.appendChild(g);
@@ -179,7 +179,7 @@
         if (!(A.pem || "").trim()) { A.erreur = "Collez la chaîne de confiance."; rendreA(); return; }
         poster("/api/shelly/confiance", { pem: A.pem }, () => { A.pem = ""; A.etape = "adresse"; identifier(); });
       }));
-      b.appendChild(APP.retour(() => { A.etape = "adresse"; A.erreur = ""; rendreA(); }, A.occupe));
+      const rt = el("button", "b-small hb-retour", "← Retour"); rt.onclick = () => { A.etape = "adresse"; A.erreur = ""; rendreA(); }; rt.disabled = A.occupe; b.appendChild(rt);
     } else if (A.etape === "mdp") {
       b.appendChild(el("div", "hb-etape", (A.id.nom || "Appareil") + " est protégé par un mot de passe."));
       let mdp = "";
@@ -192,7 +192,7 @@
       b.appendChild(el("div", "hb-note", A.id.mdpGarde ? APP.lieu("Envoyé une fois ; gardé sur cet appareil dans un fichier protégé (l'appareil le demande à chaque commande), jamais renvoyé.") : "Envoyé une fois au serveur ; seul un code dérivé est gardé, jamais le mot de passe."));
       if (A.erreur) b.appendChild(el("div", "hb-err", A.erreur));
       b.appendChild(bouton("b-main hb-large aj-suivant", A.occupe ? "Ajout…" : "Ajouter", envoyer));
-      b.appendChild(APP.retour(() => { A.etape = "adresse"; A.erreur = ""; rendreA(); }, A.occupe));
+      const r = el("button", "b-small hb-retour", "← Retour"); r.onclick = () => { A.etape = "adresse"; A.erreur = ""; rendreA(); }; r.disabled = A.occupe; b.appendChild(r);
       setTimeout(() => { if (c.i.isConnected && !(avecUtil && !A.util)) c.i.focus(); }, 0);
     } else {
       const d = A.ajoute, n = (d.sorties || []).length;

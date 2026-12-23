@@ -10,9 +10,7 @@ html.role-usage #status::after{content:none}
 .hb-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px}
 .hb-titre{font-size:21px;font-weight:500}
 .hb-ics{display:flex}
-.hb-ics>.hb-ic{margin-left:8px}
-/* Étape croix-fine : flèche, croix de fermeture et « ? » : même rond de 44 px ; flèche et croix : même trait fin (TRAIT de fenetres.js) */
-.hb-ic,.hb-croix,.hb-fleche{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;margin:0;padding:0;border-radius:50%;background:var(--bouton);border:1px solid transparent;color:var(--text);font-size:20px}
+.hb-ic{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;margin-left:8px;padding:0;border-radius:50%;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--text);font-size:20px}
 .hb-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 18px 18px}
 .hb-panel-l{width:1000px;max-width:96%} /* étape fenetres-cadre : fenêtre large (sélecteur du lave-linge, ancien .sc-large) */
 .hb-tete{flex:1;display:flex;align-items:center;min-width:0;margin:0 12px 0 14px} /* à côté du titre : pastille de la pièce d'un appareil (ancien .sc-tete) */
@@ -34,12 +32,12 @@ html.role-usage #status::after{content:none}
 .hb-rang{display:flex;align-items:center;gap:10px;margin-top:10px}
 .hb-rang .b-main{flex:1}
 .hb-large{display:block;width:100%;margin-top:10px}
-.hb-deco{width:100%;margin-top:10px;background:var(--bouton-danger);color:var(--danger-77);border:1px solid transparent;font-weight:500;border-radius:16px}
+.hb-deco{width:100%;margin-top:10px;background:linear-gradient(180deg,var(--surface-16),var(--surface-10));color:var(--danger-77);border:1px solid var(--danger-68-a45);font-weight:500;border-radius:16px}
 .hb-deco.arme{background:var(--danger-23);color:var(--neutre-100);border-color:var(--danger-68)}
-.hb-trouve{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:50px;margin-top:8px;padding:0 14px;border-radius:14px;background:var(--bouton);border:1px solid transparent;color:var(--text);font-weight:400}
+.hb-trouve{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:50px;margin-top:8px;padding:0 14px;border-radius:14px;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--text);font-weight:400}
 .hb-trouve.sel{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
 .hb-tadr{font-size:17px}
-.hb-tnom{margin-left:12px;font-size:14px;color:var(--bouton-attenue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb-tnom{margin-left:12px;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hb-lab{display:block;margin:14px 2px 6px;font-size:14px;color:var(--texte-70)}
 .hb-in{width:100%;height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--trait-18);background:var(--surface-7);color:var(--text);font-size:17px}
 .hb-duo{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:0 12px} /* V2.0 : champ court (port) à droite du précédent */
@@ -50,6 +48,7 @@ html.role-usage #status::after{content:none}
 .hb-prog{height:100%;width:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent-55),var(--accent-68));transition:width .25s linear}
 .hb-ok{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--succes-13);color:var(--succes-78);font-size:14px;line-height:1.4}
 .hb-err{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--danger-16);color:var(--danger-85);font-size:14px;line-height:1.4}
+.hb-retour{margin:0}
 .hb-p{margin:6px 0;font-size:15px;line-height:1.45;word-break:break-word}
 /* Étape fenetres-regle : petite fenêtre de confirmation (APP.confirmer de fenetres.js), centrée dans les deux versions ; z-index au-dessus d'une fenêtre ouverte */
 .fc-voile{z-index:60;padding:16px}
@@ -60,22 +59,19 @@ html.role-usage #status::after{content:none}
 .fc-pied .b-small{margin-right:0}
 .fc-pied button{min-width:110px;min-height:46px;padding:0 18px}
 /* Étape plus-ecrans : même cadre rendu en écran (APP.cadre o.ecran, fenetres.js) : à la place des vues (inséré avant elles, qui sont masquées), barre d'onglets visible,
-   sans voile ni carte ; flèche en tête, titre à côté ; marges de l'encoche comme une vue */
+   sans voile ni carte ; « ← <parent> » en tête (.hb-precedent), titre à côté ; marges de l'encoche comme une vue */
 .hb-scrim.hb-ecran{position:static;flex:1;min-height:0;min-width:0;z-index:auto;display:flex;align-items:stretch;justify-content:stretch;background:none}
 .hb-ecran ~ .view{display:none}
 .hb-scrim.hb-ecran > .hb-panel{flex:1;width:auto;max-width:none;height:auto;max-height:none;min-height:0;min-width:0;border:0;border-radius:0;background:transparent;box-shadow:none;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 .hb-ecran .hb-head{justify-content:flex-start;gap:12px;padding:12px 12px 6px}
 .hb-ecran .hb-titre{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* Étape bouton-retour : flèche seule, une par écran, à gauche du titre */
-.hb-head .hb-fleche{margin-right:12px}
-.hb-ecran .hb-head .hb-fleche{margin-right:0}
-.hb-fleche ~ .hb-ics{margin-left:auto}
+.hb-precedent{flex:none;min-height:44px;margin:0;padding:0 16px}
 .hb-ecran .hb-ics{margin-left:auto}
 .hb-ecran .hb-body{padding:4px 12px 24px}
 /* V1.6 : smartphone (classe tel) : fenêtres à cadre hb- (Hubs, Nouvelle pièce, Pièces, Ranger, choix de pièce, éditeur d'animation, Mise à jour, Clients autorisés) en plein écran ;
    tête en haut, corps qui défile, marges de l'encoche et de la barre de gestes. */
 .tel .hb-scrim:not(.fc-voile):not(.hb-ecran){align-items:stretch;justify-content:stretch}
-.tel .hb-panel:not(.fc-panel):not(.hb-ecran-p){width:100%;max-width:none;height:100%;max-height:none;border:0;border-radius:0;background:var(--fenetre-plein);box-shadow:none;padding:max(env(safe-area-inset-top),var(--barre-etat,0px)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.tel .hb-panel:not(.fc-panel):not(.hb-ecran-p){width:100%;max-width:none;height:100%;max-height:none;border:0;border-radius:0;background:var(--fenetre-plein);box-shadow:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .tel .hb-head{padding:10px 14px 8px}
 .tel .hb-head .hb-titre{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tel .hb-body{padding:4px 14px 18px}

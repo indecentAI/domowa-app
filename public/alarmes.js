@@ -24,7 +24,7 @@
     if (!b) {
       b = el("div", "al-bandeau hidden"); b.id = "alarme"; b.setAttribute("role", "alert");
       const t = el("button", "al-texte", ""), x = el("button", "al-fermer", "");
-      x.innerHTML = APP.CROIX; x.setAttribute("aria-label", "Fermer l'alarme");
+      x.setAttribute("aria-label", "Fermer l'alarme");
       t.onclick = () => { const a = b._a; if (a && APP.equipements && APP.equipements.montrer) { APP.nav.vue("equip"); APP.equipements.montrer(a.id); } };
       x.onclick = (e) => { e.stopPropagation(); const a = b._a; if (a) fermees[cle(a)] = true; rendre(); };
       b.appendChild(t); b.appendChild(x);

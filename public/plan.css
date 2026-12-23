@@ -1,12 +1,13 @@
 /* @zone plan */
 /* plan.css : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser. */
 .rooms{display:flex;flex-wrap:wrap}
-.chip{background:var(--bouton);color:var(--text);min-height:46px;margin:0 8px 8px 0;font-size:16px;border:1px solid transparent}
+.chip{background:var(--card2);color:var(--muted);min-height:46px;margin:0 8px 8px 0;font-size:16px;border:1px solid var(--line)}
 .chip.sel{background:var(--accent-24);color:var(--texte-96-b);border-color:var(--accent)}
-/* Étape piece-entete (demande du 10/12) : ligne du haut d'une pièce : flèche de retour, « Widgets » (pieces-tuiles.js), affichage Plan | Liste (deux segments, piste de 44 px) ;
+/* Étape piece-entete (demande du 10/12) : ligne du haut d'une pièce : « ← Retour », « Widgets » (pieces-tuiles.js), affichage Plan | Liste (deux segments, piste de 44 px) ;
    hors d'une pièce : Tout sélectionner, Aucune, compteur ; pièce sans appareil : Retour et Widgets seulement (pl-vide) */
 .selbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .selbar .b-small{margin:0}
+.pl-retour{display:inline-flex;align-items:center;gap:6px;padding:0 14px 0 10px} /* étape piece-retour : « ← Retour » d'une pièce, en tête de la barre */
 .pl-widgets{display:inline-flex;align-items:center;gap:8px;padding:0 16px 0 12px}
 .eq-piste.pl-vue{flex:none;padding:1px}
 .pl-vue .q-seg{position:relative;min-height:40px;padding:0 18px;font-size:14px}
@@ -39,7 +40,7 @@ body.busy .tiles{pointer-events:none}
 /* V2.4 étape plan-liste : titre « Plan » au-dessus du plan, petit crayon au bout de la ligne, à droite (Organiser ; coche en mode Organiser) ; en mode Organiser, dimensions de la pièce et Réinitialiser à sa gauche (étape plan-dimensions) */
 .pl-tete{flex:none;display:flex;align-items:center;gap:10px;height:44px;margin:0 4px 4px}
 .pl-titre{flex:1;text-transform:uppercase;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
-.pl-crayon{position:relative;flex:none;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bouton);border:1px solid transparent;color:var(--text)}
+.pl-crayon{position:relative;flex:none;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-70)}
 .pl-crayon::after{content:"";position:absolute;inset:-7px;border-radius:50%}
 .pl-crayon.sel{border-color:var(--sel);color:var(--neutre-100);box-shadow:var(--sel-anneau)}
 .left{flex:1;min-width:0;margin-right:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;padding:24px 30px;display:flex;flex-direction:column}
@@ -58,7 +59,7 @@ body.busy .tiles{pointer-events:none}
 .bub.brect .bgloss{border-radius:6px;background:linear-gradient(180deg,var(--reflet-a70) 0,var(--reflet-a0) 30%),linear-gradient(0deg,var(--ombre-a40) 0,var(--ombre-a0) 45%);opacity:.55}
 .bub.blecture .bubble{cursor:default}
 .bval{text-align:center;margin:3px 0 0}
-.brot{position:absolute;right:-10px;top:-10px;z-index:2;width:22px;height:22px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--neutre-100);border:1px solid var(--trait-8-b)}
+.brot{position:absolute;right:-10px;top:-10px;z-index:2;width:22px;height:22px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--neutre-100);border:1px solid var(--trait-8-b);box-shadow:var(--relief-ombre-petit)}
 .brot::after{content:"";position:absolute;inset:-11px;border-radius:50%}
 .tiles.org{border:1px solid var(--accent);background-image:linear-gradient(var(--encre-a12) 1px,transparent 1px),linear-gradient(90deg,var(--encre-a12) 1px,transparent 1px),linear-gradient(var(--encre-a4) 1px,transparent 1px),linear-gradient(90deg,var(--encre-a4) 1px,transparent 1px);background-size:40px 40px,40px 40px,10px 10px,10px 10px;border-color:var(--sel-a55)}
 @media (max-width:820px){
@@ -87,6 +88,8 @@ body.busy .tiles{pointer-events:none}
 .tl-inter.on::before{background:var(--succes-33);border-color:var(--succes-59)}
 .tl-inter.on .tl-bille{background:var(--pouce);transform:translateX(10px)}
 @media (orientation:landscape){.tel #viewLights{flex-direction:row}.tel .left{flex:1;min-width:0}}
+.tel .pl-retour{width:44px;padding:0;justify-content:center} /* étape piece-retour : flèche seule sur le smartphone (barre sur une ligne en 390 px et à côté du panneau en paysage) */
+.tel .pl-retour-t{display:none}
 
 /* V2.4 étape plan-dimensions : dimensions de la pièce (mode Organiser) ; cadre du plan défilant quand la pièce a des dimensions (#plCadre.pl-ratio, sinon sans effet) */
 .pl-dims{display:flex;align-items:center;gap:6px}

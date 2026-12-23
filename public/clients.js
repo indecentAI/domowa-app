@@ -112,7 +112,7 @@
       "La machine du serveur est toujours Admin : on ne se retrouve jamais sans Admin."]],
   ];
   function vueRoles() {
-    body.appendChild(APP.retour(() => { vue = "main"; rendre(); }, occupe));
+    body.appendChild(bouton("b-small hb-retour", "← Retour", () => { vue = "main"; rendre(); }));
     body.appendChild(el("div", "hb-p", "Usage convient à un appareil de la famille ou d'un invité ; Admin à l'appareil de celui qui installe et règle la maison."));
     ROLES.forEach((r) => {
       body.appendChild(el("div", "hb-sec", r[0]));
@@ -152,7 +152,7 @@
   function vueMode(box) {
     const s = d.serveur, dist = s.mode === "distant";
     if (!saisie) saisie = { adresse: dist ? (s.url || "").replace(/^https:\/\//, "").replace(/:\d+$/, "") : ((s.adresses || [])[0] || ""), port: String(s.port || 8443) };
-    box.appendChild(APP.retour(() => { desarmer(); vue = "main"; erreur = ""; saisie = null; rendre(); }, occupe));
+    box.appendChild(bouton("b-small hb-retour", "← Retour", () => { desarmer(); vue = "main"; erreur = ""; saisie = null; rendre(); }));
     const cols = el("div", "ca-cols"), g = el("div", "ca-col"), dr = el("div", "ca-col");
     g.appendChild(el("div", "hb-sec", dist ? "Changer l'adresse" : "Ouvrir aux autres appareils"));
     const f = el("div", "hb-bloc");

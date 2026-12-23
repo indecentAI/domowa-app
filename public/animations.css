@@ -19,14 +19,15 @@
 .an-dot{width:22px;border-radius:7px}
 .an-etat{margin:-2px 0 8px;font-size:13px;color:var(--succes-59)}
 .an-etat.susp{color:var(--alerte-74)}
-.sapply.an-stop{background:var(--bouton-danger);border:1px solid transparent;border-radius:999px;font-weight:600;color:var(--danger-85)}
+.sapply.an-stop{background:linear-gradient(180deg,var(--danger-21),var(--danger-14));border:1px solid var(--danger-68-a45);border-radius:999px;font-weight:600;color:var(--danger-85);box-shadow:var(--relief-ombre)}
 /* Éditeur : tient dans la vue ; la liste des étapes et le formulaire défilent en eux-mêmes */
 #viewAnim>.an-ed{flex:1;min-height:0;display:flex;flex-direction:column}
 #viewAnim:has(>.an-ed){overflow:hidden}
 .an-tete{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .an-tete .sslot{margin:0;font-size:20px}
+.an-retour{margin-right:0;white-space:nowrap}
 .an-nom{flex:1;min-width:120px;height:44px}
-.an-bas{min-height:40px;padding:0 12px;font-size:14px;font-weight:500;border-radius:var(--r-pilule);background:var(--bouton);border:1px solid transparent;color:var(--text);white-space:nowrap;position:relative}
+.an-bas{min-height:40px;padding:0 12px;font-size:14px;font-weight:500;border-radius:var(--r-pilule);background:transparent;border:1px solid var(--trait-21);color:var(--texte-70);white-space:nowrap;position:relative}
 .an-segb::after,.an-bas::after{content:"";position:absolute;left:-1px;right:-1px;top:-3px;bottom:-3px}
 .an-bas.on{background:var(--accent-24);border-color:var(--accent);color:var(--texte-96-b)}
 .an-essai{margin-right:0;white-space:nowrap}
@@ -49,13 +50,13 @@
 .an-et1{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .an-et2{font-size:12px;color:var(--texte-70);line-height:1.3}
 .an-etout{flex:none;display:flex;gap:4px}
-.an-mini{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:var(--bouton);border:1px solid transparent;color:var(--texte-85);font-size:15px;font-weight:500}
+.an-mini{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:var(--surface-7);border:1px solid var(--trait-21);color:var(--texte-85);font-size:15px;font-weight:500}
 .an-ajout{width:100%;margin:2px 0 0}
 .an-champ{margin:10px 10px 0}
 .an-lib{margin-bottom:6px;font-size:12px;letter-spacing:var(--sec-espace);text-transform:uppercase;color:var(--muted)}
-.an-lampes{width:100%;min-height:44px;padding:6px 12px;text-align:left;font-size:14px;font-weight:400;line-height:1.35;border-radius:12px;background:var(--bouton);border:1px solid transparent;color:var(--text)}
+.an-lampes{width:100%;min-height:44px;padding:6px 12px;text-align:left;font-size:14px;font-weight:400;line-height:1.35;border-radius:12px;background:var(--surface-7);border:1px solid var(--trait-21);color:var(--text)}
 .an-seg{display:flex;flex-wrap:wrap;gap:6px}
-.an-segb{min-height:40px;padding:0 12px;font-size:14px;font-weight:500;border-radius:var(--r-pilule);background:var(--bouton);border:1px solid transparent;color:var(--text);position:relative}
+.an-segb{min-height:40px;padding:0 12px;font-size:14px;font-weight:500;border-radius:var(--r-pilule);background:var(--surface-7);border:1px solid var(--trait-21);color:var(--texte-70);position:relative}
 .an-segb.on{background:var(--accent-24);border-color:var(--accent);color:var(--texte-96-b)}
 .an-grille{display:flex;flex-wrap:wrap}
 .an-grille .an-champ{min-width:150px}
@@ -69,7 +70,7 @@
 .an-reglages .q-card{flex:1 1 320px;max-width:560px;margin:0}
 /* Fenêtres : choix des lampes, modèles, animation d'un scénario */
 .an-lgrille{display:flex;flex-wrap:wrap;gap:8px}
-.an-lampe{display:flex;align-items:center;gap:10px;width:calc(50% - 4px);min-height:50px;padding:6px 12px;text-align:left;font-weight:400;border-radius:14px;background:var(--bouton);border:1px solid transparent}
+.an-lampe{display:flex;align-items:center;gap:10px;width:calc(50% - 4px);min-height:50px;padding:6px 12px;text-align:left;font-weight:400;border-radius:14px;background:var(--surface-7);border:1px solid var(--trait-21)}
 .an-lampe.sel{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
 .an-num{flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;background:var(--accent-20);color:var(--neutre-100)}
 .an-lampe:not(.sel) .an-num{background:transparent;border:1px dashed var(--trait-28)}
@@ -77,7 +78,7 @@
 .an-lnom{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .an-lcap{font-size:12px;color:var(--muted);line-height:1.3}
 .an-ok{flex:1}
-.an-modele{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin-top:8px;padding:8px 14px;text-align:left;font-weight:400;border-radius:14px;background:var(--bouton);border:1px solid transparent}
+.an-modele{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin-top:8px;padding:8px 14px;text-align:left;font-weight:400;border-radius:14px;background:var(--surface-7);border:1px solid var(--trait-21)}
 .an-modele.sel{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
 .an-mic{flex:none;width:30px;display:flex;justify-content:center;color:var(--accent-91)}
 /* Carte « Animations » de la ligne Actions de l'accueil (home.js, APP.homeActions) */
@@ -119,7 +120,7 @@
 @media (orientation:landscape){
  .tel .an-tete{gap:6px}
  .tel .an-tete .an-nom{min-width:60px}
- .tel .an-tete .an-bas,.tel .an-tete .an-essai,.tel .an-tete .an-enr{padding:0 10px;min-height:44px}
+ .tel .an-tete .an-bas,.tel .an-tete .an-essai,.tel .an-tete .an-enr,.tel .an-tete .an-retour{padding:0 10px;min-height:44px}
  .tel .an-corps{flex-direction:row;overflow:hidden}
  .tel .an-etapes{width:40%;overflow-y:auto}
  .tel .an-form{overflow-y:auto}
