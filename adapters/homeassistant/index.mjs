@@ -3,6 +3,7 @@ import { HttpError } from '../../core/http.mjs';
 import { log, borne } from '../../core/outils.mjs';
 import { salle } from '../../modules/pieces-registre.mjs';
 import { obtenir, envoyer, erreur, erreurCode } from './connexion.mjs';
+import { creerScene } from './scenes.mjs';
 import { depuisEtats, versModele, versEquipements, retenue, entiteDe, actionLumiere, MAX_APPAREILS, scenesDepuisEtats, lancerScene, SCENE_ENTITE, nomScene, zonesDe, rangeablesDe, piecesParElement, zonablesDe, viseZone, ICONES_ZONE } from './modele.mjs';
 import { lireRegistre, renommerEntite, renommerAppareil, changerZone, creerZone, modifierZone, supprimerZone, lireConfigs } from './registre.mjs';
 import { masquer } from './ecriture.mjs';
@@ -141,5 +142,13 @@ export const scenesHub = {
   lister: async () => { const e = await obtenir('/api/states', { delai: 8000 }); if (!Array.isArray(e)) throw erreurCode('HA_REPONSE'); return scenesDepuisEtats(e); },
   lancer: async (id, o) => { const a = lancerScene(id, o); await envoyer(a.chemin, a.corps); },
   renommer: async (id, nom) => { if (!SCENE_ENTITE.test(String(id))) throw new HttpError(404, 'Scène inconnue.'); await renommerEntite(id, nomScene(nom)); },
+  // V2.6 etape scenes-dans-hub : scene creee dans Home Assistant (scenes.mjs) ; jeton accepte en lecture mais refuse ici = utilisateur non administrateur
+  creer: (contenu) => creerScene({
+    etats: async () => { const e = await obtenir('/api/states', { delai: 8000 }); if (!Array.isArray(e)) throw erreurCode('HA_REPONSE'); return e; },
+    poster: async (chemin, corps) => {
+      try { await envoyer(chemin, corps); }
+      catch (e) { if (e && e.code === 'HA_JETON') throw erreurCode('HA_ADMIN'); if (e && e.code === 'HA_REFUS' && e.statut === 404) throw erreurCode('HA_SCENES'); throw e; }
+    },
+  }, contenu),
 };
 // FIN

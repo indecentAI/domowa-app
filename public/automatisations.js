@@ -522,7 +522,7 @@
         const k = a.conditions.find((x) => x.element === c.element && x.cap === c.cap);
         if (!k) return;
         if (k.type === "plage") f.appendChild(segs([["bas", "Bas de la plage"], ["haut", "Haut de la plage"]], c.partie, (v) => { c.partie = v; f.refaire(); }, "au-segs-l"));
-        champsComparaison(f, c, k.type === "plage" ? "nombre" : k.type, k, k.unite);
+        champsComparaison(f, c, k.type === "plage" ? "nombre" : k.type === "nombre" && typeof c.valeur === "string" ? "texte" : k.type, k, k.unite); // état en texte enregistré, valeur inconnue en ce moment
         champDepuis(f, c);
       } else if (c.source === "meteo") {
         champLieu(f, c);

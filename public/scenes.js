@@ -11,8 +11,9 @@
     var i;
     if (motif) box.appendChild(el("p", "", motif)); // V2.3 étape donnees-durables : scenarios.json illisible sur le serveur
     barreRetour(box);
-    if (!APP.scenes.length && !APP.scenesHub.length) { if (!motif) box.appendChild(el("p", "", "Aucune scène enregistrée.")); return; }
+    if (!APP.scenes.length && !APP.scenesHub.length && !motif) box.appendChild(el("p", "shub-vide", "Aucune scène enregistrée."));
     for (i = 0; i < APP.scenes.length; i++) box.appendChild(card(APP.scenes[i]));
+    ligneExecution(box);
     for (i = 0; i < APP.scenesHub.length; i++) box.appendChild(carteHub(APP.scenesHub[i]));
   };
 
@@ -59,10 +60,38 @@
   // V2.1 étape scenes-hub (cartes §17) : scènes du hub à côté des scénarios de Domo-wa, tuiles marquées « hub » ; Lancer (POST /api/scenes-hub/lancer) ;
   // pendant le délai d'annulation du hub (annulable, en s), « Annuler · N s » (POST /api/scenes-hub/annuler) ; V2.5 : renommer une scène renommable (crayon, Admin) ; rien d'autre ne se modifie sur le hub.
   // V2.5 étape scenes-hub-fav : icône (choisie comme pour une scène de Domowa ; icône du hub par défaut) et favori (étoile ; accueil, carte Scènes), notés par Domowa.
+  // V2.6 étape scenes-dans-hub : APP.hubScenes {execution (false : aucune scène du hub montrée ni lancée depuis Domowa), creation (adaptateurs où l'éditeur peut créer une scène)} ;
+  // APP.scenesHub ne porte que les scènes montrées (vide si execution false), APP.prendreScenesHub(réponse des routes /api/scenes-hub) les pose.
   APP.scenesHub = [];
+  APP.hubScenes = { execution: true, creation: [], n: 0 };
   var annulables = {}, lancement = null, fondus = {};
   function rendre() { if (APP.scenes) APP.renderScenes(); if (APP.renderHome) APP.renderHome(); } // APP.scenes absent : scénarios pas encore lus (accueil)
-  function prendreHub(d) { if (d && Array.isArray(d.scenes)) { APP.scenesHub = d.scenes; rendre(); } }
+  function prendreHub(d) {
+    if (!d || !Array.isArray(d.scenes)) return;
+    APP.hubScenes = { execution: d.execution !== false, creation: Array.isArray(d.creation) ? d.creation : [], n: d.scenes.length };
+    APP.scenesHub = APP.hubScenes.execution ? d.scenes : [];
+    rendre();
+  }
+  APP.prendreScenesHub = prendreHub;
+  // Interrupteur « Scènes du hub » (appareil Admin) : avant les tuiles du hub ; absent sans hub qui a, ou peut avoir, des scènes
+  function ligneExecution(box) {
+    var h = APP.hubScenes, b, t, it;
+    if (!(h.n || h.creation.length || !h.execution)) return;
+    b = el("button", "shub-exec adm"); b.type = "button"; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", h.execution ? "true" : "false");
+    t = el("span", "se-seultxt");
+    t.appendChild(el("span", "se-n", "Scènes du hub" + (h.n ? " (" + h.n + ")" : "")));
+    t.appendChild(el("span", "se-v", h.execution ? "ON : affichées ici et lancées depuis Domowa." : "OFF : masquées et jamais lancées par Domowa, automatisations comprises. Le hub les garde."));
+    it = el("span", "tl-inter" + (h.execution ? " on" : "")); it.setAttribute("aria-hidden", "true"); it.appendChild(el("span", "tl-bille"));
+    b.appendChild(t); b.appendChild(it);
+    b.onclick = function () {
+      b.disabled = true;
+      APP.api("POST", "/api/scenes-hub/execution", { actif: !h.execution }, function (err, d) {
+        if (err) { b.disabled = false; APP.banner(err, "err"); return; }
+        prendreHub(d);
+      });
+    };
+    box.appendChild(b);
+  }
   function chargerHub() {
     APP.api("GET", "/api/scenes-hub", null, function (err, d) {
       if (err || !d || !Array.isArray(d.scenes)) return; // serveur ancien ou hub en panne : scénarios seuls

@@ -5,7 +5,7 @@
 // Journal : nombres seulement (règles, déclenchements, échecs), jamais un nom d'appareil, une valeur ni une position.
 import { HttpError } from '../core/http.mjs';
 import { log, lireStrict, signalerIllisible, ecrireJson, nouvelId } from '../core/outils.mjs';
-import { equipementsDe, ecouteActive, surChangement, pannesReelles, lister, ecrireCapacite, actionScene, PRIORITE } from '../core/appareils.mjs';
+import { equipementsDe, ecouteActive, surChangement, pannesReelles, lister, ecrireCapacite, PRIORITE } from '../core/appareils.mjs';
 import { estOnOff } from '../core/modele.mjs';
 import { valider, evaluerRegle, emballee, LIMITES, feuilles, cleTransport } from './automatisations-regles.mjs';
 
@@ -31,8 +31,8 @@ export function lireFichier(lire = lireStrict) {
 
 // Actions réelles (remplacées dans les essais unitaires)
 async function actionsReelles() {
-  const [{ executer }, { toutOff }, { jouerEnregistree }, anim, donnees] = await Promise.all([
-    import('./lots.mjs'), import('./tout-off.mjs'), import('./scenarios.mjs'), import('./animations-moteur.mjs'), import('./animations-donnees.mjs')]);
+  const [{ executer }, { toutOff }, { jouerEnregistree }, anim, donnees, { lancerSceneHub }] = await Promise.all([
+    import('./lots.mjs'), import('./tout-off.mjs'), import('./scenarios.mjs'), import('./animations-moteur.mjs'), import('./animations-donnees.mjs'), import('./scenes-hub.mjs')]);
   const P = PRIORITE.automatisation;
   const echecs = (r) => (r && Array.isArray(r.failed) ? r.failed.map((f) => (f.name || f.id) + ' : ' + f.reason) : []);
   return {
@@ -45,7 +45,7 @@ async function actionsReelles() {
     },
     tout_off: async () => echecs((await toutOff('automatisation tout-off')).corps),
     scene: async (a) => echecs(await jouerEnregistree(a.id, P)),
-    scene_hub: async (a) => { await actionScene(a.id, 'lancer', { priorite: P }); return []; },
+    scene_hub: async (a) => { await lancerSceneHub(a.id, { priorite: P }); return []; },
     animation: async (a) => {
       if (!a.marche) { anim.arreter(a.id); return []; }
       const x = donnees.lireAnimations().liste.find((y) => y && y.id === a.id);

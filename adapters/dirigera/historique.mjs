@@ -3,7 +3,6 @@
 // (evenements.mjs : passages). La documentation de la bibliotheque ne cite que les capteurs d'ouverture : le journal n'est retenu pour un capteur que s'il donne des valeurs booleennes
 // dans les deux sens (vrai et faux) ; sinon, ou si le hub ne connait pas la route, memoire. Contenu jamais journalise.
 import { log, borne } from '../../core/outils.mjs';
-import { auHub } from './connexion.mjs';
 import { passages } from './evenements.mjs';
 
 const LIMITE = 1000, DELAI_JOURNAL = 5000;
@@ -16,7 +15,10 @@ export function pointsDe(entrees, id) {
 }
 let signale = false;
 async function journal(id) {
-  try { return pointsDe(await borne(() => auHub((c) => c.activityLog.list({ deviceId: id, limit: LIMITE })), DELAI_JOURNAL), id); } catch (e) {
+  try {
+    const { auHub } = await import('./connexion.mjs'); // charge a l'usage : pointsDe reste essayable sans la bibliotheque dirigera (controle GitHub sans npm)
+    return pointsDe(await borne(() => auHub((c) => c.activityLog.list({ deviceId: id, limit: LIMITE })), DELAI_JOURNAL), id);
+  } catch (e) {
     if (!signale) { signale = true; log('dirigera : journal d\'activité du hub illisible, historique tenu par le serveur'); }
     return null;
   }

@@ -71,6 +71,7 @@ body.busy .scenes{pointer-events:none}
 @media (orientation:portrait){.se-barre{left:calc(12px + env(safe-area-inset-left));bottom:calc(76px + env(safe-area-inset-bottom));flex-wrap:wrap}}
 .tel .scenes{gap:12px}
 .tel .scard{width:100%;margin:0}
+.tel .shub-exec{margin:0}
 @media (orientation:landscape){.tel .scard{width:calc(50% - 6px)}}
 .tel .scenebar{order:1;align-self:stretch;position:sticky;bottom:-24px;z-index:2;flex-wrap:wrap;margin:auto -12px -24px;padding:10px 12px 12px;background:var(--bg);border-top:1px solid var(--ligne-a14)}
 .tel .scenebar .hint{order:-1;flex:1 1 100%;margin:0 0 8px}
@@ -80,6 +81,10 @@ body.busy .scenes{pointer-events:none}
 @media (orientation:portrait){.tab .scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.tab .scard{width:auto;margin:0}}
 /* V2.1 étape scenes-hub : scènes du hub (scenes.js, carteHub) : puce « hub », bouton Annuler pendant le délai du hub */
 /* V2.6 étape scenes-largeur : nom entier sur sa propre ligne (les scènes de Home Assistant commencent souvent pareil), sous l'icône, la puce, le crayon et l'étoile */
+/* V2.6 étape scenes-dans-hub : interrupteur « Scènes du hub » (scenes.js, ligneExecution), sur toute la largeur, avant les tuiles du hub */
+.shub-exec{flex:1 1 100%;grid-column:1/-1;display:flex;align-items:center;gap:12px;min-height:58px;margin:0 12px 12px 0;padding:8px 0 8px 16px;border:1px solid transparent;border-radius:16px;background:var(--bouton);color:var(--text);font:inherit;text-align:left}
+.shub-exec .se-v{white-space:normal;color:var(--bouton-attenue)}
+.shub-vide{flex:1 1 100%;grid-column:1/-1}
 .shub .shead{flex-wrap:wrap}
 .shub .sname{order:1;flex:1 1 100%;margin-top:8px;white-space:normal;overflow-wrap:anywhere}
 .shub-puce{flex:none;margin-right:auto;padding:2px 8px;border-radius:var(--r-etiquette);background:var(--surface-18-c);color:var(--accent-79);font-size:12px;font-weight:500}

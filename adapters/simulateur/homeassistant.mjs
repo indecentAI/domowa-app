@@ -226,7 +226,7 @@ const virgule = (v) => String(v).replace('.', ',');
 const dom = (e) => e.split('.')[0];
 
 export function creerHa(horloge = () => Date.now()) {
-  const etats = depart(), reg = registre(), avant = new Map(), origines = new Map();
+  const etats = depart(), reg = registre(), avant = new Map(), origines = new Map(), scenes = new Map();
   let joint = true;
   const iso = () => new Date(horloge()).toISOString();
   const trouver = (e) => { const st = etats.find((x) => x.entity_id === e); if (!st) throw new HttpError(404, 'Entité absente de Home Assistant simulé.'); return st; };
@@ -241,6 +241,18 @@ export function creerHa(horloge = () => Date.now()) {
     if (!f || !st || dom(st.entity_id) !== k.split('/')[0]) throw new HttpError(400, 'Commande refusée par Home Assistant simulé.');
     if (st.state === 'unavailable') throw new HttpError(503, 'Appareil simulé injoignable.');
     if (changer(st, () => f(st, corps, iso())) === false) throw new HttpError(400, 'Commande refusée par Home Assistant simulé.');
+    if (k === 'scene/turn_on') for (const [e, v] of Object.entries(scenes.get(st.entity_id) || {})) {
+      const x = etats.find((y) => y.entity_id === e);
+      if (x && x.state !== 'unavailable') changer(x, () => { const { state, ...attributs } = v; x.state = state; Object.assign(x.attributes, attributs, dom(e) === 'light' && state === 'off' ? { brightness: null, color_mode: null } : {}); });
+    }
+  }
+  // V2.6 etape scenes-dans-hub : POST /api/config/scene/config/<id> {name, entities, metadata} (adapters/homeassistant/scenes.mjs) ; la scene creee rejoue ses entites a scene.turn_on
+  function creerScene(chemin, corps) {
+    accessible();
+    const id = String(chemin).split('/').pop(), base = 'scene.' + (corps.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'scene');
+    let e = base; for (let i = 2; etats.some((x) => x.entity_id === e); i++) e = base + '_' + i;
+    scenes.set(e, copie(corps.entities));
+    etats.push({ entity_id: e, state: 'unknown', attributes: { friendly_name: corps.name, id, entity_id: Object.keys(corps.entities) }, last_changed: iso(), last_updated: iso() });
   }
   const lire = () => { accessible(); return copie(etats); };
   const versSimu = (e) => ({ ...e, id: 'simulateur:' + e.idNatif, hub: 'simulateur' });
@@ -320,7 +332,7 @@ export function creerHa(horloge = () => Date.now()) {
   }
 
   return {
-    panneau, agir, service, etats: () => copie(etats), joignable: () => joint,
+    panneau, agir, service, creerScene, etats: () => copie(etats), joignable: () => joint,
     // V2.5 etape scenes-ha-nom : config/entity_registry/update {name} simule (nom choisi, null = nom d'origine)
     renommer: (e, nom) => { accessible(); const st = trouver(e); if (!origines.has(e)) origines.set(e, st.attributes.friendly_name); st.attributes.friendly_name = nom === null ? origines.get(e) : nom; st.last_updated = iso(); },
     // V2.5 etape equipement-nom : config/device_registry/update {name_by_user} simule (null = nom d'origine) ; appareil absent du registre : 404 comme not_found

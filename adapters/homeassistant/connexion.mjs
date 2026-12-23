@@ -83,6 +83,8 @@ export const ACTIONS = Object.freeze([
   '/api/services/vacuum/locate', '/api/services/vacuum/set_fan_speed',
   '/api/services/lawn_mower/start_mowing', '/api/services/lawn_mower/pause', '/api/services/lawn_mower/dock',
 ]);
+// V2.6 etape scenes-dans-hub : creer une scene (scenes.mjs) ; identifiant = heure en ms, comme l'editeur de Home Assistant ; seule ecriture REST hors actions
+export const SCENE_CONFIG = /^\/api\/config\/scene\/config\/\d{13}$/;
 // GET vers une adresse donnee (appairage) ou celle du fichier ; -> JSON. Codes : HA_RESEAU, HA_DELAI, HA_JETON (401, 403), HA_REDIRECTION (3xx), HA_HTTP (autre statut, statut),
 // HA_REPONSE (pas du JSON), HA_TROP (plus de 8 Mo).
 export const obtenir = (chemin, opts = {}) => demande('GET', chemin, null, opts);
@@ -93,7 +95,7 @@ function demande(methode, chemin, corps, { adresse, port, jeton, delai = 8000 } 
   return new Promise((resolve, reject) => {
     let t, texte = null;
     try {
-      if (methode === 'GET' ? !CHEMINS.some((re) => re.test(chemin)) : !ACTIONS.includes(chemin)) throw erreurCode('HA_CHEMIN');
+      if (methode === 'GET' ? !CHEMINS.some((re) => re.test(chemin)) : !(ACTIONS.includes(chemin) || SCENE_CONFIG.test(chemin))) throw erreurCode('HA_CHEMIN');
       if (methode === 'POST') texte = JSON.stringify(corps);
       t = adresse ? { adresse, port, jeton } : cible();
       if (!privee(t.adresse) || !portValide(t.port)) throw erreurCode('HA_ADRESSE');
@@ -165,6 +167,7 @@ export function erreur(e) {
   if (code === 'HA_HORS_REGISTRE') return [409, 'Cette scène n\'a pas d\'identifiant unique dans Home Assistant : renommez-la dans Home Assistant.'];
   if (code === 'HA_APPAREIL_ABSENT') return [404, 'Appareil introuvable dans le registre de Home Assistant.'];
   if (code === 'HA_ADMIN') return [502, 'Home Assistant refuse : le jeton doit être celui d\'un utilisateur administrateur.'];
+  if (code === 'HA_SCENES') return [502, 'Home Assistant ne propose pas son éditeur de scènes (« default_config: » absent de configuration.yaml ?).'];
   if (code === 'HA_ZONE') return [409, 'Home Assistant refuse de changer la zone de cet appareil.'];
   if (code === 'HA_ZONE_ENTITE') return [409, 'Cet appareil n\'a pas d\'identifiant unique dans Home Assistant : il ne peut pas y être rangé dans une zone.'];
   if (code === 'HA_ZONE_NOM') return [409, 'Home Assistant refuse ce nom de zone (déjà pris ?).'];

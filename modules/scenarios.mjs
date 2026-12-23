@@ -145,6 +145,20 @@ function verifierContenu(t) {
   if (t.equipements.length > MAX_LIGNES_SCENE) throw new HttpError(400, 'Trop de réglages dans une scène (' + MAX_LIGNES_SCENE + ' au plus).');
   if (!t.lights.length && !t.equipements.length) throw new HttpError(400, 'Aucun réglage à enregistrer pour ces appareils.');
 }
+// Nouvelle scene {name, ids, equipements, seul?, valeurs?} (scene de Domowa, ou du hub : modules/scenes-hub.mjs) : demande verifiee, puis contenu {lights, equipements} (valeurs choisies, sinon etat actuel)
+export function demandeScene(body) {
+  return { name: cleanName(body && body.name), choix: verifierChoix(body.ids, body.equipements), seuls: new Set(listeIds(body.seul, /^[A-Za-z0-9_.:-]{1,201}$/, 'Liste « ON/OFF seul » invalide.')) };
+}
+export async function nouveauContenu(choix, seuls, valeurs) {
+  const man = await manuels(valeurs, choix, seuls);
+  const n = await capturer({ ids: choix.ids.filter((id) => !man.lights.has(id)), equipements: choix.equipements.filter((id) => !man.equipements.has(id)) }, seuls, false, true);
+  const t = {
+    lights: choix.ids.map((id) => man.lights.get(id) || n.lights.find((l) => l.id === id)),
+    equipements: choix.equipements.flatMap((id) => man.equipements.get(id) || n.equipements.filter((l) => l.id === id)),
+  };
+  verifierContenu(t);
+  return t;
+}
 const avecContenu = (s, t, transition) => {
   const o = { ...s, lights: t.lights };
   delete o.equipements; delete o.transition;
@@ -214,13 +228,13 @@ export const routes = [
   }, { droit: 'usage' }],
   // V2.4 etape scenes-editeur : appareils qu'une scene peut garder (lampes et prises ; equipements qui ont au moins une capacite pourScene hors lampes et prises), avec leur piece
   ['GET', '/api/scenarios/candidats', async () => {
-    let lights = [];
-    try { lights = pourClient(await lister()); } catch (e) { lights = []; }
+    let lights = [], source = new Map(); // source (V2.6 etape scenes-dans-hub) : adaptateur de chaque lampe ou prise ; une scene du hub ne garde que les appareils du hub
+    try { const l = await lister(); source = new Map(l.map((d) => [d.id, d.adapter])); lights = pourClient(l); } catch (e) { lights = []; }
     const ids = new Set(lights.map((l) => l.id));
     const { equipements: eq } = await equipements();
     // V2.6 etape scenes-reglages : ce que l'editeur peut regler (lampe : canDim, canColor, canTemp, bornes du blanc, etat ; equipement : capacites gardees avec type, bornes, options, valeur actuelle)
     const mq = lireMasques().masques, pe = parElement(mq);
-    const appareils = lights.map((l) => ({ id: l.id, nom: l.name, piece: l.room ? l.room.name : 'Autres', genre: 'lumiere',
+    const appareils = lights.map((l) => ({ id: l.id, nom: l.name, piece: l.room ? l.room.name : 'Autres', genre: 'lumiere', source: source.get(l.id),
       reglable: { canDim: !!l.canDim && !(pe[l.id] || []).includes('luminosite'), canColor: !!l.canColor && !(pe[l.id] || []).includes('couleur'), canTemp: !!l.canTemp && !(pe[l.id] || []).includes('temperature_couleur'),
         tempLo: l.tempLo || KELVIN_MIN, tempHi: l.tempHi || KELVIN_MAX, etat: sansMasquees(capture(l, false), pe[l.id] || []) } }));
     for (const e of avecPieces(masquerTous(eq, mq).filter((x) => !x.systeme && (x.capacites || []).some((k) => pourScene(k) && !ids.has(String(k.element)))))) {
@@ -235,25 +249,17 @@ export const routes = [
         caps.push({ element: String(k.element), cap: k.cap, libelle: String(k.libelle || def.libelle || k.cap).slice(0, 40), type: def.type, unite: k.unite || def.unite || '', min: b.min, max: b.max, pas: b.pas,
           options: Array.isArray(k.options) ? k.options.filter((o) => o && o.code !== undefined).map((o) => ({ code: o.code, libelle: String(o.libelle || o.code) })) : undefined, valeur: v });
       }
-      appareils.push({ id: e.id, nom: e.nom, piece: e.piece ? e.piece.name : 'Autres', genre: 'equipement', caps });
+      appareils.push({ id: e.id, nom: e.nom, piece: e.piece ? e.piece.name : 'Autres', genre: 'equipement', source: e.id.split(':')[0], caps });
     }
     return { appareils };
   }],
   ['POST', '/api/scenarios', async (c) => {
     const body = await c.corps();
-    const name = cleanName(body.name);
-    const choix = verifierChoix(body.ids, body.equipements);
+    const { name, choix, seuls } = demandeScene(body);
     const transition = transitionDe(body.transition);
-    const seuls = new Set(listeIds(body.seul, /^[A-Za-z0-9_.:-]{1,201}$/, 'Liste « ON/OFF seul » invalide.'));
     const scenes = modifiables();
     if (scenes.length >= 30) throw new HttpError(400, 'Maximum 30 scènes.');
-    const man = await manuels(body.valeurs, choix, seuls);
-    const n = await capturer({ ids: choix.ids.filter((id) => !man.lights.has(id)), equipements: choix.equipements.filter((id) => !man.equipements.has(id)) }, seuls, false, true);
-    const t = {
-      lights: choix.ids.map((id) => man.lights.get(id) || n.lights.find((l) => l.id === id)),
-      equipements: choix.equipements.flatMap((id) => man.equipements.get(id) || n.equipements.filter((l) => l.id === id)),
-    };
-    verifierContenu(t);
+    const t = await nouveauContenu(choix, seuls, body.valeurs);
     const scene = avecContenu({ id: nouvelId(), name }, t, transition);
     scenes.push(scene);
     ecrire(scenes);

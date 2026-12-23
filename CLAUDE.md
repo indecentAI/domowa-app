@@ -1,4 +1,4 @@
-# CLAUDE.md - dirigera-tablette V2.6 (lire en premier ; puis l'index de la zone touchée : index/<zone>.md ; puis seulement les fichiers utiles)
+# CLAUDE.md - dirigera-tablette V3.0 (lire en premier ; puis l'index de la zone touchée : index/<zone>.md ; puis seulement les fichiers utiles)
 
 ## Travailler sur le dépôt
 - Dépôt GitHub privé indecentAI/Domo-Wa = source de vérité (étapes, banc) ; jamais une copie jointe ou en mémoire. Paquet de zones pour une IA sans accès au dépôt : node outils/ia.mjs pack <zone...> (~/dirigera-ia-<zones>.tgz, hors du projet, avec les règles de zone concernées). Appareils installés : clone du dépôt public de distribution (règle « Distribution »), ou, installés avant la V1.8, clone du dépôt privé sans banc/ (sparse-checkout, clé de déploiement en lecture seule) ; mis à jour par ./maj.sh ou l'écran « Mise à jour ». Banc de test (optionnel) : banc/, règles dans banc/CLAUDE.md (simulateur banc/simu.sh, aussi dans Termux, sur 127.0.0.1:8090, jamais 8080). Ne jamais lancer outils/ia.mjs à la racine du dépôt (banc/ fausserait INDEX.md) : sur une copie sans banc/ (banc/lancer.sh en fait une).

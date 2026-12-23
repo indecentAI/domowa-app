@@ -4,7 +4,7 @@
 // 5 s après : elle fixe la référence sans rien déclencher.
 import { HttpError } from '../core/http.mjs';
 import { moteur } from './automatisations-moteur.mjs';
-import { ID_REGLE, lisible, ecrivable, MESURES_METEO, CIELS, PREVISIONS, DOMOWA } from './automatisations-regles.mjs';
+import { ID_REGLE, formeTexte, lisible, ecrivable, MESURES_METEO, CIELS, PREVISIONS, DOMOWA } from './automatisations-regles.mjs';
 import { equipements, lister, scenesHub } from '../core/appareils.mjs';
 import { estOnOff } from '../core/modele.mjs';
 import { avecPieces } from './equipements.mjs';
@@ -13,7 +13,9 @@ import { lireMasques, masquerTous } from './capacites-masquees.mjs';
 // Catalogue de l'éditeur (étape auto-ecran) : ce qui peut servir de condition ou d'action, lu au moment de l'ouverture ; jamais de capacité secrète ni privée, ni de
 // commande réservée ; panne d'une source : ses appareils absents (l'éditeur garde les lignes déjà enregistrées, nommées par leur identifiant).
 const aplatir = (l) => (Array.isArray(l) ? l : []).flatMap((k) => [k, ...aplatir(k && k.absorbees)]);
-const champ = (k) => ({ element: String(k.element), cap: k.cap, libelle: String(k.libelle || k.cap).slice(0, 60), type: k.type, ...(k.unite ? { unite: k.unite } : {}), ...(k.role ? { role: k.role } : {}),
+// Étape auto-clair-sombre : une mesure qui porte un état en texte est proposée en choix (Clair / Sombre, options déclarées) ou en texte (formeTexte)
+const champ = (k) => { const f = formeTexte(k); return decrire(f ? { ...k, ...f } : k); };
+const decrire = (k) => ({ element: String(k.element), cap: k.cap, libelle: String(k.libelle || k.cap).slice(0, 60), type: k.type, ...(k.unite ? { unite: k.unite } : {}), ...(k.role ? { role: k.role } : {}),
   ...(Array.isArray(k.options) ? { options: k.options.slice(0, 40).map((o) => ({ code: String(o.code), libelle: String(o.libelle || o.code).slice(0, 40) })) } : {}),
   ...(typeof k.min === 'number' ? { min: k.min } : {}), ...(typeof k.max === 'number' ? { max: k.max } : {}), ...(typeof k.pas === 'number' ? { pas: k.pas } : {}),
   ...(['nombre', 'booleen', 'choix', 'texte'].includes(typeof k.valeur === 'object' ? '' : k.type) && k.valeur !== undefined && k.valeur !== null && typeof k.valeur !== 'object' ? { valeur: k.valeur } : {}) });

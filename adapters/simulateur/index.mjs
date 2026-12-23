@@ -14,6 +14,7 @@ import { lireRegistre, estLocale } from '../../modules/pieces-registre.mjs';
 import { SOURCES, lireReglage, ecrireReglage } from './modele.mjs';
 import { creerHub } from './dirigera.mjs';
 import { creerHa } from './homeassistant.mjs';
+import { creerScene } from '../homeassistant/scenes.mjs';
 import { scenesDepuisEtats, lancerScene, SCENE_ENTITE, nomScene } from '../homeassistant/modele.mjs';
 
 const FICHIER = 'simulateur.json';
@@ -90,6 +91,8 @@ export const scenesHub = {
   lister: async () => { const h = haSimu(); return h ? scenesDepuisEtats(h.etats()) : []; },
   lancer: async (id, o) => { const h = haSimu(); if (!h) throw absent(); const a = lancerScene(id, o); h.service(a.chemin, a.corps); },
   renommer: async (id, nom) => { const h = haSimu(); if (!h) throw absent(); if (!SCENE_ENTITE.test(String(id))) throw new HttpError(404, 'Scène inconnue.'); h.renommer(id, nomScene(nom)); }, // V2.5 etape scenes-ha-nom
+  creable: () => !!haSimu(), // V2.6 etape scenes-dans-hub : Home Assistant simule seulement (pas de scenes dans le hub DIRIGERA simule)
+  creer: async (contenu) => { const h = haSimu(); if (!h) throw absent(); return creerScene({ etats: async () => h.etats(), poster: async (chemin, corps) => h.creerScene(chemin, corps) }, contenu); },
 };
 
 function reponse() {

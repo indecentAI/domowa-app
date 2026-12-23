@@ -1,5 +1,19 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
+## V3.0 - Temps réel, alertes et pièces du hub
+- Transports : temps réel des réseaux qui le publient (retards, suppressions, perturbations) ; Île-de-France avec votre clé PRIM gratuite ; plan de la ligne ; nouveaux horaires installés d'office ; arrêts ouverts en moins d'une seconde.
+- Surveillance bébé : le serveur écoute le micro d'une caméra (2 au plus) et alerte en cas de pleurs ; analyse sur place, aucun son enregistré ni envoyé. Une aide, pas un dispositif de sécurité.
+- Application Android : notifications même téléphone verrouillé (pleurs, fuite d'eau, fumée, gaz, mise à jour), OFF au départ : Plus › Réglages › Notifications ; barre d'état visible en portrait.
+- Caméras : zoom à deux doigts dans l'image ; attente aux couleurs du thème pendant le démarrage.
+- Pièces et Home Assistant : ranger un appareil change sa zone dans Home Assistant ; créer, renommer et supprimer une pièce le fait aussi là-bas ; avant une suppression, une alerte nomme les automatisations qui visent la pièce.
+- Scènes : création possible dans Home Assistant ou DIRIGERA au lieu de Domowa ; interrupteur « Scènes du hub » pour les masquer et ne jamais les lancer depuis Domowa ; noms entiers sur smartphone.
+- Capteurs de présence : historique des dernières 24 heures (frise et liste des changements), sans rien enregistrer sur la tablette ; état « Clair » ou « Sombre » utilisable comme condition d'une automatisation.
+- Retour : une seule flèche « ← » par écran, en haut à gauche, qui ramène à l'écran d'où l'on vient ; confirmation avant de quitter une scène, un thème ou une pièce avec des changements non enregistrés.
+- Allure : boutons à plat dans tous les thèmes, flèche et croix de fermeture plus fines ; écrans Appareils et Pièces par ordre alphabétique, « Autres » en dernier.
+- Accueil : aperçu d'une carte ou d'un widget avant de l'ajouter ; ciel actuel sur la carte Météo ; widget météo « compact heures ».
+- Serveur › Cache : « Vider le cache » libère la place des fichiers temporaires, sans toucher aux réglages ni aux comptes.
+Bibliothèque DIRIGERA 2.2.1. Les versions d'essai v2.6-9-essai1 à essai6 sont remplacées par cette version.
+
 ## V2.6 - Météo et automatisations
 - Météo : carte « Météo » de l'accueil et détail (mesures avec leur source, 12 heures, 3 jours), à partir des capteurs de la maison et, si vous l'activez, d'Internet (Open-Meteo, seule la position arrondie à 1 km part) ; position prise sur cet appareil (navigateur) ou sur le hub.
 - Widgets « Météo » dans une pièce, autant que vous voulez, en trois formats : complet (4 × 4), compact (4 × 2), très compact (2 × 1) ; chacun demande sa ville dès qu'il est posé (« Maison » ou une ville cherchée par son nom) ; un onglet par ville dans le détail.
@@ -17,12 +31,7 @@
 - Révision 6 (21/12/2026) : « Réglages » en première ligne de l'onglet Plus, avec une roue crantée ; Réglages, Gestion, Écran et Scénario par ordre alphabétique ; « Appareils autorisés » devient « Clients autorisés » ; application Android : « Réglages de l'application » devient « À propos », caractéristiques de l'application en tête, « ← Réglages » (et le Retour) ramène aux Réglages.
 - Révision 6 : automatisations : nouvelle condition « Transports » (minutes avant le prochain départ d'un arrêt suivi).
 - Révision 7 (21/12/2026) : transports : itinéraire direct, « Choisir l'arrivée » sous un arrêt suivi ne garde que les trains et bus qui y vont sans changer (toutes missions RER confondues), avec l'heure d'arrivée et la durée ; « APK de test » à la demande dans GitHub Actions (application « Domowa essai », sans banc) ; versions d'essai du serveur : « Versions d'essai » dans Mises à jour (Domowa essai) ou ./maj.sh essai on, étiquettes v2.6-N-essaiK ignorées par les autres installations.
-- Bouton retour (23/12/2026) : une flèche « ← » seule, une par écran, en haut à gauche ; elle ramène à l'écran d'où l'on vient, comme le Retour d'Android (éditeurs d'animation et d'automatisation compris) ; confirmation avant de quitter une scène, un thème ou une pièce avec des changements non enregistrés.
-- Flèche et croix (23/12/2026) : même rond, même taille, même trait fin ; croix de fermeture plus grande et plus fine partout (fenêtres, panneaux, bandeaux, alarme, vignette d'une caméra).
-- Boutons à plat (23/12/2026) : plus de relief ni de contour ; un fond uni distingue chaque bouton, l'action principale est en couleur pleine ; dans tous les thèmes, ceux de l'éditeur compris.
-- Scènes sur smartphone (23/12/2026) : une scène au nom long ne fait plus déborder les tuiles de l'écran ; les scènes du hub (Home Assistant par exemple) montrent leur nom entier, sur plusieurs lignes au besoin.
-- Pièces et Home Assistant (23/12/2026) : ranger un appareil change sa zone dans Home Assistant ; créer, renommer et supprimer une pièce le fait aussi là-bas ; avant une suppression, une alerte nomme les automatisations (Home Assistant et application) qui visent la pièce.
-- Historique des capteurs de présence (23/12/2026) : dans la configuration du capteur, « Détecté » ou « Non détecté » et depuis quand, frise des dernières 24 heures, liste des changements à la seconde, état d'illumination du même capteur ; rien n'est enregistré sur la tablette. Bibliothèque DIRIGERA 2.2.1.
+- Révision 8 (22/12/2026) : tout écran ouvert arrive en haut de page.
 
 ## V2.5 - Scènes complètes et écrans
 - Scènes : une scène garde aussi l'état des autres appareils (chauffage, volets, ventilateur, lecteur…) et peut allumer les lampes en fondu (jusqu'à 60 s) ; « ↶ Revenir à l'état d'avant » pendant 10 minutes après son lancement.

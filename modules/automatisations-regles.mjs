@@ -2,7 +2,7 @@
 // l'instantané (valeurDe), évaluation pure (evaluerRegle : conditions, écart de retour, « depuis », plage, front, « Sinon »), sans réseau ni horloge réelle : tout passe en paramètre.
 // Essais : banc/unitaires/automatisations.test.mjs. Aucune marque ni type d'appareil ici : une capacité lisible du référentiel est une condition possible.
 import { HttpError } from '../core/http.mjs';
-import { definition, secrete, privee, reservee, valider as validerValeur } from '../core/capacites.mjs';
+import { definition, secrete, privee, reservee, ENVELOPPES, valider as validerValeur } from '../core/capacites.mjs';
 import { reglage, ID_RE } from '../core/modele.mjs';
 
 export const LIMITES = Object.freeze({ regles: 50, conditions: 10, actions: 20, delai: 5 * 3600, depuis: 86400, repos: 86400, reposMin: 10, reposDefaut: 60, nom: 40, texte: 120, ids: 30, parmi: 20, decalage: 180, heures: 12, creneaux: 7 });
@@ -42,6 +42,21 @@ export function typeCondition(cap) {
   if (d.type === 'plage') return 'plage';
   return null;
 }
+// Étape auto-clair-sombre (demande du 23/12) : une mesure générique (et une capacité enveloppée) peut porter un état en texte (« Dernier état d'illumination » : Light / Dark) ;
+// -> null (nombre, comme avant) | {type: 'choix', options} (options déclarées par la source, ou paire connue écrite comme la source l'écrit) | {type: 'texte'}
+const MOTS = Object.freeze({ light: 'Clair', dark: 'Sombre' }); // mêmes mots que public/historique.js
+const mot = (x) => (Object.hasOwn(MOTS, String(x).toLowerCase()) ? MOTS[String(x).toLowerCase()] : null);
+export function formeTexte(k) {
+  if (!k || !(k.cap === 'mesure' || ENVELOPPES.includes(k.cap))) return null;
+  if (Array.isArray(k.options) && k.options.length) return { type: 'choix', options: k.options.map((o) => ({ code: String(o.code), libelle: mot(o.code) || String(o.libelle || o.code) })) };
+  if (typeof k.valeur !== 'string' || !k.valeur) return null;
+  if (!mot(k.valeur)) return { type: 'texte' };
+  const v = k.valeur, casse = (m) => (v === v.toLowerCase() ? m : v === v.toUpperCase() ? m.toUpperCase() : m[0].toUpperCase() + m.slice(1));
+  return { type: 'choix', options: Object.keys(MOTS).map((m) => ({ code: casse(m), libelle: MOTS[m] })) };
+}
+// Type d'une comparaison d'équipement : celui de la capacité, sauf une valeur en texte sur une mesure générique ou enveloppée
+const enTexte = (c) => typeof c.valeur === 'string' || (Array.isArray(c.valeur) && c.valeur.length > 0 && c.valeur.every((v) => typeof v === 'string'));
+const typeCompare = (c, t) => ((c.cap === 'mesure' || ENVELOPPES.includes(c.cap)) && enTexte(c) ? (c.op === 'parmi' ? 'choix' : 'texte') : t === 'plage' ? 'nombre' : t);
 const opsDe = (t) => (t === 'booleen' ? OPS_BOOLEEN : t === 'choix' ? OPS_CHOIX : t === 'texte' ? OPS_TEXTE : OPS_NOMBRE);
 
 // Comparaison d'une condition (op, valeur, retour) selon son type ; rend la forme gardée
@@ -88,7 +103,7 @@ export function validerCondition(c) {
       o = { source: 'equipement', id: c.id, element: c.element, cap: c.cap };
       if (t === 'plage') { if (!['bas', 'haut'].includes(c.partie)) throw err('Partie de la plage attendue (bas ou haut).'); o.partie = c.partie; }
       if (c.op === 'disponible') { o.op = 'disponible'; if (typeof c.valeur !== 'boolean') throw err('Valeur attendue : oui ou non.'); o.valeur = c.valeur; break; }
-      comparaison(c, t === 'plage' ? 'nombre' : t, o);
+      comparaison(c, typeCompare(c, t), o);
       break;
     }
     case 'meteo': {

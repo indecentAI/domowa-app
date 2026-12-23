@@ -8,6 +8,8 @@
 // V2.6 étape scenes-selection (demande du 23/12 : « sélectionner les équipements à régler, et un seul bouton Régler ») : cases sur les lignes, « Régler (N) » ; écran commun :
 // un panneau des lumières pour toutes les lampes et prises choisies (sections réunies, APP.panneauCaps), une seule série de cartes pour des équipements identiques (même famille,
 // mêmes capacités : signature), les cartes de chacun sinon ; « ON/OFF seul » en tête de l'écran, pour toute la sélection. Seuls les appareils touchés reçoivent des valeurs.
+// V2.6 étape scenes-dans-hub (demande du 23/12 : « créer des scènes dans le hub plutôt que simplement des scènes locales ») : nouvelle scène, appareil Admin, hub qui le permet
+// (APP.hubScenes.creation) : « Enregistrer dans » Domowa | Le hub ; hub : appareils du hub seulement, sans fondu, POST /api/scenes-hub/creer ; ensuite, elle se modifie dans l'application du hub.
 // APP.sceneEditeur {ouvrir(scene | null, ids sélectionnés), direct()}.
 (function () {
   const el = APP.el;
@@ -54,14 +56,14 @@
   function estSeul(c, x) { const on = (c.caps || []).some((k) => k.cap === "onoff"); return on ? x.cap === "onoff" : x.cap === "mode"; }
 
   // Changements non enregistrés : la scène (nom, fondu, appareils, valeurs), et le réglage en cours d'un appareil
-  const photo = () => JSON.stringify([B.name, B.transition, B.appareils.map((a) => [a.id, a.seul, a.m || null])]);
+  const photo = () => JSON.stringify([B.name, !!B.hub, B.transition, B.appareils.map((a) => [a.id, a.seul, a.m || null])]);
   const regleModifie = () => vue === "reglage" && !!RG && (RG.seulTouche || Object.keys(RG.touche).length > 0);
 
   APP.sceneEditeur = {
     direct: () => !!direct,
     ouvrir: function (s, ids) {
       if (direct) { APP.banner("Terminez d'abord le réglage en direct (barre en bas de l'écran).", "warn"); return; }
-      B = s ? { id: s.id, name: s.name, transition: s.transition || 0, appareils: depuisScene(s) } : { id: null, name: "", transition: 0, appareils: [] };
+      B = s ? { id: s.id, name: s.name, transition: s.transition || 0, appareils: depuisScene(s) } : { id: null, hub: false, name: "", transition: 0, appareils: [] };
       (ids || []).forEach((id) => { const d = APP.find(APP.devices || [], id); if (d && !B.appareils.some((x) => x.id === id)) B.appareils.push({ id: id, genre: "lumiere", nom: d.name, seul: false, texte: "État actuel" }); });
       vue = "main"; envoi = false;
       eqs = null; choisis = {};
@@ -86,10 +88,17 @@
     const nom = el("input", "se-nom"); nom.type = "text"; nom.maxLength = 40; nom.value = B.name; nom.placeholder = "Nom de la scène"; nom.setAttribute("aria-label", "Nom de la scène");
     nom.oninput = () => { B.name = nom.value; };
     c.appendChild(el("div", "se-lbl", "Nom")); c.appendChild(nom);
-    c.appendChild(el("div", "se-lbl", "Fondu des lampes"));
+    if (!B.id && APP.admin() && APP.hubScenes && APP.hubScenes.creation.length) {
+      c.appendChild(el("div", "se-lbl", "Enregistrer dans"));
+      const ou = el("div", "se-fondus se-ou");
+      [[false, "Domowa"], [true, "Le hub"]].forEach((x) => { const b = bouton("se-fondu" + (B.hub === x[0] ? " sel" : ""), x[1], () => { B.hub = x[0]; rendre(); }); b.setAttribute("aria-pressed", B.hub === x[0] ? "true" : "false"); ou.appendChild(b); });
+      c.appendChild(ou);
+      if (B.hub) c.appendChild(el("div", "se-note se-hubnote", "La scène est créée dans le hub et marche sans Domowa. Appareils du hub seulement, sans fondu enregistré. Pour la modifier ou la supprimer ensuite : application du hub."));
+    }
+    if (!B.hub) c.appendChild(el("div", "se-lbl", "Fondu des lampes"));
     const fr = el("div", "se-fondus"), liste = FONDUS.indexOf(B.transition) < 0 ? FONDUS.concat([B.transition]).sort((x, y) => x - y) : FONDUS;
     liste.forEach((t) => { const b = bouton("se-fondu" + (B.transition === t ? " sel" : ""), t ? t + " s" : "Aucun", () => { B.transition = t; rendre(); }); b.setAttribute("aria-pressed", B.transition === t ? "true" : "false"); fr.appendChild(b); });
-    c.appendChild(fr);
+    if (!B.hub) c.appendChild(fr);
     c.appendChild(el("div", "se-lbl", "Appareils (" + B.appareils.length + ")"));
     const box = el("div", "se-apps");
     if (!B.appareils.length) box.appendChild(el("div", "se-note", "Aucun appareil : ajoutez-en."));
@@ -308,6 +317,8 @@
     });
   }
 
+  // Appareils qui ne sont pas sur le hub (scène à créer dans le hub) ; inconnus des candidats : laissés au serveur
+  const horsHub = () => (B.hub ? B.appareils.filter((a) => { const c = cands && cands.find((x) => x.id === a.id); return c && c.source && APP.hubScenes.creation.indexOf(c.source) < 0; }) : []);
   function charge(sansValeurs) {
     const g = (k) => B.appareils.filter((a) => a.genre === k).map((a) => a.id);
     const p = { name: B.name.trim(), ids: g("lumiere"), equipements: g("equipement"), transition: B.transition, seul: B.appareils.filter((a) => a.seul).map((a) => a.id) };
@@ -323,14 +334,32 @@
     const p = charge(tout); // fin d'un réglage en direct : l'état réel, jamais les valeurs choisies avant
     if (!p.name) { APP.banner("Donnez un nom à la scène.", "warn"); return; }
     if (!p.ids.length && !p.equipements.length) { APP.banner("Ajoutez au moins un appareil.", "warn"); return; }
+    const hors = horsHub();
+    if (hors.length) { APP.banner("Pas sur le hub, à retirer (ou enregistrez dans Domowa) : " + hors.map((a) => a.nom).join(", ") + ".", "warn"); return; }
     if (envoi) return;
     envoi = true; rendre();
+    if (B.hub) { creerDansHub(p, fini); return; }
     if (B.id) p.capturer = tout ? true : [];
     APP.api("POST", B.id ? "/api/scenarios/" + B.id + "/modifier" : "/api/scenarios", p, (err, r) => {
       envoi = false;
       if (err || !r) { APP.banner(err || "Réponse inattendue.", "err"); rendre(); if (fini) fini(false); return; }
       APP.scenes = r.scenarios; APP.renderScenes();
       APP.banner("Scène « " + p.name + " » enregistrée.", "ok");
+      if (F) F.fermer();
+      if (fini) fini(true);
+    });
+  }
+
+  function creerDansHub(p, fini) {
+    delete p.transition;
+    APP.api("POST", "/api/scenes-hub/creer", p, (err, r) => {
+      envoi = false;
+      if (err || !r) { APP.banner(err || "Réponse inattendue.", "err"); rendre(); if (fini) fini(false); return; }
+      APP.prendreScenesHub(r);
+      const sans = (r.ignores || []).map((x) => x.nom + (x.libelle ? " · " + x.libelle : "")), nom = "Scène « " + p.name + " »";
+      if (!r.cree || !r.cree.id) APP.banner(nom + " envoyée au hub, mais il ne la montre pas encore. Si elle n'apparaît pas : Guide, « Scène créée dans le hub ».", "warn");
+      else if (sans.length) APP.banner(nom + " créée dans le hub, sans : " + sans.join(", ") + " (le hub ne sait pas les garder).", "warn");
+      else APP.banner(nom + " créée dans le hub." + (r.execution === false ? " Les scènes du hub sont masquées ici." : ""), "ok");
       if (F) F.fermer();
       if (fini) fini(true);
     });

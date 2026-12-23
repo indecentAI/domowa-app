@@ -32,7 +32,7 @@ import { composer, sansSecret, secrete, definition, groupe, ENVELOPPES, valider,
  * @property {(appareil: Appareil, set: Reglage) => number} [ecritures] nombre d'ecritures d'un envoi (file du service)
  * @property {() => Promise<Record<string, any>[]>} [equipements] V2.1, contrat « Capacités »
  * @property {(element: string, cap: string, valeur: unknown, descripteur: object, options?: object) => Promise<unknown>} [ecrire] V2.1, ecriture generique
- * @property {{lister: () => Promise<any[]>, lancer: (id: string) => Promise<unknown>, annuler?: (id: string) => Promise<unknown>}} [scenesHub] contrat « Scènes du hub »
+ * @property {{lister: () => Promise<any[]>, lancer: (id: string) => Promise<unknown>, annuler?: (id: string) => Promise<unknown>, creer?: (contenu: any) => Promise<{id: string | null, ignores: any[]}>, creable?: () => boolean}} [scenesHub] contrat « Scènes du hub »
  * @property {(idNatif: string, nom: string | null, equipement: Record<string, any>) => Promise<unknown>} [renommerEquipement] V2.5 etape equipement-nom : nom de l'appareil dans le hub (equipement marque renommable)
  * @property {(e: any) => [number, string] | null} [erreur] traduction d'une erreur en [statut, message]
  * @property {Route[]} [routes] routes propres
@@ -499,6 +499,24 @@ export async function actionScene(id, action, options = {}) {
   if (action === 'renommer') { await envoyer(x, id, PRIORITE.manuel, () => borne(() => x.a.scenesHub.renommer(natif, options.nom === undefined ? '' : options.nom), DELAI)); return; }
   const o = action === 'lancer' && Number.isInteger(options.transition) && options.transition > 0 ? { transition: options.transition } : undefined;
   await envoyer(x, id, options.priorite || PRIORITE.manuel, () => borne(() => (o ? x.a.scenesHub[action](natif, o) : x.a.scenesHub[action](natif)), DELAI)); // priorite : automatisations
+}
+// V2.6 etape scenes-dans-hub : creer une scene dans le hub (scenesHub.creer(contenu) -> {id | null, ignores: [{nom, libelle}]} ; creable?() synchrone). creationScenes() -> identifiants des
+// adaptateurs qui le permettent (hub utilise, hors retrait) ; creerSceneHub({nom, lights, equipements}) (format de scenarios.json) : tous les appareils doivent etre au meme hub
+// (400 qui nomme les autres), un seul envoi par la file du service, 20 s au plus -> {id: '<adaptateur>:<id>' | null, ignores}.
+const createurs = () => adaptateurs.filter((x) => x.a.scenesHub && typeof x.a.scenesHub.creer === 'function' && !retrait(x) && (typeof x.a.scenesHub.creable !== 'function' || x.a.scenesHub.creable())
+  && !(x.a.hub && typeof x.a.hub.utilise === 'function' && !x.a.hub.utilise()));
+export async function creationScenes() { await charger(); return createurs().map((x) => x.id); }
+export async function creerSceneHub({ nom, lights = [], equipements: lignes = [] }) {
+  await charger();
+  const par = new Map(lights.length ? (await lister()).map((d) => [d.id, d.adapter]) : []);
+  const app = lights.map((l) => ({ nom: l.name, x: par.get(l.id) })).concat(lignes.map((l) => ({ nom: l.nom, x: (proprietaire(l.id) || {}).id })));
+  const possibles = createurs().filter((x) => app.some((a) => a.x === x.id)), x = possibles[0];
+  if (!x) throw new HttpError(409, createurs().length ? 'Aucun de ces appareils n\'est sur le hub.' : 'Le hub ne permet pas de créer une scène.');
+  const hors = [...new Set(app.filter((a) => a.x !== x.id).map((a) => a.nom))];
+  if (hors.length) throw new HttpError(400, 'Une scène du hub ne garde que les appareils du hub. À retirer : ' + hors.join(', ') + '.');
+  const r = await envoyer(x, 'scene-creation', PRIORITE.manuel, () => borne(() => x.a.scenesHub.creer({ nom, lights, equipements: lignes }), 20000));
+  const id = r && typeof r.id === 'string' && ID_ADAPTE.test(x.id + ':' + r.id) ? x.id + ':' + r.id : null;
+  return { id, ignores: r && Array.isArray(r.ignores) ? r.ignores : [] };
 }
 // Ecriture generique (V2.1 etape ecriture-generique ; contrat « Capacités ») : une capacite d'un equipement, validee par son descripteur (valider : ecriture declaree,
 // bornes, pas, options), commande sensible : confirm exige ; une commande a la fois par equipement (409 sinon) ; l'adaptateur traduit (ecrire(element, cap, valeur, descripteur) :

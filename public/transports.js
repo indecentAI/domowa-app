@@ -306,7 +306,11 @@
     // Temps réel Île-de-France (étape transports-prim) : clé PRIM de l'utilisateur, champ masqué, envoyée une fois au serveur, jamais relue ni gardée ici
     if (reg.prim && reg.prim.idf) {
       const pr = reg.prim;
-      cr.appendChild(el("div", "hb-sec", "Temps réel Île-de-France"));
+      // Aide de la section (demande du 23/12 : « Il manque une aide pour créer le compte… dans un ? au niveau du réseau IDF ») : rubrique transports-prim du guide
+      const tete = el("div", "tp-primtete");
+      tete.appendChild(el("div", "hb-sec", "Temps réel Île-de-France"));
+      if (APP.guide) { const q = el("button", "b-small tp-primaide", "?"); q.setAttribute("aria-label", "Aide : obtenir une clé PRIM"); q.onclick = () => APP.guide.ouvrir("transports-prim"); tete.appendChild(q); }
+      cr.appendChild(tete);
       if (pr.cle) {
         cr.appendChild(el("div", "hb-note tp-verif", "Clé PRIM enregistrée · " + pr.appels_jour + " / " + pr.max_jour + " requêtes aujourd'hui"));
         if (pr.etat === "cle_refusee") cr.appendChild(el("div", "hb-err", "Clé refusée par PRIM : collez une nouvelle clé."));

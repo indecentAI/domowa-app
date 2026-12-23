@@ -93,6 +93,33 @@ export async function renommerAvec(x, elements, nom) {
   if (typeof nom !== 'string' || !nom) throw new HttpError(400, 'Le hub DIRIGERA n\'a pas de nom d\'origine : choisissez un nom.');
   for (const id of elements) await x.auHub((c) => c.devices.setCustomName({ id, customName: nom }));
 }
+// V2.6 etape scenes-dans-hub : contenu d'une scene de Domowa {lights, equipements} -> actions d'une scene du hub (types/Scene.d.ts et README de la bibliotheque 2.2.1 : {type: 'device', enabled,
+// deviceId, attributes}, une par appareil, memes attributs que les commandes ci-dessus) ; reglage sans attribut equivalent : ignores. OFF : isOn seul. Purificateur : fanMode l'emporte sur motorState
+// (deux facons de choisir la meme vitesse). Fondu : absent d'une scene du hub.
+const ATTR_SCENE = { onoff: 'isOn', position: 'blindsTargetLevel', vitesse_predefinie: 'fanMode', niveau: 'motorState', volume: 'volume', muet: 'isMuted' };
+export function actionsScene({ lights = [], equipements = [] }) {
+  const actions = [], ignores = [], ajouter = (deviceId, attributes) => actions.push({ type: 'device', enabled: true, deviceId, attributes });
+  for (const l of lights) {
+    const a = { isOn: l.on === true };
+    if (l.on && !l.seul) {
+      if (l.level !== undefined) a.lightLevel = l.level;
+      if (l.mode === 'color') { a.colorHue = l.hue; a.colorSaturation = l.sat; } else if (l.mode === 'temperature') a.colorTemperature = l.kelvin;
+    }
+    ajouter(l.id, a);
+  }
+  const par = new Map();
+  for (const l of equipements) { if (!par.has(l.element)) par.set(l.element, []); par.get(l.element).push(l); }
+  for (const [id, ls] of par) {
+    const off = ls.some((l) => l.cap === 'onoff' && l.valeur === false), modes = ls.some((l) => l.cap === 'vitesse_predefinie'), a = {};
+    for (const l of ls) {
+      if (off && l.cap !== 'onoff') continue;
+      if (!Object.hasOwn(ATTR_SCENE, l.cap) || (l.cap === 'niveau' && modes)) { ignores.push({ nom: l.nom, libelle: l.libelle || '' }); continue; }
+      a[ATTR_SCENE[l.cap]] = l.valeur;
+    }
+    if (Object.keys(a).length) ajouter(id, a);
+  }
+  return { actions, ignores };
+}
 // Commande d'une lumiere ou d'une prise (format ancien, core/appareils.mjs appliquer) : ON puis niveau puis couleur ou temperature ; x : executant comme ci-dessus.
 // V2.4 etape scenes-modele : o.transition (s, entier > 0) = transitionTime (ms) de setLightLevel, setLightColor, setLightTemperature (api/lights.js de la bibliotheque) ;
 // setIsOn n'en a pas : ON/OFF immediat.

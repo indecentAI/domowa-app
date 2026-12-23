@@ -11,14 +11,24 @@ export { hub } from './hub.mjs';
 export { gestionPieces } from './pieces.mjs';
 export { ecrire, renommerEquipement } from './ecriture.mjs'; // V2.5 etape equipement-nom : renommerEquipement ; V2.1 etape ecriture-generique : POST /api/equipements/:id/capacite
 import { appliquerHub } from './ecriture.mjs';
+import { actionsScene } from './traductions.mjs';
+import { HttpError } from '../../core/http.mjs';
 // Scenes du hub (V2.1 etape scenes-hub ; contrat « Scènes du hub » de .claude/rules/hubs.md) : liste (scenes.list), lancer (scenes.trigger), annuler (scenes.undo) ;
-// POST jamais renvoye par got ; aucune modification de scene (application IKEA).
+// POST jamais renvoye par got ; aucune modification de scene (application IKEA) ; V2.6 etape scenes-dans-hub : creer (scenes.create, actionsScene de traductions.mjs), sans declencheur.
 export const scenesHub = {
   lister: async () => (await auHub((c) => c.scenes.list())).filter((s) => s && typeof s.id === 'string' && s.info && typeof s.info.name === 'string')
     .map((s) => ({ id: s.id, nom: s.info.name, annulable: Number.isFinite(s.undoAllowedDuration) && s.undoAllowedDuration > 0 ? Math.min(600, Math.round(s.undoAllowedDuration)) : 0,
       lance_le: typeof s.lastTriggered === 'string' ? s.lastTriggered : null })),
   lancer: (id) => auHub((c) => c.scenes.trigger({ id })),
   annuler: (id) => auHub((c) => c.scenes.undo({ id })),
+  creer: async (contenu) => {
+    const { actions, ignores } = actionsScene(contenu);
+    if (!actions.length) throw new HttpError(400, 'Le hub DIRIGERA ne sait garder aucun de ces réglages dans une scène.');
+    let r;
+    try { r = await auHub((c) => c.scenes.create({ info: { name: contenu.nom, icon: 'scenes_home_filled' }, type: 'userScene', actions })); }
+    catch (e) { const s = e && e.response && e.response.statusCode; if (s && s !== 401 && s !== 403) throw new HttpError(502, 'Le hub DIRIGERA a refusé la scène (code ' + s + ').'); throw e; }
+    return { id: r && typeof r.id === 'string' ? r.id : null, ignores };
+  },
 };
 
 const TYPES = ['light', 'outlet'];

@@ -47,6 +47,9 @@
 .tp-q{display:flex;gap:8px;align-items:center}
 .tp-q .hb-in{flex:1;min-width:0}
 .tp-primlien{display:inline-flex;padding:0 14px;align-items:center;justify-content:center;text-decoration:none;align-self:flex-start;margin:4px 0}
+.tp-primtete{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tp-primtete .hb-sec{flex:1}
+.tp-primaide{min-width:44px;margin-right:0;padding:0;font-weight:600}
 .tp-vers{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .tp-vers .tp-q,.tp-vers .tp-res{flex-basis:100%}
 .tp-chercher{min-height:44px;margin:0}
