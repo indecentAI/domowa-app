@@ -5,13 +5,17 @@
 // (tous, telecommandes comprises) sont d'abord ranges dans la destination (une piece du hub), puis relus ; s'il en reste, rien n'est supprime ; ensuite
 // plan retire de layout.json, supprimee_le dans pieces-creees.json. Piece locale (loc-...) : registre seulement ; un appareil du hub ajoute la cree dans
 // le hub (nom, icone), l'id local devient celui du hub dans le rangement. Appareils independants (locaux : liste complete voulue) : registre seulement,
-// ceux d'une piece supprimee vont dans la destination, sinon redeviennent sans piece.
+// ceux d'une piece supprimee vont dans la destination, sinon redeviennent sans piece. V2.6 etape zones-ha (demandes du 23/12/2026), hub ou un appareil peut n'etre dans aucune piece (gestionPieces.autres :
+// zones de Home Assistant) : destination facultative, POST /api/pieces/retirer {adapter, appareils} (« Autres »), piece locale au nom d'une piece du hub fusionnee avec elle ; suppression : automatisations
+// de l'application et du hub qui visent la piece annoncees (409 avec utilisations) tant que la demande ne porte pas alerte: true.
 import { HttpError, describe } from '../core/http.mjs';
 import { oublierVue, deplacerVue } from './pieces-vues.mjs';
 import { log, borne, lireStrict, signalerIllisible, ecrireJson } from '../core/outils.mjs';
 import { charger, gestionsPieces, invalider } from '../core/appareils.mjs';
-import { nomValide, MAX_NOM, iconesDe, piecesValides, lire, contenu, peut, majNotes, listeIds, doublon, verifierIndependants, creerAuService, CORPS_PIECES, noter, raison, avecVerrou, relirePieces, deplacer, appareilsOnOff } from './pieces-creation.mjs';
+import { nomValide, MAX_NOM, cle, iconesDe, piecesValides, lire, contenu, peut, majNotes, listeIds, doublon, verifierIndependants, creerAuService, CORPS_PIECES, noter, raison, avecVerrou, relirePieces, deplacer, appareilsOnOff } from './pieces-creation.mjs';
 import { lireRegistre, majRegistre, estLocale, independants } from './pieces-registre.mjs';
+import { moteur } from './automatisations-moteur.mjs';
+import { remplacerPiece as remplacerAccueil } from './accueil.mjs';
 import { ID_RE } from '../core/modele.mjs';
 
 const maintenant = () => new Date().toISOString();
@@ -99,7 +103,7 @@ export const aRangerDe = (ids, parId, hubId) => ids.filter((i) => !(parId.get(i)
 export const nomsRanges = (locaux, par) => (locaux || []).map((i) => ({ id: i, nom: (par.get(i) || {}).nom || i }));
 
 // Piece locale sans appareil du hub ajoute : registre seulement
-function modifierLocale(c, d, v) {
+async function modifierLocale(c, d, v) {
   const { id, nom, icone, locaux } = d;
   majRegistre((r) => {
     const q = r.locales.find((y) => y.id === id);
@@ -109,26 +113,42 @@ function modifierLocale(c, d, v) {
   log('pieces : pièce locale modifiée');
   return c.envoyer(200, { piece: { id, nom, adapter: null, locale: true }, modifiee: v.change, confirmee: true, deplaces: [], echecs: [], ranges: nomsRanges(locaux, v.par), time: maintenant() });
 }
-// Piece locale qui recoit un appareil du hub : creee dans le hub (nom, icone), puis registre (id local -> id du hub) -> {hubId, confirmee}
+// Reglages d'une piece locale repris sous l'identifiant du hub : plan et dimensions, accueil, automatisations, raccourcis ; un echec est journalise, jamais leve
+function reprendre(ancien, nouveau) {
+  const cleDans = (fichier, objet) => {
+    const r = lireStrict(fichier), o = r.etat === 'ok' ? objet(r.valeur) : null;
+    if (!o || typeof o !== 'object' || Array.isArray(o) || !Object.hasOwn(o, ancien)) return;
+    if (!Object.hasOwn(o, nouveau)) o[nouveau] = o[ancien];
+    delete o[ancien];
+    ecrireJson(fichier, r.valeur);
+  };
+  for (const [quoi, fn] of /** @type {[string, () => unknown][]} */ ([['plan', () => cleDans('layout.json', (j) => j)], ['dimensions', () => cleDans('plans.json', (j) => j && j.pieces)],
+    ['accueil', () => remplacerAccueil(ancien, nouveau)], ['automatisations', () => moteur().remplacerPiece(ancien, nouveau)], ['raccourcis', () => deplacerVue(ancien, nouveau)]])) {
+    try { fn(); } catch (e) { log('pieces :', quoi, 'non repris sous l\'identifiant du hub', raison(e)); }
+  }
+}
+// Piece du hub de meme nom que la piece locale (sans accents, majuscules ni espaces en trop) : elle la rejoint au lieu d'etre creee en double (gestionPieces.autres seulement) ; sinon null
+export const memeNom = (x, nom, pieces) => (x && x.g.autres && pieces.find((p) => cle(p.name) === cle(nom))) || null;
+// Piece locale qui recoit un appareil du hub : creee dans le hub (nom, icone) ou jointe a sa piece de meme nom, puis registre (id local -> id du hub) -> {hubId, confirmee}
 async function promouvoir(d, p, v) {
   const { x, id, nom, icone } = d;
   const ic = icone !== null ? icone : (iconesDe(x).includes(p.icone) ? p.icone : iconesDe(x)[0]);
-  const r = await creerAuService(x, nom, ic, v.avant.pieces);
+  const q = memeNom(x, nom, v.avant.pieces), r = q ? { id: q.id, confirmee: true } : await creerAuService(x, nom, ic, v.avant.pieces);
   const hubId = r.id;
-  noter({ id: hubId, adapter: x.id, nom, cree_le: maintenant() });
+  if (!q) noter({ id: hubId, adapter: x.id, nom, cree_le: maintenant() });
   try {
     majRegistre((rg) => {
       rg.locales = rg.locales.filter((y) => y.id !== id);
-      for (const a of Object.keys(rg.rangement)) if (rg.rangement[a] === id) rg.rangement[a] = hubId;
+      for (const a of Object.keys(rg.rangement)) if (rg.rangement[a] === id && !d.siens.includes(a)) rg.rangement[a] = hubId; // siens : ranges par le hub lui-meme, juste apres
     }, v.hubIds.concat(hubId));
   } catch (e) { log('pieces : registre local non mis à jour après la création dans le hub', raison(e)); }
-  deplacerVue(id, hubId); // V2.3 étape pieces-vues-donnees : raccourcis repris sous l'identifiant du hub
+  reprendre(id, hubId);
   return { hubId, confirmee: r.confirmee };
 }
 // Nom et icone d'une piece du hub : une seule demande ; sans reponse claire, relecture -> confirmee (false : confirmee par relecture)
 async function renommerAuHub(x, id, nom, icone) {
   let confirmee = true;
-  try { await borne(() => x.g.modifier(id, { nom, icone }), 10000); } catch (e) {
+  try { await x.ecrire(() => x.g.modifier(id, { nom, icone })); } catch (e) {
     log('pieces : modification', x.id, 'sans réponse claire', raison(e));
     const apres = await relirePieces(x);
     if (!apres) throw new HttpError(504, 'Résultat inconnu : vérifiez la pièce avant de réessayer.');
@@ -142,13 +162,13 @@ async function renommerAuHub(x, id, nom, icone) {
 
 async function modifier(c) {
   const id = c.m[1], b = await c.corps();
-  const d = { id, ...(await lireModification(id, b)) };
+  const d = { id, siens: [], ...(await lireModification(id, b)) };
   const { x, locale, nom, icone, ids, locaux } = d;
   return avecVerrou(async () => {
     // 1. Lecture fraiche : rien n'est ecrit si elle echoue
     const avant = await lireHub(x, 'modifié');
     const p = pieceDe(id, locale, lireRegistre().locales, avant.pieces);
-    const pris = doublon(nom, avant.pieces, id);
+    const jointe = locale && ids.length ? memeNom(x, nom, avant.pieces) : null, pris = nom === p.name || jointe ? null : doublon(nom, avant.pieces, id); // nom garde : un doublon ancien n'empeche rien
     if (pris) throw new HttpError(409, 'Une pièce « ' + pris.slice(0, 60) + ' » existe déjà.');
     const parId = new Map(avant.appareils.map((a) => [a.id, a]));
     if (ids.some((i) => !parId.has(i))) throw new HttpError(400, 'Appareil inconnu : la liste a changé, rouvrez la fenêtre.');
@@ -160,10 +180,12 @@ async function modifier(c) {
     // 2. Piece locale creee dans le hub, ou nom et icone changes
     let hubId = id, confirmee = true;
     const promue = locale;
+    // Appareils du hub encore dans cette piece locale (version precedente) : ils y vont aussi
+    if (promue && x.g.autres) d.siens = avant.appareils.filter((a) => a.room && a.room.id === id).map((a) => a.id);
     if (promue) ({ hubId, confirmee } = await promouvoir(d, p, v));
     else if (v.change) confirmee = await renommerAuHub(x, id, nom, icone);
     // 3. Appareils du hub ajoutes : un seul deplacement, jamais renvoye ni defait
-    const aRanger = aRangerDe(ids, parId, hubId);
+    const aRanger = aRangerDe([...new Set(ids.concat(d.siens))], parId, hubId);
     const r = aRanger.length ? await ranger(x, hubId, aRanger, (i) => parId.get(i).name) : { deplaces: [], echecs: [] };
     // 4. Appareils independants (registre)
     let ranges = [];
@@ -181,8 +203,8 @@ export function destinationLocale(locales, dest) {
   const l = locales.find((q) => q.id === dest);
   return l ? { id: l.id, nom: l.nom } : null;
 }
-// Destination d'une piece du hub supprimee : piece du hub ou locale (locale seulement si aucun appareil du hub a ranger) ; exigee s'il y en a
-export function destinationHub(pieces, locales, dest, dedans) {
+// Destination d'une piece du hub supprimee : piece du hub ou locale (locale seulement si aucun appareil du hub a ranger) ; exigee s'il y en a, sauf autres (« Autres » permis)
+export function destinationHub(pieces, locales, dest, dedans, autres = false) {
   let destination = null;
   if (dest !== null) {
     const d = pieces.find((q) => q.id === dest), l = locales.find((q) => q.id === dest);
@@ -190,7 +212,7 @@ export function destinationHub(pieces, locales, dest, dedans) {
     if (!d && dedans.length) throw new HttpError(400, 'Les appareils du hub ne peuvent aller que dans une pièce du hub.');
     destination = d ? { id: d.id, nom: d.name } : { id: l.id, nom: l.nom };
   }
-  if (dedans.length && !destination) {
+  if (dedans.length && !destination && !autres) {
     if (pieces.length < 2) throw new HttpError(409, 'Pièce non vide et aucune autre pièce où ranger ses appareils : créez-en une d\'abord.');
     throw new HttpError(400, 'Choisissez la pièce où ranger ses ' + pluriel(dedans.length, 'appareil') + '.');
   }
@@ -204,7 +226,7 @@ export const resteMessage = (restent) => (restent === null ? 'Rien n\'a été su
 async function supprimerLocale(c, x, id, dest, reg) {
   const p = reg.locales.find((q) => q.id === id);
   if (!p) throw new HttpError(404, 'Pièce introuvable : la liste a changé, rouvrez la fenêtre.');
-  let destination = null, hubIds = null;
+  let destination = null, hubIds = null, siens = [];
   if (dest !== null) {
     destination = destinationLocale(reg.locales, dest);
     if (!destination) {
@@ -214,27 +236,31 @@ async function supprimerLocale(c, x, id, dest, reg) {
       const q = h.pieces.find((y) => y.id === dest);
       if (!q) throw new HttpError(400, 'Pièce de destination introuvable : la liste a changé, rouvrez la fenêtre.');
       destination = { id: q.id, nom: q.name };
+      if (x.g.autres) siens = h.appareils.filter((a) => a.room && a.room.id === id); // ranges par le hub lui-meme
     }
   }
   let n = 0;
   majRegistre((r) => {
+    for (const a of siens) delete r.rangement[a.id];
     r.locales = r.locales.filter((y) => y.id !== id);
-    n = reloger(r, id, destination);
+    n = reloger(r, id, destination) + siens.length;
   }, hubIds);
   log('pieces : pièce locale supprimée,', n, 'appareil(s) indépendant(s)', destination ? 'rangé(s) ailleurs' : 'sans pièce');
-  return c.envoyer(200, { piece: { id, nom: p.nom, adapter: null, locale: true }, supprimee: true, confirmee: true, destination, deplaces: [], echecs: [], independants: n, time: maintenant() });
+  const r = siens.length ? await ranger(x, destination.id, siens.map((a) => a.id), (i) => siens.find((a) => a.id === i).name) : { deplaces: [], echecs: [] };
+  return c.envoyer(r.echecs.length ? 207 : 200, { piece: { id, nom: p.nom, adapter: null, locale: true }, supprimee: true, confirmee: true, destination, deplaces: r.deplaces, echecs: r.echecs, independants: n, time: maintenant() });
 }
 // Lecture fraiche (pieces et tous les appareils) : rien n'est ecrit si elle echoue -> {pieces, tous}
 async function lireAvantSuppression(x) {
   try {
     invalider();
+    if (typeof x.g.lire === 'function') { const r = await lire(x); return { pieces: r.pieces, tous: r.appareils.filter((a) => a.chezHub === (a.room && a.room.id)).map((a) => ({ id: a.id, nom: a.name, piece: a.chezHub })) }; } // sans ceux d'une piece locale
     const [pieces, tous] = await Promise.all([borne(() => x.a.pieces(), 10000).then(piecesValides), appareils(x)]);
     return { pieces, tous };
   } catch (e) { const [s, m] = describe(e); throw new HttpError(s, m + ' Rien n\'a été supprimé.'); }
 }
 // Suppression faite : plan oublie, trace dans pieces-creees.json, appareils independants dans la destination (sinon sans piece) -> leur nombre
 function apresSuppression(x, id, destination, pieces) {
-  invalider();
+  x.relu();
   oublierPlan(id); oublierDimensions(id);
   oublierVue(id); // V2.3 étape pieces-vues-donnees : raccourcis de la pièce retirés (pieces-vues.json ; illisible : jamais réécrit)
   majNotes((l) => { const n = l.find((y) => y.id === id && y.adapter === x.id); if (!n) return false; n.supprimee_le = maintenant(); }, 'suppression');
@@ -244,6 +270,36 @@ function apresSuppression(x, id, destination, pieces) {
       pieces.map((q) => q.id).filter((q) => q !== id));
   } catch (e) { log('pieces : registre local non mis à jour après la suppression', raison(e)); }
   return n;
+}
+
+// Automatisations qui visent la piece, avant sa suppression (demande du 23/12/2026) : celles de l'application (action « piece ») et, pour une piece du hub, celles que le hub declare (gestionPieces.utilisations)
+// -> {liste: [{genre: automatisation | script, nom, ou}], illisible : tout n'a pas pu etre lu}
+async function utilisations(x, id, locale) {
+  const m = moteur(), liste = m.visant(id).map((r) => ({ genre: 'automatisation', nom: r.nom, ou: 'Domowa' }));
+  let illisible = m.public().lisible === false;
+  if (!locale && typeof x.g.utilisations === 'function') {
+    try {
+      const u = await borne(() => x.g.utilisations(id), 15000);
+      for (const a of u.liste) liste.push({ genre: a.genre === 'script' ? 'script' : 'automatisation', nom: String(a.nom).slice(0, 80), ou: x.g.nom });
+      if (u.illisible) illisible = true;
+    } catch (e) { illisible = true; log('pieces : automatisations du hub illisibles', raison(e)); }
+  }
+  return { liste, illisible };
+}
+// « Autres » : appareils retires de leur piece du hub (gestionPieces.autres)
+async function retirer(c) {
+  const b = await c.corps(), ids = listeIds(b.appareils, 'd\'appareils');
+  if (!ids.length) throw new HttpError(400, 'Aucun appareil à ranger.');
+  await charger();
+  const x = gestionsPieces().find((y) => y.id === b.adapter);
+  if (!x || !x.g.autres) throw new HttpError(404, 'Le hub ne permet pas de retirer un appareil de sa pièce.');
+  return avecVerrou(async () => {
+    const parId = new Map((await lireHub(x, 'rangé')).appareils.map((a) => [a.id, a]));
+    if (ids.some((i) => !parId.has(i))) throw new HttpError(400, 'Appareil inconnu : la liste a changé, rouvrez la fenêtre.');
+    const l = ids.filter((i) => parId.get(i).room), r = l.length ? await ranger(x, null, l, (i) => parId.get(i).name) : { deplaces: [], echecs: [] };
+    log('pieces : sans pièce', x.id + ',', r.deplaces.length + '/' + l.length, 'appareil(s)');
+    c.envoyer(r.echecs.length ? 207 : 200, { deplaces: r.deplaces, echecs: r.echecs, time: maintenant() });
+  });
 }
 
 async function supprimer(c) {
@@ -256,6 +312,10 @@ async function supprimer(c) {
   if (dest !== null && (typeof dest !== 'string' || !ID_RE.test(dest) || dest === id)) throw new HttpError(400, 'Pièce de destination invalide.');
   return avecVerrou(async () => {
     const reg = lireRegistre();
+    if (b.alerte !== true) {
+      const u = await utilisations(x, id, locale);
+      if (u.liste.length || u.illisible) return c.envoyer(409, { error: 'Des automatisations visent cette pièce : confirmez la suppression.', utilisations: u.liste, illisible: u.illisible });
+    }
     if (locale) return supprimerLocale(c, x, id, dest, reg);
     // 1. Lecture fraiche
     const { pieces, tous } = await lireAvantSuppression(x);
@@ -263,13 +323,13 @@ async function supprimer(c) {
     if (!p) throw new HttpError(404, 'Pièce introuvable : la liste a changé, rouvrez la fenêtre.');
     const piece = { id, nom: p.name, adapter: x.id };
     const dedans = tous.filter((d) => d.piece === id);
-    const destination = destinationHub(pieces, reg.locales, dest, dedans);
+    const destination = destinationHub(pieces, reg.locales, dest, dedans, x.g.autres === true);
     // 2. Appareils ranges dans la destination (une seule demande), puis relus : la piece doit etre vide, sinon rien n'est supprime
     let deplaces = [], echecs = [];
-    if (dedans.length) {
+    if (dedans.length && destination) {
       const r = await ranger(x, destination.id, dedans.map((d) => d.id), (i) => dedans.find((d) => d.id === i).nom);
       deplaces = r.deplaces; echecs = r.echecs;
-      const restent = r.relus ? r.relus.filter((d) => d.piece === id).length : null;
+      const restent = !r.relus ? null : x.g.autres ? r.echecs.length : r.relus.filter((d) => d.piece === id).length;
       if (restent !== 0) {
         log('pieces : suppression', x.id, 'abandonnée, pièce non vide après le déplacement');
         return c.envoyer(207, { piece, supprimee: false, confirmee: true, destination, deplaces, echecs, time: maintenant(), message: resteMessage(restent) });
@@ -277,7 +337,7 @@ async function supprimer(c) {
     }
     // 3. Suppression : une seule demande ; sans reponse claire, relecture
     let confirmee = true;
-    try { await borne(() => x.g.supprimer(id), 10000); } catch (e) {
+    try { await x.ecrire(() => x.g.supprimer(id)); } catch (e) {
       log('pieces : suppression', x.id, 'sans réponse claire', raison(e));
       const apres = await relirePieces(x);
       const [s, m] = describe(e);
@@ -296,6 +356,7 @@ async function supprimer(c) {
 }
 
 export const routes = [
+  ['POST', '/api/pieces/retirer', retirer, { droit: 'admin', corps: CORPS_PIECES }],
   ['POST', /^\/api\/pieces\/([A-Za-z0-9_-]{1,80})\/modifier$/, modifier, { droit: 'admin', corps: CORPS_PIECES }],
   ['POST', /^\/api\/pieces\/([A-Za-z0-9_-]{1,80})\/supprimer$/, supprimer, { droit: 'admin' }],
 ];

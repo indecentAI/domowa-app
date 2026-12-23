@@ -1,7 +1,8 @@
 // @zone pieces | Fenêtre « Pièces » (V1.4, préfixe pg-, cadre et classes hb- et np- des fenêtres Hubs et Nouvelle pièce) : liste de toutes les pièces (du hub et locales) à gauche,
 // modification à droite (nom, icône, appareils du hub et indépendants), suppression en deux appuis avec pièce de destination ; GET /api/pieces, POST /api/pieces/:id/modifier et /supprimer.
 // Ouverte par APP.homeEdite(id) (crayon d'une carte de pièce de l'accueil, ou « Modifier la pièce » de son appui long ; étape plus-ecrans : crayon de la pièce dans l'écran Pièces de tel.js, seul accès hors accueil). Aucune marque.
-// Appareil du hub déjà dans la pièce : cadenas (le hub n'a pas de « sans pièce » : le ranger dans une autre pièce pour le retirer). Rien n'est renvoyé ni défait.
+// V2.6 étape zones-ha : hub qui le permet (peut.autres, Home Assistant) : destination facultative ;
+// automatisations qui visent la pièce listées par le serveur (409, utilisations) avant de la supprimer. Appareil du hub déjà dans la pièce : cadenas (le hub n'a pas de « sans pièce » : le ranger dans une autre pièce pour le retirer). Rien n'est renvoyé ni défait.
 (function () {
   const el = APP.el, P = APP.pieces;
   const s = (k) => (k > 1 ? "s" : "");
@@ -9,6 +10,7 @@
   let nom = "", icone = null, ajout = {}, locaux = null, arme = null, armeT = null, dest = null, envoi = false, erreur = "", info = "";
 
   const cible = () => (etat && etat.cibles ? etat.cibles.find((c) => !c.panne) || etat.cibles[0] || P.locale() : null); // V2.3 étape simu-remplace : sans hub qui gère les pièces, pièces locales
+  const autresPermis = () => { const c = cible(); return !!(c && c.peut && c.peut.autres); };
   const independants = () => (etat && Array.isArray(etat.independants) ? etat.independants.filter((a) => !a.fixe) : []); // V2.4 étape piece-plan : appareil mobile (fixe) jamais rangé
   // Toutes les pièces : {id, nom, icone, locale, total (appareils du hub), ind (indépendants), creeeIci}
   function pieces() {
@@ -57,7 +59,8 @@
     const c = cible(), p = piece(), n2 = P.propre(nom);
     if (!n2) return { ok: false, err: "Le nom ne peut pas être vide." };
     if ([...n2].length > c.max) return { ok: false, err: "Nom trop long : " + c.max + " caractères au plus." };
-    const meme = pieces().find((q) => q.id !== p.id && P.cle(q.nom) === P.cle(n2));
+    const c1 = P.cle(p.nom) === P.cle(n2), jointe = autresPermis() && p.locale && Object.keys(ajout).length; // nom gardé, ou pièce locale qui rejoint celle du hub
+    const meme = !c1 && !jointe && pieces().find((q) => q.id !== p.id && P.cle(q.nom) === P.cle(n2));
     if (meme) return { ok: false, err: "Une pièce « " + meme.nom + " » existe déjà." };
     if (P.cle(n2) === P.cle("Autres") && P.cle(p.nom) !== P.cle("Autres")) return { ok: false, err: "« Autres » est réservé à la pièce par défaut." };
     return { ok: true, nom: n2 };
@@ -202,7 +205,7 @@
   // Suppression : résumé, pièce de destination (exigée et du hub s'il reste des appareils du hub ; sinon facultative), confirmation
   function destinations() {
     const p = piece(), autres = pieces().filter((q) => q.id !== p.id);
-    return p.total > 0 ? autres.filter((q) => !q.locale) : autres;
+    return p.total > 0 ? autres.filter((q) => !q.locale) : autres; // appareils du hub : une pièce du hub (ou « Autres » si le hub le permet)
   }
   function rendreSuppression() {
     const p = piece(), nh = p.total, ni = p.ind, r = el("div", "pg-resume");
@@ -212,13 +215,13 @@
       const quoi = [nh ? nh + " appareil" + s(nh) + " du hub" : "", ni ? ni + " appareil" + s(ni) + " indépendant" + s(ni) : ""].filter(Boolean).join(" et ");
       r.appendChild(el("div", "pg-l", quoi + " iront dans :"));
       const ch = el("div", "pg-dest"), l = destinations();
-      if (!nh) ch.appendChild(bouton(dest === null ? "sel" : "", "Autres", () => { dest = null; armer("suppr"); rendre(); }));
+      if (!nh || autresPermis()) ch.appendChild(bouton(dest === null ? "sel" : "", "Autres", () => { dest = null; armer("suppr"); rendre(); }));
       l.forEach((q) => ch.appendChild(bouton(dest === q.id ? "sel" : "", q.nom, () => { dest = q.id; armer("suppr"); rendre(); })));
       r.appendChild(ch);
-      if (nh && !l.length) r.appendChild(el("div", "np-aide err", "Aucune autre pièce du hub : créez-en une d'abord."));
-      else if (nh && !dest) r.appendChild(el("div", "np-aide", "Choisissez une pièce du hub : les appareils du hub n'ont pas de « sans pièce »."));
+      if (nh && !autresPermis() && !l.length) r.appendChild(el("div", "np-aide err", "Aucune autre pièce du hub : créez-en une d'abord."));
+      else if (nh && !dest && !autresPermis()) r.appendChild(el("div", "np-aide", "Choisissez une pièce du hub : les appareils du hub n'ont pas de « sans pièce »."));
     } else r.appendChild(el("div", "pg-l", "La pièce est vide."));
-    if (nh) r.appendChild(el("div", "pg-l", "Ses appareils du hub y seront rangés d'abord ; la pièce n'est supprimée que vide."));
+    if (nh && !autresPermis()) r.appendChild(el("div", "pg-l", "Ses appareils du hub y seront rangés d'abord ; la pièce n'est supprimée que vide."));
     r.appendChild(el("div", "pg-l", p.locale ? "Pièce locale : rien n'est envoyé au hub." : "Plan de la pièce oublié. Rien d'autre n'est supprimé."));
     return r;
   }
@@ -226,8 +229,8 @@
     const nh = piece().total;
     pied.appendChild(el("div", "hb-note", "8 secondes pour confirmer."));
     pied.appendChild(bouton("b-small np-annuler", "Annuler", () => { desarmer(); rendre(); }));
-    const go = bouton("b-main np-go pg-confirme", "Confirmer la suppression", supprimer);
-    go.disabled = nh > 0 && !dest;
+    const go = bouton("b-main np-go pg-confirme", "Confirmer la suppression", () => supprimer(false));
+    go.disabled = nh > 0 && !dest && !autresPermis();
     pied.appendChild(go);
   }
   function remplirPied(pied) {
@@ -247,8 +250,9 @@
       return;
     }
     const q = Object.keys(ajout).length;
-    let note = p.locale ? APP.lieu("Appareils indépendants rangés sur cet appareil. Un appareil du hub coché crée la pièce dans le hub.") : "Cadenas : appareil du hub, à ranger dans une autre pièce pour le retirer.";
+    let note = p.locale ? APP.lieu("Appareils indépendants rangés sur cet appareil. Un appareil du hub coché crée la pièce dans le hub.") : autresPermis() ? "Cadenas : pour retirer un appareil, touchez la pastille de sa pièce, puis « Autres »." : "Cadenas : appareil du hub, à ranger dans une autre pièce pour le retirer.";
     if (q && !p.locale) note = "Les appareils du hub cochés rejoignent cette pièce (ils quittent la leur).";
+    if (autresPermis() && !p.locale && v.ok && P.cle(v.nom) !== P.cle(p.nom)) note = "Renommée aussi dans " + cible().nom + " : les commandes vocales et les modèles qui citent l'ancien nom sont à adapter.";
     pied.appendChild(el("div", "hb-note", note));
     const b = bouton("b-main np-go", ch.n ? "Enregistrer (" + ch.n + " changement" + s(ch.n) + ")" : "Enregistrer", () => {
       if (!verdict().ok || !changements().n) return;
@@ -277,22 +281,33 @@
       if (!root) { APP.refresh(); return; }
       if (err || !d || !d.piece) { erreur = err || "Réponse illisible."; charger(true); APP.refresh(); return; }
       sel = d.piece.id;
-      let t = compteRendu(d, d.promue ? "« " + d.piece.nom + " » est maintenant une pièce du hub." : "Pièce « " + d.piece.nom + " » enregistrée" + (d.confirmee ? "." : " (confirmée après vérification)."));
+      const t = compteRendu(d, d.promue ? "« " + d.piece.nom + " » est maintenant une pièce du hub." : "Pièce « " + d.piece.nom + " » enregistrée" + (d.confirmee ? "." : " (confirmée après vérification)."));
       if (d.echecs && d.echecs.length) erreur = "Non rangé" + s(d.echecs.length) + " : " + d.echecs.map((a) => a.nom + " (" + String(a.motif).replace(/\.$/, "") + ")").join(", ") + ". Rien n'a été annulé ni renvoyé.";
       info = t;
       charger(true, true); APP.refresh();
     });
   }
-  function supprimer() {
+  // Automatisations et scripts qui visent la pièce (409 du serveur, rien n'est encore fait) : liste, puis suppression confirmée ou abandonnée
+  function alerter(p, d0, u, illisible) {
+    const noms = (l) => l.slice(0, 8).map((a) => "«\u00a0" + a.nom + "\u00a0»" + (a.genre === "script" ? " (script)" : "")).join(", ") + (l.length > 8 ? " et " + (l.length - 8) + " autre" + s(l.length - 8) : "");
+    const ou = u.map((a) => a.ou).filter((x, i, l) => l.indexOf(x) === i), n = u.length;
+    const t = n ? ou.map((o) => o + "\u00a0: " + noms(u.filter((a) => a.ou === o))).join(". ") + ". " + (n > 1 ? "Elles ne sont pas supprimées, mais n'agiront plus" : "Elle n'est pas supprimée, mais n'agira plus") + " sur cette pièce." : "";
+    APP.confirmer({ titre: n ? n + " automatisation" + s(n) + " vise" + (n > 1 ? "nt" : "") + " «\u00a0" + p.nom + "\u00a0»" : "Automatisations non vérifiées",
+      texte: t + (illisible ? (t ? " " : "") + "Certaines automatisations n'ont pas pu être lues : d'autres peuvent viser cette pièce." : ""), ok: "Supprimer la pièce", danger: true },
+    () => { if (root && sel === p.id) { dest = d0; supprimer(true); } });
+  }
+  function supprimer(alerte) {
     const p = piece(), nh = p.total;
-    if (envoi || (nh > 0 && !dest)) return;
+    if (envoi || (nh > 0 && !dest && !autresPermis())) return;
     const d0 = dest;
-    desarmer(); envoi = p.locale ? "Suppression…" : nh ? "Rangement des appareils, puis suppression dans le hub…" : "Suppression dans le hub…"; erreur = ""; info = ""; rendre();
-    APP.api("POST", "/api/pieces/" + encodeURIComponent(p.id) + "/supprimer", { adapter: cible().adapter, confirm: true, destination: d0 }, (err, d) => {
+    desarmer(); envoi = p.locale ? "Suppression…" : nh && d0 ? "Rangement des appareils, puis suppression dans le hub…" : "Suppression dans le hub…"; erreur = ""; info = ""; rendre();
+    APP.api("POST", "/api/pieces/" + encodeURIComponent(p.id) + "/supprimer", { adapter: cible().adapter, confirm: true, destination: d0, ...(alerte ? { alerte: true } : {}) }, (err, d) => {
       envoi = false;
       if (!root) { APP.refresh(); return; }
+      if (d && Array.isArray(d.utilisations)) { rendre(); alerter(p, d0, d.utilisations, d.illisible === true); return; }
       if (d && d.supprimee === true) {
-        info = "Pièce « " + d.piece.nom + " » supprimée" + (d.confirmee ? "" : " (confirmée après vérification)") + "." + (d.destination ? " Ses appareils sont dans « " + d.destination.nom + " »." : "");
+        info = "Pièce « " + d.piece.nom + " » supprimée" + (d.confirmee ? "" : " (confirmée après vérification)") + "." + (d.destination ? " Ses appareils sont dans « " + d.destination.nom + " »." : nh || p.ind ? " Ses appareils sont dans « Autres »." : "");
+        if (d.echecs && d.echecs.length) erreur = "Non rangé" + s(d.echecs.length) + " : " + d.echecs.map((a) => a.nom + " (" + String(a.motif).replace(/\.$/, "") + ")").join(", ") + ".";
         sel = d.destination ? d.destination.id : null;
       } else if (d && d.supprimee === false) {
         erreur = d.message + (d.echecs && d.echecs.length ? " Non rangé" + s(d.echecs.length) + " : " + d.echecs.map((a) => a.nom).join(", ") + "." : "") + " Rien n'a été renvoyé.";
@@ -318,6 +333,7 @@
   function ouvrir(id) {
     if (root) { if (id) choisir(id); return; }
     ({ root, body } = APP.pieces.cadre({ id: "piecesGestion", panneau: "pg-panel", titre: "Pièces", fermer, fermerCls: "pg-fermer",
+      modifie: () => !envoi && !!etat && !!piece() && changements().n > 0,
       aide: () => { if (envoi) return; vue = vue === "aide" ? "form" : "aide"; rendre(); } })); // cadre commun (pieces.js)
     vue = "form"; sel = id || null; info = ""; charger();
   }

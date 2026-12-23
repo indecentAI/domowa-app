@@ -269,6 +269,15 @@ export function creerMoteur(d = {}) {
       f.regles[i] = r; ecrire({ actif: f.actif, regles: f.regles });
       return r;
     },
+    // V2.6 etape zones-ha : regles dont une action commande la piece -> [{id, nom}] ; piece locale devenue une piece du hub : actions reprises sous son nouvel identifiant
+    visant(piece) { return lire().regles.filter((r) => [...r.alors, ...(r.sinon || [])].some((a) => a.type === 'piece' && a.piece === piece)).map((r) => ({ id: r.id, nom: r.nom })); },
+    remplacerPiece(ancien, nouveau) {
+      const f = modifiables();
+      let n = 0;
+      for (const r of f.regles) for (const a of [...r.alors, ...(r.sinon || [])]) if (a.type === 'piece' && a.piece === ancien) { a.piece = nouveau; n++; }
+      if (n) ecrire({ actif: f.actif, regles: f.regles });
+      return n;
+    },
     supprimer(id) {
       const f = modifiables(), i = f.regles.findIndex((x) => x.id === id);
       if (i < 0) throw new HttpError(404, 'Automatisation introuvable.');

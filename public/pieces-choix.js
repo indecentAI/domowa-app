@@ -1,6 +1,6 @@
 // @zone pieces | Pièce d'un appareil (V1.4) : pastille (icône et nom de sa pièce, « Autres » par défaut) et fenêtre « Ranger » (une pièce à toucher, puis un envoi) ;
-// type d'appareil dessiné (lumière, prise, lave-linge, traceur...). Aucune route nouvelle : GET /api/pieces, POST /api/pieces/:id/modifier (ajouter : appareils du hub ; locaux : indépendants).
-// Un appareil du hub déjà dans une pièce ne peut pas aller dans « Autres » (le hub n'a pas de « sans pièce ») ; pièce locale + appareil du hub : créée dans le hub (confirmation).
+// type d'appareil dessiné (lumière, prise, lave-linge, traceur...). Aucune route nouvelle : GET /api/pieces, POST /api/pieces/:id/modifier (ajouter : appareils du hub ; locaux : indépendants) ;
+// Un appareil du hub déjà dans une pièce ne peut pas aller dans « Autres » (le hub n'a pas de « sans pièce »), sauf si le hub le permet (peut.autres : Home Assistant, V2.6 étape zones-ha ; POST /api/pieces/retirer) ; pièce locale + appareil du hub : créée dans le hub (confirmation).
 (function () {
   const el = APP.el, AUTRES = "Autres";
   const S = (p) => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + p + "</svg>";
@@ -74,14 +74,16 @@
     ((etat && etat.locales) || []).forEach((p) => l.push({ id: p.id, nom: p.nom, icone: p.icone, locale: true, ind: p.independants || 0 }));
     return l.sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
   }
+  // Pièce du hub qui porte le même nom qu'une pièce locale : elles ne font plus qu'une dès qu'un appareil du hub y est rangé (peut.autres)
+  function jumelle(p) { const c = cible(); return !!(c && c.peut && c.peut.autres) && c.pieces.some((q) => APP.pieces.cle(q.nom) === APP.pieces.cle(p.nom)); }
   // Appareils demandés, avec leur nature et leur pièce actuelle (lecture fraîche)
   function appareils() {
     const c = cible(), hub = c ? c.appareils : [], ind = (etat && etat.independants) || [];
     return ids.map((id) => {
       const h = hub.find((a) => a.id === id);
-      if (h) return { id, nom: h.nom, hub: true, piece: h.piece ? h.piece.id : null, genre: h.type === "light" ? "lumiere" : h.type === "outlet" ? "prise" : "appareil", origine: c.nom + (c.hub ? " (" + c.hub + ")" : "") };
+      if (h) return { id, nom: h.nom, hub: true, piece: h.piece ? h.piece.id : null, genre: h.genre ? cleGenre(h.genre) : h.type === "light" ? "lumiere" : h.type === "outlet" ? "prise" : "appareil", origine: c.hub && c.hub.indexOf(c.nom) < 0 ? c.nom + " (" + c.hub + ")" : APP.pieces.nomHub(c) };
       const a = ind.find((x) => x.id === id);
-      if (a) return { id, nom: a.nom, hub: false, piece: a.piece ? a.piece.id : null, genre: cleGenre(a.genre), origine: a.origine, zone: a.zone || null };
+      if (a) return { id, nom: a.nom, hub: false, piece: a.piece ? a.piece.id : null, genre: cleGenre(a.genre), origine: a.origine };
       return null;
     }).filter(Boolean);
   }
@@ -126,7 +128,7 @@
     if (c && c.panne) body.appendChild(el("div", "hb-note", "Hub injoignable : ses pièces ne sont pas proposées."));
     const actuelle = aps.every((a) => a.piece === aps[0].piece) ? aps[0].piece : undefined;
     if (choix === undefined) choix = actuelle === undefined ? null : actuelle;
-    const hubDansPiece = aps.some((a) => a.hub && a.piece);
+    const hubDansPiece = !(c && c.peut && c.peut.autres) && aps.some((a) => a.hub && a.piece);
     const grille = el("div", "pc-grille");
     const tuile = (id, nom, icone, sous, interdit) => {
       const b = el("button", "pc-p" + (choix === id ? " sel" : "") + (id === null ? " autres" : ""), "");
@@ -139,9 +141,7 @@
       grille.appendChild(b);
     };
     ps.forEach((p) => tuile(p.id, p.nom, p.icone, p.locale ? "locale" : ""));
-    // V2.5 étape ha-pieces : sans rangement à la main, un appareil de Home Assistant est dans sa zone (pièce par défaut) : la tuile « Autres » la nomme
-    const zone = aps.every((a) => !a.hub && a.zone && aps[0].zone && a.zone.id === aps[0].zone.id) ? aps[0].zone : null;
-    tuile(null, zone ? zone.name : AUTRES, null, zone ? "zone du hub" : "par défaut", hubDansPiece ? "Le hub ne permet pas de retirer un appareil de sa pièce." : "");
+    tuile(null, AUTRES, null, "par défaut", hubDansPiece ? "Le hub ne permet pas de retirer un appareil de sa pièce." : "");
     const nv = el("button", "pc-p pc-nouv", "");
     nv.innerHTML = '<span class="pc-pic">+</span><span class="pc-pnom">Nouvelle pièce</span><span class="pc-psous"></span>';
     nv.disabled = envoi;
@@ -150,10 +150,10 @@
     body.appendChild(grille);
     if (hubDansPiece) body.appendChild(el("div", "hb-note", "« Autres » : pièce par défaut des appareils sans pièce. Un appareil du hub déjà rangé se range seulement dans une autre pièce."));
     if (erreur) body.appendChild(el("div", "hb-err", erreur));
-    const p = ps.find((x) => x.id === choix), promo = p && p.locale && aps.some((a) => a.hub);
+    const p = ps.find((x) => x.id === choix), promo = p && p.locale && aps.some((a) => a.hub), jointe = promo && jumelle(p);
     const b = el("button", "b-main hb-large pc-ok" + (arme ? " arme" : ""), "");
-    const nomC = choix === null ? (zone ? zone.name : AUTRES) : p ? p.nom : "";
-    b.textContent = envoi ? "Envoi…" : choix === actuelle ? "Déjà dans « " + nomC + " »" : arme ? "Confirmer : « " + nomC + " » sera créée dans le hub" : "Ranger dans « " + nomC + " »";
+    const nomC = choix === null ? AUTRES : p ? p.nom : "";
+    b.textContent = envoi ? "Envoi…" : choix === actuelle ? "Déjà dans « " + nomC + " »" : arme ? "Confirmer : « " + nomC + (jointe ? " » rejoindra celle du hub" : " » sera créée dans le hub") : "Ranger dans « " + nomC + " »";
     b.disabled = envoi || choix === actuelle || (choix !== null && !p);
     b.onclick = () => {
       if (promo && !arme) { arme = true; clearTimeout(armeT); armeT = setTimeout(() => { arme = false; rendre(); }, 8000); rendre(); return; }
@@ -161,14 +161,20 @@
     };
     body.appendChild(b);
   }
-  const post = (id, corps) => new Promise((ok) => APP.api("POST", "/api/pieces/" + encodeURIComponent(id) + "/modifier", corps, (err, d) => ok({ err, d })));
+  const envoi1 = (route, corps) => new Promise((ok) => APP.api("POST", route, corps, (err, d) => ok({ err, d })));
+  const post = (id, corps) => envoi1("/api/pieces/" + encodeURIComponent(id) + "/modifier", corps);
   async function envoyer(p, aps) {
     if (envoi) return;
     desarmer(); envoi = true; erreur = ""; rendre();
     const c = cible(), adapter = c ? c.adapter : undefined, ind = (etat.independants || []);
     const hubIds = aps.filter((a) => a.hub && a.piece !== choix).map((a) => a.id), indIds = aps.filter((a) => !a.hub && a.piece !== choix).map((a) => a.id);
     const echecs = [];
+    const noterEchecs = (d) => { if (d.echecs && d.echecs.length) echecs.push("Non rangé : " + d.echecs.map((a) => a.nom + " (" + String(a.motif).replace(/\.$/, "") + ")").join(", ") + ". Rien n'a été annulé ni renvoyé."); };
     if (choix === null) {
+      if (hubIds.length) {
+        const r = await envoi1("/api/pieces/retirer", { adapter, appareils: hubIds });
+        if (r.err) echecs.push(r.err); else if (r.d) noterEchecs(r.d);
+      }
       // « Autres » : chaque pièce d'origine relâche ses appareils indépendants (une demande par pièce)
       const parPiece = {};
       indIds.forEach((id) => { const a = ind.find((x) => x.id === id); (parPiece[a.piece.id] = parPiece[a.piece.id] || []).push(id); });
@@ -183,20 +189,19 @@
       if (indIds.length) corps.locaux = ind.filter((a) => a.piece && a.piece.id === p.id).map((a) => a.id).concat(indIds);
       const r = await post(p.id, corps);
       if (r.err) echecs.push(r.err);
-      else if (r.d && r.d.echecs && r.d.echecs.length) echecs.push("non rangé : " + r.d.echecs.map((a) => a.nom).join(", ") + ". Rien n'a été annulé ni renvoyé.");
+      else if (r.d) noterEchecs(r.d);
     }
     envoi = false;
     APP.refresh();
     if (echecs.length) { erreur = echecs.join(" "); choix = undefined; charger(); return; }
-    const zn = aps.every((a) => !a.hub && a.zone && aps[0].zone && a.zone.id === aps[0].zone.id) ? aps[0].zone.name : null;
-    const nomC = choix === null ? zn || AUTRES : p.nom;
+    const nomC = choix === null ? AUTRES : p.nom, dans = choix !== null && c && (!p.locale || hubIds.length) && aps.every((a) => a.hub) ? " (" + (c.hub || c.nom) + ")" : "";
     fermer();
-    APP.banner((aps.length === 1 ? aps[0].nom + " rangé" : aps.length + " appareils rangés") + " dans « " + nomC + " ».", "ok");
+    APP.banner((aps.length === 1 ? aps[0].nom + " rangé" : aps.length + " appareils rangés") + " dans « " + nomC + " »" + dans + ".", "ok");
   }
 
   // V2.5 étape ha-pieces (demande du 09/12/2026 : changer un équipement de pièce, aussi depuis la vue d'une pièce) : équipement dont l'élément principal est un appareil
-  // rangeable localement (GET /api/pieces/liste : Home Assistant, source simulée…) -> pastille « Ranger » (sa pièce rendue par le serveur), sinon null
-  const rangeable = (id) => (APP.piecesAutres || []).concat(...(APP.piecesListe || []).map((p) => p.independants)).some((a) => a.id === id);
+  // rangeable (GET /api/pieces/liste : geres = Home Assistant, indépendants = source simulée…) -> pastille « Ranger » (sa pièce rendue par le serveur), sinon null
+  const rangeable = (id) => (APP.piecesGeres || []).indexOf(id) >= 0 || (APP.piecesAutres || []).concat(...(APP.piecesListe || []).map((p) => p.independants)).some((a) => a.id === id);
   function pastilleEq(eq) {
     const id = eq && !eq.absent && Array.isArray(eq.elements) ? eq.elements[0] : null;
     return id && rangeable(id) ? pastille([id], eq.nom, eq.piece || null) : null;

@@ -41,10 +41,11 @@ export function cible() {
   return { adresse: c.adresse, port: c.port, jeton };
 }
 
-// Chemins permis (listes fermees) : GET /api/config, /api/states, /api/states/<light|switch>.<objet> ; POST (V2.0 etape 3, documentation REST : corps = donnees de l'action,
+// Chemins permis (listes fermees) : GET /api/config, /api/states, /api/states/<light|switch>.<objet>, /api/history/period/<debut> (capteurs, historique.mjs) ; POST (V2.0 etape 3, documentation REST : corps = donnees de l'action,
 // entity_id compris ; reponse = etats changes ; 400 si donnees invalides, 500 si l'action echoue) : une action par ligne, jamais de joker (V2.0 : lumieres et prises ; V2.2 ha-ecriture :
 // ecriture generique, ecriture.mjs ; chaque action lue dans le code de Home Assistant avant d'etre ajoutee).
-const CHEMINS = [/^\/api\/config$/, /^\/api\/states$/, /^\/api\/states\/(light|switch)\.[a-z0-9_]{1,70}$/];
+const CHEMINS = [/^\/api\/config$/, /^\/api\/states$/, /^\/api\/states\/(light|switch)\.[a-z0-9_]{1,70}$/,
+  /^\/api\/history\/period\/[0-9TZ:.-]{20,24}\?filter_entity_id=(binary_sensor|sensor)\.[a-z0-9_]{1,70}(,(binary_sensor|sensor)\.[a-z0-9_]{1,70}){0,7}&end_time=[0-9TZ%A.-]{20,30}&minimal_response&no_attributes$/]; // etape historique-presence
 export const ACTIONS = Object.freeze([
   '/api/services/light/turn_on', '/api/services/light/turn_off',
   '/api/services/switch/turn_on', '/api/services/switch/turn_off',
@@ -164,7 +165,11 @@ export function erreur(e) {
   if (code === 'HA_HORS_REGISTRE') return [409, 'Cette scène n\'a pas d\'identifiant unique dans Home Assistant : renommez-la dans Home Assistant.'];
   if (code === 'HA_APPAREIL_ABSENT') return [404, 'Appareil introuvable dans le registre de Home Assistant.'];
   if (code === 'HA_ADMIN') return [502, 'Home Assistant refuse : le jeton doit être celui d\'un utilisateur administrateur.'];
-  if (code === 'HA_WEBSOCKET') return [501, 'Renommer demande Node 22 sur cet appareil.'];
+  if (code === 'HA_ZONE') return [409, 'Home Assistant refuse de changer la zone de cet appareil.'];
+  if (code === 'HA_ZONE_ENTITE') return [409, 'Cet appareil n\'a pas d\'identifiant unique dans Home Assistant : il ne peut pas y être rangé dans une zone.'];
+  if (code === 'HA_ZONE_NOM') return [409, 'Home Assistant refuse ce nom de zone (déjà pris ?).'];
+  if (code === 'HA_ZONE_ABSENTE') return [404, 'Zone introuvable dans Home Assistant.'];
+  if (code === 'HA_WEBSOCKET') return [501, 'Modifier le registre de Home Assistant demande Node 22 sur cet appareil.'];
   if (code === 'HA_REPONSE') return [502, 'Réponse illisible : est-ce bien Home Assistant ?'];
   if (code === 'HA_TROP') return [502, 'Réponse de Home Assistant trop volumineuse.'];
   if (code === 'HA_CHEMIN') return [500, 'Chemin refusé.'];

@@ -6,7 +6,7 @@
   // Réglage « Affichage » : pris en compte au rechargement de la page (version.js le lit avant le premier affichage)
   const CHOIX = [["auto", "Automatique"], ["tel", "Smartphone"], ["tab", "Tablette"]];
   const VOILES = ".hb-scrim"; // voiles des fenetres (Retour et APK) ; étape fenetres-cadre : cadre unique APP.cadre (fenetres.js), seul à poser un voile
-  const RETOURS = ".hb-retour"; // étape retour-fenetres : bouton « ← Retour » du haut d'une fenêtre (sous-écran)
+  const RETOURS = ".hb-retour"; // étape retour-fenetres : flèche du haut d'une fenêtre ou d'un écran ouvert sur un sous-écran (APP.retour de fenetres.js)
   const choix = () => (window.APP_VERSION && window.APP_VERSION.choix) || "auto";
   function regler(c) {
     if (c === choix()) return;
@@ -63,17 +63,18 @@
   // V1.9 révision 3 : mode d'écran quitté de même, après les fenêtres et avant le menu latéral (« Organiser l'accueil ») : liste APP.modesDessus de
   // {actif(), quitter()}, remplie par les scripts chargés avant comme après celui-ci
   const modes = APP.modesDessus = APP.modesDessus || [];
-  APP.fermerDessus = function () {
+  // onglet (vrai) : appel d'un onglet touché, qui change de vue juste après : un mode qui garde son brouillon (garde : éditeurs d'animation et d'automatisation) reste ouvert
+  APP.fermerDessus = function (onglet) {
     if (ouvert()) { menuPlus(false); return true; }
     const L = [...document.querySelectorAll(VOILES)].filter(visible);
     // Étape retour-fenetres : une fenêtre ouverte sur un sous-écran (aide « ? », formulaire...) revient d'abord à l'écran précédent de la fenêtre, comme son
-    // bouton « ← Retour » du haut (RETOURS : premier visible du voile du dessus ; inactif pendant un envoi : rien) ; sinon elle se ferme
+    // flèche du haut (RETOURS : premier visible du voile du dessus ; inactif pendant un envoi : rien) ; sinon elle se ferme
     if (L.length) {
       const v = L[L.length - 1], r = [...v.querySelectorAll(RETOURS)].find(visible);
       if (r) { if (!r.disabled) r.click(); } else if (v.onclick) v.onclick({ target: v });
       return true;
     }
-    const m = modes.find((x) => x.actif());
+    const m = modes.find((x) => x.actif() && !(onglet && x.garde));
     if (m) { m.quitter(); return true; }
     if ($("scrim").classList.contains("open")) { $("scrim").click(); return true; }
     return false;
@@ -99,7 +100,7 @@
     else APP.nav.vue(e.view);
   }
   function garde() { try { window.history.pushState({ dw: 1 }, ""); } catch (e) {} }
-  // Écran précédent de la pile (Retour d'Android ; étape retour-fenetres : aussi le bouton « ← » d'un sous-écran, APP.vuePrecedente) ; false sans écran précédent
+  // Écran précédent de la pile (Retour d'Android ; étape retour-fenetres : aussi la flèche d'une pièce, de Réglages et d'un écran ouvert d'ailleurs, APP.vuePrecedente) ; false sans écran précédent
   function precedente() {
     if (pile.length < 2) return false;
     const avant = pile.pop(), cible = pile[pile.length - 1];

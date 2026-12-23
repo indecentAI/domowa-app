@@ -7,9 +7,9 @@
 // Expose aussi a modules/pieces-gestion.mjs (modification, suppression) : lecture, controles, notes, creation dans le service, verrou commun.
 import { HttpError, describe } from '../core/http.mjs';
 import { log, sleep, withTimeout, borne, lireJson, lireStrict, signalerIllisible, ecrireJson } from '../core/outils.mjs';
-import { charger, gestionsPieces, hubs, invalider, lister, pieces as piecesHubs } from '../core/appareils.mjs';
+import { charger, gestionsPieces, hubs, invalider, lister } from '../core/appareils.mjs';
 import { ID_RE, estOnOff } from '../core/modele.mjs';
-import { lireRegistre, majRegistre, independants, estLocale, nouvelleLocale } from './pieces-registre.mjs';
+import { lireRegistre, majRegistre, independants, estLocale, nouvelleLocale, noterPiecesHub } from './pieces-registre.mjs';
 
 export const MAX_NOM = 30;
 export const MAX_APP = 50;
@@ -29,12 +29,24 @@ export const iconesDe = (x) => (Array.isArray(x.g.icones) ? x.g.icones.filter((k
 export const piecesValides = (l) => (Array.isArray(l) ? l : []).filter((r) => r && typeof r.id === 'string' && ID_RE.test(r.id) && typeof r.name === 'string');
 const onoff = (l) => l.filter(estOnOff);
 
-// Lecture fraiche d'un adaptateur : ses pieces et ses appareils ON/OFF (leve l'erreur de l'adaptateur).
+// Piece locale d'un appareil gere par le hub, range a la main par une version precedente (V2.6 etape zones-ha) : elle l'emporte sur celle du hub -> {id, nom} ou null
+export function pieceLocale(reg, id) { const p = reg.locales.find((q) => q.id === reg.rangement[id]); return p ? { id: p.id, nom: p.nom } : null; }
+// Lecture fraiche d'un adaptateur : ses pieces et ses appareils ON/OFF (leve l'erreur de l'adaptateur) ; V2.6 etape zones-ha : gestionPieces.lire -> tous les appareils rangeables dans le hub,
+// avec genre, et piece du hub brute (chezHub).
 export async function lire(x) {
   invalider();
+  if (typeof x.g.lire === 'function') {
+    const r = await borne(() => x.g.lire(), 10000), reg = lireRegistre();
+    const appareils = r.appareils.filter((d) => d && typeof d.id === 'string' && ID_RE.test(d.id)).map((d) => {
+      const l = pieceLocale(reg, d.id);
+      return { id: d.id, name: texte(d.nom, 60) || d.id, type: d.genre === 'lumiere' ? 'light' : d.genre === 'prise' ? 'outlet' : 'autre', genre: d.genre, room: l ? { id: l.id, name: l.nom } : d.piece, chezHub: d.piece ? d.piece.id : null };
+    });
+    return { pieces: noter1(piecesValides(r.pieces)), appareils };
+  }
   const [p, l] = await borne(() => Promise.all([x.a.pieces(), lister(x.id)]), 10000);
-  return { pieces: piecesValides(p), appareils: onoff(l) };
+  return { pieces: noter1(piecesValides(p)), appareils: onoff(l) };
 }
+function noter1(l) { noterPiecesHub(l); return l; } // noms des pieces du hub gardes en memoire (salle de pieces-registre.mjs)
 async function nomHub(x) {
   const h = hubs().find((y) => y.id === x.id);
   if (!h) return null;
@@ -44,19 +56,20 @@ async function cible(x) {
   const ics = iconesDe(x);
   const o = { adapter: x.id, nom: texte(x.g.nom, 60) || x.id, hub: null, icones: ics, max: MAX_NOM, peut: peut(x), panne: null, pieces: [], appareils: [] };
   try {
-    const [r, tous] = await Promise.all([lire(x), contenu(x)]);
+    const [r, tous] = await Promise.all([lire(x), typeof x.g.lire === 'function' ? null : contenu(x)]);
     const nb = {}, total = {}, ici = new Set(notes().filter((n) => n.adapter === x.id && !n.supprimee_le).map((n) => n.id));
     for (const d of r.appareils) if (d.room) nb[d.room.id] = (nb[d.room.id] || 0) + 1;
     for (const d of tous || r.appareils.map((y) => ({ piece: y.room && y.room.id }))) if (d.piece) total[d.piece] = (total[d.piece] || 0) + 1;
     o.pieces = r.pieces.map((p) => ({ id: p.id, nom: p.name, icone: ics.includes(p.icone) ? p.icone : null, appareils: nb[p.id] || 0, total: total[p.id] || 0, creeeIci: ici.has(p.id) }));
-    o.appareils = r.appareils.map((d) => ({ id: d.id, nom: d.name, type: d.type, piece: d.room ? { id: d.room.id, nom: d.room.name } : null, joignable: d.reachable !== false }));
+    o.appareils = r.appareils.map((d) => ({ id: d.id, nom: d.name, type: d.type, ...(d.genre ? { genre: d.genre } : {}), piece: d.room ? { id: d.room.id, nom: d.room.name } : null, joignable: d.reachable !== false }));
     o.hub = await nomHub(x);
   } catch (e) { o.panne = describe(e)[1]; }
   return o;
 }
 
-// Possibilites declarees par l'adaptateur (V1.4) : modifier (nom, icone) ; supprimer (exige contenu : une piece n'est supprimee que vide).
-export const peut = (x) => ({ modifier: typeof x.g.modifier === 'function', supprimer: typeof x.g.supprimer === 'function' && typeof x.g.contenu === 'function' });
+// Possibilites declarees par l'adaptateur (V1.4) : modifier (nom, icone) ; supprimer (exige contenu : une piece n'est supprimee que vide) ;
+// V2.6 etape zones-ha : autres (un appareil peut n'etre dans aucune piece ; piece supprimee sans etre videe).
+export const peut = (x) => ({ modifier: typeof x.g.modifier === 'function', supprimer: typeof x.g.supprimer === 'function' && typeof x.g.contenu === 'function', ...(x.g.autres === true ? { autres: true } : {}) });
 // Tous les appareils de l'adaptateur et leur piece [{id, nom, piece}] (null si l'adaptateur ne le declare pas)
 export async function contenu(x) {
   if (typeof x.g.contenu !== 'function') return null;
@@ -91,15 +104,24 @@ export async function avecVerrou(fn) {
 // Relecture apres une ecriture sans reponse claire : pieces, ou null si impossible
 export async function relirePieces(x) {
   invalider();
-  try { return piecesValides(await borne(() => x.a.pieces(), 6000)); } catch (e) { return null; }
+  try { return typeof x.g.lire === 'function' ? (await lire(x)).pieces : piecesValides(await borne(() => x.a.pieces(), 6000)); } catch (e) { return null; }
 }
 // Rangement de ids dans la piece : une seule demande, jamais renvoyee ni defaite ; ensuite() (facultatif) juste apres la demande ; relecture 1 s apres
 // par relire() -> [{id, nom, piece}] ; -> {deplaces, echecs, relus (null si impossible), fait (valeur de ensuite)}
 export async function deplacer(x, piece, ids, nomDe, relire, ensuite) {
-  let motif = null;
-  try { await borne(() => x.g.deplacer(piece, ids), 10000); } catch (e) { motif = describe(e)[1]; log('pieces : déplacement', x.id, 'en échec', raison(e)); }
+  // Un seul envoi, ou un par appareil si le hub n'en range qu'un a la fois (gestionPieces.unParUn) : motif propre a chacun, une panne du service (statut 500 ou plus) arrete la suite
+  const motifs = new Map();
+  let panne = null;
+  for (const lot of x.g.unParUn ? ids.map((i) => [i]) : [ids]) {
+    if (!panne) try { await x.ecrire(() => x.g.deplacer(piece, lot)); continue; } catch (e) {
+      const [s, m] = describe(e);
+      log('pieces : déplacement', x.id, 'en échec', raison(e));
+      for (const i of lot) motifs.set(i, m);
+      if (s >= 500) panne = m;
+    } else for (const i of lot) motifs.set(i, panne);
+  }
   const fait = ensuite ? ensuite() : undefined;
-  invalider();
+  x.relu();
   await sleep(1000);
   let relus = null;
   try { relus = await relire(); } catch (e) { relus = null; }
@@ -107,12 +129,17 @@ export async function deplacer(x, piece, ids, nomDe, relire, ensuite) {
   for (const i of ids) {
     const d = relus && relus.find((y) => y.id === i);
     if (d && d.piece === piece) deplaces.push({ id: i, nom: d.nom });
-    else echecs.push({ id: i, nom: nomDe(i), motif: motif || (relus ? 'Non confirmé par le hub.' : 'Relecture impossible.') });
+    else echecs.push({ id: i, nom: nomDe(i), motif: motifs.get(i) || (relus ? 'Non confirmé par le hub.' : 'Relecture impossible.') });
   }
+  // Appareils arrives dans le hub : leur ancien rangement local (version precedente) l'emporterait
+  if (x.g.autres && deplaces.length) oublierRangement(deplaces.map((d) => d.id));
   return { deplaces, echecs, relus, fait };
 }
-// Appareils ON/OFF de l'adaptateur et leur piece [{id, nom, piece}] (lecture fraiche, 10 s)
-export const appareilsOnOff = async (x) => (await withTimeout(lister(x.id), 10000)).map((d) => ({ id: d.id, nom: d.name, piece: d.room ? d.room.id : null }));
+function oublierRangement(ids) {
+  try { const reg = lireRegistre().rangement; if (ids.some((i) => reg[i])) majRegistre((r) => { for (const i of ids) delete r.rangement[i]; }, null); } catch (e) { log('pieces : ancien rangement local gardé', raison(e)); }
+}
+// Appareils de l'adaptateur et leur piece dans le hub [{id, nom, piece}] (lecture fraiche, 10 s) : ON/OFF seulement, ou tous (gestionPieces.lire)
+export const appareilsOnOff = async (x) => (typeof x.g.lire === 'function' ? contenu(x) : (await withTimeout(lister(x.id), 10000)).map((d) => ({ id: d.id, nom: d.name, piece: d.room ? d.room.id : null })));
 // Validation d'une liste d'identifiants (0 a 50, sans doublon)
 export function listeIds(v, quoi) {
   const l = v === undefined || v === null ? [] : v;
@@ -149,7 +176,7 @@ function rangerLocaux(ids, piece, par, piecesHub) {
 // Creation dans le service : une seule demande ; sans reponse claire, relecture (jamais de renvoi) -> {id, confirmee} ; leve une HttpError sinon
 export async function creerAuService(x, nom, icone, avant) {
   try {
-    const r = await borne(() => x.g.creer({ nom, icone }), 10000);
+    const r = await x.ecrire(() => x.g.creer({ nom, icone }));
     const id = r && typeof r.id === 'string' && ID_RE.test(r.id) ? r.id : null;
     if (!id) throw new HttpError(502, 'Réponse illisible après la création.');
     return { id, confirmee: true };
@@ -177,7 +204,7 @@ export function lireCreation(b, gestions) {
   return { x: x || null, nom, icone, ids, loc };
 }
 // Piece locale : registre seulement (aucun effet sur le hub)
-function creerLocale(c, nom, icone, loc, par, hubIds) {
+async function creerLocale(c, nom, icone, loc, par, hubIds) {
   const id = nouvelleLocale();
   majRegistre((r) => {
     r.locales.push({ id, nom, icone, cree_le: new Date().toISOString() });
@@ -220,10 +247,10 @@ async function liste() {
   const x = gestionsPieces()[0];
   let hub = [], panne = null;
   if (x) { try { hub = piecesValides(await borne(() => x.a.pieces(), 6000)); } catch (e) { panne = describe(e)[1]; } }
-  // V2.5 etape ha-pieces : sans hub qui gere ses pieces, pieces en lecture seule d'un hub qui les declare seulement (pieces() sans gestionPieces : zones de Home Assistant) ;
-  // marquees lecture (ni crayon ni fenetre « Pièces »), echec : aucune, sans panne
-  let lecture = false;
-  if (!x) { try { hub = piecesValides(await borne(() => piecesHubs(), 6000)); lecture = hub.length > 0; } catch (e) { hub = []; } }
+  if (!panne) noterPiecesHub(hub);
+  // V2.6 etape zones-ha : ids des appareils que le hub range lui-meme sans etre tous ON/OFF (Home Assistant), pour la pastille « Ranger » d'un equipement
+  let geres = [];
+  if (x && typeof x.g.connus === 'function') { try { geres = await borne(() => x.g.connus(), 6000); } catch (e) { geres = []; } }
   const reg = lireRegistre(), ind = await independants(), par = {}, autres = [];
   const connues = new Set(hub.map((p) => p.id).concat(reg.locales.map((p) => p.id)));
   for (const d of ind.appareils) {
@@ -231,9 +258,9 @@ async function liste() {
     if (p && connues.has(p)) (par[p] = par[p] || []).push(a);
     else if (!p || estLocale(p) || (x && !panne)) autres.push(a); // sans pièce, ou pièce disparue : « Autres » (hub injoignable : pièce inconnue, non listé)
   }
-  const pieces = hub.map((p) => ({ id: p.id, nom: p.name, icone: p.icone || null, locale: false, ...(lecture ? { lecture: true } : {}), independants: par[p.id] || [] }))
+  const pieces = hub.map((p) => ({ id: p.id, nom: p.name, icone: p.icone || null, locale: false, independants: par[p.id] || [] }))
     .concat(reg.locales.map((p) => ({ id: p.id, nom: p.nom, icone: p.icone, locale: true, independants: par[p.id] || [] })));
-  return { pieces, autres, panne, time: new Date().toISOString() };
+  return { pieces, autres, geres, panne, time: new Date().toISOString() };
 }
 
 // Vue d'ensemble pour les fenetres (GET /api/pieces) : cibles (hub), pieces locales, appareils independants et leur piece
@@ -250,9 +277,12 @@ async function vue() {
     if (pid && noms.has(pid)) piece = { id: pid, nom: noms.get(pid) };
     else if (pid && !estLocale(pid) && hubInconnu) piece = { id: pid, nom: null }; // piece du hub, hub injoignable : nom inconnu
     if (piece) nb[pid] = (nb[pid] || 0) + 1;
-    return { id: d.id, nom: d.nom, genre: d.genre, origine: d.origine, piece, ...(d.fixe ? { fixe: true } : {}), ...(d.zone ? { zone: d.zone } : {}) }; // zone : V2.5 etape ha-pieces
+    return { id: d.id, nom: d.nom, genre: d.genre, adapter: d.adapter, origine: d.origine, piece, ...(d.fixe ? { fixe: true } : {}) };
   });
-  for (const x of cibles) for (const p of x.pieces) p.independants = nb[p.id] || 0;
+  for (const x of cibles) {
+    for (const p of x.pieces) p.independants = nb[p.id] || 0;
+    for (const d of x.appareils) if (d.piece && estLocale(d.piece.id)) nb[d.piece.id] = (nb[d.piece.id] || 0) + 1; // appareil du hub encore dans une piece locale (version precedente)
+  }
   return {
     cibles, locales: reg.locales.map((p) => ({ id: p.id, nom: p.nom, icone: p.icone, independants: nb[p.id] || 0 })),
     independants: appareils, rangement: { pannes: ind.pannes, illisible: reg.illisible }, time: new Date().toISOString(),

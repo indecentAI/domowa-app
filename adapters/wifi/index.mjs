@@ -5,7 +5,7 @@
 import { HttpError } from '../../core/http.mjs';
 import { log, borne, nouvelId } from '../../core/outils.mjs';
 import { privee, rechercherMdns, ADRESSE_REFUSEE } from '../../core/reseau.mjs';
-import { lireRegistre as lirePieces } from '../../modules/pieces-registre.mjs';
+import { salle } from '../../modules/pieces-registre.mjs';
 import { oublier } from './client.mjs';
 import * as tasmota from './tasmota.mjs';
 import * as esphome from './esphome.mjs';
@@ -35,7 +35,6 @@ function lectureDe(a, frais) {
   return e.vol;
 }
 const vuDe = (a) => (a.protocole === 'esphome' ? (esphome.etatSuivi(a.rid) || {}).vu : (etats.get(a.rid) || {}).vu) || null;
-const salle = () => { const r = lirePieces(), loc = new Map(r.locales.map((p) => [p.id, p.nom])); return (id) => { const p = r.rangement[id]; return p && loc.has(p) ? { id: p, name: loc.get(p) } : null; }; };
 const canauxDe = (a, l) => (l ? l.canaux : a.canaux);
 
 export async function lister() {

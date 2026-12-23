@@ -8,7 +8,7 @@
   document.documentElement.classList.add(tel ? "tel" : "tab");
   window.APP_VERSION = { tel: tel, choix: choix, apk: /Domowa-APK\//.test(navigator.userAgent || "") };
 
-  // Registre des thèmes : id (attribut data-theme, bloc de variables de themes.css), nom affiché, couleur de la barre du navigateur (theme-color ; l'APK est en plein écran immersif, barres système masquées),
+  // Registre des thèmes : id (attribut data-theme, bloc de variables de themes.css), nom affiché, couleur de la barre du navigateur (theme-color ; l'APK en tire la couleur des icônes de la barre d'état : apk.js),
   // schema (light | dark : color-scheme, et thème choisi par « Automatique » selon le système). Le premier est le thème par défaut. Ajouter un thème : une ligne ici et un bloc dans themes.css.
   var BASE = [
     { id: "sombre", nom: "Sombre", couleur: "#0d1015", schema: "dark" },

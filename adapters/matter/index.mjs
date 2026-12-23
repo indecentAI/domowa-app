@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { HttpError } from '../../core/http.mjs';
 import { log, borne, nouvelId, DONNEES } from '../../core/outils.mjs';
-import { lireRegistre as lirePieces } from '../../modules/pieces-registre.mjs';
+import { salle } from '../../modules/pieces-registre.mjs';
 import * as pilote from './pilote.mjs';
 import { commandes, sorties, nomNoeud, nomSortie, usageDe, versModele, versEquipement, elementDe, elementId, USAGES, RID_RE } from './modele.mjs';
 import { lire, modifier, MAX_APPAREILS } from './registre.mjs';
@@ -44,7 +44,6 @@ function etat() {
   const par = new Map(reg.appareils.map((a) => [a.nid, a]));
   return { liste: M.p.noeuds().filter((x) => par.has(x.nid)).map((noeud) => { const a = par.get(noeud.nid); return { app: { ...a, nom: nomNoeud(a, noeud) }, noeud }; }) };
 }
-const salle = () => { const r = lirePieces(), loc = new Map(r.locales.map((p) => [p.id, p.nom])); return (id) => { const p = r.rangement[id]; return p && loc.has(p) ? { id: p, name: loc.get(p) } : null; }; };
 const premierN = (noeud) => { const s = sorties(noeud); return s.length ? s[0].n : 1; };
 
 export async function lister() {

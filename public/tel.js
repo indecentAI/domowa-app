@@ -111,7 +111,7 @@
     b.appendChild(el("span", "", nom));
     b.setAttribute("aria-label", nom);
     b.setAttribute("data-onglet", cle);
-    b.onclick = () => { if (APP.fermerDessus) APP.fermerDessus(); aller(); };
+    b.onclick = () => APP.quitterEcran(() => { if (APP.fermerDessus) APP.fermerDessus(true); aller(); });
     return b;
   }
   const plusB = bouton("plus", "Plus", IC.plus, () => APP.nav.vue("plus"));
@@ -164,7 +164,7 @@
     Object.keys(boutons).forEach((k) => { if (k === a) boutons[k].setAttribute("aria-current", "page"); else boutons[k].removeAttribute("aria-current"); });
   }
 
-  // Écran « Appareils » : tous les appareils, puis les catégories (lumières, prises, puis catégories à vue propre : électroménager, familles SmartThings)
+  // Écran « Appareils » : tous les appareils, puis les catégories (d'équipements et à vue propre : électroménager, familles SmartThings)
   // neuf (étape tuiles-regles) : bulle jaune après le nom, rubrique qui contient des appareils « Nouveau »
   const ligne = (texte, nb, fn, cls, neuf) => {
     const b = el("button", "tf-ligne" + (cls ? " " + cls : ""), ""), nom = el("span", "tf-nom", texte);
@@ -173,17 +173,24 @@
     if (nb !== null && nb !== undefined) b.appendChild(el("span", "tf-nb", String(nb)));
     b.onclick = fn; return b;
   };
+  // Règle « Ordre alphabétique » (.claude/rules/telephone.md) : tri du français, majuscules et accents ignorés (« Éclairage » à E, « À propos » à A)
+  const nomLigne = (x) => x.querySelector(".tf-nom").textContent;
+  const parNom = (L) => L.sort((a, b) => nomLigne(a).localeCompare(nomLigne(b), "fr", { sensitivity: "base" }));
+  // Étape appareils-ordre (demande du 23/12) : deux exceptions, « Tous les appareils » en première ligne et « Autres » (clé autres) en dernière catégorie ; Absents et Nouveaux, puis les catégories (toutes ensemble), triés
   function rendreAppareils() {
     const box = $("viewAppareils"), md = APP.nav.model();
     box.replaceChildren();
     const l = el("div", "tf-liste");
     l.appendChild(ligne("Tous les appareils", md.total, () => APP.nav.cat("tous"), "", md.nouveaux > 0));
-    // Étape tuiles-regles (demande du 05/12) : rubrique « Nouveaux » sous « Tous les appareils », tant qu'il y a des appareils « Nouveau »
-    if (md.nouveaux) l.appendChild(ligne("Nouveaux", md.nouveaux, () => APP.nav.cat("nouveaux"), "tf-nouveaux", true));
-    if (md.absents) l.appendChild(ligne("Absents", md.absents, () => APP.nav.cat("absents"), "tf-absents")); // à la suite, tant qu'un appareil est absent du hub
+    // Étape tuiles-regles (demande du 05/12) : rubrique « Nouveaux », tant qu'il y a des appareils « Nouveau »
+    const suivi = [], cats = [], fin = [];
+    if (md.nouveaux) suivi.push(ligne("Nouveaux", md.nouveaux, () => APP.nav.cat("nouveaux"), "tf-nouveaux", true));
+    if (md.absents) suivi.push(ligne("Absents", md.absents, () => APP.nav.cat("absents"), "tf-absents")); // tant qu'un appareil est absent du hub
+    parNom(suivi).forEach((x) => l.appendChild(x));
     if (md.cats.length || md.ext.length) l.appendChild(el("div", "tf-sec", "Catégories"));
-    md.cats.forEach((c) => l.appendChild(ligne(c.label, c.count, () => APP.nav.cat(c.key), "", c.nouveaux > 0)));
-    md.ext.forEach((c) => l.appendChild(ligne(c.label, c.count, () => APP.nav.vue(c.key))));
+    md.cats.forEach((c) => (c.key === "autres" ? fin : cats).push(ligne(c.label, c.count, () => APP.nav.cat(c.key), "", c.nouveaux > 0)));
+    md.ext.forEach((c) => cats.push(ligne(c.label, c.count, () => APP.nav.vue(c.key))));
+    parNom(cats).concat(fin).forEach((x) => l.appendChild(x));
     // Étape ajout-socle : « + Ajouter un appareil » (Admin), écran de ajout.js, comme « + Nouvelle pièce » de l'écran Pièces
     if (APP.admin() && APP.ajout) { const n = ligne("+ Ajouter un appareil", null, () => APP.ajout.ouvrir(), "tf-piece-nouv tf-ajout adm"); n.id = "tfAjout"; l.appendChild(n); }
     box.appendChild(l);
@@ -196,7 +203,9 @@
     const l = el("div", "tf-liste");
     l.appendChild(el("div", "tf-sec", "Pièces"));
     // Étape plus-ecrans (un seul écran « Pièces », plus de fenêtre « Pièces » à part) : crayon de chaque pièce (Admin, adm) -> fenêtre « Pièces » sur cette pièce (APP.homeEdite)
-    md.rooms.forEach((x) => {
+    // Étape pieces-ordre (demande du 23/12) : pièces par ordre alphabétique, « Autres » (clé none : appareils sans pièce) en dernier
+    const rang = (x) => (x.key === "none" ? 1 : 0);
+    md.rooms.slice().sort((a, b) => rang(a) - rang(b) || a.label.localeCompare(b.label, "fr", { sensitivity: "base" })).forEach((x) => {
       const li = ligne(x.label, x.count, () => APP.nav.list(x.key, null), "tf-piece");
       if (x.key === "none" || !APP.homeEdite) { l.appendChild(li); return; }
       const r = el("div", "tf-prang"), ed = el("button", "tf-pmod adm", "");
@@ -236,16 +245,15 @@
     if (adm && APP.stCompte) L.push(ligne("Compte SmartThings", null, () => APP.stCompte.ouvrir()));
     if (adm && APP.simulateur) L.push(ligne("Simulateur", null, () => APP.simulateur.ouvrir(), "tf-simu")); // V2.3 : source simulée
     if (APP.guide) L.push(ligne("Guide", null, () => APP.guide.ecran(), "tf-guide")); // étape guide-socle : guide de l'application, recherche, tout rôle
+    if (APP.notifications && APP.apk.notif.capable) L.push(ligne("Notifications", null, () => APP.notifications.ouvrir(), "tf-notif")); // étape notifications : APK qui sait le faire, réglage propre à cet appareil, tout rôle
     if (APP.signaler) L.push(ligne("Signaler un problème", null, () => APP.signaler.ouvrir(), "tf-signaler")); // étape signaler : bug ou évolution par mail, tout rôle
-    const nom = (x) => x.querySelector(".tf-nom").textContent;
-    return L.sort((a, b) => nom(a).localeCompare(nom(b), "fr", { sensitivity: "base" }));
+    return parNom(L);
   }
   function rendreReglages(box) {
-    const l = el("div", "tf-liste"), r = el("button", "b-small tf-retour", "← Plus");
-    r.setAttribute("aria-label", "Retour à l'écran Plus");
-    r.onclick = () => { if (!APP.vuePrecedente || !APP.vuePrecedente()) APP.nav.vue("plus"); };
-    l.appendChild(r);
-    l.appendChild(el("div", "tf-sec", "Réglages"));
+    const l = el("div", "tf-liste"), t = el("div", "tf-tete");
+    t.appendChild(APP.fleche(() => { if (!APP.vuePrecedente || !APP.vuePrecedente()) APP.nav.vue("plus"); }, "tf-retour"));
+    t.appendChild(el("div", "hb-titre", "Réglages"));
+    l.appendChild(t);
     lignesReglages(APP.admin()).forEach((x) => l.appendChild(x));
     box.appendChild(l);
   }
@@ -281,6 +289,14 @@
     if (adm && APP.meteo) l.appendChild(ligne("Météo", null, () => APP.meteo.reglages(), "tf-meteo")); // étape meteo-gestion (demande du 18/12 : sortie de Réglages) : sources, villes et favoris (Admin)
     if (adm && APP.transports) l.appendChild(ligne("Transports", null, () => APP.transports.reglages(), "tf-transports")); // étape transports-widget : réseaux et arrêts suivis (Admin)
     l.appendChild(el("div", "tf-sec", "Écran"));
+    // Étape barre-etat (demande du 22/12) : heure, réseau et batterie d'Android en portrait ; APK qui sait le faire seulement, réglage propre à cet appareil, tout rôle
+    if (APP.apk && APP.apk.barre && APP.apk.barre.capable) {
+      const b = ligne("Barre d'état (portrait)", null, () => { APP.apk.barre.regler(!APP.apk.barre.affichee()); peindre(); }, "tf-barre"), it = el("span", "tl-inter", "");
+      it.innerHTML = '<span class="tl-bille"></span>'; it.setAttribute("aria-hidden", "true"); b.appendChild(it);
+      b.setAttribute("role", "switch"); b.setAttribute("aria-label", "Barre d'état d'Android en portrait");
+      const peindre = () => { const on = APP.apk.barre.affichee(); it.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); };
+      peindre(); l.appendChild(b);
+    }
     l.appendChild(ligne("Barre d'onglets", null, ouvrirReglage, "tf-onglets")); // V2.3 étape onglets : réglage propre à cet appareil, tout rôle (étape barre-onglets : nom « Barre d'onglets »)
     if (adm && APP.accueilOrg) l.appendChild(ligne("Organiser l'accueil", null, () => APP.accueilOrg.ouvrir(), "tf-org")); // V1.9 révision 3
     // Étape plus-ordre : plus de ligne « Actualiser » (ni d'heure de la dernière lecture) : tirer la page vers le bas (tirer.js)
@@ -295,7 +311,7 @@
     box.appendChild(l);
   }
 
-  // Écran « Barre d'onglets » (étape barre-onglets, demande de l'utilisateur ; étape plus-ecrans : écran, « ← Plus » en tête ; APP.stCompte.fenetre, cadre unique APP.cadre,
+  // Écran « Barre d'onglets » (étape barre-onglets, demande de l'utilisateur ; étape plus-ecrans : écran, flèche en tête ; APP.stCompte.fenetre, cadre unique APP.cadre,
   // repères sc- ; Retour et Échap le ferment) ; les MAX emplacements seulement, dans l'ordre de la barre : rempli (icône, nom, crayon = Modifier, corbeille = Retirer :
   // l'emplacement reste vide à sa place) ou vide (pointillés, « + » = Ajouter) ; Par défaut. Ajouter et Modifier ouvrent par-dessus la fenêtre de choix (ouvrirChoix) :
   // rubriques principales, puis Scénario, Pièces et Catégories (GROUPES) ; une cible déjà dans un autre emplacement y est grisée. Chaque changement s'applique aussitôt.
@@ -426,8 +442,8 @@
   }, 25);
   APP.surRole(function () { if (estPlus(APP.view)) rendrePlus(); }, 25); // V2.3 étape droits : rôle lu ou changé, écran Plus refait
   majOnglets();
-  // Étape plus-reglages : page ouverte sur « /#reglages » (retour depuis « À propos » de l'APK : « ← Réglages » ou Retour d'Android) : sous-écran « Réglages »
-  // par-dessus l'écran Plus (son « ← Plus » y ramène) ; l'adresse perd aussitôt son « #reglages » (une page rechargée revient à l'accueil)
+  // Étape plus-reglages : page ouverte sur « /#reglages » (retour depuis « À propos » de l'APK : flèche ou Retour d'Android) : sous-écran « Réglages »
+  // par-dessus l'écran Plus (sa flèche y ramène) ; l'adresse perd aussitôt son « #reglages » (une page rechargée revient à l'accueil)
   if (location.hash === "#reglages") {
     try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* adresse gardée : sans effet sur l'écran */ }
     const ouvrirReglages = () => { APP.nav.vue("plus"); APP.nav.vue("reglages"); };

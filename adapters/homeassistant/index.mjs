@@ -1,10 +1,10 @@
 // @zone homeassistant | Adaptateur Home Assistant (V2.0) : lister (GET /api/states : lumieres et prises, modele.mjs, capacites projetees V2.1), relire (GET /api/states/<entite>), equipements (V2.1 : toutes les entites des domaines integres, registre WebSocket, registre.mjs), ecrire (V2.2 : ecriture generique, ecriture.mjs), appliquer (etape 3 : light.turn_on / turn_off, switch.turn_on / turn_off, une action par commande, jamais renvoyee) ; connexion dans connexion.mjs, contrat hub dans hub.mjs. Interface : core/appareils.mjs.
 import { HttpError } from '../../core/http.mjs';
 import { log, borne } from '../../core/outils.mjs';
-import { lireRegistre as lirePieces } from '../../modules/pieces-registre.mjs';
+import { salle } from '../../modules/pieces-registre.mjs';
 import { obtenir, envoyer, erreur, erreurCode } from './connexion.mjs';
-import { depuisEtats, versModele, versEquipements, retenue, entiteDe, actionLumiere, MAX_APPAREILS, scenesDepuisEtats, lancerScene, SCENE_ENTITE, nomScene, zonesDe, rangeablesDe, piecesParElement } from './modele.mjs';
-import { lireRegistre, renommerEntite, renommerAppareil } from './registre.mjs';
+import { depuisEtats, versModele, versEquipements, retenue, entiteDe, actionLumiere, MAX_APPAREILS, scenesDepuisEtats, lancerScene, SCENE_ENTITE, nomScene, zonesDe, rangeablesDe, piecesParElement, zonablesDe, viseZone, ICONES_ZONE } from './modele.mjs';
+import { lireRegistre, renommerEntite, renommerAppareil, changerZone, creerZone, modifierZone, supprimerZone, lireConfigs } from './registre.mjs';
 import { masquer } from './ecriture.mjs';
 import { suivre as suivreChangements } from './evenements.mjs';
 import { cible } from './connexion.mjs';
@@ -12,14 +12,14 @@ export { abonner, ecoute } from './evenements.mjs'; // etape auto-evenements : s
 export { erreur };
 export { ecrire } from './ecriture.mjs'; // V2.2 etape ha-ecriture : POST /api/equipements/:id/capacite (liste fermee, ecriture.mjs)
 export { hub } from './hub.mjs';
+export { historique } from './historique.mjs'; // etape historique-presence : GET /api/history/period
 
 let signale = false;
-// V2.3 etape simu-remplace (demande du 30/11 : pieces compatibles Home Assistant) : Home Assistant n'a pas de gestion de pieces dans l'application (aucune ecriture
-// de zone : API non documentee). V2.5 etape ha-pieces (decision du 09/12/2026 : « les deux ») : ses zones sont des pieces en lecture seule (pieces(), registre), chaque appareil
-// est dans la zone que Home Assistant lui donne ; tout appareil (pas seulement lumieres et prises) se range aussi a la main dans une piece locale (donnees/pieces.json,
-// rangement ci-dessous, comme la source simulee), qui l'emporte. room = piece locale, sinon zone, sinon « Autres ». Commande de piece : un par un (pas de piece(), modules/pieces.mjs).
+// Pieces : zones de Home Assistant (V2.5 etape ha-pieces), gerees comme celles d'un hub depuis la V2.6 etape zones-ha (gestionPieces ci-dessous, demande du 23/12/2026) : creees, renommees, supprimees,
+// appareils (tous, pas seulement lumieres et prises) ranges dedans. Un appareil range a la main dans une piece locale par une version precedente (donnees/pieces.json) y reste, sa piece locale l'emporte. room = piece locale, sinon zone, sinon « Autres ». Commande de piece : un par un (pas de piece(), modules/pieces.mjs).
 // Derniere lecture des equipements (zones, piece de chaque element, rangeables) : relue si plus vieille que 60 s (en arriere-plan ; la premiere fois attendue, 6 s au plus) ; echec : derniere connue.
-let vue = { t: 0, l: [], etats: [], zones: [], parElement: new Map(), vol: null };
+let vue = { t: 0, registre: false, l: [], etats: [], zones: [], parElement: new Map(), zonables: new Set(), vol: null };
+let ecritures = 0; // ecritures de zone faites : une lecture commencee avant n'est pas gardee
 function relireVue() {
   if (!vue.vol) vue.vol = equipements().catch(() => { vue.t = Date.now(); }).finally(() => { vue.vol = null; });
   return vue.vol;
@@ -29,7 +29,6 @@ async function vueFraiche() {
   else if (Date.now() - vue.t > 60000) relireVue();
   return vue;
 }
-const salle = () => { const r = lirePieces(), loc = new Map(r.locales.map((p) => [p.id, p.nom])); return (id) => { const p = r.rangement[id]; return p && loc.has(p) ? { id: p, name: loc.get(p) } : null; }; };
 export async function lister() {
   const [etats, v] = await Promise.all([obtenir('/api/states', { delai: 8000 }), vueFraiche()]);
   if (!Array.isArray(etats)) throw erreurCode('HA_REPONSE');
@@ -38,17 +37,69 @@ export async function lister() {
   const s = salle();
   return l.map((d) => ({ ...d, room: s(d.id) || v.parElement.get(d.id) || null }));
 }
-// Zones de Home Assistant = pieces en lecture seule (aucune gestionPieces : ni creation, ni renommage, ni suppression depuis l'application) ; registre illisible : aucune.
+// Zones de Home Assistant = pieces ; registre illisible : celles de la derniere lecture reussie, sinon aucune.
 export async function pieces() { return (await vueFraiche()).zones; }
-// Appareils rangeables (pieces-registre.mjs) : tous les equipements hors elements systeme (rangeablesDe de modele.mjs), depuis la derniere lecture
+// Appareils que Home Assistant ne peut pas ranger dans une zone (entite sans identifiant unique) et appareils mobiles (fixes : toujours dans « Autres ») : ranges sur cet appareil seulement
+// (pieces-registre.mjs) ; tous les autres sont a gestionPieces.
 export const rangement = {
   nom: 'Home Assistant',
-  appareils: async () => { const v = await vueFraiche(); return rangeablesDe(v.l, v.etats); },
+  appareils: async () => { const v = await vueFraiche(); return rangeablesDe(v.l, v.etats).filter((d) => d.fixe || !v.zonables.has(d.id)); },
+};
+// Lecture commencee apres la derniere ecriture ; registre exige (sans lui, zones et appareils seraient faux)
+async function relireZones() {
+  for (let i = 0; i < 3; i++) {
+    const avant = ecritures;
+    await equipements();
+    if (avant === ecritures) break;
+  }
+  if (!vue.registre) throw new HttpError(502, 'Registre de Home Assistant illisible.');
+  return vue;
+}
+let lectureZones = null;
+const zonesFraiches = () => lectureZones || (lectureZones = relireZones().finally(() => { lectureZones = null; }));
+const geres = (v) => rangeablesDe(v.l, v.etats).filter((d) => !d.fixe && v.zonables.has(d.id));
+const ecrit = async (p) => { try { return await p; } finally { ecritures++; lectureZones = null; } };
+const iconeDe = (k) => { if (k === null || k === undefined) return null; if (!Object.hasOwn(ICONES_ZONE, k)) throw new HttpError(400, 'Icône inconnue.'); return ICONES_ZONE[k]; };
+const MAX_CONFIGS = 500;
+// V2.6 etape zones-ha (contrat « Pièces » de .claude/rules/pieces.md) : zones creees, renommees, supprimees et remplies depuis l'application. autres : un appareil peut n'etre dans aucune zone, et une zone
+// se supprime sans etre videe (Home Assistant retire la zone de ses appareils, aucun n'est supprime). unParUn : une demande par appareil. Droits d'administration du jeton exiges par Home Assistant.
+export const gestionPieces = {
+  nom: 'Home Assistant',
+  icones: Object.keys(ICONES_ZONE),
+  autres: true, unParUn: true,
+  lire: async () => { const v = await zonesFraiches(); return { pieces: v.zones, appareils: geres(v).map((d) => ({ id: d.id, nom: d.nom, genre: d.genre, piece: d.zone || null })) }; },
+  connus: async () => geres(await vueFraiche()).map((d) => d.id),
+  contenu: async () => (await gestionPieces.lire()).appareils.map((d) => ({ id: d.id, nom: d.nom, piece: d.piece ? d.piece.id : null })),
+  async creer({ nom, icone }) {
+    const r = await ecrit(creerZone(nom, iconeDe(icone)));
+    if (!r || typeof r.area_id !== 'string') throw erreurCode('HA_REPONSE');
+    return { id: r.area_id };
+  },
+  async deplacer(pieceId, ids) { // pieceId null : sans zone
+    for (const id of ids) {
+      const e = vue.l.find((x) => !x.systeme && Array.isArray(x.elements) && x.elements[0] === id);
+      if (!e || !vue.zonables.has(id)) throw new HttpError(404, 'Appareil inconnu.');
+      await ecrit(changerZone(e.idNatif.includes('.') ? { entite: e.idNatif } : { appareil: e.idNatif }, pieceId));
+    }
+  },
+  modifier: (pieceId, { nom, icone }) => ecrit(modifierZone(pieceId, { nom, icone: iconeDe(icone) })),
+  supprimer: (pieceId) => ecrit(supprimerZone(pieceId)),
+  // Automatisations et scripts de Home Assistant qui visent la zone -> {liste: [{genre, nom}], illisible (une configuration au moins n'a pas pu etre lue)}
+  async utilisations(pieceId) {
+    const v = await zonesFraiches(), zone = v.zones.find((z) => z.id === pieceId);
+    if (!zone) return { liste: [], illisible: false };
+    const tous = v.etats.filter((s) => s && /^(automation|script)\.[a-z0-9_]+$/.test(s.entity_id) && !(s.attributes && s.attributes.restored === true)), l = tous.slice(0, MAX_CONFIGS);
+    const r = await lireConfigs(l.map((s) => s.entity_id));
+    const nom = (s) => String((s.attributes && s.attributes.friendly_name) || s.entity_id).slice(0, 80);
+    return { illisible: tous.length > l.length || r.some((x) => !x.config),
+      liste: l.filter((s, i) => r[i].config && viseZone(r[i].config, zone)).map((s) => ({ genre: s.entity_id.startsWith('script.') ? 'script' : 'automatisation', nom: nom(s) })) };
+  },
 };
 // V2.1 : equipements de Home Assistant decrits en capacites (vue Equipements, GET /api/equipements). Unite de temperature : /api/config (facultatif).
 // Registre facultatif : son echec (ou Node 20 sans WebSocket) donne une entite = un equipement, sans panne (journal une fois, code seulement). Rendu en memoire seulement (capacites privees comprises).
 let regSignale = false;
 export async function equipements() {
+  const avant = ecritures;
   const [e, c, r] = await Promise.allSettled([obtenir('/api/states', { delai: 8000 }), obtenir('/api/config', { delai: 4000 }), lireRegistre()]);
   if (e.status === 'rejected') { if (e.reason && ['HA_NON_CONFIGURE', 'HA_DECONNECTE', 'HA_JETON_ABSENT'].includes(e.reason.code)) suivreChangements(null); throw e.reason; }
   try { suivreChangements(cible()); } catch (x) { suivreChangements(null); } // etape auto-evenements : ecoute ouverte ou tenue a jour apres une lecture reussie
@@ -60,7 +111,8 @@ export async function equipements() {
   const reg = r.status === 'fulfilled' ? r.value : null;
   const l = masquer(versEquipements(e.value, reg, { uniteTemp: typeof u === 'string' && u ? u.slice(0, 8) : null }));
   // V2.5 etape ha-pieces : vue gardee pour lister, pieces et rangement (registre illisible : zones et pieces de la derniere lecture reussie gardees)
-  vue = { ...vue, t: Date.now(), l, etats: e.value, ...(reg ? { zones: zonesDe(reg), parElement: piecesParElement(l) } : {}) };
+  if (avant !== ecritures) return l;
+  vue = { ...vue, t: Date.now(), l, etats: e.value, registre: !!reg && Array.isArray(reg.appareils) && Array.isArray(reg.zones), ...(reg ? { zones: zonesDe(reg), parElement: piecesParElement(l), zonables: zonablesDe(l, reg) } : {}) };
   return l;
 }
 // V2.5 etape equipement-nom (contrat « Renommer un équipement ») : nom de l'appareil du registre (name_by_user ; null = nom d'origine), jamais celui d'une entite ;

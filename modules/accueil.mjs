@@ -94,6 +94,13 @@ function lire() {
   try { t = fs.readFileSync(f, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') return { accueil: vide(), lisible: false }; }
   return analyser(t);
 }
+// V2.6 etape zones-ha : piece locale devenue une piece du hub (pieces-gestion.mjs) : sa place et son masque suivent ; illisible : rien
+export function remplacerPiece(ancien, nouveau) {
+  const x = lire(), a = x.accueil;
+  if (!x.lisible || ![a.ordre.pieces, a.masques.pieces].some((l) => l.includes(ancien))) return;
+  for (const o of [a.ordre, a.masques]) o.pieces = [...new Set(o.pieces.map((k) => (k === ancien ? nouveau : k)))];
+  ecrireJson(FICHIER, a);
+}
 const reponse = (x) => ({ accueil: x.accueil, lisible: x.lisible, time: new Date().toISOString() });
 const ILLISIBLE = 'Réglage de l\'accueil illisible sur le serveur (accueil.json) : rien n\'a été enregistré.';
 

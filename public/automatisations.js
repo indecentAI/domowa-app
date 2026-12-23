@@ -149,7 +149,7 @@
     root = c.root;
     return { body: c.body, fermer };
   }
-  function aide() { const f = fenetre("Aide : automatisations"); APP.guide.aide(f.body, "automatisations", () => f.fermer()); }
+  function aide() { const f = fenetre("Aide : automatisations"); APP.guide.aide(f.body, "automatisations"); }
 
   // --- Liste
   function etatTexte(r) {
@@ -296,8 +296,9 @@
   }
   function quitter() {
     const fin = () => { mode = "liste"; brouillon = null; rendre(); };
-    if (modifie) APP.confirmer({ titre: "Changements non enregistrés", texte: "Quitter sans enregistrer ?", ok: "Quitter", danger: true }, fin); else fin();
+    APP.siModifie(modifie, fin);
   }
+  (APP.modesDessus = APP.modesDessus || []).push({ actif: () => APP.view === VUE && mode === "editeur" && !!brouillon, quitter, garde: true }); // Retour d'Android et Échap : comme la flèche
   const change = () => { modifie = true; construireEditeur(); };
   function enregistrer() {
     const b = structuredClone(brouillon);
@@ -331,7 +332,7 @@
     const v = $("viewAuto"), garde = v.querySelector(".au-col") ? [...v.querySelectorAll(".au-col")].map((x) => x.scrollTop) : null;
     v.replaceChildren();
     const tete = el("div", "au-tete");
-    tete.appendChild(bouton("b-small au-retour", "← Automatisations", quitter));
+    tete.appendChild(APP.fleche(quitter, "au-retour"));
     const nom = el("input", "hb-in au-nom"); nom.value = brouillon.nom; nom.maxLength = 40; nom.setAttribute("aria-label", "Nom");
     nom.oninput = () => { brouillon.nom = nom.value; modifie = true; };
     tete.appendChild(nom);

@@ -125,7 +125,7 @@
   function mkRoom(x) {
     var w = card(x.label, nbApp(x.count), function () { APP.nav.list(x.key, null); }), bar, j, kd, c = w.firstChild, ed;
     c.className = "hcard hroom";
-    if (x.key === "none" || x.lecture) return w; // V2.5 étape ha-pieces : zone de Home Assistant, en lecture seule (rien à modifier dans l'application)
+    if (x.key === "none") return w;
     if (APP.homeEdite) {
       ed = el("button", "hedit adm", ""); // adm : V2.3 étape droits, crayon réservé à un appareil Admin
       ed.innerHTML = ICON_CRAYON; ed.title = "Modifier la pièce"; ed.setAttribute("aria-label", "Modifier " + x.label);
@@ -287,6 +287,7 @@
     updatePower();
     updateScn();
     majDefils();
+    if (org) org.apercus(); // etape apercu-ajout : cartes de la fenetre « Ajouter une carte »
   };
 
   loadFavs();

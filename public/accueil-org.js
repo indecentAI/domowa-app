@@ -6,7 +6,7 @@
   const videM = () => ({ pieces: [], actions: [], infos: [], categories: [], rubriques: [], cameras: false });
   let ordre = { pieces: [], actions: [], infos: [], categories: [] }, rubs = RUBS.slice(), masques = videM(), lisible = true, actif = false, tenue = null;
   let attente = {}, tEnvoi = null, enCours = false, defautArme = null, fen = null;
-  const vus = {}, tous = {}; // clés affichées de chaque rubrique, dans l'ordre (dernière construction) ; tous : [{cle, nom, masque}], masquées comprises
+  const vus = {}, tous = {}; // clés affichées de chaque rubrique, dans l'ordre (dernière construction) ; tous : [{cle, nom, masque, w (carte construite par home.js)}], masquées comprises
 
   const SV = (d) => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
   const AVANT = SV('<path d="M15 6l-6 6 6 6"/>'), APRES = SV('<path d="M9 6l6 6-6 6"/>'), HAUT = SV('<path d="M6 15l6-6 6 6"/>'), BAS = SV('<path d="M6 9l6 6 6-6"/>');
@@ -22,7 +22,7 @@
     const connus = items.filter((x) => rang[x.cle] !== undefined).sort((a, b) => rang[a.cle] - rang[b.cle]);
     let o = connus.concat(items.filter((x) => rang[x.cle] === undefined));
     o.forEach((x) => { x.masque = m.indexOf(x.cle) >= 0; });
-    tous[rub] = o.map((x) => ({ cle: x.cle, nom: x.nom, masque: x.masque }));
+    tous[rub] = o.map((x) => ({ cle: x.cle, nom: x.nom, masque: x.masque, w: x.w }));
     if (!actif) o = o.filter((x) => !x.masque);
     vus[rub] = o.map((x) => x.cle);
     return o;
@@ -303,11 +303,11 @@
     remplir();
   }
 
-  // Aide « ? » : fenêtre à voile (APP.stCompte.fenetre), aide courte du guide (étape guide-maison, fenêtre « accueil-org ») ; « ← Retour » la ferme
+  // Aide « ? » : fenêtre à voile (APP.stCompte.fenetre), aide courte du guide (étape guide-maison, fenêtre « accueil-org ») ; fermée par « × »
   function aide() {
     if (!APP.stCompte || !APP.stCompte.fenetre) return;
     const f = APP.stCompte.fenetre("Aide : organiser l'accueil", null);
-    APP.guide.aide(f.corps, "accueil-org", () => f.fermer());
+    APP.guide.aide(f.corps, "accueil-org");
   }
 
   // Étape accueil-appui-long (demande du 19/12 : ajouter ou retirer des cartes par un appui long) : appui long (0,6 s ; annulé au-delà de 10 px de glissement, au pointercancel
@@ -325,9 +325,9 @@
   }
   function masquees() {
     const o = [];
-    rubriques().forEach((r) => { if (r.masquee) o.push({ cle: "r-" + r.cle, nom: "Rubrique " + NOMS[r.cle], note: "", fn: () => masquer("rubriques", r.cle, false) }); });
-    if (masques.cameras) o.push({ cle: "cameras", nom: "Caméras", note: "", fn: () => masquer("cameras", null, false) });
-    RUBS.forEach((r) => (tous[r] || []).forEach((x) => { if (x.masque) o.push({ cle: r + "-" + x.cle, nom: x.nom, note: NOMS[r], fn: () => masquer(r, x.cle, false) }); }));
+    rubriques().forEach((r) => { if (r.masquee) o.push({ cle: "r-" + r.cle, nom: "Rubrique " + NOMS[r.cle], note: "", cartes: (tous[r.cle] || []).filter((x) => !x.masque).map((x) => x.w), fn: () => masquer("rubriques", r.cle, false) }); });
+    if (masques.cameras) o.push({ cle: "cameras", nom: "Caméras", note: APP.tel ? "sous les rubriques" : "colonne de droite", cartes: [], fn: () => masquer("cameras", null, false) });
+    RUBS.forEach((r) => (tous[r] || []).forEach((x) => { if (x.masque) o.push({ cle: r + "-" + x.cle, nom: x.nom, note: NOMS[r], cartes: [x.w], fn: () => masquer(r, x.cle, false) }); }));
     return o;
   }
   function choix(l, txt, note, fn, off, cls) {
@@ -346,25 +346,39 @@
       masquer(c0.rub, c0.cle, true); menu.fermer();
       APP.banner("« " + c0.nom + " » retirée de l'accueil. Pour la remettre : appui long sur une carte › Ajouter une carte.", "ok");
     }, !lisible || !CLE.test(c0.cle), "horg-mret");
-    choix(l, "Ajouter une carte", n ? n + (n > 1 ? " retirées" : " retirée") + " de l'accueil" : "Rien n'est retiré de l'accueil", () => { rendreAjout(c0); focusMenu(".horg-ajb, .horg-mrev"); }, !lisible, "horg-majout");
+    choix(l, "Ajouter une carte", n ? n + (n > 1 ? " retirées" : " retirée") + " de l'accueil" : "Rien n'est retiré de l'accueil", () => { rendreAjout(c0); focusMenu(".horg-ajb"); }, !lisible, "horg-majout");
     if (c0.edite && APP.homeEdite) choix(l, "Modifier la pièce", "Nom, icône, appareils", () => { menu.fermer(); APP.homeEdite(c0.cle); }, false, "horg-mpiece");
     choix(l, "Organiser l'accueil", "Ordre des cartes et des rubriques", () => { menu.fermer(); ouvrir(); }, false, "horg-morg");
     c.appendChild(l);
   }
+  // Étape apercu-ajout (demande du 22/12) : aperçu fidèle de ce qui est retiré, sous son nom : la carte même de l'accueil (home.js la construit, masquée ou non, avec ses données),
+  // inerte, dans une ligne .hline (mêmes règles de taille) ; rubrique : toutes ses cartes ; caméras : aucun aperçu (il ouvrirait les flux). Refait quand l'accueil est reconstruit.
+  function montrerCartes(z, cartes) {
+    z.replaceChildren(...cartes);
+    cartes.forEach((w) => { w.setAttribute("inert", ""); if (w.mesurer) w.mesurer(); });
+  }
+  function apercus() {
+    if (!menu) return;
+    const l = masquees();
+    menu.corps.querySelectorAll(".horg-apercu").forEach((z) => { const m = l.find((x) => x.cle === z.getAttribute("data-cle")); if (m) montrerCartes(z, m.cartes); });
+  }
   function rendreAjout(c0) {
     const c = menu.corps, l = masquees();
     c.innerHTML = ""; menu.titre("Ajouter une carte");
-    c.appendChild(el("p", "horg-aidel", l.length ? "Ce qui a été retiré de l'accueil. « Ajouter » le remet aussitôt à sa place." : "Rien n'est retiré : tout est déjà sur l'accueil."));
+    c.appendChild(el("p", "horg-aidel", l.length ? "Ce qui a été retiré de l'accueil. « Ajouter » le remet aussitôt à sa place, tel qu'affiché ici." : "Rien n'est retiré : tout est déjà sur l'accueil."));
     l.forEach((m) => {
       const b = el("button", "b-small horg-ajb", "Ajouter");
       b.setAttribute("aria-label", "Ajouter " + m.nom + " à l'accueil"); b.setAttribute("data-cle", m.cle);
       b.disabled = !lisible;
-      b.onclick = () => { m.fn(); rendreAjout(c0); focusMenu(".horg-ajb, .horg-mrev"); };
-      c.appendChild(ligneF(m.nom, m.note, [b]));
+      b.onclick = () => { m.fn(); rendreAjout(c0); focusMenu(".horg-ajb"); };
+      const li = ligneF(m.nom, m.note, [b]);
+      c.appendChild(li);
+      if (!m.cartes.length) return;
+      const z = el("div", "hline horg-apercu", "");
+      z.setAttribute("data-cle", m.cle); li.classList.add("horg-lapercu"); li.appendChild(z);
+      montrerCartes(z, m.cartes);
     });
-    const r = el("button", "b-small hb-retour horg-mrev", "← Retour");
-    r.onclick = () => { rendreMenu(c0); focusMenu(".horg-majout"); };
-    c.appendChild(r);
+    c.appendChild(APP.retour(() => { rendreMenu(c0); focusMenu(".horg-majout"); }));
   }
   const focusMenu = (sel) => { const e = menu && menu.corps.querySelector(sel); if (e) e.focus(); };
   function menuCarte(rub, cle, edite) {
@@ -409,7 +423,7 @@
     if (masques.cameras && APP.camerasReload) APP.camerasReload(); // colonne masquée : aucun flux ne reste ouvert
     APP.homeRafraichir();
   }
-  APP.accueilOrg = {
+  APP.accueilOrg = { apercus,
     trier, decorer, barre, rubriques, vide, poser, ouvrir, quitter,
     actif: () => actif, glisse: () => !!tenue,
     sig: () => JSON.stringify([actif, lisible, !!defautArme, ordre, rubs, masques]),

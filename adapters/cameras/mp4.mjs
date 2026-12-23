@@ -3,6 +3,8 @@
 export const SORTIE = ['-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '48k', '-ar', '16000', '-ac', '1',
   '-max_muxing_queue_size', '1024', '-avoid_negative_ts', 'make_zero',
   '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-frag_duration', '500000', '-flush_packets', '1', '-f', 'mp4', 'pipe:1'];
+// Surveillance bébé : seconde sortie du même ffmpeg, son brut (PCM 16 bits, 16 kHz, mono) sur le descripteur 3, avant SORTIE (surveillance.mjs).
+export const SORTIE_SON = ['-map', '0:a:0', '-vn', '-c:a', 'pcm_s16le', '-ar', '16000', '-ac', '1', '-flush_packets', '1', '-f', 's16le', 'pipe:3'];
 const BOITE_MAX = 8 * 1024 * 1024; // une boîte de plus de 8 Mo : flux illisible (un fragment HD de 0,5 s pèse quelques centaines de Ko)
 const NON_SYNC = 0x00010000;
 

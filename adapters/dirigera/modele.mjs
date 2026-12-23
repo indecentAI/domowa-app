@@ -1,4 +1,4 @@
-// @zone appareils equipements | Adaptateur DIRIGERA : description en capacites de tout appareil et du hub de la bibliotheque dirigera 2.0.2 (types dist/types/device/*.d.ts) ;
+// @zone appareils equipements | Adaptateur DIRIGERA : description en capacites de tout appareil et du hub de la bibliotheque dirigera 2.2.1 (types dist/types/device/*.d.ts) ;
 // versModele (lumieres et prises : caps/state calcules par projeter de core/modele.mjs), versEquipements (tous les appareils regroupes par relationId, hub ; liens remoteLinks en lecture), sans acces au hub (essais unitaires).
 // Lecture et ecriture d'apres capabilities.canReceive seulement (jamais d'apres le type) ; le type ne donne que le role de onoff (light -> eclairage, outlet -> prise, autre -> appareil).
 // Une capacite n'existe que si le hub la montre (attribut present ou cle dans canReceive) : l'adaptateur ne fabrique rien. Tout attribut ou cle de canReceive sans capacite : inconnues [{cle, valeur}]

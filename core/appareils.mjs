@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DIR, log, borne, sleep } from './outils.mjs';
-import { ajouterTraducteur, HttpError } from './http.mjs';
+import { ajouterTraducteur, HttpError, describe } from './http.mjs';
 import { estOnOff, estReel, ID_RE } from './modele.mjs';
 import { creerFile } from './file.mjs';
 import { composer, sansSecret, secrete, definition, groupe, ENVELOPPES, valider, sensible, reservee, pourScene, phaseScene } from './capacites.mjs';
@@ -37,7 +37,7 @@ import { composer, sansSecret, secrete, definition, groupe, ENVELOPPES, valider,
  * @property {(e: any) => [number, string] | null} [erreur] traduction d'une erreur en [statut, message]
  * @property {Route[]} [routes] routes propres
  * @property {Record<string, any>} [hub] contrat « Hubs »
- * @property {{appareils: (...a: any[]) => any}} [rangement] rangement des appareils dans les pieces locales (modules/pieces-registre.mjs)
+ * @property {{nom?: string, appareils: (...a: any[]) => any}} [rangement] rangement des appareils dans les pieces locales (modules/pieces-registre.mjs) ; ranger : dans une piece du hub (modules/pieces-hub.mjs)
  * @property {unknown} [handle] ancien format des routes : plus lu, signale par le routeur
  * @property {{nom: string, icones: string[], creer: (p: {nom: string, icone: string}) => Promise<{id: string}>, deplacer: (pieceId: string, ids: string[]) => Promise<unknown>}} [gestionPieces] contrat « Pièces »
  */
@@ -341,7 +341,9 @@ export async function piece(d0, type, set, priorite = PRIORITE.manuel) {
 }
 // Adaptateurs qui savent creer une piece (gestionPieces avec creer et deplacer, et pieces() pour relire).
 export const gestionsPieces = () => adaptateurs.filter((x) => x.a.gestionPieces && typeof x.a.gestionPieces.creer === 'function' && typeof x.a.gestionPieces.deplacer === 'function' && typeof x.a.pieces === 'function' && !retrait(x))
-  .map((x) => ({ id: x.id, m: x.m, g: x.a.gestionPieces, a: x.a }));
+  .map((x) => ({ id: x.id, m: x.m, g: x.a.gestionPieces, a: x.a,
+    // V2.6 etape zones-ha : ecriture sur les pieces par la file du service (jamais renvoyee) ; relu() : equipements relus au prochain affichage (cache court oublie)
+    ecrire: (fn) => envoyer(x, 'pieces', PRIORITE.manuel, () => borne(fn, DELAI_FILE)), relu: () => { invalider(); invaliderEquipements(x.id); } }));
 // Adaptateurs dont les appareils (hors modele ON/OFF : lave-linge, cameras, familles...) se rangent localement dans les pieces (V1.4) :
 // rangement = {nom (origine affichee), appareils() -> [{id, nom, genre}] (depuis son cache, jamais bloquant)}.
 export const rangeables = () => adaptateurs.filter((x) => x.a.rangement && typeof x.a.rangement.appareils === 'function' && !retrait(x)).map((x) => ({ id: x.id, m: x.m, r: x.a.rangement })); // V2.3 etape simu-remplace : adaptateur en retrait (Home Assistant) jamais interroge
@@ -447,6 +449,13 @@ export async function equipementsDe(id, frais) {
     const l = await equipUn(x, frais), m = masques();
     return { equipements: l.filter((e) => !(m && m.equipements.has(e.id))).map(composerEquipement), panne: null };
   } catch (e) { return { equipements: [], panne: panne(x, e) }; }
+}
+// Etape historique-presence (contrat « Historique » de .claude/rules/equipements.md) : contrat facultatif d'un adaptateur : historique(demandes, debut, fin) -> [{element, cap, source: hub | memoire,
+// points, tronque?}] (ms ; demandes et points de core/historique.mjs) ; adaptateur sans historique : liste vide. Lecture seule, jamais journalisee.
+export async function historiqueDe(id, demandes, debut, fin) {
+  await charger();
+  const x = proprietaire(id);
+  return x && typeof x.a.historique === 'function' ? borne(() => x.a.historique(demandes, debut, fin), DELAI) : [];
 }
 // Code d'appairage d'un element d'un equipement (route sur demande, ecoute locale seulement) : valeur de la capacite secrete, depuis le cache (ou une lecture) ; null s'il n'y en a pas.
 // Jamais journalise ni garde ailleurs que dans le cache de l'adaptateur.

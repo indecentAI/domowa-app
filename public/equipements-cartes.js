@@ -57,7 +57,7 @@
     if (typeof v === "boolean") {
       if (ALERTES[c.cap]) return ALERTES[c.cap][v ? 1 : 0];
       if (c.cap === "ouvert") return v ? "Ouverte" : "Fermée";
-      if (c.cap === "presence") return v ? "Mouvement" : "Calme";
+      if (c.cap === "presence") return v ? "Détecté" : "Non détecté"; // étape historique-presence : mêmes mots que l'historique
       if (c.cap === "probleme") return v ? "Oui" : "Non";
       return v ? "ON" : "OFF";
     }
@@ -487,9 +487,11 @@
   }
   function mouvement(eq, box) {
     const pr = de(eq, "presence"), lx = de(eq, "lux"), k = carte("État");
-    k.appendChild(grand(texte(pr), pr.valeur === true ? "bleu" : "", pr.valeur === true ? "à l'instant" : vu(pr.derniere)));
+    const g = grand(texte(pr), pr.valeur === true ? "orange" : "", (pr.valeur === true ? "" : vu(pr.derniere)) || " "); // ancienneté posée par l'historique
+    k.appendChild(g);
     if (lx) k.appendChild(ligne(lx.libelle, texte(lx)));
     box.appendChild(k);
+    if (APP.historique) APP.historique.monter(eq, box, g.querySelector("small")); // étape historique-presence : frise et activité des 24 dernières heures
     const du = de(eq, "duree_allumage"), pg = de(eq, "programmation"), ho = de(eq, "horaire");
     if (du || pg) {
       const r = carte("Réglages du capteur");

@@ -1,0 +1,17 @@
+/* @zone apk | Fenêtre « Notifications » (étape notifications, préfixe nt-, cadre hb- de hubs.css ; interrupteur commun .tl-inter de plan.css) */
+.nt-panel{width:760px}
+.nt-ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;margin:0;padding:4px 0 4px 16px;text-align:left;font-size:15px;font-weight:500;color:var(--text);background:var(--bouton);border:1px solid transparent;border-radius:14px}
+.nt-ligne .tl-inter{min-height:0;align-self:stretch}
+.nt-nom{min-width:0}
+.nt-etat{margin:8px 2px 0;font-size:14px;color:var(--bouton-attenue)}
+.nt-alerte{color:var(--alerte)}
+.nt-avis{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding:8px 12px 8px 16px;border:1px solid var(--alerte);border-radius:14px}
+.nt-avis-t{font-size:14px;color:var(--text)}
+.nt-avis .b-small{flex:none;margin:0}
+.nt-sec{margin:14px 2px 6px;font-size:14px;color:var(--muted)}
+.nt-grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nt-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.nt-actions .b-small{margin:0}
+.tel .nt-panel{width:100%}
+.tel .nt-grille{grid-template-columns:minmax(0,1fr)}
+/* FIN */

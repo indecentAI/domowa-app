@@ -5,6 +5,7 @@ import { iconeGenerique } from './pieces.mjs';
 import { versModele, versEquipements } from './modele.mjs';
 import { suivre, constater, heures } from './evenements.mjs';
 export { abonner, ecoute } from './evenements.mjs'; // etape auto-evenements : changements pousses vers le coeur (automatisations)
+export { historique } from './historique.mjs'; // etape historique-presence
 export { erreur };
 export { hub } from './hub.mjs';
 export { gestionPieces } from './pieces.mjs';

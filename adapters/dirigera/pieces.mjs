@@ -1,7 +1,7 @@
 // @zone pieces | DIRIGERA, pieces (contrat gestionPieces, contrat « Pièces » de .claude/rules/pieces.md) : icones generiques <-> liste fermee du hub, couleur choisie d'office,
 // creer (POST /v1/rooms {name, icon, color}), deplacer (PATCH /v1/rooms/:id/devices {deviceIds}), modifier (PUT /v1/rooms/:id {name, icon, color} : les trois,
 // couleur relue et renvoyee telle quelle, icone hors liste gardee), supprimer (DELETE /v1/rooms/:id), contenu (tous les appareils du hub, telecommandes comprises) ;
-// formats de node_modules/dirigera/dist/api/rooms.js et types/Room.d.ts (2.0.2). PUT et DELETE : sans renvoi automatique (connexion.mjs, sansRenvoi).
+// formats de node_modules/dirigera/dist/api/rooms.js et types/Room.d.ts (2.2.1). PUT et DELETE : sans renvoi automatique (connexion.mjs, sansRenvoi).
 // Un refus du hub (HTTP 4xx/5xx hors jeton) devient HttpError(502) ; les autres erreurs (reseau, jeton, delai) sont traduites par connexion.mjs (erreur).
 import { HttpError } from '../../core/http.mjs';
 import { auHub, sansRenvoyer } from './connexion.mjs';

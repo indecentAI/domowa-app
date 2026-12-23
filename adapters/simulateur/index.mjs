@@ -8,6 +8,7 @@
 // POST /api/simulateur {source, actif} ; POST /api/simulateur/action {source, id, action} -> même réponse (Admin).
 import { lireStrict, signalerIllisible, ecrireJson, log } from '../../core/outils.mjs';
 import { HttpError } from '../../core/http.mjs';
+import { creerMemoire, demandes as aSuivre } from '../../core/historique.mjs';
 import { invalider, invaliderEquipements, pieces } from '../../core/appareils.mjs';
 import { lireRegistre, estLocale } from '../../modules/pieces-registre.mjs';
 import { SOURCES, lireReglage, ecrireReglage } from './modele.mjs';
@@ -73,7 +74,14 @@ export async function relire(d) { const x = hubDe(d.id); if (!x) throw absent();
 export async function appliquer(d, set, o) { const x = hubDe(d.id); if (!x) throw absent(); await x[1].appliquer(d, set || {}, o); }
 // Écriture générique (contrat « Capacités ») : par le code d'écriture de la marque, sur le hub simulé
 export async function ecrire(element, cap, valeur, descripteur, options) { const x = hubDe(element); if (!x) throw absent(); await x[1].ecrire(element, cap, valeur, descripteur, options); }
-export async function equipements() { return (await Promise.all(actifs().map(([, h]) => h.equipements()))).flat(); }
+// Etape historique-presence : changements des capteurs de presence simules, en memoire vive (notes a chaque lecture et apres chaque action du panneau)
+const passages = creerMemoire();
+export async function equipements() {
+  const l = (await Promise.all(actifs().map(([, h]) => h.equipements()))).flat();
+  for (const e of l) for (const d of aSuivre(e.capacites)) passages.noter(d.element + '|' + d.cap, e.capacites.find((c) => c.element === d.element && c.cap === d.cap).valeur);
+  return l;
+}
+export async function historique(l, debut, fin) { return l.map((d) => ({ element: d.element, cap: d.cap, source: 'memoire', ...passages.lire(d.element + '|' + d.cap, debut, fin) })); }
 // V2.5 etape equipement-nom : renommer un equipement simule, par le code de la marque (DIRIGERA : renommerAvec ; Home Assistant : name_by_user du registre simule)
 export async function renommerEquipement(idNatif, nom, e) { const x = hubDe(e && Array.isArray(e.elements) ? e.elements[0] : null); if (!x) throw absent(); await x[1].renommerEquipement(idNatif, nom, e); }
 // V2.4 etape scenes-ha : scenes du Home Assistant simule, par le vrai code de l'adaptateur (scenesDepuisEtats, lancerScene de adapters/homeassistant/modele.mjs)
@@ -110,6 +118,7 @@ export const routes = [
     const h = actifs().find((x) => x[0] === s);
     if (!h) throw new HttpError(409, 'Source simulée désactivée.');
     h[1].agir(b.id, b.action);
+    await equipements().catch(() => {}); // historique : changement note a l'heure de l'action
     invalider(); invaliderEquipements('simulateur');
     return reponse();
   }, { droit: 'admin' }],

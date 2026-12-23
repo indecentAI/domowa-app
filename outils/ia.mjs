@@ -328,7 +328,7 @@ function arbreTout(rel) {
 
 // Fichiers livres d'une version (depot public) : tout le code + documentation + public/ complet (polices) ; jamais les donnees, secrets, journaux, sauvegardes.
 // V2.4 revision 3 : plus de paquet .tgz de version (commande release retiree) : publier = depot public GitHub.
-const RACINE_VERSION = ['CLAUDE.md', 'INDEX.md', 'README.md', 'HISTORIQUE.md', 'VERSION', 'package.json', 'package-lock.json', 'scripts/homeassistant-diagnostic.txt', 'LICENCES-POLICES.txt']; // V2.0 : modele de diagnostic a coller dans Home Assistant (pas du code, livre tel quel) ; V2.3 etape themes-police : licences des polices de public/fonts/ (SIL OFL : livrees avec les polices)
+const RACINE_VERSION = ['CLAUDE.md', 'INDEX.md', 'README.md', 'HISTORIQUE.md', 'VERSION', 'package.json', 'package-lock.json', 'scripts/homeassistant-diagnostic.txt', 'LICENCES-POLICES.txt', 'LICENCE-YAMNET.txt', 'adapters/cameras/pleurs-modele.bin']; // V2.0 : modele de diagnostic a coller dans Home Assistant (pas du code, livre tel quel) ; V2.3 etape themes-police : licences des polices de public/fonts/ (SIL OFL : livrees avec les polices)
 const PUBLIC_OK = new Set(['.html', '.css', '.js', '.woff2', '.png', '.svg', '.ico', '.webmanifest']);
 // Fichiers d'une version (depot public) : code indexe, documentation, public/ complet (polices)
 function nomsVersion(liste) {

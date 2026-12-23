@@ -10,11 +10,11 @@
 .aj-deja{flex:none;margin-left:12px;font-size:14px;color:var(--muted)}
 .aj-relancer{display:block;min-height:44px;margin-top:10px;padding:0 16px}
 .aj-tuiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.aj-tuile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:76px;padding:10px 14px;border-radius:14px;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--text);text-align:left;font-size:16px}
+.aj-tuile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:76px;padding:10px 14px;border-radius:14px;background:var(--bouton);border:1px solid transparent;color:var(--text);text-align:left;font-size:16px}
 .aj-ttitre{font-weight:600}
-.aj-tsous{margin-top:2px;font-size:13px;font-weight:400;color:var(--muted)}
+.aj-tsous{margin-top:2px;font-size:13px;font-weight:400;color:var(--bouton-attenue)}
 .aj-usages{display:flex;gap:8px}
-.aj-usage{flex:1;min-height:44px;border-radius:var(--r-pilule);border:1px solid var(--trait-18);background:var(--surface-7);color:var(--text);font-size:15px;padding:0 8px}
+.aj-usage{flex:1;min-height:44px;border-radius:var(--r-pilule);border:1px solid transparent;background:var(--bouton);color:var(--text);font-size:15px;padding:0 8px}
 .aj-usage.sel{background:var(--accent-24);border-color:var(--accent)}
 .aj-retirer{display:block;min-height:44px;margin-top:12px;padding:0 16px;color:var(--danger-85)}
 .aj-retirer.arme{border-color:var(--danger-77)}

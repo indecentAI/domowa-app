@@ -6,7 +6,7 @@
 import { HttpError } from '../../core/http.mjs';
 import { log, borne, nouvelId } from '../../core/outils.mjs';
 import { privee, rechercherMdns, ADRESSE_REFUSEE } from '../../core/reseau.mjs';
-import { lireRegistre as lirePieces } from '../../modules/pieces-registre.mjs';
+import { salle } from '../../modules/pieces-registre.mjs';
 import { info, rpc, ha1De, oublierNonce, lireConfiance, ecrireConfiance } from './client.mjs';
 import { versModele, versEquipement, elementDe, elementId, sorties, USAGES, RID_RE } from './modele.mjs';
 import { lire, modifier, ecrireHa1, lireHa1, effacerHa1, MAX_APPAREILS } from './registre.mjs';
@@ -25,7 +25,6 @@ function etatDe(a, frais) {
     .finally(() => { e.t = Date.now(); e.vol = null; });
   return e.vol;
 }
-const salle = () => { const r = lirePieces(), loc = new Map(r.locales.map((p) => [p.id, p.nom])); return (id) => { const p = r.rangement[id]; return p && loc.has(p) ? { id: p, name: loc.get(p) } : null; }; };
 
 export async function lister() {
   const l = lire().appareils, s = salle(), res = [];

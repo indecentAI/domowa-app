@@ -54,7 +54,6 @@
 #viewAuto>.au-cols{flex:1;min-height:0}
 #viewAuto:has(>.au-cols){overflow:hidden}
 .au-tete{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.au-retour{margin-right:0;white-space:nowrap}
 .au-nom{flex:1;min-width:120px;height:46px}
 .au-enreg{min-height:46px;white-space:nowrap}
 .au-cols{display:flex;gap:12px}
@@ -63,7 +62,7 @@
 .au-bloc{margin-bottom:6px}
 .au-item{display:flex;align-items:center;gap:6px;margin-bottom:6px}
 .au-item .hb-ic{margin-left:0}
-.au-itxt{flex:1;min-width:0;min-height:44px;padding:6px 12px;text-align:left;font-size:14px;font-weight:400;line-height:1.35;border-radius:var(--r-bouton);background:var(--surface-7);border:1px solid var(--trait-18);color:var(--text)}
+.au-itxt{flex:1;min-width:0;min-height:44px;padding:6px 12px;text-align:left;font-size:14px;font-weight:400;line-height:1.35;border-radius:var(--r-bouton);background:var(--bouton);border:1px solid transparent;color:var(--text)}
 .au-ajout{width:100%;margin:2px 0 0}
 /* Si : groupes ET / OU (demande du 18/12) ; pastille ET / OU entre deux éléments d'un groupe (un appui change tout le groupe), groupe imbriqué en retrait avec un trait à gauche */
 .au-ajouts{display:flex;gap:8px}
@@ -81,7 +80,7 @@
 .au-jours{display:flex;gap:4px;max-width:420px}
 .au-jours .au-jour{flex:1 1 0;min-width:0;padding:0}
 .au-jours .au-jour::after{left:-3px;right:-3px}
-.au-jour{min-height:40px;min-width:44px;padding:0 12px;font-size:14px;font-weight:500;border-radius:var(--r-pilule);background:var(--surface-7);border:1px solid var(--trait-18);color:var(--texte-70);position:relative}
+.au-jour{min-height:40px;min-width:44px;padding:0 12px;font-size:14px;font-weight:500;border-radius:var(--r-pilule);background:var(--bouton);border:1px solid transparent;color:var(--text);position:relative}
 .au-jour::after{content:"";position:absolute;left:-1px;right:-1px;top:-3px;bottom:-3px}
 .au-jour.on{background:var(--accent-24);border-color:var(--accent);color:var(--texte-96-b)}
 .au-case{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;font-size:15px;color:var(--text);cursor:pointer}
@@ -102,8 +101,8 @@
 .au-fpied{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
 .au-fpied .b-small,.au-fpied .b-main{margin-right:0}
 /* Bandeaux des automatisations, sur tous les écrans (étape auto-bandeaux) ; fermés d'un appui (croix ::after) */
-.au-bandeaux{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;width:max-content;max-width:min(560px,calc(100vw - 24px))}
-.au-band{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 44px 8px 16px;text-align:left;border-radius:var(--r-bouton);border:1px solid var(--alerte-64-a40);background:var(--alerte-13);color:var(--alerte-74);font-size:15px;font-weight:500;box-shadow:var(--relief-ombre)}
+.au-bandeaux{position:fixed;top:calc(12px + max(env(safe-area-inset-top),var(--barre-etat,0px)));left:50%;transform:translateX(-50%);z-index:30;display:flex;flex-direction:column;gap:6px;width:max-content;max-width:min(560px,calc(100vw - 24px))}
+.au-band{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 44px 8px 16px;text-align:left;border-radius:var(--r-bouton);border:1px solid var(--alerte-64-a40);background:var(--alerte-13);color:var(--alerte-74);font-size:15px;font-weight:500}
 .au-band::after{content:"\00d7";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:20px;opacity:.7}
 .au-btxt{flex:1;min-width:0}
 .au-bheure{flex:none;font-size:13px;font-weight:400;color:var(--texte-70)}

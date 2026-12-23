@@ -27,11 +27,10 @@
 .sc-lien{display:flex;min-height:52px;margin:4px 0 6px;font-size:17px;text-decoration:none}
 .sc-rang{display:flex;align-items:center;gap:10px;margin-top:14px}
 .sc-rang .b-main{flex:1}
-.sc-deco{width:100%;margin-top:10px;background:linear-gradient(180deg,var(--surface-16),var(--surface-10));color:var(--danger-77);border:1px solid var(--danger-68-a45);font-weight:500;border-radius:16px}
+.sc-deco{width:100%;margin-top:10px;background:var(--bouton-danger);color:var(--danger-77);border:1px solid transparent;font-weight:500;border-radius:16px}
 .sc-deco.arme{background:var(--danger-23);color:var(--neutre-100);border-color:var(--danger-68)}
 .sc-lienb{display:block;margin:16px auto 0;min-height:44px;background:transparent;color:var(--accent);font-weight:500;font-size:16px}
 .sc-err{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--danger-16);color:var(--danger-85);font-size:14px;line-height:1.4}
-.sc-retour{margin:4px 0 0}
 .sc-p{margin:6px 0;font-size:15px;line-height:1.45;word-break:break-word}
 .sc-groupe{width:100%;max-width:820px;margin:0 0 12px;padding:14px 16px 4px;border-radius:var(--r-carte);background:var(--carte-fond);border:1px solid var(--carte-bord);box-shadow:var(--carte-ombre)}
 .sc-gtete{display:flex;align-items:center;padding:0 0 12px 4px;margin-bottom:12px;border-bottom:1px solid var(--line)}
@@ -44,7 +43,7 @@
 .sc-pastille.ko{background:var(--danger-68);box-shadow:0 0 4px 1px var(--danger-68-a50)}
 .sc-pastille.hors{background:var(--chaud-59);box-shadow:0 0 4px 1px var(--chaud-59-a50)} /* V1.7 : compte autorisé, cloud injoignable */
 .sc-gtexte{color:var(--text)}
-.sc-user{display:inline-flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:var(--surface-7);border:1px solid var(--trait-18);color:var(--muted);transition:box-shadow .3s,border-color .3s,color .3s}
+.sc-user{display:inline-flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:var(--bouton);border:1px solid transparent;color:var(--text);transition:box-shadow .3s,border-color .3s,color .3s}
 .sc-user.on{color:var(--neutre-100);border-color:var(--actif-contour);box-shadow:0 0 0 1px var(--actif-contour),var(--halo-blanc)}
 .sc-gnote{margin:-4px 4px 10px;font-size:12px;color:var(--chaud-68-b)}
 .sc-gcorps{display:flex;flex-wrap:wrap;align-items:flex-start}

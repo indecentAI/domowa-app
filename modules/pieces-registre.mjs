@@ -45,6 +45,15 @@ export function majRegistre(fn, piecesHub) {
   return res;
 }
 
+// Piece d'un appareil range localement : salle()(id) -> {id, name} ou null ; pieces locales, et pieces du hub vues a la derniere lecture (noterPiecesHub, memoire seulement). Adaptateurs
+// sans pieces propres (Shelly, Wi-Fi local, Zigbee, Matter) et Home Assistant.
+let nomsHub = new Map();
+export const noterPiecesHub = (l) => { nomsHub = new Map(l.map((p) => [p.id, p.name])); };
+export const salle = () => {
+  const r = lireRegistre(), noms = new Map([...nomsHub, ...r.locales.map((p) => /** @type {[string, string]} */ ([p.id, p.nom]))]);
+  return (id) => { const p = r.rangement[id]; return p && noms.has(p) ? { id: p, name: noms.get(p) } : null; };
+};
+
 // Appareils independants connus (depuis les caches des adaptateurs, 6 s au plus chacun) : {appareils: [{id, nom, genre, adapter, origine, vue (cle de la vue du client ou null), fixe?}], pannes: [origine]}
 // V2.4 etape piece-plan (decision du 04/12) : fixe (declare par l'adaptateur : appareil mobile, traceur ou personne) = toujours dans « Autres », jamais range (pieces-creation.mjs).
 export async function independants() {
@@ -57,8 +66,7 @@ export async function independants() {
         if (!d || typeof d.id !== 'string' || !ID_RE.test(d.id) || vus.has(d.id)) continue;
         vus.add(d.id);
         appareils.push({ id: d.id, nom: String(d.nom || d.id).slice(0, 60), genre: String(d.genre || '').slice(0, 30), adapter: x.id, origine: String(x.r.nom || x.id).slice(0, 30), vue: typeof d.vue === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(d.vue) ? d.vue : null, ...(d.fixe === true ? { fixe: true } : {}),
-          // V2.5 etape ha-pieces : zone = piece par defaut donnee par le hub (zone de Home Assistant) quand l'appareil n'est pas range a la main
-          ...(d.zone && typeof d.zone.id === 'string' && ID_RE.test(d.zone.id) && typeof d.zone.name === 'string' ? { zone: { id: d.zone.id, name: d.zone.name.slice(0, 60) } } : {}) });
+        });
       }
     } catch (e) { pannes.push(String(x.r.nom || x.id).slice(0, 30)); }
   }));

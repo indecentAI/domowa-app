@@ -157,17 +157,39 @@ export function depuisEtats(etats) {
 // Home Assistant lui-meme : modules complementaires, Core, Supervisor, OS, hote (components/hassio), et services comme Soleil, Meteo ou Sauvegardes ; lu dans le code de HA le 09/12/2026).
 // Rendus a part (systeme de GET /api/equipements, fenetre Hubs) ; jamais une lumiere ni une prise : l'interrupteur d'un module complementaire n'a pas la classe outlet (retenue).
 export const estSysteme = (dev) => !!dev && dev.entry_type === 'service';
-// V2.5 etape ha-pieces (demande du 09/12/2026 : un radiateur tombait dans « Autres ») : zones de Home Assistant lues comme pieces, en lecture seule (aucune ecriture de zone).
-// zonesDe(registre) -> [{id: area_id, name, icone: null}] (registre config/area_registry/list ; identifiant de piece valide, jamais « none » (Autres), doublons ecartes, 100 au plus, ordre du nom).
+// V2.5 etape ha-pieces (demande du 09/12/2026 : un radiateur tombait dans « Autres ») : zones de Home Assistant lues comme pieces (V2.6 etape zones-ha : gerees, index.mjs gestionPieces).
+// Cle generique d'icone (dessin local, public/pieces.js) -> icone Material Design Icons de Home Assistant ; autre icone : null (gardee telle quelle a la modification)
+export const ICONES_ZONE = Object.freeze({ maison: 'mdi:home', canape: 'mdi:sofa', lit: 'mdi:bed', cuisine: 'mdi:pot', repas: 'mdi:silverware-fork-knife', bain: 'mdi:bathtub', bureau: 'mdi:desk',
+  porte: 'mdi:door', enfant: 'mdi:teddy-bear', voiture: 'mdi:car', plante: 'mdi:flower', escalier: 'mdi:stairs', linge: 'mdi:washing-machine', atelier: 'mdi:wrench' });
+const CLES_ZONE = new Map(Object.entries(ICONES_ZONE).map(([k, v]) => [v, k]));
+// zonesDe(registre) -> [{id: area_id, name, icone (cle generique ou null)}] (registre config/area_registry/list ; identifiant de piece valide, jamais « none » (Autres), doublons ecartes, 100 au plus, ordre du nom).
 const PIECE_RE = /^[A-Za-z0-9_-]{1,80}$/;
 export function zonesDe(registre) {
   const vus = new Set(), out = [];
   for (const z of Array.isArray(objet(registre).zones) ? registre.zones : []) {
     const id = z && z.area_id;
     if (typeof id !== 'string' || !PIECE_RE.test(id) || id === 'none' || vus.has(id) || out.length >= 100) continue;
-    vus.add(id); out.push({ id, name: (tx(z.name) || id).slice(0, 60), icone: null });
+    vus.add(id); out.push({ id, name: (tx(z.name) || id).slice(0, 60), icone: CLES_ZONE.get(z.icon) || null });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'fr') || a.id.localeCompare(b.id));
+}
+// Une configuration (automatisation ou script de Home Assistant) vise-t-elle la zone {id, name} ? area_id (cible, condition, declencheur), valeur d'un plan (use_blueprint) egale a son identifiant, ou
+// modele Jinja qui la cite entre guillemets par son identifiant ou son nom (area_entities('Salon')).
+export function viseZone(config, zone) {
+  const cites = [zone.id, zone.name].map((x) => String(x).toLowerCase());
+  const cite = (v) => /\{\{|\{%/.test(v) && [...v.matchAll(/'([^']*)'|"([^"]*)"/g)].some((m) => cites.includes((m[1] || m[2] || '').trim().toLowerCase()));
+  const voir = (v, cle, plan, n) => {
+    if (typeof v === 'string') return ((cle === 'area_id' || plan) && v === zone.id) || cite(v);
+    if (!v || typeof v !== 'object' || n > 40) return false;
+    return Array.isArray(v) ? v.some((x) => voir(x, cle, plan, n + 1)) : Object.entries(v).some(([k, x]) => voir(x, k, plan || k === 'use_blueprint', n + 1));
+  };
+  return voir(config, '', false, 0);
+}
+// Elements principaux des equipements dont Home Assistant peut changer la zone : appareil du registre, ou entite seule du registre (identifiant unique) ; Set
+export function zonablesDe(equipements, registre) {
+  const R = objet(registre), ent = new Set((Array.isArray(objet(R.entites).entities) ? R.entites.entities : []).filter((x) => x && typeof x.ei === 'string').map((x) => x.ei)), out = new Set();
+  for (const e of Array.isArray(equipements) ? equipements : []) if (e && !e.systeme && Array.isArray(e.elements) && typeof e.elements[0] === 'string' && (!e.idNatif.includes('.') || ent.has(e.idNatif))) out.add(e.elements[0]);
+  return out;
 }
 // Appareils rangeables a la main dans une piece locale (rangement des adaptateurs Home Assistant et simule) : un par equipement hors elements systeme, identifiant = son
 // element principal ; genre lumiere, prise (switch de classe outlet), traceur (personne, traceur : fixes, toujours dans « Autres ») ou capteur ; zone : sa zone de Home Assistant

@@ -46,9 +46,7 @@
     if (tete) return;
     tete = document.createElement("div"); tete.className = "q-tete";
     titre = document.createElement("div"); titre.className = "q-ttl";
-    var x = document.createElement("button"); x.type = "button"; x.className = "q-fermer"; x.setAttribute("aria-label", "Fermer les réglages (sélection quittée)");
-    x.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-    x.onclick = fermer;
+    var x = APP.croix(fermer, "Fermer les réglages (sélection quittée)", "q-fermer");
     tete.appendChild(titre); tete.appendChild(x);
     zoneEq = document.createElement("div"); zoneEq.className = "q-equip";
     zoneEq.addEventListener("pointerdown", function () { geste = true; });

@@ -8,11 +8,14 @@
 // fermee, nouvelle ouverte ; hub non configure ou deconnecte -> ecoute fermee, memoire videe. Rien n'est journalise du contenu des evenements (noms, identifiants,
 // valeurs) ni de l'adresse ; seulement l'ouverture et la fermeture de l'ecoute. Lecture seule : aucune commande n'est envoyee par ce module.
 import { log } from '../../core/outils.mjs';
+import { creerMemoire } from '../../core/historique.mjs';
 
 // Attributs suivis : attribut DIRIGERA -> champ de la memoire. depuis : heure du dernier changement de valeur ; derniere : heure du dernier « vrai »
 const SUIVIS = { isOpen: 'depuis', waterLeakDetected: 'depuis', isDetected: 'derniere' };
 const MAX = 2000; // appareils retenus au plus (memoire bornee)
 
+// Etape historique-presence : changements de isDetected des 24 dernieres heures (memoire vive), pour historique.mjs quand le journal du hub ne les donne pas
+export const passages = creerMemoire(() => Date.parse(horloge()));
 const memoire = new Map(); // id d'appareil -> { attribut: { valeur, depuis?, derniere? } }
 let ecoute_ = null; // client qui ecoute
 let ouverte = 0; // nombre d'ouvertures (essais unitaires)
@@ -39,6 +42,7 @@ export function recevoir(ev) {
     if (!at || typeof at !== 'object') return;
     const t = horloge();
     for (const k of Object.keys(SUIVIS)) if (k in at) noter(ev.data.id, k, at[k], t);
+    if (typeof at.isDetected === 'boolean') passages.noter(ev.data.id, at.isDetected);
     if (rappel) rappel(ev.data.id);
   } catch (e) { /* jamais d'exception vers la bibliotheque ni de journal du contenu */ }
 }
@@ -50,6 +54,7 @@ export function constater(appareils) {
     for (const k of Object.keys(SUIVIS)) {
       const v = d.attributes[k];
       if (typeof v !== 'boolean') continue;
+      if (k === 'isDetected') passages.noter(d.id, v, { constate: true });
       const m = memoire.get(d.id), a = m && m[k];
       if (!a) noter(d.id, k, v, null);
       else if (a.valeur !== v) { if (SUIVIS[k] === 'depuis') { a.valeur = v; a.depuis = null; } else a.valeur = v; }
@@ -71,7 +76,7 @@ export async function suivre(promesseClient) {
   let c = null;
   try { c = promesseClient ? await promesseClient : null; } catch (e) { c = null; }
   if (c === ecoute_) return;
-  if (ecoute_) { try { ecoute_.stopListeningForUpdates(); } catch (e) { /* deja fermee */ } ecoute_ = null; memoire.clear(); log('dirigera : écoute des événements fermée'); }
+  if (ecoute_) { try { ecoute_.stopListeningForUpdates(); } catch (e) { /* deja fermee */ } ecoute_ = null; memoire.clear(); passages.vider(); log('dirigera : écoute des événements fermée'); }
   if (!c || typeof c.startListeningForUpdates !== 'function') return;
   try { c.startListeningForUpdates(recevoir); ecoute_ = c; ouverte++; log('dirigera : écoute des événements ouverte'); }
   catch (e) { ecoute_ = null; log('dirigera : écoute des événements impossible'); }
@@ -79,5 +84,5 @@ export async function suivre(promesseClient) {
 export function arreter() { return suivre(null); }
 
 // Essais unitaires seulement
-export const _essai = { memoire, vider: () => memoire.clear(), horloge: (f) => { horloge = f; }, ouvertures: () => ouverte, ecoute: () => ecoute_ };
+export const _essai = { memoire, vider: () => { memoire.clear(); passages.vider(); }, horloge: (f) => { horloge = f; }, ouvertures: () => ouverte, ecoute: () => ecoute_ };
 // FIN

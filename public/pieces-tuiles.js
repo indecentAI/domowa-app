@@ -8,6 +8,7 @@
 // avec « + » (même fenêtre) et son propre crayon (mode Ranger, à part du mode Organiser du plan) : Taille, croix de chaque widget, glisser ; chaque
 // changement = un POST /api/pieces-vues {piece, blocs} (liste complète). Zone refaite seulement si ce qu'elle montre change, jamais pendant un geste ni un réglage en cours.
 // Grille à la manière de l'accueil d'Android (étape piece-widgets) : chaque widget a sa place et sa taille en cases (TAILLES par genre), déplacé et redimensionné
+// Étape apercu-ajout : une puce de la fenêtre ouvre l'aperçu du widget (rendreApercu), « Ajouter à la pièce » l'y pose.
 // en mode Organiser (glisser, poignée, « Taille », flèches du clavier). Genres de bloc (GENRES) : tuile, panneau, capacite ; étape meteo-widget : meteo-complet, meteo-compact, meteo-tres-compact (bloc {widget: 'meteo', format}, rendu par APP.meteo.widget de meteo.js).
 (function () {
   const el = APP.el, $ = APP.$;
@@ -123,6 +124,7 @@
     // Étape meteo-widget (demande du 17/12) : trois formats du widget « Météo » (meteo.js)
     "meteo-complet": { libelle: "Météo complet", rendre: (x) => APP.meteo.widget("complet", x.b.lieu, { choix: !!x.b.choix, choisir: (l, nom) => villeChoisie(x.b, l, nom) }) },
     "meteo-compact": { libelle: "Météo compact", rendre: (x) => APP.meteo.widget("compact", x.b.lieu, { choix: !!x.b.choix, choisir: (l, nom) => villeChoisie(x.b, l, nom) }) },
+    "meteo-compact-heures": { libelle: "Météo compact heures", rendre: (x) => APP.meteo.widget("compact-heures", x.b.lieu, { choix: !!x.b.choix, choisir: (l, nom) => villeChoisie(x.b, l, nom) }) },
     "meteo-tres-compact": { libelle: "Météo très compact", rendre: (x) => APP.meteo.widget("tres-compact", x.b.lieu, { choix: !!x.b.choix, choisir: (l, nom) => villeChoisie(x.b, l, nom) }) },
   };
   function bloc(x, compact) {
@@ -147,6 +149,7 @@
     panneau: { min: [4, 2], max: [4, 12], defaut: (eq) => [4, hauteurPanneau(eq)] },
     "meteo-complet": { min: [4, 4], max: [4, 6], defaut: () => [4, 4] },
     "meteo-compact": { min: [3, 2], max: [4, 3], defaut: () => [4, 2] },
+    "meteo-compact-heures": { min: [3, 2], max: [4, 3], defaut: () => [4, 2] },
     "meteo-tres-compact": { min: [2, 1], max: [4, 1], defaut: () => [2, 1] },
   };
   // Hauteur par défaut d'un panneau (rangs), selon ce qu'il montre ; son contenu défile dans le widget s'il dépasse
@@ -332,7 +335,7 @@
   }
 
   // ---------- fenêtre « Ajouter une tuile » ----------
-  function fermerFen() { if (fen) { document.body.removeChild(fen.root); fen = null; liste = null; aideOuverte = false; } }
+  function fermerFen() { if (fen) { document.body.removeChild(fen.root); fen = null; liste = null; aideOuverte = false; oublierApercu(); } }
   function ouvrirFen() {
     if (fen || !pieceAffichee() || !APP.admin()) return;
     filtre = "";
@@ -353,6 +356,7 @@
   function pieceCle(eq) { return eq.piece && eq.piece.id && famille(eq) !== "presence" ? eq.piece.id : "none"; }
   function rendreFen() {
     if (!fen || !liste) return;
+    if (ap) { rendreApercu(); return; }
     const piece = fen.piece, l = listeDe(piece), pris = {}, plein = l.length >= max, eqs = equip();
     l.forEach((b) => { pris[cle(b)] = true; });
     fen.note.textContent = !lisible ? (motif || "Widgets illisibles sur le serveur : rien ne peut être modifié.")
@@ -379,14 +383,14 @@
     });
     liste.replaceChildren();
     // Étape meteo-widget : widgets sans appareil (météo : trois formats), avant les appareils ; masqués par une recherche qui ne les nomme pas.
-    // Étape meteo-villes (demande du 17/12) : une seule ligne, puces toujours disponibles (autant de widgets qu'on veut) ; le widget posé attend sa ville
+    // Étape meteo-villes (demande du 17/12) : une seule ligne, puces toujours disponibles (autant de widgets qu'on veut) ; ville choisie dans l'aperçu (étape apercu-ajout)
     const fq = sansAccent(filtre).trim();
     if (APP.meteo && (!fq || "meteo".indexOf(fq) >= 0 || fq.indexOf("meteo") >= 0 || "ville".indexOf(fq) >= 0)) {
       liste.appendChild(el("div", "hb-sec pv-gwidget", "Météo"));
       const r = el("div", "pv-eqligne pv-wchoix pv-meteo"), ic = el("span", "pv-pic", ""), aj = el("div", "pv-ajouts");
       ic.innerHTML = APP.meteo.icone(null, null, 22); r.appendChild(ic);
-      r.appendChild(el("span", "pv-eqnom", "Météo (ville choisie dans le widget)")); r.appendChild(aj);
-      Object.keys(APP.meteo.FORMATS).forEach((f) => ajoutWidget(aj, { widget: "meteo", format: f }, APP.meteo.FORMATS[f], "Météo", piece, {}, plein));
+      r.appendChild(el("span", "pv-eqnom", "Météo (ville au choix)")); r.appendChild(aj);
+      Object.keys(APP.meteo.FORMATS).forEach((f) => puce(aj, { widget: "meteo", format: f }, APP.meteo.FORMATS[f], "Météo", null, piece, {}, plein));
       liste.appendChild(r);
     }
     if (!eqs) { liste.appendChild(el("p", "hb-note", "Lecture des appareils…")); return; }
@@ -406,22 +410,8 @@
         r.setAttribute("data-id", e.id);
         ic.innerHTML = E() && E().dessin ? E().dessin(e) : ""; r.appendChild(ic);
         r.appendChild(el("span", "pv-eqnom", e.nom)); r.appendChild(aj);
-        // Choix : genre et taille par défaut (petite grille et « l × h », comme le sélecteur de widgets d'Android) ; ajouté à la première place libre
-        const ajout = (b, txt) => {
-          const t = tailleDe(b, e), k2 = el("button", "pv-puce" + (pris[cle(b)] ? " pris" : ""), "");
-          k2.appendChild(el("span", "pv-ptxt", (pris[cle(b)] ? "✓ " : "+ ") + txt));
-          k2.appendChild(glyphe(t[0], t[1])); k2.appendChild(el("span", "pv-dim", fois(t[0], t[1])));
-          k2.type = "button"; k2.setAttribute("aria-label", e.nom + " : " + txt.toLowerCase() + ", " + t[0] + " cases sur " + t[1] + (pris[cle(b)] ? " (déjà dans la pièce)" : ""));
-          k2.setAttribute("data-genre", genreDe(b)); k2.setAttribute("data-taille", t[0] + "x" + t[1]);
-          k2.disabled = envoi || plein || !!pris[cle(b)] || !lisible;
-          k2.onclick = () => {
-            if (b.panneau) { const n = rangsPanneau(e); if (n) t[1] = n; }
-            const l0 = placee(piece), p = premiereLibre(t[0], t[1], l0);
-            if (!p) { APP.banner("Plus de place pour ce widget : retirez-en un.", "warn"); return; }
-            envoyer(piece, l0.concat([avecPlace(b, p)]), () => APP.banner(e.nom + " : " + txt.toLowerCase() + " ajouté (" + fois(t[0], t[1]) + ").", "ok"));
-          };
-          aj.appendChild(k2);
-        };
+        // Choix : genre et taille par défaut (petite grille et « l × h », comme le sélecteur de widgets d'Android) ; appui = aperçu, puis ajout
+        const ajout = (b, txt) => puce(aj, b, txt, e.nom, e, piece, pris, plein);
         ajout({ id: e.id }, "Raccourci");
         if (aPanneau(e)) ajout({ id: e.id, panneau: true }, "Panneau");
         liste.appendChild(r);
@@ -429,27 +419,108 @@
     });
     fen.body.scrollTop = defil;
   }
-  // Choix d'un widget sans appareil (météo) : même puce que « + Raccourci » (petite grille, « l × h »), posé à la première place libre
-  function ajoutWidget(aj, b, txt, nom, piece, pris, plein) {
-    const t = tailleDe(b, null), k2 = el("button", "pv-puce" + (pris[cle(b)] ? " pris" : ""), "");
-    k2.appendChild(el("span", "pv-ptxt", (pris[cle(b)] ? "✓ " : "+ ") + txt));
-    k2.appendChild(glyphe(t[0], t[1])); k2.appendChild(el("span", "pv-dim", fois(t[0], t[1])));
-    k2.type = "button"; k2.setAttribute("aria-label", nom + " : " + txt.toLowerCase() + ", " + t[0] + " cases sur " + t[1] + (pris[cle(b)] ? " (déjà dans la pièce)" : ""));
-    k2.setAttribute("data-genre", genreDe(b)); k2.setAttribute("data-taille", t[0] + "x" + t[1]);
-    k2.disabled = envoi || plein || !!pris[cle(b)] || !lisible;
-    k2.onclick = () => {
-      const l0 = placee(piece), p = premiereLibre(t[0], t[1], l0);
-      if (!p) { APP.banner("Plus de place pour ce widget : retirez-en un.", "warn"); return; }
-      const b2 = b.widget === "meteo" ? Object.assign({}, b, { n: nouvelN(), choix: true }) : b; // étape meteo-villes : identifiant propre, ville à choisir
-      envoyer(piece, l0.concat([avecPlace(b2, p)]), () => APP.banner(nom + " " + txt.toLowerCase() + " : ajouté (" + fois(t[0], t[1]) + ")" + (b2.choix ? " : choisissez sa ville dans le widget." : "."), "ok"));
+  // Puce d'un choix (« + Raccourci », « + Panneau », format de météo) : petite grille, « l × h » ; appui = aperçu du widget (étape apercu-ajout), l'ajout se décide là
+  function puce(aj, b, txt, nom, eq, piece, pris, plein) {
+    const t = tailleDe(b, eq), deja = !!pris[cle(b)], k = el("button", "pv-puce" + (deja ? " pris" : ""), "");
+    k.appendChild(el("span", "pv-ptxt", (deja ? "✓ " : "+ ") + txt));
+    k.appendChild(glyphe(t[0], t[1])); k.appendChild(el("span", "pv-dim", fois(t[0], t[1])));
+    k.type = "button"; k.setAttribute("aria-label", nom + " : " + txt.toLowerCase() + ", " + t[0] + " cases sur " + t[1] + (deja ? " (déjà dans la pièce)" : " : aperçu avant ajout"));
+    k.setAttribute("data-genre", genreDe(b)); k.setAttribute("data-taille", t[0] + "x" + t[1]);
+    k.disabled = envoi || plein || deja || !lisible;
+    k.onclick = () => {
+      if (b.panneau) { const n = rangsPanneau(eq); if (n) t[1] = n; }
+      ouvrirApercu({ b, t, txt, nom, piece });
     };
-    aj.appendChild(k2);
+    aj.appendChild(k);
+  }
+
+  // ---------- aperçu avant ajout (étape apercu-ajout, demande du 22/12 : « une prévisualisation fidèle […] avant de décider de l'ajouter ») ----------
+  // Sous-écran de la fenêtre « Widgets » (flèche .hb-retour : liste) : le widget lui-même (bloc, mêmes données, même largeur de grille, même taille), inerte, tenu à jour
+  // comme dans la pièce ; réduit (transform) s'il dépasse la place, taille dite. Météo : ville choisie ici (Maison, lieux réglés, « Autre ville » : choisie dans le widget posé).
+  let ap = null, apSig = "", apInst = [];
+  function oublierApercu() { ap = null; apSig = ""; apInst.forEach((R) => { if (APP.reglagesRetirer) APP.reglagesRetirer(R); }); apInst = []; }
+  function ouvrirApercu(o) {
+    if (!fen || envoi) return;
+    o.defil = fen.body.scrollTop; ap = o; apSig = "";
+    fen.body.scrollTop = 0; rendreApercu();
+    const a = fen.body.querySelector(".pv-apajout"); if (a) a.focus();
+  }
+  function fermerApercu() {
+    const o = ap;
+    if (!o) return;
+    oublierApercu();
+    if (!fen) return;
+    fen.body.replaceChildren(fen.pris, fen.note, fen.filtre, liste); rendreFen();
+    fen.body.scrollTop = o.defil;
+    const p = [...liste.querySelectorAll('.pv-puce[data-genre="' + genreDe(o.b) + '"]')].filter((x) => o.b.widget || x.closest(".pv-eqligne").getAttribute("data-id") === o.b.id)[0];
+    if (p && !p.disabled) p.focus({ preventScroll: true });
+  }
+  function ajouterApercu() {
+    const o = ap, t = o.t, l0 = placee(o.piece), p = premiereLibre(t[0], t[1], l0);
+    if (!p) { APP.banner("Plus de place pour ce widget : retirez-en un.", "warn"); return; }
+    const b = o.b.widget ? Object.assign({}, o.b, { n: nouvelN() }) : o.b; // étape meteo-villes : identifiant propre, autant de widgets qu'on veut
+    envoyer(o.piece, l0.concat([avecPlace(b, p)]), () => {
+      if (ap === o) fermerApercu();
+      APP.banner(o.nom + " : " + o.txt.toLowerCase() + " ajouté (" + fois(t[0], t[1]) + ")" + (b.choix ? " : choisissez sa ville dans le widget." : "."), "ok");
+    });
+  }
+  // Villes proposées sous l'aperçu d'un widget « Météo »
+  function villesApercu() {
+    const z = el("div", "pv-apvilles"), b = ap.b;
+    z.setAttribute("role", "group"); z.setAttribute("aria-label", "Ville du widget");
+    const v = (id, txt, change) => {
+      const on = id === "autre" ? !!b.choix : !b.choix && (b.lieu || "maison") === id;
+      const k = bouton("b-small pv-apville" + (on ? " sel" : ""), txt, null, () => { ap.b = Object.assign({ widget: b.widget, format: b.format }, change); rendreApercu(); });
+      k.setAttribute("aria-pressed", on ? "true" : "false"); k.setAttribute("data-ap", "v-" + id); z.appendChild(k);
+    };
+    v("maison", "Maison", {});
+    APP.meteo.lieux().forEach((x) => v(x.id, x.nom, { lieu: x.id }));
+    v("autre", "Autre ville", { choix: true });
+    return z;
+  }
+  function rendreApercu() {
+    if (!fen || !ap || aideOuverte) return;
+    const o = ap, r = resoudre(o.b), x = r.masque ? { b: o.b, absent: true } : r, l = listeDe(o.piece), plein = l.length >= max;
+    const deja = !o.b.widget && l.some((b) => cle(b) === cle(o.b)), meteo = !!o.b.widget && !!APP.meteo;
+    const s = JSON.stringify([sig([x]), o.b, envoi, plein, deja, lisible, meteo && APP.meteo.lieux()]);
+    if (s === apSig) return;
+    apSig = s;
+    const act = document.activeElement, foc = act && fen.body.contains(act) ? act.getAttribute("data-ap") : null, haut = fen.body.scrollTop;
+    const c = el("div", "pv-ap"), inf = el("div", "pv-apinfo"), vue = el("div", "pv-apvue"), g = el("div", "pv-grille");
+    const re = APP.retour(fermerApercu);
+    inf.appendChild(el("div", "pv-apnom", o.nom));
+    inf.appendChild(el("div", "pv-dim", o.txt + " · " + fois(o.t[0], o.t[1])));
+    if (meteo) inf.appendChild(villesApercu());
+    const note = el("p", "hb-note", x.absent ? "Cet appareil n'est plus disponible." : deja ? "Déjà dans la pièce." : plein ? max + " widgets au plus : retirez-en un pour en ajouter un autre." : "Aperçu avec les valeurs actuelles, sans commande.");
+    inf.appendChild(note);
+    const a = bouton("b-main pv-apajout", envoi ? "Ajout…" : "Ajouter à la pièce", null, ajouterApercu);
+    a.disabled = envoi || plein || deja || !lisible || !!x.absent; a.setAttribute("data-ap", "ajout"); inf.appendChild(a);
+    // Le widget, inerte (ni appui, ni focus) ; réglages de lampe à part de ceux de la zone (instances), retirés avec l'aperçu
+    const anciens = apInst, n0 = instances.length, k = bloc(x, false);
+    apInst = instances.splice(n0);
+    montrerPlace(k, { x: 0, y: 0, l: o.t[0], h: o.t[1] }, true); k.setAttribute("data-taille", o.t[0] + "x" + o.t[1]);
+    vue.setAttribute("inert", ""); g.appendChild(k); vue.appendChild(g);
+    c.appendChild(inf); c.appendChild(vue);
+    fen.body.replaceChildren(re, c);
+    anciens.forEach((R) => { if (APP.reglagesRetirer) APP.reglagesRetirer(R); });
+    fen.body.scrollTop = 0; // places mesurées sans défilement
+    // Taille réelle, réduite seulement si elle dépasse : en largeur, et en hauteur quand l'écran est en paysage (rien à faire défiler)
+    const w = largeurGrille() + 10;
+    g.style.width = w + "px";
+    k.querySelectorAll(":scope > .pv-panneau").forEach(essentiel);
+    const h = g.offsetHeight, pan = fen.body.closest(".hb-panel").getBoundingClientRect(), dispo = innerHeight * (APP.tel ? 1 : 0.92) - (vue.getBoundingClientRect().top - pan.top) - 20;
+    const z = Math.max(0.4, Math.min(1, vue.clientWidth / w, innerWidth > innerHeight ? dispo / h : 1));
+    if (z < 1) { g.style.transform = "scale(" + z + ")"; note.textContent += x.absent ? "" : " Réduit à " + Math.min(99, Math.round(z * 100)) + "\u00a0%."; }
+    vue.style.height = Math.ceil(h * z) + "px";
+    fen.body.scrollTop = haut;
+    if (foc) { const e = fen.body.querySelector('[data-ap="' + foc + '"]'); if (e && !e.disabled) e.focus({ preventScroll: true }); }
   }
   // Aide « ? » (routes et étapes réelles)
-  // Étape fenetres-cadre (une fenêtre n'en ouvre jamais une autre) : l'aide « ? » est un sous-écran de la fenêtre (« ← Retour » .hb-retour : retour à la liste)
+  // Étape fenetres-cadre (une fenêtre n'en ouvre jamais une autre) : l'aide « ? » est un sous-écran de la fenêtre (flèche .hb-retour : retour à la liste)
   function fermerAide() {
     if (!aideOuverte) return;
     aideOuverte = false;
+    if (fen && ap) { apSig = ""; rendreApercu(); return; }
     if (fen) { fen.body.replaceChildren(fen.pris, fen.note, fen.filtre, liste); rendreFen(); }
   }
   function ouvrirAide() {
@@ -523,6 +594,7 @@
   function rendre() {
     const v = $("viewLights");
     if (!v) return;
+    rendreApercu(); // aperçu ouvert : mêmes valeurs que la pièce, à chaque lecture
     const z = zone(), sous = dessous(), ouverte = pieceAffichee() && lues, admin = APP.admin();
     if (APP.organize || !pieceAffichee() || rangerPiece !== APP.room) ranger = false; // le mode Organiser du plan quitte celui des widgets ; changer de pièce aussi
     rangerPiece = APP.room;
@@ -631,7 +703,7 @@
     if (z.style.paddingTop !== p) z.style.paddingTop = p;
   }, 31);
   // Changement d'orientation : zone replacée (côté ou dessous)
-  window.addEventListener("resize", () => { if (pieceAffichee() && cote !== dessous()) APP.render(); });
+  window.addEventListener("resize", () => { if (ap) { apSig = ""; rendreApercu(); } if (pieceAffichee() && cote !== dessous()) APP.render(); });
   if ($("pvBouton")) $("pvBouton").onclick = ouvrirFen;
 })();
 // FIN

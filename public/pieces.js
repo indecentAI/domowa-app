@@ -52,6 +52,8 @@
       rendre();
     });
   }
+  // Nom du hub affiché, sans répéter le service quand il en fait déjà partie (Home Assistant)
+  const nomHub = (c) => (c.hub ? (c.hub.indexOf(c.nom) >= 0 ? c.hub : c.hub + " (" + c.nom + ")") : c.nom);
   const iconesDe = (c) => (c.icones || []).filter((k) => ICONES[k]);
   const independants = () => (etat && Array.isArray(etat.independants) ? etat.independants.filter((a) => !a.fixe) : []); // V2.4 étape piece-plan : appareil mobile (fixe) jamais rangé
   const locales = () => (etat && Array.isArray(etat.locales) ? etat.locales : []);
@@ -114,7 +116,7 @@
     g.appendChild(ics);
     const ou = el("div", "hb-bloc np-ou"), l = el("div", "hb-ligne");
     l.appendChild(el("span", "hb-lib", "Créée dans"));
-    l.appendChild(el("span", "hb-val", locale() ? APP.lieu("cet appareil (pièce locale)") : cible.hub ? cible.hub + " (" + cible.nom + ")" : cible.nom));
+    l.appendChild(el("span", "hb-val", locale() ? APP.lieu("cet appareil (pièce locale)") : nomHub(cible)));
     ou.appendChild(l); g.appendChild(ou);
     // Appareils
     d.appendChild(el("label", "hb-lab", "Appareils à y mettre"));
@@ -133,7 +135,7 @@
     };
     if (sans.length) { liste.appendChild(el("div", "hb-sec np-sec", "Autres (sans pièce)")); sans.forEach(ligne); }
     if (autres.length) { liste.appendChild(el("div", "hb-sec np-sec", "Dans une autre pièce")); autres.forEach(ligne); }
-    if (!cible.appareils.length && !cible.locale) liste.appendChild(el("div", "hb-note", "Aucun appareil ON/OFF dans ce hub."));
+    if (!cible.appareils.length && !cible.locale) liste.appendChild(el("div", "hb-note", cible.peut && cible.peut.autres ? "Aucun appareil dans ce hub." : "Aucun appareil ON/OFF dans ce hub."));
     if (cible.locale && !independants().length) liste.appendChild(el("div", "hb-note", "Aucun appareil à ranger pour l'instant."));
     // Appareils indépendants (V1.4) : rangés sur la tablette seulement, sans effet sur le hub ; sans pièce en premier
     const ind = independants().slice().sort((a, b) => (a.piece ? 1 : 0) - (b.piece ? 1 : 0) || a.nom.localeCompare(b.nom));
@@ -236,7 +238,7 @@
     return box;
   }
 
-  // Aide « ? » commune aux fenêtres de pièces (étape guide-maison) : aide courte du guide pour la fenêtre nommée (guide-textes.js), « ← Retour » (retour())
+  // Aide « ? » commune aux fenêtres de pièces (étape guide-maison) : aide courte du guide pour la fenêtre nommée (guide-textes.js), flèche (retour())
   function aide(fenetre, retour) {
     const box = el("div", "");
     APP.guide.aide(box, fenetre, retour);
@@ -262,6 +264,7 @@
   function ouvrir() {
     if (root) return;
     ({ root, body } = cadre({ id: "piecesFenetre", panneau: "np-panel", titre: "Nouvelle pièce", fermer, fermerCls: "np-fermer",
+      modifie: () => !resultat && !envoi && !!cible && (!!propre(nom) || !vide()),
       aide: () => { if (envoi) return; vue = vue === "aide" ? (resultat ? "resultat" : "form") : "aide"; rendre(); } }));
     vue = "form"; charger();
   }
@@ -286,6 +289,6 @@
     r.appendChild(ed); r.appendChild(nv);
     return r;
   });
-  APP.pieces = { ouvrir: ouvrir, locale: localeCible, cadre: cadre, aide: aide, svg: svg, nomIcone: (k) => NOMS[k] || k, dessinees: (l) => (l || []).filter((k) => ICONES[k]), cle: cle, propre: propre };
+  APP.pieces = { ouvrir: ouvrir, locale: localeCible, cadre: cadre, aide: aide, svg: svg, nomIcone: (k) => NOMS[k] || k, dessinees: (l) => (l || []).filter((k) => ICONES[k]), cle: cle, propre: propre, nomHub: nomHub };
 })();
 // FIN

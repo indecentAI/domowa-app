@@ -7,7 +7,8 @@
 // famille sans adresse (pas d'identifier ni d'ajouter : appairage par la fenêtre Zigbee, routes propres /api/zigbee).
 import { HttpError } from '../../core/http.mjs';
 import { log, borne, nouvelId } from '../../core/outils.mjs';
-import { lireRegistre as lirePieces } from '../../modules/pieces-registre.mjs';
+import { creerMemoire, demandes as aSuivre } from '../../core/historique.mjs';
+import { salle } from '../../modules/pieces-registre.mjs';
 import { Client } from './mqtt.mjs';
 import { decrire, messageSet, versModele, versEquipement, elementDe, elementId, groupes, usageDe, USAGES } from './modele.mjs';
 import { lire, modifier, MAX_APPAREILS } from './registre.mjs';
@@ -43,7 +44,21 @@ function surMessage(sujet, charge) {
   if (s.startsWith('bridge/response/')) { for (const a of M.attentes) a(s.slice(16), j); return; }
   if (s.startsWith('bridge/')) return;
   if (s.endsWith('/availability')) { const v = j && typeof j === 'object' ? j.state : j; M.dispo.set(s.slice(0, -13), v === 'online' ? true : v === 'offline' ? false : null); signaler(); return; }
-  if (j && typeof j === 'object' && !Array.isArray(j) && !/\/(set|get)$/.test(s)) { M.etats.set(s, { ...(M.etats.get(s) || {}), ...j }); M.vus.set(s, maintenant()); signaler(); }
+  if (j && typeof j === 'object' && !Array.isArray(j) && !/\/(set|get)$/.test(s)) { M.etats.set(s, { ...(M.etats.get(s) || {}), ...j }); M.vus.set(s, maintenant()); suivrePassages(s); signaler(); }
+}
+// Etape historique-presence (contrat « Historique ») : changements des capteurs de presence des 24 dernieres heures, en memoire vive seulement (Zigbee2MQTT n'en garde pas)
+const passages = creerMemoire();
+const DETECTE = (d) => !!(d.definition && Array.isArray(d.definition.exposes) && d.definition.exposes.some((x) => x && (x.name === 'occupancy' || x.name === 'presence')));
+function suivrePassages(nom) {
+  const dev = servis(M.devices).find((d) => d.friendly_name === nom);
+  if (!dev || !DETECTE(dev)) return;
+  const app = lire().appareils.find((a) => a.ieee === dev.ieee_address);
+  if (!app) return;
+  const { capacites } = decrire(app, dev, M.etats.get(nom), true);
+  for (const d of aSuivre(capacites)) passages.noter(d.element + '|' + d.cap, capacites.find((c) => c.element === d.element && c.cap === d.cap).valeur);
+}
+export async function historique(l, debut, fin) {
+  return l.map((d) => ({ element: d.element, cap: d.cap, source: 'memoire', ...passages.lire(d.element + '|' + d.cap, debut, fin) }));
 }
 // Appareils servis de bridge/devices (hors coordinateur, désactivés, interview en cours) ; rid tiré et noté à la première vue
 const servis = (l) => (Array.isArray(l) ? l : []).filter((d) => d && d.type !== 'Coordinator' && d.disabled !== true && typeof d.ieee_address === 'string' && typeof d.friendly_name === 'string' && (d.interview_completed === true || d.interview_state === 'SUCCESSFUL'));
@@ -75,7 +90,7 @@ function demarrer() {
   M.client.on('deconnecte', (code) => log('zigbee : courtier MQTT local injoignable (' + code + ')'));
   M.client.demarrer();
 }
-function arreter() { if (M.client) M.client.arreter(); M.client = null; M.devices = null; M.pont = null; M.finAppairage = null; M.etats.clear(); M.dispo.clear(); M.nouveaux.clear(); }
+function arreter() { if (M.client) M.client.arreter(); M.client = null; M.devices = null; M.pont = null; M.finAppairage = null; M.etats.clear(); M.dispo.clear(); M.nouveaux.clear(); passages.vider(); }
 if (lire().actif) demarrer();
 
 // -> {appareils: [{app, dev}]} ; actif et prêt seulement, sinon lève (panne) ou rend vide (inactif)
@@ -95,7 +110,6 @@ function appDe(a, dev) {
   return { ...a, nom: a.nom || fn || (typeof def.description === 'string' ? def.description.slice(0, 60) : null) || 'Appareil Zigbee' };
 }
 const joignable = (dev) => { const v = M.dispo.get(dev.friendly_name); return v === undefined ? null : v; };
-const salle = () => { const r = lirePieces(), loc = new Map(r.locales.map((p) => [p.id, p.nom])); return (id) => { const p = r.rangement[id]; return p && loc.has(p) ? { id: p, name: loc.get(p) } : null; }; };
 
 export async function lister() {
   const { liste } = etat(), s = salle(), res = [];

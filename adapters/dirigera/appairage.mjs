@@ -1,4 +1,4 @@
-// @zone hubs | DIRIGERA : recherche du hub sur le reseau local (mDNS _ihsp._tcp via bonjour-service, adresses IPv4 privees seulement, 5 s) et appairage guide (bouton sous le hub, 60 s) par la bibliotheque dirigera 2.0.2, TLS strict. Contrat : contrat « Hubs » de .claude/rules/hubs.md.
+// @zone hubs | DIRIGERA : recherche du hub sur le reseau local (mDNS _ihsp._tcp via bonjour-service, adresses IPv4 privees seulement, 5 s) et appairage guide (bouton sous le hub, 60 s) par la bibliotheque dirigera 2.2.1, TLS strict. Contrat : contrat « Hubs » de .claude/rules/hubs.md.
 // Appairage (node_modules/dirigera/dist/index.js, authenticate) : GET oauth/authorize (PKCE S256) puis POST oauth/token reessaye 59 fois a 1 s
 // jusqu'a l'appui sur le bouton. Avant : sonde GET /v1/hub/status sans jeton (toute reponse HTTP prouve hub joint et certificat IKEA valide).
 // La bibliotheque n'offre pas d'annulation : apres annulation (signal), sa boucle s'acheve seule et le jeton eventuel est jete, jamais ecrit.
