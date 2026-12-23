@@ -181,13 +181,14 @@
       }));
       b.appendChild(APP.retour(() => { A.etape = "adresse"; A.erreur = ""; rendreA(); }, A.occupe));
     } else if (A.etape === "mdp") {
-      b.appendChild(el("div", "hb-etape", (A.id.nom || "Appareil") + " est protégé par un mot de passe."));
+      b.appendChild(el("div", "hb-etape", (A.id.saisie && A.id.saisie.intro) || (A.id.nom || "Appareil") + " est protégé par un mot de passe."));
       let mdp = "";
+      const sai = A.id.saisie || {}; // étape tuya : libellés de la famille (identifiant et clé locale)
       const avecUtil = typeof A.id.utilisateur === "string";
       if (avecUtil && A.util === undefined) A.util = A.id.utilisateur;
       const envoyer = () => { if (mdp && (!avecUtil || A.util.trim())) { const m = mdp; mdp = ""; ajouter(m, avecUtil ? A.util.trim() : undefined); } };
-      if (avecUtil) { const u = champ("Nom d'utilisateur", "text", A.util, (v) => { A.util = v; }, { entree: envoyer }); u.i.maxLength = 64; u.i.classList.add("aj-util"); b.appendChild(u.l); }
-      const c = champ("Mot de passe de l'appareil", "password", "", (v) => { mdp = v; }, { entree: envoyer });
+      if (avecUtil) { const u = champ(sai.utilisateur || "Nom d'utilisateur", "text", A.util, (v) => { A.util = v; }, { entree: envoyer }); u.i.maxLength = 64; u.i.classList.add("aj-util"); b.appendChild(u.l); }
+      const c = champ(sai.motDePasse || "Mot de passe de l'appareil", "password", "", (v) => { mdp = v; }, { entree: envoyer });
       b.appendChild(c.l);
       b.appendChild(el("div", "hb-note", A.id.mdpGarde ? APP.lieu("Envoyé une fois ; gardé sur cet appareil dans un fichier protégé (l'appareil le demande à chaque commande), jamais renvoyé.") : "Envoyé une fois au serveur ; seul un code dérivé est gardé, jamais le mot de passe."));
       if (A.erreur) b.appendChild(el("div", "hb-err", A.erreur));

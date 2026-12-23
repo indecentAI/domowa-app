@@ -47,7 +47,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - modules/pieces.mjs 874 : Route ON/OFF d'une piece {on, kind: light|outlet} : commande de piece native (V2.3 : appareils simules, et ... R: POST /rooms/:id/power E: routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs ../core/confirmation.mjs animations-moteur.mjs
 - modules/tout-off.mjs 1.2k : Route Tout OFF {confirm: true} : une commande de piece par piece pour les lumieres, puis appareil par appar... R: POST /actions/all-off E: toutOff routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/modele.mjs ../core/confirmation.mjs animations-moteur.mjs
 
-## equipements (~90.4k tok)
+## equipements (~92.8k tok)
 - adapters/dirigera/ecriture.mjs (voir appareils)
 - adapters/dirigera/evenements.mjs (voir appareils)
 - adapters/dirigera/historique.mjs (voir appareils)
@@ -59,6 +59,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - adapters/homeassistant/modele.mjs 7.5k : Home Assistant, fonctions pures (sans reseau ni fichier) : identifiant d'appareil <-> entite (domaines inte... E: DOMAINES MAX_APPAREILS idDe EXCLUS idLecture entiteDe retenue decrire versModele actionLumiere SCENE_ENTITE scenesDepuisEtats nomScene lancerScene depuisEtats estSysteme ICONES_ZONE zonesDe viseZone zonablesDe rangeablesDe piecesParElement versEquipements I: ../../core/modele.mjs ../../core/http.mjs ../../core/capacites.mjs domaines.mjs L: idDe@24 idLecture@30 entiteDe@36 domaineDe@38 nomDe@39 retenue@43 decrire@61 versModele@86 actionLumiere@101 scenesDepuisEtats@124 nomScene@131 lancerScene@138 depuisEtats@145 estSysteme@159 zonesDe@167 viseZone@178 cite@180 voir@181 zonablesDe@189 rangeablesDe@198 piecesParElement@211 versEquipements@222 rangDom@248
 - adapters/matter/modele.mjs 2.8k : Matter, fonctions pures (sans réseau ni fichier) : nœud lu par pilote.mjs ({nid, joignable, info, points}) ... E: USAGES RID_RE LUMIERES PRISES elementId elementDe borner versXy deXy versKelvin versMired genreDe sorties usageDe nomSortie nomNoeud decrire commandes MODES versModele versEquipement I: ../../core/modele.mjs
 - adapters/shelly/modele.mjs 2.0k : Shelly, fonctions pures (sans réseau ni fichier) : description en capacités d'un Shelly Gen2+ d'après Shell... E: USAGES RID_RE SORTIES_MAX elementId elementDe sorties usageDe decrire versModele versEquipement I: ../../core/modele.mjs ../../core/capacites.mjs
+- adapters/tuya/modele.mjs 2.4k : Tuya local, fonctions pures : points de données (dps) d'un appareil -> canaux (ventilateur, lampe, prises),... E: USAGES GENRES RID_RE elementId elementDe canauxDe usageDe nomCanal LAMPE ridDe nomLampe versPct versKelvin points decrire versModele versEquipements I: ../../core/modele.mjs ../../core/capacites.mjs
 - adapters/wifi/modele.mjs 2.4k : Wi-Fi local, fonctions pures (sans réseau ni fichier) : lecture normalisée d'un appareil (tasmota.mjs, esph... E: USAGES PROTOCOLES RID_RE CANAUX_MAX elementId BOUTONS estBouton elementDe borner versRvb deRvb versKelvin versMired usageDe decrire versModele versEquipement I: ../../core/modele.mjs ../../core/capacites.mjs
 - adapters/zigbee/modele.mjs 4.8k : Zigbee (par Zigbee2MQTT), fonctions pures : appareil de bridge/devices + état publié -> capacités (document... E: USAGES RID_RE elementId elementDe hsVersRvb versXy deXy versKelvin versMired groupes usageDe decrire messageSet versModele versEquipement I: ../../core/modele.mjs ../../core/capacites.mjs
 - core/appareils.mjs (voir appareils)
@@ -255,15 +256,15 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/serveur.js 10.8k : Fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, cadre hb- de hubs.css, serveur.css ; Admin seule... E: APP.serveur L: fermer@29 armer@30 ouvrir@31 lire@38 virg@46 taille@47 duree@52 ligne@59 bouton@60 colEtat@62 colActions@84 redemarrer@116 suivre@124 rendre@146 lireSauv@172 quand@175 sauvegarder@179 supprimer@187 restaurer@195 rendreSauv@205 reinitialiser@256 rendreUsine@266 lireJourn@293 copier@296 rendreJourn@305 lireSources@347 regler@350 pas@358 rendreSources@366 ecranVoulu@406 garderEcran@407 lacherEcran@411 lireDem@416 inter@419 blocInter@426 rendreDem@432 poids@460 lireCache@461 viderCache@464 rendreCache@473
 - scripts/sauvegardes.mjs 3.7k : Sauvegardes des donnees (V2.4 etape serveur-sauvegardes) : liste des archives de sauvegardes/ (donnees-AAAA... E: LISTE NOM_RE lister MANUELLE LIBELLES etiquetteDe lireEtiquettes normEtiquette etiquetteParDefaut jourLocal noterEtiquette supprimer chemin controler COPIE restaurer GARDES CONNEXIONS DOSSIERS A_EFFACER resteAEffacer reinitialiser I: ../core/outils.mjs
 
-## guide (~34.9k tok)
-- public/guide-textes.js 27.6k : Textes du guide (étape guide-socle ; règle « Guide » de .claude/rules/guide.md) : source unique de l'aide «... E: APP.GUIDE_TEXTES
+## guide (~35.5k tok)
+- public/guide-textes.js 28.2k : Textes du guide (étape guide-socle ; règle « Guide » de .claude/rules/guide.md) : source unique de l'aide «... E: APP.GUIDE_TEXTES
 - public/guide.css 1.2k : guide de l'application (étape guide-socle, guide.js, préfixe gd-) : écran ou fenêtre du guide (recherche, c...
 - public/guide.js 6.2k : Guide de l'application (étape guide-socle ; règle « Guide » de .claude/rules/guide.md) : textes de guide-te... E: APP.guide L: sansAccent@14 racine@15 normaliser@16 indexer@21 variantes@31 chercher@36 copier@59 commande@68 trouver@78 marquer@84 remplir@95 visible@96 depuisHubs@111 pret@121 charger@130 rubriques@152 chapitres@153 nomChap@154 tel@158 accordeon@161 fermer@163 etat@164 aller@166 bouton@167 morceaux@168 entree@173 rendreZone@181 construire@232 ecran@258 ouvrir@259 aide@267 rubriqueDe@301 echec@308
 
-## ajout (~12.7k tok)
-- modules/ajout.mjs 2.1k : Routes génériques de l'écran « Ajouter un appareil » (contrat « Ajout d'appareils » de .claude/rules/ajout.... R: GET /ajout ; POST /ajout/recherche /ajout/identifier /ajout/ajouter /ajout/usage /ajout/retirer E: routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/reseau.mjs
+## ajout (~12.8k tok)
+- modules/ajout.mjs 2.2k : Routes génériques de l'écran « Ajouter un appareil » (contrat « Ajout d'appareils » de .claude/rules/ajout.... R: GET /ajout ; POST /ajout/recherche /ajout/identifier /ajout/ajouter /ajout/usage /ajout/retirer E: routes I: ../core/http.mjs ../core/outils.mjs ../core/appareils.mjs ../core/reseau.mjs
 - public/ajout.css 698 : Écran « Ajouter un appareil » et fenêtre d'assistant (ajout.js ; cadre hb- de fenetres.js, préfixe aj-) : d...
-- public/ajout.js 5.2k : Écran « Ajouter un appareil » (étape ajout-socle ; contrat « Ajout d'appareils » de .claude/rules/ajout.md ... E: APP.ajout
+- public/ajout.js 5.3k : Écran « Ajouter un appareil » (étape ajout-socle ; contrat « Ajout d'appareils » de .claude/rules/ajout.md ... E: APP.ajout
 - public/matter.js 1.6k : Fenêtre Matter de l'écran « Ajouter un appareil » (étape matter-socle ; règle « Matter » de .claude/rules/a...
 - public/zigbee.js 1.6k : Fenêtre Zigbee de l'écran « Ajouter un appareil » (étape zigbee ; règle « Zigbee » de .claude/rules/ajout.m...
 - scripts/matter-essai.mjs 1.5k : Essai Matter (étape matter-preuve, barrière avant le socle Matter) : vérifie sur l'appareil du serveur que ...
@@ -284,6 +285,14 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - adapters/wifi/registre.mjs 1.4k : Registre des appareils Wi-Fi ajoutés (règle « Wi-Fi local » de .claude/rules/ajout.md) : donnees/wifi.json ... E: FICHIER MAX_APPAREILS valide lire modifier ecrireId lireId effacerId I: ../../core/http.mjs ../../core/outils.mjs ../../core/reseau.mjs modele.mjs
 - adapters/wifi/tasmota.mjs 2.5k : Protocole Tasmota (documentation officielle tasmota.github.io : « Commands » (with Web Requests, Power<x>, ... E: chemin modeleDe identifier statut lecture commandes commander I: client.mjs modele.mjs
 - adapters/wifi/wled.mjs 915 : Protocole WLED (documentation officielle kno.wled.ge « JSON API ») : GET /json/info (brand « WLED », name, ... E: identifier etat lecture corps commander I: client.mjs modele.mjs
+
+## tuya (~10.7k tok)
+- adapters/tuya/client.mjs 2.0k : Liaison TCP avec un appareil Tuya du réseau local (port 6668, IPv4 privées seules) : ouvrir({adresse, id, c... E: PORT repond ouvrir I: ../../core/reseau.mjs trames.mjs
+- adapters/tuya/index.mjs 3.2k : Adaptateur Tuya local (règle « Tuya » de .claude/rules/ajout.md) : ventilateurs, lampes et prises Tuya join... E: lister relire equipements appliquer ecrire renommerEquipement rangement ajout erreur I: ../../core/http.mjs ../../core/outils.mjs ../../core/reseau.mjs ../../modules/pieces-registre.mjs client.mjs trames.mjs modele.mjs registre.mjs
+- adapters/tuya/manifest.json 121 : Manifeste : Tuya en local : ventilateurs, lampes et prises (TCP 6668 chiffre, protocoles 3.3 a 3.5, adresses IPv4 privees, jamais le cloud Tuya ; donnees/tuya.json, identifiant et cle locale dans donnees/tuya-secrets/ ; ajout depuis l'ecran « Ajouter un appareil »)
+- adapters/tuya/modele.mjs (voir equipements)
+- adapters/tuya/registre.mjs 1.2k : Registre des appareils Tuya ajoutés (règle « Tuya » de .claude/rules/ajout.md) : donnees/tuya.json {v: 1, a... E: FICHIER MAX_APPAREILS ILLISIBLE ID_RE CLE_RE valide lire modifier ecrireId lireId effacerId I: ../../core/http.mjs ../../core/outils.mjs ../../core/reseau.mjs modele.mjs trames.mjs
+- adapters/tuya/trames.mjs 1.7k : Protocole Tuya local, fonctions pures (règle « Tuya » de .claude/rules/ajout.md) : trames 55AA (3.3 : AES-E... E: CMD VERSIONS TRAME_MAX encoder decouper decoder cleSession sceau
 
 ## zigbee (~12.7k tok)
 - adapters/zigbee/index.mjs 5.3k : Adaptateur Zigbee (règle « Zigbee » de .claude/rules/ajout.md) : Zigbee2MQTT et son courtier MQTT tournent ... R: GET /zigbee ; POST /zigbee/reglage /zigbee/appairer E: PORT BASE abonner ecoute historique lister relire equipements appliquer ecrire renommerEquipement rangement ajout routes erreur I: ../../core/http.mjs ../../core/outils.mjs ../../core/historique.mjs ../../modules/pieces-registre.mjs mqtt.mjs modele.mjs registre.mjs

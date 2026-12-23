@@ -1,0 +1,9 @@
+{
+  "id": "tuya",
+  "nom": "Tuya en local : ventilateurs, lampes et prises (TCP 6668 chiffre, protocoles 3.3 a 3.5, adresses IPv4 privees, jamais le cloud Tuya ; donnees/tuya.json, identifiant et cle locale dans donnees/tuya-secrets/ ; ajout depuis l'ecran « Ajouter un appareil »)",
+  "module": "index.mjs",
+  "types": ["light", "outlet"],
+  "zone": "tuya",
+  "libelle": "Tuya",
+  "cadence": 5
+}

@@ -47,7 +47,7 @@ export const routes = [
     if (!recherche) recherche = chercher().finally(() => { recherche = null; });
     return recherche;
   }, { droit: 'admin' }],
-  // {adresse} -> {famille, nom, modele, motDePasse, utilisateur? (nom d'utilisateur à proposer, appareil qui en demande un), mdpGarde (mot de passe gardé par le serveur, 600), connu} : première famille (ordre de chargement) qui reconnaît l'adresse, 5 s ; 404 si aucune
+  // {adresse} -> {famille, nom, modele, motDePasse, utilisateur? (nom d'utilisateur à proposer, appareil qui en demande un), mdpGarde (mot de passe gardé par le serveur, 600), saisie? {intro, utilisateur, motDePasse} (libellés propres à la famille, étape tuya), connu} : première famille (ordre de chargement) qui reconnaît l'adresse, 5 s ; 404 si aucune
   ['POST', '/api/ajout/identifier', async (c) => {
     const b = await c.corps();
     const adresse = b && b.adresse;
@@ -59,7 +59,7 @@ export const routes = [
       if (y.status === 'rejected' && y.reason instanceof HttpError) throw y.reason; // réponse claire d'une famille (ex. génération non prise en charge)
       if (y.status === 'fulfilled' && y.value) {
         const v = y.value;
-        return { famille: fs[i].id, nom: texte(v.nom, 60), modele: texte(v.modele, 60), motDePasse: v.motDePasse === true, ...(typeof v.utilisateur === 'string' ? { utilisateur: v.utilisateur.slice(0, 64) } : {}), mdpGarde: v.mdpGarde === true, connu: v.connu === true };
+        return { famille: fs[i].id, nom: texte(v.nom, 60), modele: texte(v.modele, 60), motDePasse: v.motDePasse === true, ...(typeof v.utilisateur === 'string' ? { utilisateur: v.utilisateur.slice(0, 64) } : {}), mdpGarde: v.mdpGarde === true, ...(v.saisie && typeof v.saisie === 'object' ? { saisie: { intro: texte(v.saisie.intro, 200), utilisateur: texte(v.saisie.utilisateur, 60), motDePasse: texte(v.saisie.motDePasse, 60) } } : {}), connu: v.connu === true };
       }
     }
     throw new HttpError(404, 'Aucun appareil reconnu à cette adresse.');
