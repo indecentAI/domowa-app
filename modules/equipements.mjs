@@ -21,7 +21,7 @@ import { equipements, codeAppairage, ecrireCapacite, masques, renommerEquipement
 import { declarerAlertes, signalerAlertes } from '../core/alertes.mjs';
 import { lireRegistre } from './pieces-registre.mjs';
 import { roleDemande } from '../core/routeur.mjs';
-import { reservee } from '../core/capacites.mjs';
+import { reservee, sansCapacite } from '../core/capacites.mjs';
 import { lireMasques, masquerTous } from './capacites-masquees.mjs';
 import { lire as lireVisibles } from './appareils-visibles.mjs';
 
@@ -342,6 +342,7 @@ export const routes = [
     // equipements (vue Equipements, accueil, pieces, categories) ; suivis comme les autres (suivre : jamais « Absent du hub » parce qu'ils sont a part)
     // V2.5 etape capacites-masquees : capacites decochees retirees (masquees annoncees a part pour la fenetre « Capacités »)
     const mq = lireMasques();
+    const sans = new Set(r.equipements.filter(sansCapacite).map((e) => e.id)); // etape appareils-enfants : masque par defaut (dit dans la fenetre « Appareils visibles »), avant les capacites decochees
     const tous = masquerTous(avecPieces(r.equipements), mq.masques).map((e) => ({ ...e, nouveau: f.lisible && s.nouveaux.has(e.id), ...(ic[e.id] ? { icone: ic[e.id] } : {}), ...(cat(e.id) ? { categorie: cat(e.id) } : {}) }));
     const { liste: tousVisibles, systeme } = aPart(tous);
     const abs = (a) => ({ id: a.id, adapter: a.id.split(':')[0], nom: a.nom || '(sans nom)', absent: true, absent_depuis: a.absent_depuis, joignable: false, piece: { id: null, name: 'Autres' },
@@ -354,7 +355,8 @@ export const routes = [
     if (admin && /[?&]tous=1(&|$)/.test(String(c.req.url || ''))) {
       // Masque mais ni lu ni absent (hub injoignable) : nom du fichier, sans capacite
       const vus = new Set(invisibles.map((e) => e.id)), f = lireVisibles();
-      for (const id of mv ? mv.equipements : []) if (!vus.has(id)) invisibles.push({ ...abs({ id, nom: (f.masques[id] || {}).nom }), absent_depuis: null, non_lu: true });
+      for (const id of Object.keys(f.masques)) if (!vus.has(id)) invisibles.push({ ...abs({ id, nom: (f.masques[id] || {}).nom }), absent_depuis: null, non_lu: true });
+      for (const l of [liste, invisibles]) l.forEach((e) => { if (sans.has(e.id)) e.sans_capacite = true; });
       plus.invisibles = invisibles;
       plus.visibles_lisible = f.lisible;
     }

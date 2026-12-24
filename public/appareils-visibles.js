@@ -1,6 +1,6 @@
 // @zone equipements-vue | Appareils visibles (V2.5 étape appareils-visibles, demande du 10/12 ; règle « Appareils visibles » de .claude/rules/equipements.md ; préfixe av-) : écran
 // « Appareils visibles » de Réglages (Admin) : tous les appareils des hubs (GET /api/equipements?tous=1 : equipements + invisibles), par catégorie, catégories et appareils par ordre
-// alphabétique, une case par appareil, cochée = visible (tout coché par défaut). Enregistrer = POST /api/appareils/visibles {masques} (liste complète). Un appareil décoché n'est plus
+// alphabétique, une case par appareil, cochée = visible (coché par défaut, sauf un appareil sans capacité : sans_capacite). Enregistrer = POST /api/appareils/visibles {masques, affiches : sans capacité mais cochés} (listes complètes). Un appareil décoché n'est plus
 // affiché ni commandé nulle part (le serveur le retire de toutes ses listes) ; rien n'est changé dans les hubs. Hub et éléments système (écran Hubs) : jamais dans la liste.
 // Détecteur d'alarme (fuite, fumée, CO, gaz) : décoché après une confirmation (APP.confirmer). Ailleurs : APP.appareilMasque(id) (widgets, raccourcis, scènes enregistrées), d'après
 // GET /api/appareils/masques lu à chaque actualisation (crochet 52). APP.appareilsVisibles {ouvrir}.
@@ -76,7 +76,7 @@
           };
           const t = el("span", "av-lib", e.nom || "(sans nom)");
           const p = [e.piece && e.piece.id ? e.piece.name : null, e.origine || null].filter(Boolean).join(" · ");
-          t.appendChild(el("small", "", e.non_lu ? "Hub injoignable" : e.absent ? "Absent du hub" : p || "Sans pièce"));
+          t.appendChild(el("small", "", e.non_lu ? "Hub injoignable" : e.absent ? "Absent du hub" : (e.sans_capacite ? "Rien à commander ni à mesurer · " : "") + (p || "Sans pièce")));
           lab.appendChild(cb); lab.appendChild(t);
           grille.appendChild(lab);
         });
@@ -101,9 +101,9 @@
     tout.onclick = () => { liste().forEach((e) => { coche[e.id] = true; }); rendre(); };
     ok.onclick = () => {
       if (envoi || !d) return;
-      const m = liste().filter((e) => !coche[e.id]).map((e) => e.id);
+      const m = liste().filter((e) => !coche[e.id]).map((e) => e.id), affiches = liste().filter((e) => coche[e.id] && e.sans_capacite).map((e) => e.id);
       envoi = true; ok.setAttribute("aria-busy", "true"); ok.disabled = tout.disabled = true;
-      APP.api("POST", "/api/appareils/visibles", { masques: m }, (err) => {
+      APP.api("POST", "/api/appareils/visibles", { masques: m, affiches: affiches }, (err) => {
         envoi = false; ok.removeAttribute("aria-busy");
         if (err) { ok.disabled = tout.disabled = false; APP.banner(err, "warn"); return; }
         APP.banner(m.length ? (m.length > 1 ? m.length + " appareils masqués." : "1 appareil masqué.") : "Tous les appareils sont visibles.", "ok");

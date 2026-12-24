@@ -182,20 +182,36 @@
   }
 
   // ---------- écriture (étape ecriture-generique : POST /api/equipements/:id/capacite) ----------
-  // Une commande à la fois par équipement ; réponse : équipement relu 1 s après, transmis aux auditeurs (vue Équipements, fenêtre « Hubs »). Jamais renvoyée.
-  const auditeurs = [], occupes = {};
+  // Une commande à la fois par équipement (la suivante attend la réponse) ; réponse : équipement relu 1 s après, transmis aux auditeurs (vue Équipements, fenêtre « Hubs »). Jamais renvoyée.
+  // Affichage immédiat (equipements-prevision.js) : auditeurs appelés dès l'envoi avec l'équipement prévu, puis avec l'état relu ; f(équipement | null (échec : relire), id, genre) :
+  // genre « prevu » (avant la réponse), « relu » (relecture que personne n'a demandée : ne coupe ni geste ni saisie), absent (réponse)
+  const auditeurs = [], occupes = {}, suivantes = {};
   const peut = (c) => !!(c && c.ecriture === true && c.disponible !== false);
   // Commande exposée par le hub (déclarée écrivable) : seule condition pour la construire (demande du 21/11 : une commande que le hub ne permet pas n'est pas affichée du tout ;
   // exposée mais appareil injoignable : construite, inactive)
   const expose = (c) => !!(c && c.ecriture === true);
+  const diffuser = (e, id, genre) => auditeurs.forEach((f) => { try { f(e, id, genre); } catch (er) { /* auditeur isolé */ } });
   // V2.6 étape scenes-reglages (demande du 19/12 : « les mêmes panneaux de contrôle ») : équipement de brouillon d'une scène (eq.brouillon, éditeur de scène) : la valeur
   // va dans la scène, rien n'est envoyé à l'appareil
   function ecrire(eq, c, valeur, o) {
     o = o || {};
     if (!peut(c)) return false;
     if (eq && typeof eq.brouillon === "function") return eq.brouillon(c, valeur, o) !== false;
-    if (occupes[eq.id]) { APP.banner("Une commande est déjà en cours pour " + eq.nom + ".", "warn"); return false; }
+    // Commande en cours pour cet équipement (étape affichage-immediat : l'écran a déjà changé, l'utilisateur peut appuyer de nouveau) : la suivante est montrée puis envoyée dès la
+    // réponse ; par capacité, seule la dernière est gardée
+    const prevue = APP.prevues.commencer(eq, c, valeur, !!occupes[eq.id]), y = { eq, c, valeur, o, x: prevue && prevue.x };
+    if (occupes[eq.id]) {
+      const f = suivantes[eq.id] || [], i = f.findIndex((z) => z.c.element === c.element && z.c.cap === c.cap);
+      if (i >= 0) { const z = f.splice(i, 1)[0]; if (z.o.echec) z.o.echec("Commande remplacée."); }
+      suivantes[eq.id] = f.concat(y);
+    } else envoyer(y);
+    if (prevue) diffuser(prevue.eq, eq.id, "prevu");
+    return true;
+  }
+  function envoyer(y) {
+    const { eq, c, valeur, o, x } = y;
     occupes[eq.id] = true;
+    APP.prevues.partir(x, eq.id);
     const corps = { element: c.element, cap: c.cap };
     if (valeur !== undefined && valeur !== null) corps.valeur = valeur;
     if (o.confirm) corps.confirm = true;
@@ -203,12 +219,20 @@
     if (o.options) corps.options = o.options;
     APP.api("POST", "/api/equipements/" + encodeURIComponent(eq.id) + "/capacite", corps, (err, d) => {
       delete occupes[eq.id];
-      if (err) { APP.banner(err, "warn"); if (o.echec) o.echec(err); auditeurs.forEach((f) => { try { f(null, eq.id); } catch (e) { /* auditeur isolé */ } }); return; }
-      if (o.ok) APP.banner(o.ok, "ok");
-      if (o.apres) o.apres(d && d.equipement);
-      auditeurs.forEach((f) => { try { f(d && d.equipement, eq.id); } catch (e) { /* auditeur isolé */ } });
+      if (err) {
+        APP.banner(err, "warn"); if (o.echec) o.echec(err);
+        const avant = APP.prevues.echouer(x, eq.id);
+        if (avant) diffuser(avant, eq.id, "prevu"); // état d'origine tout de suite, puis relecture
+        diffuser(null, eq.id);
+      } else {
+        if (o.ok) APP.banner(o.ok, "ok");
+        const lu = APP.prevues.repondre(x, eq.id, d && d.equipement, (e, id) => diffuser(e, id, "relu"));
+        if (o.apres) o.apres(d && d.equipement);
+        diffuser(lu ? APP.prevues.adopter(d.equipement) : lu, eq.id); // apres peut avoir envoyé la commande suivante (climat) : son état prévu est gardé
+      }
+      const f = suivantes[eq.id];
+      if (f && !occupes[eq.id]) { const z = f.shift(); if (!f.length) delete suivantes[eq.id]; envoyer(z); }
     });
-    return true;
   }
   const surEquipement = (f) => { if (typeof f === "function") auditeurs.push(f); };
 
@@ -307,8 +331,8 @@
     if (!peut(i)) return inactif(b);
     b.onclick = (e) => {
       if (e) e.stopPropagation();
-      if (clignote[k] > Date.now()) { if (st) ecrire(eq, st, undefined, { apres: () => { delete clignote[k]; peindre(); } }); return; }
-      ecrire(eq, i, undefined, { apres: () => { clignote[k] = Date.now() + 30000; peindre(); } });
+      if (clignote[k] > Date.now()) { const fin = clignote[k]; if (st && ecrire(eq, st, undefined, { echec: () => { clignote[k] = fin; peindre(); } })) { delete clignote[k]; peindre(); } return; }
+      if (ecrire(eq, i, undefined, { echec: () => { delete clignote[k]; peindre(); } })) { clignote[k] = Date.now() + 30000; peindre(); }
     };
     return b;
   }
@@ -844,7 +868,7 @@
     if (expose(c)) {
       const champ = c.clavier_code ? champCode(eq, c) : null;
       if (champ) k.appendChild(champ.r);
-      k.appendChild(deuxEtats(eq.id + "|verrou", [["lock", "Verrouillée", "on", false], ["unlock", "Déverrouillée", "off", true]], ETAT_VERROU[v] || null, "Serrure",
+      k.appendChild(deuxEtats(eq.id + "|verrou", [["lock", "Verrouillée", "on", false], ["unlock", "Déverrouillée", "off", true]], c.prevu ? null : ETAT_VERROU[v] || null, "Serrure",
         peut(c) ? (x) => avecCode(eq, c, champ, !!champ, x, x === "lock" ? "Verrouillage demandé." : "Déverrouillage demandé.") : null));
       if (v === "jammed") k.appendChild(el("div", "eq-note", "La serrure signale un blocage : vérifiez la porte."));
     }
@@ -853,14 +877,14 @@
   function centrale(eq, box) {
     const c = de(eq, "alarme"), k = carte("Alarme"), v = c && typeof c.valeur === "string" ? c.valeur : null;
     const arme = !!v && v !== "disarmed" && v !== "disarming";
-    k.appendChild(grand(texte(c), v === "triggered" ? "rouge" : arme ? "vert" : ""));
+    k.appendChild(grand(texte(c), v === "triggered" ? "rouge" : arme && !c.prevu ? "vert" : ""));
     if (expose(c)) {
       const modes = (c.options || []).filter((x) => x.code !== "disarm"), champ = c.clavier_code ? champCode(eq, c) : null;
       const reqArme = !!champ && c.code_requis !== false;
       if (champ) k.appendChild(champ.r);
       const envoi = (x) => avecCode(eq, c, champ, x === "disarm" ? !!champ : reqArme, x, x === "disarm" ? "Désarmement demandé." : "Armement demandé.");
       const choisir = peut(c) ? (x) => { if (x !== "arm") return envoi(x); if (modes.length === 1) return envoi(modes[0].code); APP.banner("Choisissez le mode d'armement ci-dessous.", "warn"); } : null;
-      k.appendChild(deuxEtats(eq.id + "|alarme", [["disarm", "Désarmée", "off", true], ["arm", "Armée", "on", false]], v ? (arme ? "arm" : "disarm") : null, "Alarme", choisir));
+      k.appendChild(deuxEtats(eq.id + "|alarme", [["disarm", "Désarmée", "off", true], ["arm", "Armée", "on", false]], v && !c.prevu ? (arme ? "arm" : "disarm") : null, "Alarme", choisir));
       // Plusieurs modes d'armement : pastilles (le mode actif en surbrillance), un appui
       if (modes.length > 1) {
         const g = el("div", "eq-pres"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "Mode d'armement");
@@ -883,7 +907,7 @@
       const o = (c.options || []).map((x) => x.code), ch = [];
       if (o.indexOf("open") >= 0) ch.push(["open", "Ouverte", "on", true]);
       if (o.indexOf("close") >= 0) ch.push(["close", "Fermée", "off", false]);
-      k.appendChild(deuxEtats(eq.id + "|vanne", ch, v === "open" || v === "opening" ? "open" : v === "closed" || v === "closing" ? "close" : null, "Vanne",
+      k.appendChild(deuxEtats(eq.id + "|vanne", ch, c.prevu ? null : v === "open" || v === "opening" ? "open" : v === "closed" || v === "closing" ? "close" : null, "Vanne",
         peut(c) ? (x) => ecrire(eq, c, x, { confirm: true, ok: x === "open" ? "Ouverture demandée." : "Fermeture demandée." }) : null));
       if (o.indexOf("stop") >= 0 && (v === "opening" || v === "closing")) { const b = action("■ Arrêt"); lier(b, c, () => ecrire(eq, c, "stop", { confirm: true })); k.appendChild(b); }
     }
@@ -1008,8 +1032,8 @@
   // ---------- réglages du climat à confirmer (V2.5 étape climat-appliquer, demande du 10/12) ----------
   // Consigne (cadran), plage (cadran à deux curseurs, climatiseur), mode et préréglage de la carte « Chauffage » : choisis sans rien envoyer (brouillons, gardés jusqu'à
   // l'envoi, « Annuler » ou le rechargement de la page) ; « Appliquer » (b-main, un par carte) envoie les changements un à la fois, dans l'ordre mode, préréglage, consigne
-  // (une consigne suit le mode, comme le rejeu des scènes) ; mode choisi OFF : consigne non envoyée (refusée en mode OFF). Un envoi en échec arrête la suite, les brouillons
-  // restants sont gardés. ON / OFF (⏻) : un appui, comme les lumières.
+  // (une consigne suit le mode, comme le rejeu des scènes) ; mode choisi OFF : consigne non envoyée (refusée en mode OFF). Un envoi en échec arrête la suite, les
+  // choix non envoyés sont oubliés : la carte revient à l'état lu (étape affichage-immediat). ON / OFF (⏻) : un appui, comme les lumières.
   const ORDRE_CLIMAT = { mode: 0, prereglage: 1, consigne_temperature: 2, consigne_plage: 2 };
   const cleCap = (eq, c) => eq.id + "|" + c.element + "|" + c.cap;
   const pareil = (a, b) => (a && b && typeof a === "object" && typeof b === "object" ? a.bas === b.bas && a.haut === b.haut : a === b);
@@ -1034,9 +1058,10 @@
     if (!l.length || appliques[eq.id]) return;
     appliques[eq.id] = true; f.maj();
     const fin = () => { delete appliques[eq.id]; f.maj(); };
+    const echec = () => { l.forEach((x) => delete brouillons[cleCap(eq, x.c)]); fin(); }; // étape affichage-immediat : retour à l'état d'origine
     const suite = (i) => {
       const x = l[i], k = cleCap(eq, x.c), der = i === l.length - 1;
-      const parti = ecrire(eq, x.c, x.valeur, { ok: der ? (l.length > 1 ? "Réglages appliqués." : "Réglage appliqué.") : null, echec: fin,
+      const parti = ecrire(eq, x.c, x.valeur, { ok: der ? (l.length > 1 ? "Réglages appliqués." : "Réglage appliqué.") : null, echec: echec,
         apres: () => { delete brouillons[k]; if (der) delete appliques[eq.id]; else suite(i + 1); } });
       if (!parti) fin();
     };
@@ -1050,7 +1075,7 @@
       if (enCours) { app.setAttribute("aria-busy", "true"); app.innerHTML = '<span class="b-anneau" aria-hidden="true"></span><span>Chargement…</span>'; }
       else if (app.hasAttribute("aria-busy")) { app.removeAttribute("aria-busy"); app.textContent = "Appliquer"; }
     };
-    ann.onclick = (e) => { if (e) e.stopPropagation(); f.liste.forEach((c) => delete brouillons[cleCap(eq, c)]); auditeurs.forEach((x) => { try { x(eq, eq.id); } catch (er) { /* auditeur isolé */ } }); };
+    ann.onclick = (e) => { if (e) e.stopPropagation(); f.liste.forEach((c) => delete brouillons[cleCap(eq, c)]); diffuser(eq, eq.id); };
     app.onclick = (e) => { if (e) e.stopPropagation(); appliquer(eq, f); };
     r.appendChild(ann); r.appendChild(app); f.maj();
     return r;

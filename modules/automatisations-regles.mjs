@@ -26,7 +26,7 @@ export const OPS_NOMBRE = Object.freeze(['<', '>', '<=', '>=', '=', '!=', 'entre
 export const OPS_CHOIX = Object.freeze(['=', '!=', 'parmi', 'change']);
 export const OPS_TEXTE = Object.freeze(['=', '!=', 'contient', 'change']);
 export const OPS_BOOLEEN = Object.freeze(['=', 'change']);
-export const TYPES_ACTION = Object.freeze(['capacite', 'lumieres', 'piece', 'tout_off', 'scene', 'scene_hub', 'animation', 'delai', 'automatisation', 'bandeau']);
+export const TYPES_ACTION = Object.freeze(['capacite', 'lumieres', 'piece', 'tout_off', 'scene', 'scene_hub', 'animation', 'delai', 'automatisation', 'bandeau', 'notification']);
 
 const err = (m) => new HttpError(400, m);
 const nombre = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -198,6 +198,9 @@ export function validerAction(a) {
     case 'bandeau':
       if (!texte(a.texte, LIMITES.texte)) throw err('Message du bandeau : 1 à 120 caractères.');
       return { type: 'bandeau', texte: a.texte.trim() };
+    case 'notification': // étape notif-auto : reçue par l'application Android (règle « Notifications » de android/CLAUDE.md)
+      if (!texte(a.texte, LIMITES.texte)) throw err('Message de la notification : 1 à 120 caractères.');
+      return { type: 'notification', texte: a.texte.trim() };
   }
   throw err('Action invalide.');
 }

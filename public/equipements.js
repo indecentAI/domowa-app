@@ -82,6 +82,7 @@
     const d = appareil(eq);
     if (!d || d.reachable === false || APP.busy) return;
     commander([d.id], { on: d.isOn !== true }, d.isOn === true ? "OFF." : "ON.");
+    rendreDetail(true); // configuration ouverte (la lampe, ou une télécommande qui la commande) : même état que la tuile, sans attendre
   }
 
   // ---------- tuile : trois lignes de taille fixe ----------
@@ -248,7 +249,7 @@
     }
     // V2.2 ha-ouvrants : état seul sur la tuile (commandes sensibles : configuration, deux appuis pour le sens risqué)
     if (f === "serrure") { const c = de(eq, "verrou"); val(texte(c), c.valeur === "unlocked" || c.valeur === "open" || c.valeur === "jammed" ? "orange" : ""); pile(pied, num(de(eq, "batterie"))); return; }
-    if (f === "centrale") { const c = de(eq, "alarme"); val(texte(c), c.valeur === "triggered" ? "rouge" : ""); dit(c.valeur && c.valeur !== "disarmed" && c.valeur !== "triggered" ? "Surveillance active" : ""); return; }
+    if (f === "centrale") { const c = de(eq, "alarme"); val(texte(c), c.valeur === "triggered" ? "rouge" : ""); dit(!c.prevu && c.valeur && c.valeur !== "disarmed" && c.valeur !== "triggered" ? "Surveillance active" : ""); return; }
     if (f === "sirene") { const c = de(eq, "sirene"); val(c.valeur === true ? "ON" : c.valeur === false ? "OFF" : "—", c.valeur === true ? "rouge" : "eteint"); return; }
     if (f === "robot") { const c = de(eq, "robot"); val(texte(c), c.valeur === "error" ? "rouge" : ""); pile(pied, num(de(eq, "batterie"))); return; }
     if (f === "vanne") { const c = de(eq, "ouverture"), p = num(de(eq, "position")); val(c ? texte(c) : "—"); dit(p !== null ? nb(p, 0) + " %" : ""); return; }
@@ -354,12 +355,14 @@
     else if (f === "ouverture") C.etat(eq, fin, de(eq, "ouvert"), "orange");
     else if (f === "alarme") C.etat(eq, fin, caps(eq).filter((x) => ALERTES[x.cap])[0], "rouge");
     else if (f === "mouvement") C.mouvement(eq, fin);
-    else if (f === "telecommande") C.telecommande(eq, fin, { basculer: (d) => commander([d.id], { on: d.isOn !== true }, d.isOn === true ? "OFF." : "ON."), ouvrirElement: ouvrirElement, rendre: () => rendreDetail() });
+    else if (f === "telecommande") C.telecommande(eq, fin, { basculer: (d) => { commander([d.id], { on: d.isOn !== true }, d.isOn === true ? "OFF." : "ON."); rendreDetail(true); }, ouvrirElement: ouvrirElement, rendre: () => rendreDetail() });
     else configSimple(eq, f, fin);
     if (["lampe", "prise", "purificateur", "air", "ouverture", "alarme", "mouvement", "telecommande", "store", "serrure", "centrale", "vanne", "sirene", "robot"].indexOf(f) >= 0) { const o = C.options(eq); if (o) fin.appendChild(o); }
     if (f !== "hub" && f !== "repli") { const mi = C.majInstaller(eq); if (mi) fin.appendChild(mi); }
     if (hs) fin.setAttribute("inert", "");
     if (fin.childNodes.length) box.appendChild(fin);
+    // Étape historique-conso : puissance et énergie des 24 dernières heures (un capteur de présence montre déjà tout son historique) ; lisible même injoignable
+    if (f !== "mouvement" && APP.historique && APP.historique.conso(eq)) { const h = el("div", "eq-cartes"); APP.historique.monter(eq, h); box.appendChild(h); }
     const i = C.infos(eq);
     if (i) box.appendChild(i);
     box.appendChild(carteCategorie(eq));
@@ -844,7 +847,7 @@
         return;
       }
       luLe = Date.now();
-      liste = d.equipements; liste.forEach((e) => { if (vusEnvoyes[e.id]) e.nouveau = false; }); pannes = d.pannes || []; distant = !!d.distant || APP.distant; existe = true;
+      liste = d.equipements.map(APP.prevues.adopter); liste.forEach((e) => { if (vusEnvoyes[e.id]) e.nouveau = false; }); pannes = d.pannes || []; distant = !!d.distant || APP.distant; existe = true;
       if (!d.lisible) pannes = pannes.concat([{ libelle: "Suivi des appareils", motif: "equipements.json illisible : « Nouveau » et « Absent » ne sont pas suivis." }]);
       C.poserPerso(d.categories_perso); // V2.5 étape categories-perso
       if (d.masques_lisible === false) pannes = pannes.concat([{ libelle: "Capacités masquées", motif: "capacites-masquees.json illisible : toutes les capacités sont affichées, rien n'y est enregistré." }]);
@@ -915,12 +918,12 @@
   APP.equipements = { charger: charger, liste: () => liste, existe: () => existe, filtre: () => filtre, famille: famille, categorie: categorie, ouvrirCategorie: ouvrirCategorie, raisons: raisons, montrer: montrer, tuile: tuileHors,
     commandes: commandes, configurable: configurable, lumiere: (eq) => { const f = famille(eq); return (f === "lampe" || f === "prise") && !eq.absent ? lumiere(eq, f, eq.joignable === false, APP.applyLights) : null; }, aReglage: (eq) => configurable(eq) && caps(eq).some(reglable), dessin: (eq) => dessin(eq, famille(eq)) };
   // Écriture générique : équipement relu remplacé dans la liste (sans attendre la lecture suivante) ; échec : relecture
-  C.surEquipement((e, id) => {
+  C.surEquipement((e, id, genre) => {
     if (!vue) return;
     if (!e) { charger(true); return; }
     const i = liste.findIndex((x) => x.id === id);
     if (i >= 0) liste[i] = Object.assign({}, e, { piece: liste[i].piece, nouveau: liste[i].nouveau });
-    rendre();
+    rendre(genre === "relu");
   });
   charger();
 })();

@@ -13,7 +13,7 @@ export { abonner, ecoute } from './evenements.mjs'; // etape auto-evenements : s
 export { erreur };
 export { ecrire } from './ecriture.mjs'; // V2.2 etape ha-ecriture : POST /api/equipements/:id/capacite (liste fermee, ecriture.mjs)
 export { hub } from './hub.mjs';
-export { historique } from './historique.mjs'; // etape historique-presence : GET /api/history/period
+export { historique, historiqueNombres } from './historique.mjs'; // etape historique-presence : GET /api/history/period
 
 let signale = false;
 // Pieces : zones de Home Assistant (V2.5 etape ha-pieces), gerees comme celles d'un hub depuis la V2.6 etape zones-ha (gestionPieces ci-dessous, demande du 23/12/2026) : creees, renommees, supprimees,
@@ -80,6 +80,7 @@ export const gestionPieces = {
     for (const id of ids) {
       const e = vue.l.find((x) => !x.systeme && Array.isArray(x.elements) && x.elements[0] === id);
       if (!e || !vue.zonables.has(id)) throw new HttpError(404, 'Appareil inconnu.');
+      if (pieceId === null && e.zoneHeritee) throw new HttpError(409, 'Ce canal suit la pièce de son module : rangez-le dans une autre pièce.'); // sans zone, Home Assistant lui rend celle du module
       await ecrit(changerZone(e.idNatif.includes('.') ? { entite: e.idNatif } : { appareil: e.idNatif }, pieceId));
     }
   },

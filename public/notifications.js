@@ -46,10 +46,11 @@
     const g = el("div", "nt-grille");
     URGENTES.forEach((x) => g.appendChild(inter(x[0], x[1], e.coupes.indexOf(x[0]) < 0, regler(x[0]), !e.actif)));
     body.appendChild(g);
-    if (APP.admin()) {
-      body.appendChild(el("div", "nt-sec", "Informations : sans son"));
-      const h = el("div", "nt-grille"); h.appendChild(inter("maj", "Mise à jour de Domowa", e.coupes.indexOf("maj") < 0, regler("maj"), !e.actif)); body.appendChild(h);
-    }
+    const h = el("div", "nt-grille"), autre = (type, nom) => h.appendChild(inter(type, nom, e.coupes.indexOf(type) < 0, regler(type), !e.actif));
+    if (N.auto) autre("automatisation", "Messages des automatisations"); // étape notif-auto
+    if (APP.admin()) autre("maj", "Mise à jour de Domowa (sans son)");
+    if (h.firstChild) { body.appendChild(el("div", "nt-sec", "Autres : une seule fois")); body.appendChild(h); }
+    if (!N.auto) body.appendChild(el("div", "nt-etat", "Messages des automatisations : mettez à jour l'application."));
     const p = el("div", "nt-actions"), es = el("button", "b-small", "Essayer une alerte"), an = el("button", "b-small", "Réglages d'Android");
     es.setAttribute("data-cle", "essai"); es.disabled = !e.actif; es.onclick = () => N.demander("essai");
     an.setAttribute("data-cle", "android"); an.onclick = () => N.demander("android");

@@ -14,7 +14,8 @@ import { DIR, log, borne, sleep } from './outils.mjs';
 import { ajouterTraducteur, HttpError, describe } from './http.mjs';
 import { estOnOff, estReel, ID_RE } from './modele.mjs';
 import { creerFile } from './file.mjs';
-import { composer, sansSecret, secrete, definition, groupe, ENVELOPPES, valider, sensible, reservee, pourScene, phaseScene } from './capacites.mjs';
+import { consoDe, estConso, creerMemoireNombres } from './historique.mjs';
+import { composer, sansSecret, secrete, definition, groupe, sansCapacite, ENVELOPPES, valider, sensible, reservee, pourScene, phaseScene } from './capacites.mjs';
 
 /**
  * Interface d'un adaptateur (module adapters/<id>/index.mjs ; qualite 2026-11-28 : contrat ecrit en JSDoc, l'en-tete ci-dessus reste la reference).
@@ -218,18 +219,29 @@ export async function listerEtat(adapter) {
 // V2.5 etape appareils-visibles (regle « Appareils visibles » de .claude/rules/equipements.md) : appareils masques, retires de lister(), listerEtat() et equipements() (donc de
 // /api/devices, Tout OFF, pieces, scenes, animations, vue Appareils...) ; rien n'est change dans les hubs. Source posee par modules/appareils-visibles.mjs (fichier lu la-bas, jamais ici) :
 // () -> {equipements: Set d'ids d'equipements, elements: Set d'ids d'elements notes a l'enregistrement} | null ; s'y ajoutent les elements actuels des equipements masques (cache des equipements).
+// Etape appareils-enfants : equipement sans capacite utilisable (sansCapacite de core/capacites.mjs) masque par defaut, sauf s'il est dans affiches (Set, choix explicite) ; auto : Set de ces ids.
 // Une piece qui contient un appareil masque n'est jamais commandee par la commande native du hub (pieceMasquee : pieceNative faux, Tout OFF un par un) : l'appareil masque n'est pas touche.
 let sourceMasques = () => null;
 export function poserSourceMasques(fn) { sourceMasques = typeof fn === 'function' ? fn : () => null; }
 export const elementsDe = (e) => [...new Set([...(Array.isArray(e && e.elements) ? e.elements : []), ...(Array.isArray(e && e.capacites) ? e.capacites.map((c) => c && c.element) : [])]
   .filter((x) => (typeof x === 'string' && x) || typeof x === 'number').map(String))];
+// Appareil jamais masquable : hub (famille posee par l'adaptateur) et elements systeme (a part, fenetre Hubs)
+export const masquable = (e) => !!e && e.systeme !== true && e.famille !== 'hub';
+const vides = new WeakMap(); // equipement lu -> sansCapacite (masques() est consulte a chaque lecture)
+const vide = (e) => { if (!vides.has(e)) vides.set(e, sansCapacite(e)); return vides.get(e); };
 export function masques() {
   let m = null;
   try { m = sourceMasques(); } catch (e) { m = null; }
-  if (!m || !(m.equipements instanceof Set) || !m.equipements.size) return null;
-  const elements = new Set(m.elements instanceof Set ? m.elements : []);
-  for (const c of cachesEq.values()) for (const e of c.liste || []) if (m.equipements.has(e.id)) elementsDe(e).forEach((x) => elements.add(x));
-  return { equipements: m.equipements, elements };
+  const choisis = m && m.equipements instanceof Set ? m.equipements : new Set(), affiches = m && m.affiches instanceof Set ? m.affiches : new Set();
+  const equipements = new Set(choisis), elements = new Set(m && m.elements instanceof Set ? m.elements : []), auto = new Set();
+  for (const c of cachesEq.values()) for (const e of c.liste || []) {
+    if (!choisis.has(e.id)) {
+      if (affiches.has(e.id) || !masquable(e) || !vide(e)) continue;
+      auto.add(e.id); equipements.add(e.id);
+    }
+    elementsDe(e).forEach((x) => elements.add(x));
+  }
+  return equipements.size ? { equipements, elements, auto } : null;
 }
 export const estMasque = (id) => { const m = masques(); return !!m && (m.elements.has(String(id)) || m.equipements.has(String(id))); };
 const piecesMasquees = new Map(); // adaptateur -> Set « piece|type » des pieces qui contiennent un appareil masque (derniere lecture)
@@ -382,7 +394,7 @@ function equipUn(x, frais) {
   const origine = String((x.a.hub && typeof x.a.hub.nom === 'string' && x.a.hub.nom) || x.m.libelle || x.id).slice(0, 40); // nom affiche (puce de la tuile)
   const p = borne(() => x.a.equipements(), DELAI).then((l) => {
     const r = (Array.isArray(l) ? l : []).filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && ID_ADAPTE.test(e.id) && e.id.startsWith(x.id + ':')).map((e) => ({ ...e, adapter: x.id, origine: origine, ...(x.m.simule === true ? { simule: true } : {}) })).map((e) => renommable(x, e));
-    c.liste = r; c.t = Date.now(); return r;
+    c.liste = r; c.t = Date.now(); noterConso(x, r); return r;
   });
   return enVol(c, p);
 }
@@ -455,7 +467,31 @@ export async function equipementsDe(id, frais) {
 export async function historiqueDe(id, demandes, debut, fin) {
   await charger();
   const x = proprietaire(id);
-  return x && typeof x.a.historique === 'function' ? borne(() => x.a.historique(demandes, debut, fin), DELAI) : [];
+  if (!x) return [];
+  const nombres = x.a.historiqueNombres === true ? [] : demandes.filter(estConso), autres = demandes.filter((d) => !nombres.includes(d));
+  const l = autres.length && typeof x.a.historique === 'function' ? await borne(() => x.a.historique(autres, debut, fin), DELAI) : [];
+  return (Array.isArray(l) ? l : []).concat(nombres.map((d) => ({ element: d.element, cap: d.cap, source: 'memoire', points: conso.lire(cleConso(x, d), d.genre, fin) })));
+}
+// Etape historique-conso (demande du 24/12) : puissance et energie notees a chaque lecture des equipements, en memoire vive seulement, pour les sources qui n'en gardent pas l'historique
+// (historiqueNombres absent). entretenirConso (appelee chaque minute par modules/historique.mjs) relit une source qui mesure une consommation si personne ne l'a lue depuis 55 s ;
+// source sans mesure : relue toutes les 30 min ; en echec : apres 5 min. Jamais une ecriture, jamais de journal.
+const conso = creerMemoireNombres(), suiteConso = new Map(); // id d'adaptateur -> heure de la prochaine lecture
+const cleConso = (x, d) => x.id + '|' + d.element + '|' + d.cap + '|' + d.genre;
+function noterConso(x, l) {
+  if (x.a.historiqueNombres === true) return;
+  let n = 0;
+  for (const e of l) for (const c of Array.isArray(e.capacites) ? e.capacites : []) {
+    const genre = consoDe(c);
+    if (!genre || typeof c.element !== 'string') continue;
+    n++;
+    if (e.joignable !== false && c.disponible !== false) conso.noter(cleConso(x, { element: c.element, cap: c.cap, genre }), c.valeur);
+  }
+  suiteConso.set(x.id, Date.now() + (n ? 55000 : 30 * 60000));
+}
+export async function entretenirConso() {
+  await charger();
+  const l = adaptateurs.filter((x) => typeof x.a.equipements === 'function' && x.a.historiqueNombres !== true && !retrait(x) && Date.now() >= (suiteConso.get(x.id) || 0));
+  await Promise.all(l.map((x) => equipUn(x, false).catch(() => { suiteConso.set(x.id, Date.now() + 5 * 60000); })));
 }
 // Code d'appairage d'un element d'un equipement (route sur demande, ecoute locale seulement) : valeur de la capacite secrete, depuis le cache (ou une lecture) ; null s'il n'y en a pas.
 // Jamais journalise ni garde ailleurs que dans le cache de l'adaptateur.
@@ -570,7 +606,8 @@ export async function renommerEquipement(id, nom) {
   const n = nomEquipement(nom);
   await charger();
   const x = proprietaire(id);
-  if (!x || estMasque(id)) throw new HttpError(404, 'Appareil inconnu.');
+  const mq = masques(); // masque par defaut seulement (sans capacite) : renommable, un appareil tout juste ajoute n'est pas encore decrit
+  if (!x || (mq && mq.equipements.has(id) && !mq.auto.has(id))) throw new HttpError(404, 'Appareil inconnu.');
   if (typeof x.a.renommerEquipement !== 'function') throw new HttpError(501, 'Ce hub ne permet pas de renommer ses appareils depuis Domowa.');
   // absent du cache : relu une fois (appareil tout juste ajouté par sa famille, ex. appairage Matter ou Zigbee, étape matter-socle)
   const e = (await equipUn(x, false)).find((y) => y.id === id) || (await equipUn(x, true)).find((y) => y.id === id);

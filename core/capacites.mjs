@@ -148,6 +148,13 @@ export function groupe(cap) {
   if (r.rang >= 600 || (r.rang >= 350 && r.rang < 400)) return 'informations';
   return r.rang >= 500 ? 'mesures' : 'principal';
 }
+// Equipement sans capacite utilisable (etape appareils-enfants, regle « Appareils visibles ») : ni commande, ni mesure, ni batterie, ni code a afficher (codes : equipement compose) ; reglages techniques, diagnostic, identite et mise a jour
+// du micrologiciel (entite update de categorie config) ne comptent pas ; mise a jour qui est l'objet meme de l'equipement (sans categorie) : compte. Injoignable : seulement si le hub decrit quand meme ses entites (enveloppe) ; sinon ses capacites sont inconnues, pas absentes (noeud Matter pas encore lu).
+export function sansCapacite(e) {
+  const l = Array.isArray(e && e.capacites) ? e.capacites.filter(Boolean) : [];
+  if ((e && Array.isArray(e.codes) && e.codes.length) || l.some((c) => c.cap === 'batterie' || secrete(c.cap) || (c.cap === 'logiciel' && typeof c.maj === 'boolean' && !c.categorie) || (groupe(c.cap) !== 'informations' && !(c.categorie && c.cap === 'maj_installer')))) return false;
+  return !!e && (e.joignable !== false || l.some((c) => ENVELOPPES.includes(c.cap)));
+}
 // Bornes effectives : celles du descripteur, sinon celles du referentiel (jamais inventees au-dela)
 export function bornes(c) {
   const r = PAR_CAP.get(c && c.cap) || {};

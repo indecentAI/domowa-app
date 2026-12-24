@@ -1,5 +1,5 @@
 // @zone socle | Alertes importantes (étape notifications) : registre des sources, lues seulement tant qu'un appareil attend, et attente d'un changement (GET /api/notifications, modules/notifications.mjs)
-// Une source se déclare elle-même (declarer) : le cœur ne connaît ni marque ni type d'alerte. lire() -> {alertes: [{id, type, nom?, piece?, le?}], veille?} ; id stable tant que l'alerte dure,
+// Une source se déclare elle-même (declarer) : le cœur ne connaît ni marque ni type d'alerte. lire() -> {alertes: [{id, type, nom?, piece?, texte?, le?}], veille?} ; id stable tant que l'alerte dure,
 // absente de la liste dès qu'elle est finie ; veille : une surveillance dont la perte est elle-même une alerte est en cours. Règle « Notifications » de android/CLAUDE.md.
 import crypto from 'node:crypto';
 import { log, borne } from './outils.mjs';
@@ -9,12 +9,13 @@ const ACTIF_MS = 90000; // sources lues tant qu'une demande est en cours ou date
 const PREMIERE_MS = 4000; // première lecture d'une source : attendue 4 s au plus (une source lente ne retarde jamais les autres)
 const LIRE_MS = 35000, ECART_MS = 2000, MAX = 30;
 
-const texte = (t) => (typeof t === 'string' ? t.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80) : '');
+const texte = (t, max = 80) => (typeof t === 'string' ? [...t.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()].slice(0, max).join('') : '');
 function propre(a) {
   if (!a || typeof a.id !== 'string' || !a.id || a.id.length > 300 || !/^[a-z]{1,20}$/.test(String(a.type))) return null;
   const o = { id: a.id, type: a.type, le: Number.isFinite(a.le) ? a.le : null };
   if (texte(a.nom)) o.nom = texte(a.nom);
   if (texte(a.piece)) o.piece = texte(a.piece);
+  if (texte(a.texte)) o.texte = texte(a.texte, 120); // message écrit par l'utilisateur (action « Notification » d'une automatisation)
   return o;
 }
 

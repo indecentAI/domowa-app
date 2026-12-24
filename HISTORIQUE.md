@@ -1,17 +1,17 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V3.0 - Temps réel, alertes et pièces du hub
-- Transports : temps réel des réseaux qui le publient (retards, suppressions, perturbations) ; Île-de-France avec votre clé PRIM gratuite ; plan de la ligne ; nouveaux horaires installés d'office ; arrêts ouverts en moins d'une seconde.
-- Surveillance bébé : le serveur écoute le micro d'une caméra (2 au plus) et alerte en cas de pleurs ; analyse sur place, aucun son enregistré ni envoyé. Une aide, pas un dispositif de sécurité.
-- Application Android : notifications même téléphone verrouillé (pleurs, fuite d'eau, fumée, gaz, mise à jour), OFF au départ : Plus › Réglages › Notifications ; barre d'état visible en portrait.
-- Caméras : zoom à deux doigts dans l'image ; attente aux couleurs du thème pendant le démarrage.
+- Révision 2 (24/12/2026) : automatisations : action « Notification sur le téléphone », reçue même téléphone verrouillé (application Android à jour, « Notifications » ON) ; hors du Wi-Fi de la maison, elle arrive au retour, dans les 24 heures.
+- Révision 2 : puissance en courbe et énergie heure par heure sur 24 heures dans la fiche d'une prise ou d'un compteur ; « Afficher moins » dans l'historique de présence.
+- Révision 2 : appareils Tuya en direct sur le réseau local, sans cloud (ventilateurs, lampes, prises) : « + Ajouter un appareil » › « Par adresse », avec la clé locale de l'appareil.
+- Révision 2 : toute commande s'affiche dès l'appui, pour tous les appareils ; si l'appareil ne suit pas, l'état d'avant revient.
+- Révision 2 : Home Assistant : les relais d'un module qui en a plusieurs portent le nom et la pièce du module ; un appareil sans rien à commander ni à mesurer est décoché d'office dans « Appareils visibles ».
+- Transports : temps réel des réseaux qui le publient (retards, suppressions, perturbations) ; Île-de-France avec votre clé PRIM gratuite ; plan de la ligne ; nouveaux horaires installés d'office.
+- Alertes : surveillance bébé par le micro d'une caméra (2 au plus, analyse sur place, rien d'enregistré ni envoyé ; une aide, pas un dispositif de sécurité) ; notifications Android même téléphone verrouillé (pleurs, fuite d'eau, fumée, gaz), OFF au départ : Plus › Réglages.
 - Pièces et Home Assistant : ranger un appareil change sa zone dans Home Assistant ; créer, renommer et supprimer une pièce le fait aussi là-bas ; avant une suppression, une alerte nomme les automatisations qui visent la pièce.
-- Scènes : création possible dans Home Assistant ou DIRIGERA au lieu de Domowa ; interrupteur « Scènes du hub » pour les masquer et ne jamais les lancer depuis Domowa ; noms entiers sur smartphone.
-- Capteurs de présence : historique des dernières 24 heures (frise et liste des changements), sans rien enregistrer sur la tablette ; état « Clair » ou « Sombre » utilisable comme condition d'une automatisation.
-- Retour : une seule flèche « ← » par écran, en haut à gauche, qui ramène à l'écran d'où l'on vient ; confirmation avant de quitter une scène, un thème ou une pièce avec des changements non enregistrés.
-- Allure : boutons à plat dans tous les thèmes, flèche et croix de fermeture plus fines ; écrans Appareils et Pièces par ordre alphabétique, « Autres » en dernier.
-- Accueil : aperçu d'une carte ou d'un widget avant de l'ajouter ; ciel actuel sur la carte Météo ; widget météo « compact heures ».
-- Serveur › Cache : « Vider le cache » libère la place des fichiers temporaires, sans toucher aux réglages ni aux comptes.
+- Scènes : création possible dans Home Assistant ou DIRIGERA ; interrupteur « Scènes du hub » pour les masquer. Capteurs de présence : historique de 24 heures ; état « Clair » ou « Sombre » comme condition d'une automatisation.
+- Allure : une seule flèche « ← » par écran, confirmation avant de quitter des changements non enregistrés, boutons à plat, écrans Appareils et Pièces par ordre alphabétique, barre d'état Android visible en portrait.
+- Accueil et caméras : aperçu d'une carte ou d'un widget avant de l'ajouter ; ciel actuel sur la carte Météo ; widget météo « compact heures » ; zoom à deux doigts dans une caméra ; Serveur › Cache : « Vider le cache ».
 Bibliothèque DIRIGERA 2.2.1. Les versions d'essai v2.6-9-essai1 à essai6 sont remplacées par cette version.
 
 ## V2.6 - Météo et automatisations

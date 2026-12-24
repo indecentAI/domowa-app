@@ -10,7 +10,11 @@
   function ecouter() {
     if (ecoute || !APP.cartes) return;
     ecoute = true;
-    APP.cartes.surEquipement(() => { if (root && (vue === "main" || vue === "systeme")) charger(); });
+    APP.cartes.surEquipement((e, id, genre) => {
+      if (!root || (vue !== "main" && vue !== "systeme")) return;
+      if (e) { const poser = (y) => (y.id === id ? e : y); equip = equip.map(poser); systeme = systeme.map(poser); if (!occupe) rendre(); } // étape affichage-immediat : état prévu
+      if (genre !== "prevu") charger();
+    });
   }
   function charger() {
     APP.api("GET", "/api/hubs", null, (err, d) => {
@@ -20,8 +24,8 @@
     // V2.1 : équipement du hub connecté (famille « hub », vue Équipements) : même widget que la configuration du hub (APP.cartes.hub)
     APP.api("GET", "/api/equipements", null, (err, d) => {
       if (err || !d || !Array.isArray(d.equipements)) return;
-      equip = d.equipements.filter((e) => e.famille === "hub" && !e.absent); distantEq = !!d.distant || APP.distant;
-      systeme = Array.isArray(d.systeme) ? d.systeme.filter((e) => !e.absent) : []; // V2.5 étape ha-systeme : éléments système des hubs (absents de la vue Appareils)
+      equip = d.equipements.map(APP.prevues.adopter).filter((e) => e.famille === "hub" && !e.absent); distantEq = !!d.distant || APP.distant;
+      systeme = Array.isArray(d.systeme) ? d.systeme.map(APP.prevues.adopter).filter((e) => !e.absent) : []; // V2.5 étape ha-systeme : éléments système des hubs (absents de la vue Appareils)
       if (root && (vue === "main" || vue === "systeme") && !occupe) rendre();
     });
   }

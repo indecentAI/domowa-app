@@ -4,6 +4,7 @@
 // fiche ; rien n'est garde. Entite exclue de l'enregistreur de Home Assistant : aucune liste, serie sans point.
 import { obtenir, erreurCode } from './connexion.mjs';
 import { entiteDe } from './modele.mjs';
+import { estConso } from '../../core/historique.mjs';
 
 const LUES = /^(binary_sensor|sensor)\./;
 const inconnu = (s) => typeof s !== 'string' || s === 'unknown' || s === 'unavailable' || s === '';
@@ -19,12 +20,15 @@ export function pointsDe(reponse) {
   }
   return r;
 }
+// Puissance et energie (etape historique-conso) : etats de l'entite en nombres, dans l'unite de l'entite ; le coeur n'en tient donc pas de memoire
+export const historiqueNombres = true;
+export const enNombres = (points) => points.map((p) => ({ t: p.t, v: typeof p.v === 'string' && p.v.trim() !== '' && Number.isFinite(Number(p.v)) ? Number(p.v) : null }));
 export async function historique(demandes, debut, fin) {
   const l = demandes.map((d) => ({ ...d, entite: entiteDe(d.element) })).filter((d) => d.entite && LUES.test(d.entite));
   if (!l.length) return [];
   const j = await obtenir(cheminHistorique([...new Set(l.map((d) => d.entite))], debut, fin), { delai: 8000 });
   if (!Array.isArray(j)) throw erreurCode('HA_REPONSE');
   const p = pointsDe(j);
-  return l.map((d) => ({ element: d.element, cap: d.cap, source: 'hub', points: p.get(d.entite) || [] }));
+  return l.map((d) => ({ element: d.element, cap: d.cap, source: 'hub', points: estConso(d) ? enNombres(p.get(d.entite) || []) : p.get(d.entite) || [] }));
 }
 // FIN

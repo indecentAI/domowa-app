@@ -66,7 +66,7 @@
     if (APP.renderHome) APP.renderHome();
   }
   function charger(cb) {
-    APP.api("GET", "/api/animations", null, (err, d) => { if (!err && d) majEtat(d); if (cb) cb(err); });
+    APP.api("GET", "/api/animations", null, (err, d) => { if (!err && d && !envoi) majEtat(d); if (cb) cb(err); }); // envoi en cours : sa réponse porte l'état
   }
   function planifier() {
     const besoin = etat.enCours.length > 0 || ouverte;
@@ -74,11 +74,20 @@
     if (!besoin && pollT) { clearInterval(pollT); pollT = null; }
   }
   APP.surActualisation(charger, 20);
-  function poster(url, corps, okMsg, cb) {
+  // Étape affichage-immediat : Lancer et Arrêter montrés avant la réponse ({lance: animation} ou {arrete: clé}) ; échec : animations en cours remises comme avant
+  function prevoir(p) {
+    if (p.arrete) return etat.enCours.filter((r) => r.cle !== p.arrete);
+    const a = p.lance, lampes = [...new Set(a.etapes.flatMap((e) => e.lampes))];
+    return etat.enCours.concat({ cle: a.id, nom: a.nom, etat: "active", boucle: a.boucle, cycle: horaire(a).cycle, lampes, ignorees: [] });
+  }
+  function poster(url, corps, okMsg, cb, prevu) {
     if (envoi) return;
-    envoi = true; if (ouverte) rendre();
+    const avant = etat.enCours;
+    envoi = true;
+    if (prevu) majEtat({ enCours: prevoir(prevu) }); else if (ouverte) rendre();
     APP.api("POST", url, corps || {}, (err, d) => {
       envoi = false;
+      if (err && prevu) majEtat({ enCours: avant });
       if (err) { APP.banner(err, "err"); if (ouverte) rendre(); if (cb) cb(err, d); return; }
       majEtat(d);
       if (okMsg) APP.banner(okMsg, "ok");
@@ -237,7 +246,7 @@
         if (r.ignorees.length) d.push("ignorée(s) : " + r.ignorees.map((x) => x.nom + " (" + x.motif + ")").join(", "));
         t.appendChild(el("span", "an-rdet", d.join(" · ")));
         l.appendChild(t);
-        l.appendChild(bouton("b-small an-arret", "Arrêter", () => poster("/api/animations/" + (r.essai ? "essai" : r.cle) + "/arreter", {}, "Animation arrêtée.")));
+        l.appendChild(bouton("b-small an-arret", "Arrêter", () => poster("/api/animations/" + (r.essai ? "essai" : r.cle) + "/arreter", {}, "Animation arrêtée.", null, { arrete: r.cle })));
         b.appendChild(l);
       });
       v.appendChild(b);
@@ -274,7 +283,7 @@
     c.appendChild(el("div", "tsub", [plur(a.etapes.length, "étape"), plur(lampes.size, "lampe"), (a.boucle ? "en boucle, cycle " : "") + duree(h.cycle)].join(" · ") + (a.reset ? " · retour au départ" : "")));
     if (r) c.appendChild(el("div", "an-etat" + (r.etat === "suspendue" ? " susp" : ""), r.etat === "suspendue" ? "Suspendue : " + r.motif : "En cours"));
     const row = el("div", "srow");
-    const go = bouton(r ? "sapply an-stop" : "sapply b-main", r ? "Arrêter" : "Lancer", () => poster("/api/animations/" + a.id + "/" + (r ? "arreter" : "lancer"), {}, r ? "« " + a.nom + " » arrêtée." : "« " + a.nom + " » lancée."));
+    const go = bouton(r ? "sapply an-stop" : "sapply b-main", r ? "Arrêter" : "Lancer", () => poster("/api/animations/" + a.id + "/" + (r ? "arreter" : "lancer"), {}, r ? "« " + a.nom + " » arrêtée." : "« " + a.nom + " » lancée.", null, r ? { arrete: r.cle } : { lance: a }));
     go.disabled = envoi;
     row.appendChild(go);
     const del = bouton("sdel adm", "", // V2.3 étape droits : suppression réservée à un appareil Admin
@@ -542,7 +551,7 @@
   const sigFav = () => favorites().map((a) => a.id + ":" + (a.icone || "") + ":" + a.nom).join("|");
   function basculer(a) {
     const r = enCoursDe(a.id);
-    poster("/api/animations/" + a.id + "/" + (r ? "arreter" : "lancer"), {}, r ? "« " + a.nom + " » arrêtée." : "« " + a.nom + " » lancée.");
+    poster("/api/animations/" + a.id + "/" + (r ? "arreter" : "lancer"), {}, r ? "« " + a.nom + " » arrêtée." : "« " + a.nom + " » lancée.", null, r ? { arrete: r.cle } : { lance: a });
   }
   function majCarte() {
     if (sigFav() !== favSig) { favSig = sigFav(); if (APP.homeRafraichir) APP.homeRafraichir(); return; }

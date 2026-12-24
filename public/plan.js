@@ -34,7 +34,7 @@
     var r = ++eqRev;
     APP.api("GET", "/api/equipements", null, function (err, d) {
       if (r !== eqRev || err || !d || !Array.isArray(d.equipements)) return;
-      equip = d.equipements; equipLues = true; APP.render();
+      equip = d.equipements.map(APP.prevues.adopter); equipLues = true; APP.render();
     });
   }
   function pieceAffichee() { return APP.view === "lights" && APP.room && APP.room !== "all" && !APP.cat; }

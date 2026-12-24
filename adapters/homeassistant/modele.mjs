@@ -217,6 +217,8 @@ export function piecesParElement(equipements) {
 // Equipements (conception v2.1 §3, §6) : un par appareil du registre (device_id), sans registre une entite = un equipement. Exclus : domaines EXCLUS (domaine inconnu : lecture seule, idLecture), entites masquees (hb),
 // groupes de lumieres, entites d'un appareil desactive (les entites desactivees ne sont ni dans /api/states ni dans list_for_display). Entite de categorie config ou diagnostic (ec) :
 // ses capacites vont en 35x/6xx de son appareil (configuration, diagnostic, capacite d'origine dans nature, sauf si elle y est deja), jamais une carte (sans appareil : ecartee).
+// Appareil enfant (parent_device_id : un canal d'un module a plusieurs relais, ZHA depuis Home Assistant 2026.12 ; etape appareils-enfants) : equipement a part, zone du module s'il n'a pas la sienne
+// (zoneHeritee : le module a une zone), nom « <module>, <canal> » sans nom choisi.
 // registre : {entites: resultat de config/entity_registry/list_for_display, appareils: config/device_registry/list, zones: config/area_registry/list} | null. Ordre stable (nom puis id).
 // Equipement : {id, hub: 'homeassistant', idNatif, nom, type, piece, joignable, vu_le, elements, capacites, inconnues, systeme? (V2.5 : true, appareil de type service, estSysteme), renommable?, nomOrigine? (V2.5 etape equipement-nom)}. En memoire seulement (capacites privees comprises : jamais journalise).
 export function versEquipements(etats, registre, ctx = {}) {
@@ -250,6 +252,10 @@ export function versEquipements(etats, registre, ctx = {}) {
   for (const [k, membres] of groupes) {
     membres.sort((x, y) => (!!x.categorie - !!y.categorie) || rangDom(x.dom) - rangDom(y.dom) || x.id.localeCompare(y.id));
     const p = membres[0], di = p.di, dev = di ? app.get(di) || null : null;
+    const parent = (dev && typeof dev.parent_device_id === 'string' && app.get(dev.parent_device_id)) || null;
+    const zoneParent = parent ? tx(parent.area_id) : null, nomParent = parent ? tx(parent.name_by_user) || tx(parent.name) : null;
+    const origine = dev && tx(dev.name) ? (nomParent ? nomParent + ', ' : '') + dev.name : nomParent;
+    const systeme = estSysteme(dev) || estSysteme(parent);
     const principaux = membres.filter((m) => !m.categorie);
     const capacites = [], inconnues = [];
     for (const m of membres) {
@@ -280,16 +286,16 @@ export function versEquipements(etats, registre, ctx = {}) {
       const { id, name, name_by_user, manufacturer, model, serial_number, hw_version, model_id, sw_version, area_id, disabled_by, ...reste } = dev;
       inconnues.push({ cle: 'appareil', valeur: copie(reste), element: p.id, prive: true });
     }
-    const zone = (dev && tx(dev.area_id)) || (p.r && tx(p.r.ai)) || null;
+    const zone = (dev && tx(dev.area_id)) || zoneParent || (p.r && tx(p.r.ai)) || null;
     const vu = membres.map((m) => tx(m.st.last_updated)).filter(Boolean).sort().pop() || null;
     liste.push({
       id: 'homeassistant:' + (di || p.st.entity_id), hub: 'homeassistant', idNatif: di || p.st.entity_id,
-      nom: (dev && (tx(dev.name_by_user) || tx(dev.name))) || nomDe(p.st), type: p.dom,
+      nom: (dev && (tx(dev.name_by_user) || origine)) || nomDe(p.st), type: p.dom,
       piece: zone ? { id: zone, name: zones.get(zone) || zone } : null,
       joignable: (principaux.length ? principaux : membres).every((m) => m.st.state !== 'unavailable'), vu_le: vu,
-      elements: membres.map((m) => m.id), capacites, inconnues, ...(estSysteme(dev) ? { systeme: true } : {}),
+      elements: membres.map((m) => m.id), capacites, inconnues, ...(systeme ? { systeme: true } : {}), ...(zoneParent ? { zoneHeritee: true } : {}),
       // V2.5 etape equipement-nom : appareil du registre (hors systeme) renommable (name_by_user) ; nom d'origine (name) annonce quand un nom choisi le remplace
-      ...(dev && !estSysteme(dev) ? { renommable: true, ...(tx(dev.name_by_user) && tx(dev.name) && dev.name_by_user !== dev.name ? { nomOrigine: dev.name } : {}) } : {}),
+      ...(dev && !systeme ? { renommable: true, ...(tx(dev.name_by_user) && tx(dev.name) && dev.name_by_user !== origine ? { nomOrigine: origine } : {}) } : {}),
     });
   }
   return liste.sort((x, y) => x.nom.localeCompare(y.nom, 'fr') || x.id.localeCompare(y.id));

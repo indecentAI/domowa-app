@@ -1,7 +1,7 @@
 // @zone automatisations | Moteur des automatisations (règle « Automatisations » de .claude/rules/automatisations.md) : fichier automatisations.json (strict), instantané commun de la maison
 // (équipements, météo de la maison et des lieux cités, pannes, animations), évaluation de chaque règle active (evaluerRegle de automatisations-regles.mjs), exécution des actions par
-// les fonctions existantes (file du service, priorité automatisation, droit Usage : jamais de commande réservée), délais, emballement, historique et bandeaux en mémoire.
-// En mémoire seulement : valeurs suivies, minuteries, historique (100), bandeaux ; redémarrage = aucune reprise, référence refixée sans déclenchement.
+// les fonctions existantes (file du service, priorité automatisation, droit Usage : jamais de commande réservée), délais, emballement, historique, bandeaux et notifications en mémoire.
+// En mémoire seulement : valeurs suivies, minuteries, historique (100), bandeaux, notifications (20) ; redémarrage = aucune reprise, référence refixée sans déclenchement.
 // Journal : nombres seulement (règles, déclenchements, échecs), jamais un nom d'appareil, une valeur ni une position.
 import { HttpError } from '../core/http.mjs';
 import { log, lireStrict, signalerIllisible, ecrireJson, nouvelId } from '../core/outils.mjs';
@@ -14,7 +14,7 @@ export const FICHIER = 'automatisations.json';
 const PAS_BANC = Number(process.env.DOMOWA_AUTO_PAS);
 export const PAS = Number.isInteger(PAS_BANC) && PAS_BANC >= 1000 && PAS_BANC <= 60000 ? PAS_BANC : 10000, PREMIER = Math.min(5000, PAS),
   FILET = 60000, REGROUPER = 300, // etape auto-evenements : source qui pousse ses changements relue toutes les 60 s seulement (filet) ; evenements regroupes 300 ms
-  HISTORIQUE = 100, BANDEAUX = 5, BANDEAU_MS = 24 * 3600000;
+  HISTORIQUE = 100, BANDEAUX = 5, BANDEAU_MS = 24 * 3600000, NOTIFICATIONS = 20;
 export const ILLISIBLE = 'Automatisations illisibles sur le serveur (automatisations.json) : rien n\'a été enregistré.';
 
 // Fichier : {v: 1, actif, regles} ; absent = aucune règle, interrupteur général ON ; illisible = aucune règle active, jamais réécrit, écritures 409
@@ -105,7 +105,7 @@ export function creerMoteur(d = {}) {
   let actionsP = d.actions ? Promise.resolve(d.actions) : null;
   const actions = () => actionsP || (actionsP = actionsReelles());
   const mems = new Map(), runs = new Map(), suspendues = new Map(), recents = new Map(), erreurs = new Map();
-  const historique = [], bandeaux = [];
+  const historique = [], bandeaux = [], notifications = [];
   let boucle = null, enCours = false, encore = false, dernierInst = null, signature = '', besoin = { adaptateurs: [], elements: [] }, regroupe = null, arret = null;
   const sales = new Set();
 
@@ -122,6 +122,16 @@ export function creerMoteur(d = {}) {
     return bandeaux.map((b) => ({ ...b }));
   }
 
+  // Action « Notification » (étape notif-auto) : gardée 24 h (téléphone hors de la maison : reçue au retour), 20 au plus ; le même message de la même règle remplace le précédent
+  function notifier(texte, regle, nom) {
+    const i = notifications.findIndex((n) => n.regle === regle && n.texte === texte);
+    if (i >= 0) notifications.splice(i, 1);
+    notifications.push({ id: 'auto|' + nouvelId(), regle, nom, texte, le: horloge() });
+    if (notifications.length > NOTIFICATIONS) notifications.shift();
+  }
+  // Forme de core/alertes.mjs, de la plus ancienne à la plus récente
+  const notificationsActives = () => notifications.filter((n) => horloge() - n.le <= BANDEAU_MS).map(({ id, nom, texte, le }) => ({ id, type: 'automatisation', nom, texte, le }));
+
   // Une action -> liste d'échecs (texte) ; erreur levée = échec de l'action
   async function uneAction(a, run) {
     const A = await actions();
@@ -132,6 +142,7 @@ export function creerMoteur(d = {}) {
     }
     if (a.type === 'automatisation') { activer(a.id, a.actif, 'automatisation'); return []; }
     if (a.type === 'bandeau') { bandeau(a.texte, run.id); return []; }
+    if (a.type === 'notification') { notifier(a.texte, run.id, run.nom); return []; }
     return (await A[a.type](a)) || [];
   }
   // Suite d'actions d'une règle (Alors, Sinon ou lancement à la main) ; une action en échec n'arrête pas la suite (comme Tuya)
@@ -141,7 +152,7 @@ export function creerMoteur(d = {}) {
       if (r.execution !== 'redemarrer') { noter({ regle: r.id, nom: r.nom, quoi, resultat: 'ignoree', echecs: ['actions encore en cours'] }); return; }
       prec.stop = true; if (prec.annuler) prec.annuler();
     }
-    const run = { id: r.id, stop: false, annuler: null };
+    const run = { id: r.id, nom: r.nom, stop: false, annuler: null };
     runs.set(r.id, run);
     const echecs = [];
     const suite = quoi === 'sinon' ? r.sinon || [] : r.alors;
@@ -311,6 +322,7 @@ export function creerMoteur(d = {}) {
       return { resultat: ev.resultat, conditions: ev.conditions.map((x, i) => ({ etat: x, valeur: copie.conditions[i] ? copie.conditions[i].valeur : undefined })) };
     },
     fermerBandeau(id) { const i = bandeaux.findIndex((b) => b.id === id); if (i >= 0) bandeaux.splice(i, 1); return bandeauxActifs(); },
+    notifications: notificationsActives,
     _etat: () => ({ mems, runs, suspendues, dernierInst }),
   };
 }

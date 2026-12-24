@@ -7,6 +7,7 @@ import { moteur } from './automatisations-moteur.mjs';
 import { ID_REGLE, formeTexte, lisible, ecrivable, MESURES_METEO, CIELS, PREVISIONS, DOMOWA } from './automatisations-regles.mjs';
 import { equipements, lister, scenesHub } from '../core/appareils.mjs';
 import { estOnOff } from '../core/modele.mjs';
+import { declarerAlertes } from '../core/alertes.mjs';
 import { avecPieces } from './equipements.mjs';
 import { lireMasques, masquerTous } from './capacites-masquees.mjs';
 
@@ -56,6 +57,8 @@ const LONG = { corps: CORPS_REGLE, droit: 'admin' };
 const idDe = (c) => { const id = c.m[1]; if (!ID_REGLE.test(id)) throw new HttpError(400, 'Automatisation invalide.'); return id; };
 
 moteur().demarrer();
+// Action « Notification » (étape notif-auto) : rendue à l'application Android par GET /api/notifications ; lecture de la mémoire du moteur
+declarerAlertes('automatisations', { pas: 1000, lire: async () => ({ alertes: moteur().notifications() }) });
 
 export const routes = [
   ['GET', '/api/automatisations', async () => moteur().public()],

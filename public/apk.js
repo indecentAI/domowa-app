@@ -14,6 +14,7 @@
   const barreOk = present && /Domowa-APK\/\S+ \([^)]*\bbarre\b[^)]*\)/.test(navigator.userAgent || "");
   // Étape notifications : « notif », l'APK reçoit les alertes en arrière-plan (fenêtre « Notifications », notifications.js)
   const notifOk = present && /Domowa-APK\/\S+ \([^)]*\bnotif\b[^)]*\)/.test(navigator.userAgent || "");
+  const notifAuto = notifOk && /Domowa-APK\/\S+ \([^)]*\bauto\b[^)]*\)/.test(navigator.userAgent || ""); // étape notif-auto : « auto », l'APK montre aussi les notifications des automatisations
   // Nom d'une étiquette vX.Y-N (« 2.3 », « 2.3 révision 2 »), comme Version.nom de l'APK ; version du User-Agent : « 2.3-2 » (nomApk) ou un nom d'essai
   const ETIQ = /^v([0-9]{1,2})\.([0-9]{1,2})-([0-9]{1,2})$/;
   // Noms affichés comme ceux du serveur (« V2.3 », « V2.3 révision 2 »)
@@ -55,6 +56,7 @@
   }
   const notif = {
     capable: notifOk,
+    auto: notifAuto,
     etat: () => notifEtat,
     // quoi : etat | actif {on} | type {type, on} | essai | android (réglages d'Android) | batterie (exclusion de l'économie de batterie)
     demander(quoi, args) { if (notifOk) envoyer("notif", Object.assign({ quoi }, args || {})); },

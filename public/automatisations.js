@@ -73,6 +73,7 @@
       case "delai": return "Attendre " + duree(a.s);
       case "automatisation": return (a.actif ? "Activer" : "Désactiver") + " « " + nomDans(cat && cat.regles, a.id) + " »";
       case "bandeau": return "Bandeau : « " + a.texte + " »";
+      case "notification": return "Notification : « " + a.texte + " »";
     }
     return a.type;
   }
@@ -577,7 +578,7 @@
   }
 
   // --- Fenêtre d'une action
-  const TYPES = [["capacite", "Appareil"], ["lumieres", "Lumières"], ["piece", "Pièce"], ["scene", "Scène"], ["scene_hub", "Scène du hub"], ["animation", "Animation"], ["delai", "Attendre"], ["automatisation", "Automatisation"], ["bandeau", "Bandeau"], ["tout_off", "Tout OFF"]];
+  const TYPES = [["capacite", "Appareil"], ["lumieres", "Lumières"], ["piece", "Pièce"], ["scene", "Scène"], ["scene_hub", "Scène du hub"], ["animation", "Animation"], ["delai", "Attendre"], ["automatisation", "Automatisation"], ["bandeau", "Bandeau dans Domowa"], ["notification", "Notification sur le téléphone"], ["tout_off", "Tout OFF"]];
   function fenetreAction(a0, fini) {
     formulaire(a0 ? "Action" : "Nouvelle action", a0 || { type: "capacite" }, (f, a) => {
       f.appendChild(champSelect("Type", TYPES, a.type, (v) => { for (const k of Object.keys(a)) delete a[k]; a.type = v; f.refaire(); }));
@@ -616,13 +617,16 @@
         f.appendChild(duo);
         f.appendChild(el("div", "hb-note", "5 h au plus. Un délai en cours est perdu si le serveur redémarre."));
       } else if (a.type === "bandeau") f.appendChild(champTexte("Message", a.texte, (v) => { a.texte = v; }, 120));
-      else if (a.type === "tout_off") f.appendChild(el("div", "hb-note", "Toutes les lampes et prises passent OFF."));
+      else if (a.type === "notification") { // étape notif-auto
+        f.appendChild(champTexte("Message", a.texte, (v) => { a.texte = v; }, 120));
+        f.appendChild(el("div", "hb-note", "Reçue par chaque téléphone ou tablette Android où Plus › Réglages › « Notifications » est ON, sur le Wi-Fi de la maison. Hors de la maison : au retour, dans les 24 h."));
+      } else if (a.type === "tout_off") f.appendChild(el("div", "hb-note", "Toutes les lampes et prises passent OFF."));
     }, (a) => {
       if (a.type === "capacite" && (!a.id || !a.cap || a.valeur === undefined)) return "Choisissez un appareil, une commande et une valeur.";
       if (a.type === "lumieres" && !a.ids.length) return "Choisissez au moins une lumière.";
       if (["piece", "scene", "scene_hub", "animation", "automatisation"].includes(a.type) && !(a.piece || a.id)) return "Faites un choix.";
       if (a.type === "delai" && !(a.s >= 1 && a.s <= 18000)) return "Délai de 1 s à 5 h.";
-      if (a.type === "bandeau" && !(a.texte && a.texte.trim())) return "Message à saisir.";
+      if ((a.type === "bandeau" || a.type === "notification") && !(a.texte && a.texte.trim())) return "Message à saisir.";
       return a;
     }, fini);
   }
