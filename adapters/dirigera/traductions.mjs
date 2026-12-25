@@ -10,7 +10,7 @@ import { withTimeout, sleep } from '../../core/outils.mjs';
 import { horaire, planLier } from './modele.mjs';
 
 // x : executant {auHub(fn), sansRenvoyer(fn), sansRenvoi()} (fn recoit un client de la bibliotheque dirigera, ou son double de la source simulee : adapters/simulateur/dirigera.mjs)
-export function traductions(x) {
+function traductions(x) {
 const { auHub, sansRenvoyer, sansRenvoi } = x;
 const attr = (id, attributes) => auHub((c) => c.devices.setAttributes({ id, attributes }));
 

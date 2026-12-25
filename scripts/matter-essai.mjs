@@ -56,8 +56,7 @@ try {
 }
 
 try {
-  let n = 0;
-  const vus = await ctrl.discoverCommissionableDevices({}, { onIpNetwork: true }, () => { n++; }, M.Seconds(20));
+  const vus = await ctrl.discoverCommissionableDevices({}, { onIpNetwork: true }, () => {}, M.Seconds(20));
   const appairage = (vus || []).filter((d) => d && d.CM >= 1).length;
   etape(4, 'recherche de 20 s : ' + (vus || []).length + ' appareil(s) Matter vu(s), dont ' + appairage + ' en mode appairage');
   await nettoyer();

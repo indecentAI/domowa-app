@@ -168,7 +168,7 @@ const avecContenu = (s, t, transition) => {
 };
 // V2.4 etape scenes-retour (regle « Scènes ») : avant chaque scene appliquee, instantane de ses appareils (tolerant), garde en memoire RETOUR_MS (un seul, commun a tous les appareils,
 // perdu au redemarrage) ; POST /api/scenarios/retour le rejoue (sans fondu) et l'efface ; GET /api/scenarios et la reponse d'un apply le donnent (retour: {scene, nom, le, expire} ; GET : absent sans retour).
-export const RETOUR_MS = 10 * 60 * 1000;
+const RETOUR_MS = 10 * 60 * 1000;
 let retour = null;
 const retourPublic = (t = Date.now()) => (retour && retour.expire > t ? { scene: retour.scene, nom: retour.nom, le: new Date(retour.le).toISOString(), expire: new Date(retour.expire).toISOString() } : null);
 async function noterRetour(s) {

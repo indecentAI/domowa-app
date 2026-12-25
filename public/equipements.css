@@ -47,6 +47,7 @@
 @media (max-width:640px){.av-liste{grid-template-columns:1fr}}
 /* V2.5 étape categories-perso : « + Nouvelle catégorie » en pointillés ; rangées Renommer / Supprimer et champ du nom sous les choix */
 .eq-cats .eq-catnouv{border-style:dashed}
+.eq-typehub{margin-top:14px}
 .eq-catgerer,.eq-catsaisie{margin-top:10px}
 .eq-catgerer{justify-content:flex-start}
 .eq-panne{font-size:14px;color:var(--alerte-77);background:var(--alerte-15);border-radius:12px;padding:8px 12px;flex:none}
@@ -65,7 +66,8 @@
 .eq-tuile .eq-rond,.eq-tuile .eq-rng{pointer-events:auto}
 /* bulles du coin : notification (rouge), « Nouveau » (jaune, même couleur que la vignette de la configuration) */
 .eq-bulles{position:absolute;top:-5px;right:-5px;display:flex;gap:3px;z-index:2;pointer-events:none}
-.eq-notif,.eq-nouv{width:14px;height:14px;border-radius:50%;background:var(--danger-59);border:2px solid var(--bg);flex:none}
+.eq-notif,.eq-nouv{width:14px;height:14px;border-radius:50%;border:2px solid var(--bg);flex:none}
+.eq-notif{background:var(--danger-59)}
 .eq-nouv{background:var(--alerte-71)}
 .eq-l1{display:flex;align-items:center;gap:8px;min-height:24px;flex:none;min-width:0}
 .eq-ic{display:flex;flex:none;color:var(--texte-84-c)}
@@ -164,7 +166,7 @@
 .eq-aidebox{max-height:100%;min-height:0}
 .eq-aidecorps{display:flex;flex-direction:column;gap:4px;font-size:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
 .eq-aidecorps p{margin:0 0 6px;color:var(--texte-84-c);line-height:1.35}
-/* cartes des familles (equipements-cartes.js) : style des menus du panneau des lumières ; choix actif : fond gris clair seul, sans contour ni lueur */
+/* cartes des familles (APP.cartes, equipements-*.js) : style des menus du panneau des lumières ; choix actif : fond gris clair seul, sans contour ni lueur */
 .eq-cartes{display:flex;flex-direction:column;gap:10px}
 .eq-cartes.eq-hs{opacity:.5}
 .eq-piste{display:flex;background:var(--surface-7-c);border:1px solid transparent;border-radius:var(--r-pilule);padding:3px;gap:2px}

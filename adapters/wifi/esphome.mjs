@@ -31,7 +31,7 @@ const nomDe = (d, e) => (typeof d.name === 'string' && d.name.trim() ? d.name.tr
 // États reçus (Map cle -> données) -> lecture normalisée ; canaux : ceux du registre (cle -> n), sinon dans l'ordre d'arrivée
 // Boutons (domaine button : touches d'une télécommande infrarouge ou radio définies dans ESPHome, redémarrage...) : n de BOUTON_BASE à BOUTON_BASE + 15, ceux du
 // registre (cle -> n), sinon dans l'ordre des clés ; un bouton n'a pas d'état (web_server.cpp : id et nom seulement).
-export const BOUTON_BASE = 20;
+const BOUTON_BASE = 20;
 export function lecture(etats, canauxConnus = null, boutonsConnus = null) {
   const canaux = [], mesures = [], brut = {}, boutons = [];
   const connus = new Map((canauxConnus || []).map((c) => [c.cle, c.n]));

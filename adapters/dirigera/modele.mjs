@@ -170,6 +170,9 @@ export function versEquipements(appareils, hub, heures) {
       ...(hub && hub.id && l.some((d) => d.id === hub.id) ? { famille: 'hub' } : {}),
       // V2.5 etape equipement-nom : renommable si chacun de ses appareils accepte customName (capabilities.canReceive), jamais le hub lui-meme
       ...(!(hub && hub.id && l.some((d) => d.id === hub.id)) && l.every((d) => d.capabilities && Array.isArray(d.capabilities.canReceive) && d.capabilities.canReceive.includes('customName')) ? { renommable: true } : {}),
+      // Etape type-hub : type et deviceType en lecture seule (bibliotheque 2.2.1 et description communautaire de l'API, bombsimon/dirigera-openapi, lues le 24/12/2026 : un appareil n'accepte
+      // qu'attributes, room et customIcon) ; customIcon n'est qu'un dessin de l'application IKEA, sans effet sur le type
+      ...(!(hub && hub.id && l.some((d) => d.id === hub.id)) ? { typeHub: { motif: 'Le hub DIRIGERA fixe lui-même le type de ses appareils : seule la catégorie de Domowa peut changer.' } } : {}),
     });
   }
   return liste.sort((x, y) => x.nom.localeCompare(y.nom, 'fr') || x.id.localeCompare(y.id));

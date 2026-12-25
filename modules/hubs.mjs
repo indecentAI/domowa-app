@@ -2,7 +2,7 @@
 // POST /api/hubs/recherche {type?} (reseau local, adresses privees ; sans type : tous les types libres, V2.0), POST /api/hubs/identifier {adresse} (V2.0 : type du hub a cette adresse), appairage guide : POST /api/hubs/appairage {type, champs}, GET /api/hubs/appairage, POST /api/hubs/appairage/annuler.
 // Les champs saisis (dont les secrets, type secret) ne sont jamais renvoyes, gardes ni journalises ; le jeton obtenu reste dans l'adaptateur.
 import { HttpError, describe } from '../core/http.mjs';
-import { log, borne } from '../core/outils.mjs';
+import { log, borne, texte } from '../core/outils.mjs';
 import { hubs, invalider, hubBloque, pause, coupe } from '../core/appareils.mjs';
 import { privee, ADRESSE_REFUSEE } from '../core/reseau.mjs';
 
@@ -11,7 +11,6 @@ const ETATS = ['connecte', 'deconnecte', 'erreur'];
 const PAUSE = 'En pause : le simulateur le remplace ; il reprend dès que le simulateur est arrêté (Plus › Simulateur).';
 const COUPE = 'Coupé : ni lu ni commandé ; le rétablir dans Plus › Réglages › Serveur › Sources.'; // V2.4 etape serveur-sources
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
-const texte = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
 // Proprietaire d'un identifiant de hub : l'adaptateur dont « <id>- » est le plus long prefixe (identifiants uniques par construction).
 const proprietaire = (id) => hubs().filter((x) => id.startsWith(x.id + '-')).sort((a, b) => b.id.length - a.id.length)[0] || null;
 

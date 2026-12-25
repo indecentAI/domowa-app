@@ -10,7 +10,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const VERSION = '0.18.2';
-export const PAQUETS = ['@matter/main', '@project-chip/matter.js'];
+const PAQUETS = ['@matter/main', '@project-chip/matter.js'];
 export const COMMANDE = 'mkdir -p ~/domowa-matter && cd ~/domowa-matter && npm init -y && npm install @matter/main@' + VERSION + ' @project-chip/matter.js@' + VERSION;
 export function dossier() { const d = process.env.DOMOWA_MATTER; return d && path.isAbsolute(d) ? d : path.join(os.homedir(), 'domowa-matter'); }
 const racine = (nom) => path.join(dossier(), 'node_modules', ...nom.split('/'));

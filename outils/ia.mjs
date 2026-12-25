@@ -43,6 +43,13 @@ function arbre(rel) {
   return out.sort();
 }
 
+// Role abrege a 110 caracteres, coupe a la fin d'un membre de phrase quand il y en a une (la suite est dans l'en-tete du fichier)
+function court(s) {
+  if (s.length <= 110) return s;
+  const t = s.slice(0, 107), c = Math.max(...[' : ', ' ; ', '. ', ', ', ' ('].map((x) => t.lastIndexOf(x)));
+  return (c >= 40 ? t.slice(0, c) : t.slice(0, Math.max(40, t.lastIndexOf(' ')))).replace(/[ ;:,.(]+$/, '') + '...';
+}
+
 function lire(r) {
   const txt = fs.readFileSync(path.join(DIR, r), 'utf8');
   const f = { r, txt, taille: Buffer.byteLength(txt), zones: [], role: '', routes: [], expose: [], importe: [], reperes: [] };
@@ -61,7 +68,7 @@ function lire(r) {
     const c = l.match(/^\s*(?:\/\/|\/\*|#(?!!)|<!--)\s*(.*?)\s*(?:\*\/|-->)?\s*$/);
     if (c && c[1] && !/@zone/.test(c[1])) { f.role = c[1].replace(/^[\w.-]+\.(?:mjs|js|css|html|sh)\s*:\s*/, ''); break; }
   }
-  if (f.role.length > 110) f.role = f.role.slice(0, 107) + '...'; // la suite est dans l'en-tete du fichier
+  f.role = court(f.role);
   const parMethode = {};
   for (const l of txt.split('\n')) {
     const mm = l.match(/^\s*\['([A-Z]+)',\s*['\/]/); // ligne de routes = [[methode, chemin ou /regex/, ...]] (seul format lu depuis la qualite 2026-11-10 b)
@@ -79,13 +86,15 @@ function lire(r) {
   for (const m of txt.matchAll(/^export\s+(?:default\s+)?(?:async\s+)?(?:function\*?\s+|const\s+|let\s+|class\s+)(\w+)/gm)) ex.add(m[1]);
   for (const m of txt.matchAll(/^export\s*\{([^}]+)\}/gm)) m[1].split(',').forEach((s) => ex.add(s.trim().split(/\s+as\s+/).pop()));
   for (const m of txt.matchAll(/\bAPP\.(\w+)\s*=\s*(?:function\b|\{\s*\w|(\w+)\s*;)/g)) if (!m[2] || fonctions.has(m[2])) ex.add('APP.' + m[1]);
+  if (r.startsWith('public/')) for (const m of txt.matchAll(/^ {0,2}APP\.(\w+)\s*=(?!=)/gm)) ex.add('APP.' + m[1]); // toute autre definition de premier niveau : fonction flechee, crochet, constante
   f.expose = [...ex];
-  f.importe = [...new Set([...txt.matchAll(/from\s+'(\.{1,2}\/[^']+)'/g)].map((m) => m[1].replace(/^\.\//, '')))];
+  const imports = (re) => [...txt.matchAll(re)].map((m) => m[1].replace(/^\.\//, ''));
+  f.importe = [...new Set(imports(/from\s+'(\.{1,2}\/[^']+)'/g).concat(r === 'outils/ia.mjs' ? [] : imports(/\bimport\('(\.{1,2}\/[^']+)'\)/g).map((x) => x + '(dyn)')))]; // (dyn) : import() au moment de l'appel
   if (f.taille >= GROS && /\.(m?js|java)$/.test(r)) f.reperes = reperes(txt, r.endsWith('.java'));
   return f;
 }
 
-// Reperes nom@ligne des fonctions d'un gros fichier (indentation de 2 espaces au plus : fonctions de premier niveau ou d'une enveloppe ; Java : membres de classe), 80 au plus.
+// Reperes nom@ligne des fonctions d'un gros fichier (indentation de 2 espaces au plus : fonctions de premier niveau ou d'une enveloppe ; Java : membres de classe), 200 au plus.
 const MOTS = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'new', 'else', 'try', 'synchronized']);
 function reperes(txt, java) {
   const out = [];
@@ -95,7 +104,7 @@ function reperes(txt, java) {
       : l.match(/^ {0,2}(?:export\s+)?(?:async\s+)?function\*?\s+(\w+)\s*\(/) || l.match(/^ {0,2}(?:export\s+)?(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>|\w+\s*=>)/);
     if (m && !MOTS.has(m[1])) out.push(m[1] + '@' + (i + 1));
   });
-  return out.slice(0, 80);
+  return out.slice(0, 200);
 }
 
 function zonesDe(liste) {
@@ -104,7 +113,7 @@ function zonesDe(liste) {
   return Object.keys(z).sort((a, b) => (ORDRE.indexOf(a) + 1 || 99) - (ORDRE.indexOf(b) + 1 || 99) || a.localeCompare(b)).map((n) => [n, z[n]]);
 }
 
-const LEGENDE = 'Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe, L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).';
+const LEGENDE = 'Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe ((dyn) : import() a l\'appel), L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).';
 
 function blocZone(z, fs_, vu, compact) { // lignes d'une zone ; une zone « compacte » tient sur une ligne ; un fichier de plusieurs zones est detaille dans la premiere seulement
   const L = ['## ' + z + ' (~' + k(tok(fs_.reduce((s, f) => s + f.taille, 0))) + ' tok)'];
@@ -287,6 +296,11 @@ function check(liste) {
   if (fs.existsSync(path.join(DIR, '.claude', 'settings.json'))) { try { JSON.parse(fs.readFileSync(path.join(DIR, '.claude', 'settings.json'), 'utf8')); } catch (e) { ko('.claude/settings.json : JSON illisible'); } }
   const av = avertissements();
   for (const f of liste) if (/\.m?js$/.test(f.r) && !/\/\/ FIN\s*$/.test(f.txt)) av.push(f.r + ' : « // FIN » absent en fin de fichier (non bloquant).'); // CLAUDE.md : en-tete @zone et // FIN
+  // Sens des dependances : adapters/ -> core/ ; core/ ne depend ni d'un module ni d'un adaptateur (charges dynamiquement)
+  for (const f of liste) for (const i of f.importe) {
+    const cible = path.posix.join(path.posix.dirname(f.r), i);
+    if ((f.r.startsWith('adapters/') && cible.startsWith('modules/')) || (f.r.startsWith('core/') && /^(modules|adapters)\//.test(cible))) av.push(f.r + ' importe ' + cible + ' : le code commun va dans core/ (non bloquant).');
+  }
   for (const m of av) console.log('AVERTISSEMENT ' + m); // jamais bloquant : ni ko(), ni code de sortie
   console.log(n ? n + ' probleme(s).' : 'OK : ' + liste.length + ' fichiers controles, aucun secret, index a jour' + (av.length ? ' (' + av.length + ' avertissement(s))' : '') + '.');
   process.exitCode = n ? 1 : 0;

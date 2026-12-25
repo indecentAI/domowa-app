@@ -37,6 +37,7 @@ import { appairageEnCours } from './hubs.mjs';
  * @property {() => Promise<EtatMaj>} verifier lecture du depot au plus une fois par minute
  * @property {(b: any) => Promise<EtatMaj>} appliquer {confirm: true, cle}
  * @property {(b: any) => Promise<EtatMaj>} retour {confirm: true}
+ * @property {(b: any) => Promise<EtatMaj>} essai {actif: boolean} : canal d'essai
  */
 
 const JOUR = 24 * 3600 * 1000, MINUTE = 60 * 1000, DUREE_MAX = 5 * MINUTE;

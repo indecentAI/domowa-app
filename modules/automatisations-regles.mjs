@@ -7,7 +7,7 @@ import { reglage, ID_RE } from '../core/modele.mjs';
 
 export const LIMITES = Object.freeze({ regles: 50, conditions: 10, actions: 20, delai: 5 * 3600, depuis: 86400, repos: 86400, reposMin: 10, reposDefaut: 60, nom: 40, texte: 120, ids: 30, parmi: 20, decalage: 180, heures: 12, creneaux: 7 });
 export const ID_REGLE = /^[a-z0-9]{1,20}$/;
-export const ID_EQUIP = /^[a-z0-9_-]{1,40}:[A-Za-z0-9_.:-]{1,160}$/;
+const ID_EQUIP = /^[a-z0-9_-]{1,40}:[A-Za-z0-9_.:-]{1,160}$/;
 const ID_ELEMENT = /^[A-Za-z0-9_.:-]{1,201}$/;
 const ID_LIEU = /^l[a-z0-9]{3,11}$/;
 const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -18,15 +18,15 @@ export const CIELS = Object.freeze(['soleil', 'eclaircie', 'nuage', 'brouillard'
 export const PREVISIONS = Object.freeze(['temperature_max', 'temperature_min', 'pluie_prob']);
 export const DOMOWA = Object.freeze(['source_panne', 'meteo_panne', 'animation_en_cours']);
 // Transports (demande du 21/12 : « les rendre accessibles en conditions ») : minutes jusqu'au prochain départ d'un arrêt suivi (horaires théoriques), ligne en option
-export const MESURES_TRANSPORT = Object.freeze(['prochain']);
+const MESURES_TRANSPORT = Object.freeze(['prochain']);
 const ID_SUIVI = /^s[a-f0-9]{8}$/;
 // Clé d'une condition de transport dans l'instantané (inst.transports)
 export const cleTransport = (c) => c.suivi + '|' + (c.ligne || '');
-export const OPS_NOMBRE = Object.freeze(['<', '>', '<=', '>=', '=', '!=', 'entre', 'change']);
-export const OPS_CHOIX = Object.freeze(['=', '!=', 'parmi', 'change']);
-export const OPS_TEXTE = Object.freeze(['=', '!=', 'contient', 'change']);
-export const OPS_BOOLEEN = Object.freeze(['=', 'change']);
-export const TYPES_ACTION = Object.freeze(['capacite', 'lumieres', 'piece', 'tout_off', 'scene', 'scene_hub', 'animation', 'delai', 'automatisation', 'bandeau', 'notification']);
+const OPS_NOMBRE = Object.freeze(['<', '>', '<=', '>=', '=', '!=', 'entre', 'change']);
+const OPS_CHOIX = Object.freeze(['=', '!=', 'parmi', 'change']);
+const OPS_TEXTE = Object.freeze(['=', '!=', 'contient', 'change']);
+const OPS_BOOLEEN = Object.freeze(['=', 'change']);
+const TYPES_ACTION = Object.freeze(['capacite', 'lumieres', 'piece', 'tout_off', 'scene', 'scene_hub', 'animation', 'delai', 'automatisation', 'bandeau', 'notification']);
 
 const err = (m) => new HttpError(400, m);
 const nombre = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -35,7 +35,7 @@ const texte = (v, n) => typeof v === 'string' && v.trim().length >= 1 && [...v.t
 const minutes = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
 // Type de comparaison d'une capacité (référentiel) : nombre, booleen, choix, texte ; plage : nombre sur sa partie bas ou haut ; couleur et aucune : pas de condition
-export function typeCondition(cap) {
+function typeCondition(cap) {
   const d = definition(cap);
   if (!d || secrete(cap) || privee(cap)) return null;
   if (['nombre', 'booleen', 'choix', 'texte'].includes(d.type)) return d.type;
@@ -250,7 +250,7 @@ export function validerContre(descripteur, a) {
 }
 
 // Capacité d'un équipement (absorbées comprises : consigne avec sa mesure, ON/OFF tenu par un mode)
-export function capaciteDe(e, element, cap) {
+function capaciteDe(e, element, cap) {
   const cherche = (l) => {
     for (const k of Array.isArray(l) ? l : []) {
       if (!k || typeof k !== 'object') continue;
@@ -382,7 +382,7 @@ export function plageOuverte(p, maintenant) {
 // Si : groupe {mode: 'tous' (ET) | 'un' (OU), conditions: [condition | {groupe: groupe}]} (demande du 18/12 : « Si (A ou B) et (C ou (D et E)) ») ;
 // PROFONDEUR niveaux au plus (le Si compris), 1 élément au moins par groupe ; feuilles() : les conditions dans l'ordre de lecture (mémoire du moteur, Tester).
 // Règle sans groupe : forme d'avant inchangée (une version précédente la lit telle quelle).
-export const PROFONDEUR = 3;
+const PROFONDEUR = 3;
 function validerPlage(p) {
   const g = {};
   if (!p || typeof p !== 'object' || Array.isArray(p)) throw err('Plage invalide.');
@@ -398,7 +398,7 @@ function validerPlage(p) {
 }
 // Règle active maintenant d'après « Pendant » (aucun créneau : toujours)
 export const pendantOuvert = (r, maintenant) => (r.plages ? r.plages.some((p) => plageOuverte(p, maintenant)) : plageOuverte(r.plage, maintenant));
-export function validerQuand(q, niveau) {
+function validerQuand(q, niveau) {
   if (!q || typeof q !== 'object' || Array.isArray(q)) throw err('Conditions attendues.');
   if (!['tous', 'un'].includes(q.mode)) throw err('Choisissez ET ou OU.');
   if (!Array.isArray(q.conditions) || !q.conditions.length || q.conditions.length > LIMITES.conditions) throw err('Au moins une condition et une action sont nécessaires.');
@@ -441,7 +441,7 @@ export function evaluerRegle(r, inst, m, t, maintenant) {
   return { resultat: res, conditions: rs, declencher, ...(motif ? { motif } : {}) };
 }
 // Emballement : plus de MAX déclenchements dans FENETRE ms -> la règle est suspendue (réactivée par l'utilisateur)
-export const EMBALLEMENT = Object.freeze({ max: 10, fenetre: 10 * 60000 });
+const EMBALLEMENT = Object.freeze({ max: 10, fenetre: 10 * 60000 });
 export function emballee(historique, t) {
   const l = (historique || []).filter((x) => t - x < EMBALLEMENT.fenetre);
   return { liste: l, emballee: l.length > EMBALLEMENT.max };

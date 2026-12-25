@@ -14,7 +14,7 @@ import { privee } from '../../core/reseau.mjs';
 import { lireStrict, ecrireJson, signalerIllisible } from '../../core/outils.mjs';
 
 export const MAX = 256 * 1024;
-export const DELAI = 4000;
+const DELAI = 4000;
 export const erreurCode = (code, extra) => Object.assign(new Error(code), { code }, extra || {});
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 // ha1 (documentation « Authentication ») : jamais le mot de passe lui-même sur disque
@@ -44,7 +44,7 @@ const nonces = new Map();
 let compteur = 1;
 
 // Chaîne de confiance Shelly : donnees/shelly-confiance.json {v: 1, pem, ajoute_le} (certificats publics seulement, sans secret ; absent = aucune ; illisible : aucune, jamais réécrit, 409)
-export const CONFIANCE = 'shelly-confiance.json';
+const CONFIANCE = 'shelly-confiance.json';
 const PEM_RE = /-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+?-----END CERTIFICATE-----/g;
 // Texte collé -> {pem, certificats: [{sujet, expire}]} ; lève SH_CONFIANCE_* (clé privée, rien de lisible, autre chose qu'une autorité, expiré, plus de 8)
 export function validerConfiance(texte) {

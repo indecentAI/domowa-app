@@ -1,4 +1,4 @@
-// @zone homeassistant equipements | Historique de Home Assistant (etape historique-presence, contrat « Historique » de .claude/rules/equipements.md) : GET /api/history/period/<debut> (documentation REST,
+// @zone homeassistant equipements | Historique de Home Assistant (etape historique-presence, contrat « Historique » de .claude/rules/historique.md) : GET /api/history/period/<debut> (documentation REST,
 // contributors.home-assistant.io/core/internals/rest-api, lue le 23/12/2026) : filter_entity_id (obligatoire, entites separees par des virgules), end_time (encode), minimal_response (state et
 // last_changed seulement entre le premier et le dernier etat), no_attributes. Reponse : une liste d'etats par entite ; le premier etat porte entity_id. Une seule requete par lecture de la
 // fiche ; rien n'est garde. Entite exclue de l'enregistreur de Home Assistant : aucune liste, serie sans point.

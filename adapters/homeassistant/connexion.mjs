@@ -85,17 +85,21 @@ export const ACTIONS = Object.freeze([
 ]);
 // V2.6 etape scenes-dans-hub : creer une scene (scenes.mjs) ; identifiant = heure en ms, comme l'editeur de Home Assistant ; seule ecriture REST hors actions
 export const SCENE_CONFIG = /^\/api\/config\/scene\/config\/\d{13}$/;
+// Etape type-hub (types.mjs, code de HA components/config/config_entries.py lu le 24/12/2026, require_admin) : dialogue de configuration (ouvrir, repondre, annuler) et suppression d'une entree
+const CONFIG = { POST: /^\/api\/config\/config_entries\/flow(\/[A-Za-z0-9_-]{1,64})?$/, DELETE: /^\/api\/config\/config_entries\/(flow|entry)\/[A-Za-z0-9_-]{1,64}$/ };
 // GET vers une adresse donnee (appairage) ou celle du fichier ; -> JSON. Codes : HA_RESEAU, HA_DELAI, HA_JETON (401, 403), HA_REDIRECTION (3xx), HA_HTTP (autre statut, statut),
 // HA_REPONSE (pas du JSON), HA_TROP (plus de 8 Mo).
 export const obtenir = (chemin, opts = {}) => demande('GET', chemin, null, opts);
 // POST d'une action (une seule fois : aucune connexion gardee, aucun renvoi, meme sur delai depasse : resultat inconnu, l'appelant relit). Statut hors 2xx : HA_REFUS (statut).
 // Corps de la reponse ignore (seul le statut compte) ; 10 s au plus (Home Assistant repond quand l'action est faite).
 export const envoyer = (chemin, corps, opts = {}) => demande('POST', chemin, corps, Object.assign({ delai: 10000 }, opts));
-function demande(methode, chemin, corps, { adresse, port, jeton, delai = 8000 } = {}) {
+// Reponse lue en JSON ; 401 : jeton accepte en lecture mais non administrateur ; jamais renvoyee
+export const configurer = (methode, chemin, corps) => demande(methode, chemin, corps, { delai: 10000, configuration: true }).catch((e) => { throw e && e.code === 'HA_JETON' ? erreurCode('HA_ADMIN') : e && e.code === 'HA_REFUS' && e.statut === 404 ? erreurCode('HA_TYPE') : e; });
+function demande(methode, chemin, corps, { adresse, port, jeton, delai = 8000, configuration = false } = {}) {
   return new Promise((resolve, reject) => {
     let t, texte = null;
     try {
-      if (methode === 'GET' ? !CHEMINS.some((re) => re.test(chemin)) : !(ACTIONS.includes(chemin) || SCENE_CONFIG.test(chemin))) throw erreurCode('HA_CHEMIN');
+      if (configuration ? !(CONFIG[methode] && CONFIG[methode].test(chemin)) : methode === 'GET' ? !CHEMINS.some((re) => re.test(chemin)) : !(ACTIONS.includes(chemin) || SCENE_CONFIG.test(chemin))) throw erreurCode('HA_CHEMIN');
       if (methode === 'POST') texte = JSON.stringify(corps);
       t = adresse ? { adresse, port, jeton } : cible();
       if (!privee(t.adresse) || !portValide(t.port)) throw erreurCode('HA_ADRESSE');
@@ -111,8 +115,8 @@ function demande(methode, chemin, corps, { adresse, port, jeton, delai = 8000 } 
       const morceaux = []; let taille = 0;
       res.on('data', (c) => { taille += c.length; if (taille > MAX) { fin(erreurCode('HA_TROP')); req.destroy(); return; } morceaux.push(c); });
       res.on('end', () => {
-        if (s < 200 || s >= 300) { fin(erreurCode(methode === 'POST' ? 'HA_REFUS' : 'HA_HTTP', { statut: s })); return; }
-        if (methode === 'POST') { fin(null, true); return; }
+        if (s < 200 || s >= 300) { fin(erreurCode(methode !== 'GET' ? 'HA_REFUS' : 'HA_HTTP', { statut: s })); return; }
+        if (methode === 'POST' && !configuration) { fin(null, true); return; }
         try { fin(null, JSON.parse(Buffer.concat(morceaux).toString('utf8'))); } catch (e) { fin(erreurCode('HA_REPONSE')); }
       });
       res.on('error', () => fin(erreurCode('HA_RESEAU')));
@@ -168,6 +172,8 @@ export function erreur(e) {
   if (code === 'HA_APPAREIL_ABSENT') return [404, 'Appareil introuvable dans le registre de Home Assistant.'];
   if (code === 'HA_ADMIN') return [502, 'Home Assistant refuse : le jeton doit être celui d\'un utilisateur administrateur.'];
   if (code === 'HA_SCENES') return [502, 'Home Assistant ne propose pas son éditeur de scènes (« default_config: » absent de configuration.yaml ?).'];
+  if (code === 'HA_ENTITE') return [409, 'Appareil introuvable dans le registre de Home Assistant : son type ne peut pas y être changé.'];
+  if (code === 'HA_TYPE') return [502, 'Home Assistant ne trouve pas ce changement de type (déjà modifié, ou intégration « switch_as_x » absente).'];
   if (code === 'HA_ZONE') return [409, 'Home Assistant refuse de changer la zone de cet appareil.'];
   if (code === 'HA_ZONE_ENTITE') return [409, 'Cet appareil n\'a pas d\'identifiant unique dans Home Assistant : il ne peut pas y être rangé dans une zone.'];
   if (code === 'HA_ZONE_NOM') return [409, 'Home Assistant refuse ce nom de zone (déjà pris ?).'];

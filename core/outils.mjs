@@ -17,6 +17,8 @@ export const log = (...a) => console.log(new Date().toISOString(), ...a);
 let detaille = false;
 export const journalDetaille = (v) => { if (v !== undefined) detaille = v === true; return detaille; };
 export const detail = (...a) => { if (detaille) log('[détail]', ...a); };
+// Texte non vide, sans espaces aux bords, n caracteres au plus ; sinon null
+export const texte = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Version installee (fichier VERSION, 20 caracteres au plus) ou null s'il manque ; lue au demarrage par les modules qui la donnent au client.
 export function versionInstallee() {

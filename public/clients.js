@@ -99,7 +99,7 @@
     ["Admin seulement : réglages communs", [
       "Pièces : créer, renommer, supprimer, ranger ; plan, dimensions et widgets d'une pièce.",
       "Organisation de l'accueil, thèmes partagés, catégorie d'un appareil, appareils visibles, préréglages des stores.",
-      "Hubs : rechercher, connecter, déconnecter ; compte SmartThings ; renommer une scène de Home Assistant.",
+      "Hubs : rechercher, connecter, déconnecter ; compte SmartThings ; renommer une scène de Home Assistant ; changer le type d'un appareil sur le hub.",
       "Caméras : ajouter, rechercher, renommer, supprimer."]],
     ["Admin seulement : suppressions", [
       "Supprimer une scène, une animation, une couleur ou une caméra."]],

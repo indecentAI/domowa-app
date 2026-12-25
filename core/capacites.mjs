@@ -212,7 +212,7 @@ export function trier(liste) {
 
 // Absorption (contrat « Capacités ») : une capacite qui declare associee (cap du meme element) l'affiche dans son widget ; ON/OFF absorbe par un mode du meme element dont une option a le code 'off'.
 // Rend des copies : l'absorbante porte absorbees [capacite...], l'absorbee n'est plus dans la liste. Aucune entree n'est modifiee.
-export function absorber(liste) {
+function absorber(liste) {
   const l = (liste || []).map((c) => ({ ...c }));
   const prises = new Set();
   const prendre = (hote, cap) => {

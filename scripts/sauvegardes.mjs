@@ -35,7 +35,7 @@ export function lister(dir = DIR) {
 // (10 dernieres automatiques seulement), supprimee a la main (supprimer) ; MAX_MANUELLES au plus. Nom affiche (etiquette) : manuelle, celui choisi par l'utilisateur
 // (sauvegardes/etiquettes.json {v: 1, etiquettes: {archive: nom}}, sans secret ; defaut « Manuelle - N », N : rang du jour) ; automatique, « Auto - <motif> » (LIBELLES).
 export const MANUELLE = 'manuelle', MAX_AUTO = 10, MAX_MANUELLES = 50, ETIQUETTES = 'etiquettes.json', ETIQUETTE_MAX = 40;
-export const LIBELLES = { '': 'redémarrage serveur', 'avant-restauration': 'restauration', 'avant-reinitialisation': 'réinitialisation usine', 'mise-a-jour': 'mise à jour' };
+const LIBELLES = { '': 'redémarrage serveur', 'avant-restauration': 'restauration', 'avant-reinitialisation': 'réinitialisation usine', 'mise-a-jour': 'mise à jour' };
 export function etiquetteDe(x, et = {}) {
   if (x.motif === MANUELLE) return typeof et[x.nom] === 'string' && et[x.nom] ? et[x.nom] : 'Manuelle';
   return 'Auto - ' + (LIBELLES[x.motif || ''] || String(x.motif).replace(/-/g, ' '));
@@ -134,8 +134,8 @@ export function restaurer(nom, { dir = DIR, donnees = DONNEES, fichier } = {}) {
 // (appareils autorises et mode distant : l'appareil qui lance la remise garde l'acces). Les reglages de LISTE reviennent par la sauvegarde « avant-reinitialisation ». Rend {ok, retires}.
 export const GARDES = ['smartthings-reglage.json'];
 export const CONNEXIONS = ['dirigera-token.txt', 'homeassistant-token.txt', 'homeassistant.json'];
-export const DOSSIERS = ['camera-secrets'];
-export const A_EFFACER = LISTE.filter((n) => !GARDES.includes(n)).concat(CONNEXIONS, DOSSIERS);
+const DOSSIERS = ['camera-secrets'];
+const A_EFFACER = LISTE.filter((n) => !GARDES.includes(n)).concat(CONNEXIONS, DOSSIERS);
 export const resteAEffacer = (donnees = DONNEES) => A_EFFACER.some((n) => fs.existsSync(path.join(donnees, n)));
 export function reinitialiser({ donnees = DONNEES } = {}) {
   const retires = [];

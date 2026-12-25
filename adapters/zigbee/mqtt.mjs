@@ -18,7 +18,7 @@ export function connect(id, keepalive = 30) {
   const v = Buffer.concat([chaine('MQTT'), Buffer.from([4, 0x02]), Buffer.from([keepalive >> 8, keepalive & 255])]);
   return paquet(0x10, Buffer.concat([v, chaine(id)]));
 }
-export function subscribe(pid, sujets) {
+function subscribe(pid, sujets) {
   return paquet(0x82, Buffer.concat([Buffer.from([pid >> 8, pid & 255]), ...sujets.map((t) => Buffer.concat([chaine(t), Buffer.from([0])]))]));
 }
 export const publish = (sujet, charge, retain = false) => paquet(0x30 | (retain ? 1 : 0), Buffer.concat([chaine(sujet), Buffer.from(charge, 'utf8')]));

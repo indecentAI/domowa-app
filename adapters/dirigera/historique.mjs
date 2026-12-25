@@ -1,4 +1,4 @@
-// @zone appareils equipements | Historique d'un capteur de presence DIRIGERA (etape historique-presence, contrat « Historique » de .claude/rules/equipements.md) : journal d'activite du hub
+// @zone appareils equipements | Historique d'un capteur de presence DIRIGERA (etape historique-presence, contrat « Historique » de .claude/rules/historique.md) : journal d'activite du hub
 // (activityLog.list({deviceId, limit}) de la bibliotheque 2.2.1, dist/api/activityLog.js : GET activitylog ; entree {id, name, deviceType, deviceId, timestamp, value?}), sinon memoire du serveur
 // (evenements.mjs : passages). La documentation de la bibliotheque ne cite que les capteurs d'ouverture : le journal n'est retenu pour un capteur que s'il donne des valeurs booleennes
 // dans les deux sens (vrai et faux) ; sinon, ou si le hub ne connait pas la route, memoire. Contenu jamais journalise.

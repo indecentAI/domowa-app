@@ -6,7 +6,7 @@
 import { HttpError } from '../../core/http.mjs';
 import { log, borne, nouvelId } from '../../core/outils.mjs';
 import { privee, rechercherMdns, ADRESSE_REFUSEE } from '../../core/reseau.mjs';
-import { salle } from '../../modules/pieces-registre.mjs';
+import { salle } from '../../core/pieces-registre.mjs';
 import { info, rpc, ha1De, oublierNonce, lireConfiance, ecrireConfiance } from './client.mjs';
 import { versModele, versEquipement, elementDe, elementId, sorties, USAGES, RID_RE } from './modele.mjs';
 import { lire, modifier, ecrireHa1, lireHa1, effacerHa1, MAX_APPAREILS } from './registre.mjs';

@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 
 export const CMD = Object.freeze({ NEG_DEBUT: 3, NEG_REPONSE: 4, NEG_FIN: 5, COMMANDE: 7, ETAT: 8, BATTEMENT: 9, LECTURE: 10, COMMANDE_34: 13, LECTURE_34: 16 });
 export const VERSIONS = Object.freeze(['3.3', '3.4', '3.5']);
-export const TRAME_MAX = 65536;
+const TRAME_MAX = 65536;
 const SANS_ENTETE = new Set([CMD.NEG_DEBUT, CMD.NEG_REPONSE, CMD.NEG_FIN, CMD.BATTEMENT, CMD.LECTURE, CMD.LECTURE_34]);
 const err = (code) => Object.assign(new Error(code), { code });
 

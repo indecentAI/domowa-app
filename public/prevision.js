@@ -55,18 +55,22 @@
     for (i = 0; i < APP.devices.length; i++) if (APP.devices[i].isOn === true) items.push({ id: APP.devices[i].id, st: { on: false } });
     return items;
   });
+  // Etat attendu d'une lampe d'une scene (ligne de lights : valeurs utiles seulement, aucune si OFF) ; commun a la prevision, a la verification (scenes.js) et a la scene active (home.js)
+  APP.etatDeScene = function (l) {
+    var st = { on: l.on };
+    if (!l.on) return st;
+    if (l.level !== undefined) st.level = l.level;
+    if (l.mode === "color") { st.mode = "color"; st.hue = l.hue; st.sat = l.sat; }
+    else if (l.mode === "temperature") { st.mode = "temperature"; st.kelvin = l.kelvin; }
+    return st;
+  };
   APP.prevoir(/^\/api\/scenarios\/([a-z0-9]{1,20})\/apply$/, function (m) {
-    var items = [], i, s, l, st;
+    var items = [], i, s, l;
     s = APP.find(APP.scenes || [], m[1]);
     if (!s || !s.lights) return null;
     for (i = 0; i < s.lights.length; i++) {
-      l = s.lights[i]; st = { on: l.on };
-      if (l.on) {
-        if (l.level !== undefined) st.level = l.level;
-        if (l.mode === "color") { st.mode = "color"; st.hue = l.hue; st.sat = l.sat; }
-        else if (l.mode === "temperature") { st.mode = "temperature"; st.kelvin = l.kelvin; }
-      }
-      items.push({ id: l.id, st: st });
+      l = s.lights[i];
+      items.push({ id: l.id, st: APP.etatDeScene(l) });
     }
     return items;
   });

@@ -4,8 +4,10 @@
 // Seules les adresses privees des sous-reseaux locaux de la tablette sont acceptees (pas de SSRF).
 // Utilisation : const job = lancer(); liste(job) donne les resultats au fil de l'eau ; job.annuler() ; await job.promesse.
 // Sources remplacables (essais unitaires, qualite 2026-11-11) : lancer({sources, balayage}) ; chaque source recoit le job et y ajoute ses resultats par ajoute().
-// Lecture des reponses (qualite 2026-11-13) : lireOnvif, lireMdns, lireSsdp, fonctions pures essayees sur des reponses types (banc/unitaires/decouverte.test.mjs).
+// Lecture des reponses (qualite 2026-11-13) : lireOnvif, lireMdns, lireSsdp, entetesSsdp, fonctions pures essayees sur des reponses types (banc/unitaires/decouverte.test.mjs).
+import dgram from 'node:dgram';
 import fs from 'node:fs';
+import os from 'node:os';
 import net from 'node:net';
 import http from 'node:http';
 import path from 'node:path';
@@ -87,7 +89,7 @@ export function lireMdns(type, s, connu) {
   if (connu(ip) || MOTIF_CAMERA.test(t)) return { ip, infos: { nom: s.name, texte: t } };
   return null;
 }
-// SSDP (node-ssdp) : en-tetes SERVER, ST, USN ; retenu si l'adresse est deja connue ou si le texte evoque une camera. -> infos ou null
+// SSDP : en-tetes SERVER, ST, USN ; retenu si l'adresse est deja connue ou si le texte evoque une camera. -> infos ou null
 export function lireSsdp(h, adresse, connu) {
   const t = [h.SERVER, h.ST, h.USN].join(' ');
   if (adresse && (connu(adresse) || MOTIF_CAMERA.test(t))) return { proto: 'ssdp', texte: t };
@@ -136,19 +138,38 @@ function mdns(job) {
 }
 
 // ---------- source 3 : SSDP ----------
+// Recherche SSDP (UPnP Device Architecture 1.1, « Search request with M-SEARCH ») par node:dgram : un envoi par interface IPv4, reponses recues sur le meme socket, rien n'ecoute le port 1900.
+// Remplace la bibliotheque node-ssdp (paquet ip vulnerable : GHSA-2p57-rm9w-gvfp).
+const SSDP = { adresse: '239.255.255.250', port: 1900 };
+// En-tetes d'une reponse « HTTP/1.1 200 OK » (noms en majuscules) ; autre message : null
+export function entetesSsdp(message) {
+  const [tete, ...lignes] = String(message).split('\r\n');
+  if (!/^HTTP\/\d\.\d \d+ /.test(tete)) return null;
+  const h = {};
+  for (const l of lignes) { const i = l.indexOf(':'); if (i > 0) h[l.slice(0, i).toUpperCase()] = l.slice(i + 1).trim(); }
+  return h;
+}
+// recevoir(entetes, adresse) a chaque reponse ; rend fermer(). Erreur levee seulement sans aucune interface ; une interface qui refuse la multidiffusion est sautee.
+export function chercherSsdp(recevoir, vers = SSDP) {
+  const adresses = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
+  if (!adresses.length) throw new Error('aucune interface reseau');
+  const demande = Buffer.from(['M-SEARCH * HTTP/1.1', 'HOST: ' + SSDP.adresse + ':' + SSDP.port, 'ST: ssdp:all', 'MAN: "ssdp:discover"', 'MX: 3', '', ''].join('\r\n'));
+  const sockets = adresses.map((adresse) => {
+    const s = dgram.createSocket('udp4');
+    s.on('error', () => {});
+    s.on('message', (m, rinfo) => { const h = entetesSsdp(m); if (h) recevoir(h, rinfo.address); });
+    s.bind(0, () => { try { s.setMulticastInterface(adresse); s.setMulticastTTL(4); s.send(demande, vers.port, vers.adresse, () => {}); } catch (e) { /* interface sans multidiffusion */ } });
+    return s;
+  });
+  return () => sockets.forEach((s) => { try { s.close(); } catch (e) { /* deja ferme */ } });
+}
 function ssdp(job) {
   return new Promise((resolve) => {
-    let c;
-    try { const { Client } = require('node-ssdp'); c = new Client(); c.on('error', () => {}); } catch (e) { erreur(job, 'SSDP : bibliotheque "node-ssdp" absente (npm install).'); return resolve(); }
-    const fin = () => { try { c.stop(); } catch (e) { /* rien */ } resolve(); };
-    c.on('response', (h, code, rinfo) => {
-      try {
-        const infos = lireSsdp(h, rinfo && rinfo.address, (ip) => job.resultats.has(ip));
-        if (infos) ajoute(job, rinfo.address, 'ssdp', infos);
-      } catch (e) { /* reponse illisible */ }
-    });
-    try { c.search('ssdp:all'); } catch (e) { erreur(job, 'SSDP : ' + (e && e.message)); return fin(); }
-    attendre(DUREE_SOURCES_MS - 1000, job.ctrl.signal).then(fin);
+    let fermer;
+    try {
+      fermer = chercherSsdp((h, adresse) => { const infos = lireSsdp(h, adresse, (ip) => job.resultats.has(ip)); if (infos) ajoute(job, adresse, 'ssdp', infos); });
+    } catch (e) { erreur(job, 'SSDP : ' + (e && e.message)); return resolve(); }
+    attendre(DUREE_SOURCES_MS - 1000, job.ctrl.signal).then(() => { fermer(); resolve(); });
   });
 }
 

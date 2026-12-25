@@ -18,7 +18,7 @@ export const PAS = Number.isInteger(PAS_BANC) && PAS_BANC >= 1000 && PAS_BANC <=
 export const ILLISIBLE = 'Automatisations illisibles sur le serveur (automatisations.json) : rien n\'a été enregistré.';
 
 // Fichier : {v: 1, actif, regles} ; absent = aucune règle, interrupteur général ON ; illisible = aucune règle active, jamais réécrit, écritures 409
-export function lireFichier(lire = lireStrict) {
+function lireFichier(lire = lireStrict) {
   const r = lire(FICHIER);
   if (r.etat === 'absent') return { actif: true, regles: [], lisible: true };
   const v = r.valeur;

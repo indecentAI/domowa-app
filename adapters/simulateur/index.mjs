@@ -10,7 +10,7 @@ import { lireStrict, signalerIllisible, ecrireJson, log } from '../../core/outil
 import { HttpError } from '../../core/http.mjs';
 import { creerMemoire, demandes as aSuivre } from '../../core/historique.mjs';
 import { invalider, invaliderEquipements, pieces } from '../../core/appareils.mjs';
-import { lireRegistre, estLocale } from '../../modules/pieces-registre.mjs';
+import { lireRegistre, estLocale } from '../../core/pieces-registre.mjs';
 import { SOURCES, lireReglage, ecrireReglage } from './modele.mjs';
 import { creerHub } from './dirigera.mjs';
 import { creerHa } from './homeassistant.mjs';

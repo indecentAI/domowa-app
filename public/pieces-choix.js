@@ -55,7 +55,7 @@
     b.innerHTML = '<span class="pc-pasic">' + (meme ? dessin(ps[0].icone, 18) : AUTRES_SVG) + '</span><span class="pc-pasnom"></span><span class="pc-chev">' + CHEVRON + "</span>";
     b.querySelector(".pc-pasnom").textContent = meme ? ps[0].nom : "Pièces différentes";
     b.title = "Ranger dans une pièce"; b.setAttribute("aria-label", "Pièce : " + (meme ? ps[0].nom : "différentes") + ". Ranger dans une pièce");
-    b.onclick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); if (APP.admin()) ouvrir(l, nom); }; // V2.3 étape droits : ranger, réservé à un appareil Admin (la pastille reste lisible)
+    b.onclick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); if (APP.admin()) ouvrir(l); }; // V2.3 étape droits : ranger, réservé à un appareil Admin (la pastille reste lisible)
     // V2.4 étape piece-plan (décision du 04/12) : appareil mobile (traceur, personne : fixe) toujours dans « Autres », pastille sans fenêtre « Ranger »
     if (l.some((id) => (APP.piecesAutres || []).some((a) => a.id === id && a.fixe))) {
       b.classList.add("pc-fixe"); b.setAttribute("aria-disabled", "true"); b.title = "Appareil mobile : toujours dans « Autres »";
@@ -66,7 +66,7 @@
   }
 
   // ---------- fenêtre « Ranger » ----------
-  let root = null, body = null, etat = null, ids = [], titreNom = "", choix = undefined, envoi = false, erreur = "", arme = false, armeT = null;
+  let root = null, body = null, etat = null, ids = [], choix = undefined, envoi = false, erreur = "", arme = false, armeT = null;
   const cible = () => (etat && etat.cibles && etat.cibles[0]) || null;
   function pieces() {
     const c = cible(), l = [];
@@ -96,9 +96,9 @@
     if (!root || envoi) return;
     desarmer(); root.remove(); root = null; body = null; etat = null; choix = undefined; erreur = "";
   }
-  function ouvrir(l, nom) {
+  function ouvrir(l) {
     if (root) return;
-    ids = [].concat(l); titreNom = nom || ""; choix = undefined; erreur = ""; envoi = false; desarmer();
+    ids = [].concat(l); choix = undefined; erreur = ""; envoi = false; desarmer();
     ({ root, body } = APP.pieces.cadre({ id: "pcFenetre", panneau: "pc-panel", corps: "pc-body", titre: "Ranger", fermer })); // cadre commun (pieces.js)
     body.appendChild(el("div", "hb-note", "Lecture des pièces…"));
     charger();

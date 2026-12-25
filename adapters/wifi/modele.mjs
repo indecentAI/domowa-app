@@ -13,7 +13,7 @@ export const CANAUX_MAX = 16;
 export const elementId = (rid, n) => 'wifi-' + rid + '-' + n;
 const ELEMENT = /^wifi-([a-z0-9]{6,20})-([0-9]{1,2})$/;
 // Élément : canal (n de 0 à 15) ou bouton ESPHome (n de 20 à 35, étape infrarouge)
-export const BOUTONS = Object.freeze({ base: 20, max: 16 });
+const BOUTONS = Object.freeze({ base: 20, max: 16 });
 export const estBouton = (n) => n >= BOUTONS.base && n < BOUTONS.base + BOUTONS.max;
 export function elementDe(id) { const m = ELEMENT.exec(String(id)); return m && (Number(m[2]) < CANAUX_MAX || estBouton(Number(m[2]))) ? { rid: m[1], n: Number(m[2]) } : null; }
 const nb = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);

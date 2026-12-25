@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { privee } from '../../core/reseau.mjs';
 import { CMD, encoder, decouper, decoder, cleSession, sceau } from './trames.mjs';
 
-export const PORT = 6668;
+const PORT = 6668;
 const BATTEMENT = 10000, SILENCE = 25000, REPOS = 60000;
 const err = (code) => Object.assign(new Error(code), { code });
 // Points demandés un à un aux appareils qui refusent la lecture générale (« data unvalid »)

@@ -310,7 +310,7 @@
     $("plTete").classList.toggle("pl-org", !!org);
     // Étape piece-retour (demande du 06/12) : flèche de retour (écran précédent de la pile, comme le Retour d'Android, sinon l'accueil) ; la barre reste montrée
     // dans une pièce sans appareil, réduite à ce bouton et à « Widgets » (classe pl-vide)
-    var bar = document.querySelector(".selbar"), cmd = $("plCmd");
+    var bar = document.querySelector(".selbar");
     $("plRetour").style.display = flow ? "none" : "";
     bar.style.display = v.length || !flow ? "" : "none";
     bar.classList.toggle("pl-vide", !v.length);

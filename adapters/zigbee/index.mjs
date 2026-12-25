@@ -8,13 +8,13 @@
 import { HttpError } from '../../core/http.mjs';
 import { log, borne, nouvelId } from '../../core/outils.mjs';
 import { creerMemoire, demandes as aSuivre } from '../../core/historique.mjs';
-import { salle } from '../../modules/pieces-registre.mjs';
+import { salle } from '../../core/pieces-registre.mjs';
 import { Client } from './mqtt.mjs';
 import { decrire, messageSet, versModele, versEquipement, elementDe, elementId, groupes, usageDe, USAGES } from './modele.mjs';
 import { lire, modifier, MAX_APPAREILS } from './registre.mjs';
 
-export const PORT = 1883;
-export const BASE = 'zigbee2mqtt';
+const PORT = 1883;
+const BASE = 'zigbee2mqtt';
 const NOUVEAUX_MS = 15 * 60000;
 const maintenant = () => new Date().toISOString();
 

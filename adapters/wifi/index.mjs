@@ -5,7 +5,7 @@
 import { HttpError } from '../../core/http.mjs';
 import { log, borne, nouvelId } from '../../core/outils.mjs';
 import { privee, rechercherMdns, ADRESSE_REFUSEE } from '../../core/reseau.mjs';
-import { salle } from '../../modules/pieces-registre.mjs';
+import { salle } from '../../core/pieces-registre.mjs';
 import { oublier } from './client.mjs';
 import * as tasmota from './tasmota.mjs';
 import * as esphome from './esphome.mjs';

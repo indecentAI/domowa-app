@@ -129,6 +129,42 @@ export const nomPropre = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f
 export const couleur = (s) => (/^[0-9a-fA-F]{6}$/.test(s || '') ? s.toUpperCase() : null);
 export function exiger(zip, nom) { const e = zip.get(nom); if (!e) throw new Error('fichier ' + nom + ' absent du réseau'); return e; }
 
+// Lignes (routes.txt) retenues par garde(id) -> {id: {court, long, type, couleur, texte}}
+export async function lireLignes(fichier, zip, garde) {
+  const lignes = {};
+  await lireCsv(fluxZip(fichier, exiger(zip, 'routes.txt')), (r, col) => {
+    const id = v(r, col, 'route_id');
+    if (!garde(id)) return;
+    lignes[id] = { court: nomPropre(v(r, col, 'route_short_name'), 12), long: nomPropre(v(r, col, 'route_long_name'), 80), type: Number(v(r, col, 'route_type')) || 0,
+      couleur: couleur(v(r, col, 'route_color')), texte: couleur(v(r, col, 'route_text_color')) };
+  });
+  return lignes;
+}
+const JOURS_GTFS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+// Calendriers (calendar.txt et calendar_dates.txt, l'un des deux au moins) des services retenus par garde(id) -> {id: {jours: '1111100', debut, fin, plus: [dates], moins: [dates]}}
+export async function lireCalendriers(fichier, zip, garde) {
+  const services = {};
+  const sv = (id) => services[id] || (services[id] = { jours: '0000000', debut: null, fin: null, plus: [], moins: [] });
+  if (zip.has('calendar.txt')) {
+    await lireCsv(fluxZip(fichier, zip.get('calendar.txt')), (r, col) => {
+      const id = v(r, col, 'service_id');
+      if (!garde(id)) return;
+      const s = sv(id);
+      s.jours = JOURS_GTFS.map((j) => (v(r, col, j) === '1' ? '1' : '0')).join('');
+      s.debut = v(r, col, 'start_date') || null; s.fin = v(r, col, 'end_date') || null;
+    });
+  }
+  if (zip.has('calendar_dates.txt')) {
+    await lireCsv(fluxZip(fichier, zip.get('calendar_dates.txt')), (r, col) => {
+      const id = v(r, col, 'service_id'), d = v(r, col, 'date'), e = v(r, col, 'exception_type');
+      if (!garde(id) || !/^\d{8}$/.test(d)) return;
+      (e === '1' ? sv(id).plus : e === '2' ? sv(id).moins : []).push(d);
+    });
+  }
+  if (!zip.has('calendar.txt') && !zip.has('calendar_dates.txt')) throw new Error('calendrier absent du réseau');
+  return services;
+}
+
 // Index d'un réseau installé : {tz, arrets: [{id, nom, lat?, lon?}] (stations, ou arrêts sans station ; position du réseau arrondie à 1e-5°, jamais envoyée hors de cet appareil), lignes: n} ; lève si stops.txt, routes.txt ou agency.txt manquent
 export async function indexer(fichier) {
   const zip = lireZip(fichier);
@@ -273,38 +309,14 @@ export async function extraire(fichier, arretIds, avance = () => {}, versIds0 = 
   }
   departs.sort((a, b) => a[0] - b[0]);
   const plans = await plansDe(fichier, zip, passages, courses, suite, dirIdx, ids, versIds, noms, parents);
-  const lignes = {};
-  await lireCsv(fluxZip(fichier, exiger(zip, 'routes.txt')), (r, col) => {
-    const id = v(r, col, 'route_id');
-    if (!routesVues.has(id)) return;
-    lignes[id] = { court: nomPropre(v(r, col, 'route_short_name'), 12), long: nomPropre(v(r, col, 'route_long_name'), 80), type: Number(v(r, col, 'route_type')) || 0,
-      couleur: couleur(v(r, col, 'route_color')), texte: couleur(v(r, col, 'route_text_color')) };
-  });
-  const services = {};
-  const sv = (id) => services[id] || (services[id] = { jours: '0000000', debut: null, fin: null, plus: [], moins: [] });
-  if (zip.has('calendar.txt')) {
-    await lireCsv(fluxZip(fichier, zip.get('calendar.txt')), (r, col) => {
-      const id = v(r, col, 'service_id');
-      if (!servicesVus.has(id)) return;
-      const s = sv(id);
-      s.jours = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((j) => (v(r, col, j) === '1' ? '1' : '0')).join('');
-      s.debut = v(r, col, 'start_date') || null; s.fin = v(r, col, 'end_date') || null;
-    });
-  }
-  if (zip.has('calendar_dates.txt')) {
-    await lireCsv(fluxZip(fichier, zip.get('calendar_dates.txt')), (r, col) => {
-      const id = v(r, col, 'service_id'), d = v(r, col, 'date'), e = v(r, col, 'exception_type');
-      if (!servicesVus.has(id) || !/^\d{8}$/.test(d)) return;
-      (e === '1' ? sv(id).plus : e === '2' ? sv(id).moins : []).push(d);
-    });
-  }
-  if (!zip.has('calendar.txt') && !zip.has('calendar_dates.txt')) throw new Error('calendrier absent du réseau');
+  const lignes = await lireLignes(fichier, zip, (id) => routesVues.has(id));
+  const services = await lireCalendriers(fichier, zip, (id) => servicesVus.has(id));
   return { v: 1, arret: { id: arretId, nom: nomArret || arretId, ...(dep.length > 1 ? { ids: dep } : {}) }, ...(versIds ? { vers: { id: versId, nom: noms.get(versId) || versId, ...(arr.length > 1 ? { ids: arr } : {}) } } : {}), tz, lignes, services, directions: dirs, departs, plans, courses: tripsL, quais: [...ids] };
 }
 
 // ---------- Prochains départs (pur) ----------
 // Date et secondes depuis minuit de « maintenant » dans le fuseau du réseau (Intl) ; fuseau inconnu : heure locale de cet appareil
-export function horlogeLocale(maintenant, tz) {
+function horlogeLocale(maintenant, tz) {
   let p = null;
   if (tz) {
     try {
@@ -317,7 +329,7 @@ export function horlogeLocale(maintenant, tz) {
   return { jour: p.year + p.month + p.day, s: Number(p.hour) * 3600 + Number(p.minute) * 60 + Number(p.second) };
 }
 // Jour (AAAAMMJJ) décalé de n jours ; jour de la semaine (0 = lundi)
-export function decaler(jour, n) {
+function decaler(jour, n) {
   const d = new Date(Date.UTC(+jour.slice(0, 4), +jour.slice(4, 6) - 1, +jour.slice(6, 8) + n));
   return d.getUTCFullYear() + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0');
 }

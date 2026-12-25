@@ -47,7 +47,7 @@ export function ecrirePref(id, changer, maintenant = new Date().toISOString()) {
   enregistrer(f.execution, garde);
 }
 const enregistrer = (execution, scenes) => ecrireJson(FICHIER, { v: 1, ...(execution ? {} : { execution: false }), scenes }, 1);
-export const SANS_EXECUTION = 'Scènes du hub désactivées dans Domowa (onglet Scènes).';
+const SANS_EXECUTION = 'Scènes du hub désactivées dans Domowa (onglet Scènes).';
 // Lancer une scene du hub, seul chemin (tuile, favori, automatisation) : refuse quand l'execution est coupee
 export async function lancerSceneHub(id, options) {
   if (!lirePrefs().execution) throw new HttpError(409, SANS_EXECUTION);

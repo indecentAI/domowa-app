@@ -14,12 +14,12 @@ import crypto from 'node:crypto';
 import { requete, chercher, nomRecherche, arrondi, latValide, lonValide, ATTRIBUTION, ATTRIBUTION_VILLES } from './meteo-internet.mjs';
 
 export const FICHIER = 'meteo.json', MAX_STATIONS = 4, MAX_LIEUX = 24, NOM_LIEU = 40, FRAIS = 15 * 60000, REPRISE = 5 * 60000, ATTENTE_PREMIERE = 8000;
-export const MESURES = ['temperature', 'humidite', 'pression', 'lux'];
+const MESURES = ['temperature', 'humidite', 'pression', 'lux'];
 const ID_EQ = /^[a-z0-9_-]{1,40}:[A-Za-z0-9_.:-]{1,160}$/;
-export const ID_LIEU = /^l[a-z0-9]{3,11}$/;
+const ID_LIEU = /^l[a-z0-9]{3,11}$/;
 const vide = () => ({ internet: { actif: false, lat: null, lon: null }, stations: [], lieux: [], favoris: [] });
 // Étape meteo-favoris (demande du 18/12 : « villes enregistrées en favori (3 max) » sur la carte de l'accueil) : 'maison' ou identifiant d'un lieu réglé, dans l'ordre
-export const MAX_FAVORIS = 3;
+const MAX_FAVORIS = 3;
 const lireFavoris = (f, lieux) => [...new Set((Array.isArray(f) ? f : []).filter((x) => x === 'maison' || (typeof x === 'string' && lieux.some((l) => l.id === x))))].slice(0, MAX_FAVORIS);
 export const nouvelId = () => 'l' + crypto.randomBytes(4).toString('hex');
 const nomLieu = (x) => (typeof x === 'string' ? x.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim() : '');

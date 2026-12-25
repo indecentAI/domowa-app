@@ -8,7 +8,7 @@ import { ID_RE } from '../core/modele.mjs';
 const FICHIER = 'accueil.json';
 export const RUBRIQUES = ['pieces', 'actions', 'infos', 'categories'];
 // V2.6 étape accueil-scenario : cartes passées de la rubrique actions (« Scénario ») à infos ; fichier sans infos (version précédente) : leurs places et masques y sont déplacés
-export const CLES_INFOS = ['presence', 'meteo'];
+const CLES_INFOS = ['presence', 'meteo'];
 export const MAX_CLES = 100; // par rubrique : pièces du hub (30), locales (30), « Autres », et les places gardées des éléments absents
 // Pire cas du corps : ordre et masques, 2 x 4 rubriques x 100 clés de 80 caractères (guillemets et virgule compris) = 66,4 Ko, plus l'enveloppe ; vérifié par l'essai unitaire
 export const CORPS_ACCUEIL = 80 * 1024;

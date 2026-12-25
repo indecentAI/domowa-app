@@ -6,7 +6,7 @@
   // form : {type, hub?, auto?, pour?} (auto, V2.0 : connexion transparente, type trouvé par la recherche ou par /api/hubs/identifier ; pour : adresse dont le type est connu) ; valeurs : champs non secrets saisis (le temps de la fenêtre) ; un champ secret n'est jamais gardé.
 
   // Commande du widget du hub (rechercher, installer, identifier) : équipement relu, fenêtre relue. Auditeur posé à la première ouverture
-  // (V2.2 révision 2 : APP.cartes, créé par equipements-cartes.js chargé après ce fichier, n'existait pas encore au chargement : l'auditeur n'était jamais posé).
+  // (V2.2 révision 2 : APP.cartes, créé par equipements-lecture.js chargé après ce fichier, n'existait pas encore au chargement : l'auditeur n'était jamais posé).
   function ecouter() {
     if (ecoute || !APP.cartes) return;
     ecoute = true;
@@ -130,7 +130,7 @@
           }));
         }
         box.appendChild(b);
-        // Hub connecté : logiciel, soleil et heure, localisation, code d'appairage, options (widget commun de equipements-cartes.js ; équipement de cet adaptateur)
+        // Hub connecté : logiciel, soleil et heure, localisation, code d'appairage, options (widget commun de equipements-carte-hub.js ; équipement de cet adaptateur)
         const eq = h.etat === "connecte" && APP.cartes ? equip.find((e) => (h.simule ? e.id === h.equipement : String(e.id).split(":")[0] === t.type)) : null;
         if (eq) { const w = el("div", "eq-cartes hb-equip"); APP.cartes.hub(eq, w, () => { if (root && vue === "main") rendre(); }, distantEq); if (w.childNodes.length) box.appendChild(w); }
       });
@@ -142,7 +142,7 @@
     return box;
   }
   // V2.5 étape ha-systeme : éléments système (systeme de GET /api/equipements : appareils que le hub déclare comme services, ex. modules complémentaires de Home Assistant) ;
-  // une carte par élément : état, version et mise à jour (Installer en deux appuis), commandes et mesures (widgets communs de equipements-cartes.js) ; jamais dans la vue Appareils.
+  // une carte par élément : état, version et mise à jour (Installer en deux appuis), commandes et mesures (widgets communs de equipements-widgets.js) ; jamais dans la vue Appareils.
   const IDENTITE = ["fabricant", "modele", "serie", "materiel", "code_produit", "logiciel", "maj_installer"];
   function rendreSysteme() {
     const box = el("div", ""), C = APP.cartes;

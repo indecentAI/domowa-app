@@ -255,7 +255,7 @@ export function creerHa(horloge = () => Date.now()) {
     etats.push({ entity_id: e, state: 'unknown', attributes: { friendly_name: corps.name, id, entity_id: Object.keys(corps.entities) }, last_changed: iso(), last_updated: iso() });
   }
   const lire = () => { accessible(); return copie(etats); };
-  const versSimu = (e) => ({ ...e, id: 'simulateur:' + e.idNatif, hub: 'simulateur' });
+  const versSimu = (e) => ({ ...e, ...(e.typeHub ? { typeHub: { motif: 'Appareil simulé : son type ne se change pas.' } } : {}), id: 'simulateur:' + e.idNatif, hub: 'simulateur' });
   const equipementsBruts = () => masquer(versEquipements(lire(), reg, { uniteTemp: '°C' })).map(versSimu);
 
   function etatDe(st) {

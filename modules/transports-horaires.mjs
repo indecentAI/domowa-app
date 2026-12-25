@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { ecrireAtomique, ecrireAtomiqueFlux } from '../core/outils.mjs';
-import { lireZip, fluxZip, lireCsv, v, secondes, nomPropre, couleur, exiger, DEPARTS_MAX, PLANS_MAX, PLAN_ARRETS_MAX } from './transports-gtfs.mjs';
+import { lireZip, fluxZip, lireCsv, v, secondes, nomPropre, exiger, lireLignes, lireCalendriers, DEPARTS_MAX, PLANS_MAX, PLAN_ARRETS_MAX } from './transports-gtfs.mjs';
 
 export const NON_RANGE = 'horaires non rangés par course';
 const INCONNU = 0xffff;
@@ -28,14 +28,7 @@ export async function preparer(fichier, dir, avance = () => {}) {
     stopIdx.set(id, ids.length); ids.push(id); noms.push(nomPropre(v(r, col, 'stop_name'), 80)); parentsId.push(v(r, col, 'parent_station'));
   });
   const parents = parentsId.map((p) => (p && stopIdx.has(p) ? stopIdx.get(p) : -1));
-  // Lignes
-  const lignes = {};
-  await lireCsv(fluxZip(fichier, exiger(zip, 'routes.txt')), (r, col) => {
-    const id = v(r, col, 'route_id');
-    if (!id) return;
-    lignes[id] = { court: nomPropre(v(r, col, 'route_short_name'), 12), long: nomPropre(v(r, col, 'route_long_name'), 80), type: Number(v(r, col, 'route_type')) || 0,
-      couleur: couleur(v(r, col, 'route_color')), texte: couleur(v(r, col, 'route_text_color')) };
-  });
+  const lignes = await lireLignes(fichier, zip, (id) => !!id);
   // Courses : tableaux parallèles (ligne, service, girouette), dictionnaires pour les textes
   const dico = () => { const m = new Map(), l = []; return { l, i: (s) => { let k = m.get(s); if (k === undefined) { k = l.length; l.push(s); m.set(s, k); } return k; } }; };
   const routes = dico(), svc = dico(), tetes = dico(), dirs = dico();
@@ -45,24 +38,7 @@ export async function preparer(fichier, dir, avance = () => {}) {
     if (!t || tripIdx.has(t)) return;
     tripIdx.set(t, tRoute.length); tIds.push(t); tRoute.push(routes.i(v(r, col, 'route_id'))); tSvc.push(svc.i(v(r, col, 'service_id'))); tTete.push(tetes.i(nomPropre(v(r, col, 'trip_headsign'), 60)));
   });
-  // Calendriers (tous les services : le paquet n'en garde que ceux de l'arrêt)
-  const services = {};
-  const sv = (id) => services[id] || (services[id] = { jours: '0000000', debut: null, fin: null, plus: [], moins: [] });
-  if (zip.has('calendar.txt')) {
-    await lireCsv(fluxZip(fichier, zip.get('calendar.txt')), (r, col) => {
-      const s = sv(v(r, col, 'service_id'));
-      s.jours = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((j) => (v(r, col, j) === '1' ? '1' : '0')).join('');
-      s.debut = v(r, col, 'start_date') || null; s.fin = v(r, col, 'end_date') || null;
-    });
-  }
-  if (zip.has('calendar_dates.txt')) {
-    await lireCsv(fluxZip(fichier, zip.get('calendar_dates.txt')), (r, col) => {
-      const d = v(r, col, 'date'), e = v(r, col, 'exception_type');
-      if (!/^\d{8}$/.test(d)) return;
-      (e === '1' ? sv(v(r, col, 'service_id')).plus : e === '2' ? sv(v(r, col, 'service_id')).moins : []).push(d);
-    });
-  }
-  if (!zip.has('calendar.txt') && !zip.has('calendar_dates.txt')) throw new Error('calendrier absent du réseau');
+  const services = await lireCalendriers(fichier, zip, () => true); // tous les services : le paquet n'en garde que ceux de l'arrêt
   // stop_times : une course à la fois (lignes rangées par course, comme le produisent les réseaux) ; parcours = ligne + direction + codes (arrêt × 4 + montée interdite + 2 × descente interdite)
   let temps = new Uint16Array(1 << 20), nTemps = 0;
   const pousser = (x) => { if (nTemps === temps.length) { const t2 = new Uint16Array(temps.length * 2); t2.set(temps); temps = t2; } temps[nTemps++] = x; };

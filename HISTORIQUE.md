@@ -6,6 +6,7 @@
 - Révision 2 : appareils Tuya en direct sur le réseau local, sans cloud (ventilateurs, lampes, prises) : « + Ajouter un appareil » › « Par adresse », avec la clé locale de l'appareil.
 - Révision 2 : toute commande s'affiche dès l'appui, pour tous les appareils ; si l'appareil ne suit pas, l'état d'avant revient.
 - Révision 2 : Home Assistant : les relais d'un module qui en a plusieurs portent le nom et la pièce du module ; un appareil sans rien à commander ni à mesurer est décoché d'office dans « Appareils visibles ».
+- En essai : type d'un appareil changé dans Home Assistant depuis la carte « Catégorie » (interrupteur en lumière, prise, volet… ; type d'un capteur) ; DIRIGERA ne le permet pas.
 - Transports : temps réel des réseaux qui le publient (retards, suppressions, perturbations) ; Île-de-France avec votre clé PRIM gratuite ; plan de la ligne ; nouveaux horaires installés d'office.
 - Alertes : surveillance bébé par le micro d'une caméra (2 au plus, analyse sur place, rien d'enregistré ni envoyé ; une aide, pas un dispositif de sécurité) ; notifications Android même téléphone verrouillé (pleurs, fuite d'eau, fumée, gaz), OFF au départ : Plus › Réglages.
 - Pièces et Home Assistant : ranger un appareil change sa zone dans Home Assistant ; créer, renommer et supprimer une pièce le fait aussi là-bas ; avant une suppression, une alerte nomme les automatisations qui visent la pièce.

@@ -4,7 +4,7 @@
 import { HttpError } from '../../core/http.mjs';
 import { log, borne, nouvelId } from '../../core/outils.mjs';
 import { privee, ADRESSE_REFUSEE } from '../../core/reseau.mjs';
-import { salle } from '../../modules/pieces-registre.mjs';
+import { salle } from '../../core/pieces-registre.mjs';
 import { ouvrir, repond } from './client.mjs';
 import { VERSIONS } from './trames.mjs';
 import { canauxDe, points, versModele, versEquipements, ridDe, nomLampe, LAMPE, elementDe, elementId, nomCanal, usageDe, USAGES } from './modele.mjs';

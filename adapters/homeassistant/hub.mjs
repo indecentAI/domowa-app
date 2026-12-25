@@ -1,10 +1,10 @@
 // @zone homeassistant hubs | Contrat hub de l'adaptateur Home Assistant (contrat « Hubs » de .claude/rules/hubs.md) : un hub (id homeassistant-1), utilise (jeton present), etat (sonde GET /api/config, 4 s), adresses, deconnexion, recherche mDNS _home-assistant._tcp, appairage par jeton d'acces longue duree (champ secret), aide de la fenetre. Sans secret.
+import { texte } from '../../core/outils.mjs';
 import { HttpError } from '../../core/http.mjs';
 import { privee, rechercherMdns, ADRESSE_REFUSEE } from '../../core/reseau.mjs';
 import { modifiable, lire, etatLocal, obtenir, enregistrer, deconnecter, erreur, jetonPresent, PORT_DEFAUT, portValide, jetonValide } from './connexion.mjs';
 
 const ID = 'homeassistant-1';
-const texte = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
 
 // Recherche : annonce mDNS de Home Assistant (_home-assistant._tcp ; rechercherMdns de core/reseau.mjs : IPv4 privees, 5 s).
 const rechercher = ({ signal }) => rechercherMdns('home-assistant', { signal });

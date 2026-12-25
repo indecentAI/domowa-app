@@ -125,7 +125,6 @@ async function controle() {
   invalider();
   try { const e = await listerEtat(); if (e.horsLigne) return; l = e.liste; } catch (e) { return; } // V2.3 : vrai hub hors ligne (simules seuls) : rien d'ignore
   for (const d of l) appareils.set(d.id, d);
-  const now = Date.now();
   for (const r of [...runs.values()]) {
     if (r.etat !== 'en_cours') continue;
     for (const id of [...r.lampes]) {

@@ -91,6 +91,15 @@ export function renommerEntite(entite, nom, opts = {}) {
 export function renommerAppareil(appareil, nom, opts = {}) {
   return ecrireRegistre({ type: 'config/device_registry/update', device_id: appareil, name_by_user: nom }, { not_found: 'HA_APPAREIL_ABSENT' }, opts);
 }
+// Etape type-hub (types.mjs) : entree complete d'une entite (config/entity_registry/get_entries {entity_ids} -> {entite: entree | null}, lecture) et sa classe (config/entity_registry/update
+// {entity_id, device_class} : texte ou null = classe d'origine ; require_admin), lu dans le code de HA components/config/entity_registry.py le 24/12/2026.
+export async function lireEntite(entite, opts = {}) {
+  const r = await ecrireRegistre({ type: 'config/entity_registry/get_entries', entity_ids: [entite] }, {}, opts);
+  return (r && typeof r === 'object' && Object.hasOwn(r, entite) && r[entite]) || null;
+}
+export function changerClasse(entite, classe, opts = {}) {
+  return ecrireRegistre({ type: 'config/entity_registry/update', entity_id: entite, device_class: classe }, { not_found: 'HA_ENTITE' }, opts);
+}
 // V2.6 etapes ranger-hub et zones-ha (demandes du 23/12/2026) : zone d'un appareil (config/device_registry/update {device_id, area_id}) ou d'une entite sans appareil (config/entity_registry/update
 // {entity_id, area_id}), lu dans le code de HA components/config/device_registry.py et entity_registry.py le 23/12/2026 : require_admin, area_id texte ou null (null : sans zone) ; appareil composite ->
 // not_allowed, zone inconnue d'un appareil -> invalid_info, entite sans identifiant unique -> not_found. Les zones propres donnees a la main a une entite d'un appareil ne sont pas touchees (comme

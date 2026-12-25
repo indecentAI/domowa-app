@@ -158,18 +158,12 @@
   }
   // Un scénario est actif quand tous ses appareils joignables sont dans l'état enregistré (mêmes tolérances que la vérification des commandes).
   function sceneActive(s) {
-    var items = [], i, l, st, d;
+    var items = [], i, l, d;
     if (!s.lights) return false; // scène du hub
     for (i = 0; i < s.lights.length; i++) {
       l = s.lights[i]; d = APP.find(APP.devices, l.id);
       if (!d || !d.reachable) continue;
-      st = { on: l.on };
-      if (l.on) {
-        if (l.level !== undefined) st.level = l.level;
-        if (l.mode === "color") { st.mode = "color"; st.hue = l.hue; st.sat = l.sat; }
-        else if (l.mode === "temperature") { st.mode = "temperature"; st.kelvin = l.kelvin; }
-      }
-      items.push({ id: l.id, name: l.name, st: st });
+      items.push({ id: l.id, name: l.name, st: APP.etatDeScene(l) });
     }
     return items.length > 0 && APP.verify(APP.devices, items).length === 0;
   }

@@ -3,7 +3,7 @@
 // notification (pastille rouge : mise à jour disponible, batterie sous 20 %, problème signalé, air mauvais, alarme), alarme (bordure rouge), enceinte qui joue (bordure ambre). Configuration
 // (APP.composer(eq) ; panneau de droite, feuille sur téléphone) : lampe et prise = panneau des lumières (APP.reglages construit selon les capacités de l'équipement ; commandes par APP.applyLights,
 // routes existantes de la vue Lumières) puis consommation et options, store = widget position (position visée locale, pas de 5 %, préréglages communs GET/POST /api/equipements/positions),
-// autres familles : cartes de equipements-cartes.js (APP.cartes, même widget du hub que la fenêtre « Hubs ») ; repli : valeurs, « Mesures » en grille. Ligne d'informations : la batterie seulement.
+// autres familles : cartes de APP.cartes (equipements-*.js, même widget du hub que la fenêtre « Hubs ») ; repli : valeurs, « Mesures » en grille. Ligne d'informations : la batterie seulement.
 // Étape ecriture-generique : autres commandes par APP.cartes.ecrire (POST /api/equipements/:id/capacite), équipement relu remplacé dans la liste ; non écrivable : inactif.
 // Filtres Tous, par catégorie (V2.3 étape categories-vue : C.categorie, APP.equipements.ouvrirCategorie(cle)), Nouveaux, Absents ; Oublier (deux appuis), aide « ? ». GET /api/equipements toutes les 15 s, vue ouverte ; catégorie « Équipements », crochet APP.surVue (ordre 35).
 (function () {
@@ -13,13 +13,13 @@
   let positions = [0, 10, 50, 80, 100], positionsLues = false, supprimer = false, lpT = null, lpFait = false, geste = false;
   const vusEnvoyes = {}, cibles = {};
   const C = APP.cartes, ALERTES = C.ALERTES, nb = C.nb, texte = C.texte, option = C.option;
-  const date = C.date, heure = C.heure;
+  const date = C.date;
 
   // ---------- lecture des capacités ----------
   const caps = C.caps, de = C.de, num = C.num;
   // Appareil du format client (/api/devices) qui porte le ON/OFF d'une lampe ou d'une prise : état frais après une commande
   const appareil = (eq) => { const o = de(eq, "onoff"); return o && APP.find ? APP.find(APP.devices || [], o.element) : null; };
-  // Famille d'un équipement (d'après ses capacités) et sa catégorie : equipements-cartes.js (fonctions pures, étape categories-vue)
+  // Famille d'un équipement (d'après ses capacités) et sa catégorie : equipements-lecture.js (fonctions pures, étape categories-vue)
   const famille = C.famille, categorie = C.categorie;
   // Notification (règle générale) : mise à jour disponible, batterie sous 20 %, problème signalé par le hub, air mauvais ; raisons dites par la configuration (alarme : pastille aussi, raison à part)
   function raisons(eq) {
@@ -72,7 +72,6 @@
   // ▲ ■ ▼ des boutons ronds dessinés, jamais en caractères : la police de l'appareil les décentre
   const forme = (d) => '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>';
   const HAUT = forme("M10 5.5 15 14.5H5z"), CARRE = forme("M6 6h8v8H6z"), BAS = forme("M10 14.5 5 5.5h10z");
-  const LECT = S('<path d="M8 5v14l11-7z"/>'), PAUSE = S('<path d="M8 5v14M16 5v14"/>');
 
   // ---------- commandes (lampe, prise : routes existantes de la vue Lumières) ----------
   // Après une commande : APP.devices est à jour (réponse de POST /api/lights/apply) ; la liste des équipements est relue sans cache une fois la commande finie
@@ -140,120 +139,97 @@
     act.appendChild(b); act.appendChild(el("span", "eq-etat" + (on ? " on" : ""), on ? "ON" : "OFF"));
     return true;
   }
-  function contenu(eq, f, hs, jo, act, pied, t) {
-    const val = (txt, cls) => { if (txt !== null && txt !== undefined && txt !== "") pied.appendChild(el("span", "eq-v2" + (cls ? " " + cls : ""), txt)); };
-    const dit = (txt, cls) => { if (txt) pied.appendChild(el("span", cls || "", txt)); };
-    if (eq.absent) { val("—"); dit("Absent depuis le " + date(eq.absent_depuis, true)); return; }
-    if (hs) { val("—"); dit("Injoignable"); return; }
-    if (f === "lampe" || f === "prise") {
-      const d = appareil(eq), oc = de(eq, "onoff"), on = d ? d.isOn === true : oc && oc.valeur === true;
-      const b = rond("eq-power" + (on ? " on" : ""), POWER, on ? "OFF" : "ON");
-      if (d && d.reachable !== false) b.onclick = (e) => { e.stopPropagation(); bascule(eq); };
-      else inactif(b, eq);
-      allume(act, b, on);
-      const lum = num(de(eq, "luminosite")), niveau = d && typeof d.level === "number" ? d.level : lum;
-      if (on && f === "lampe" && niveau !== null && de(eq, "luminosite")) val(Math.round(niveau) + " %");
-      if (f === "lampe" && on) {
-        const k = de(eq, "temperature_couleur"), c = de(eq, "couleur");
-        const mode = d && d.colorMode ? d.colorMode : k && num(k) !== null ? "temperature" : c ? "color" : null;
-        const tein = (couleur, txt) => { const x = el("span", "eq-et"); pastille(x, couleur); x.appendChild(el("span", "", txt)); pied.appendChild(x); };
-        if (mode === "color" && c) { const h = d && typeof d.hue === "number" ? d.hue : (c.valeur && c.valeur.hue) || 0, s = d && typeof d.sat === "number" ? d.sat : (c.valeur && c.valeur.sat) || 1; tein("hsl(" + Math.round(h) + "," + Math.round(s * 100) + "%,60%)", "Couleur"); }
-        else if (mode === "temperature" && k) { const kv = d && typeof d.temp === "number" ? d.temp : num(k); if (kv !== null) tein(APP.colorOf ? APP.colorOf(true, "temperature", null, null, kv) : "#ffd9a8", Math.round(kv) + " K"); }
+  function tuileLampe(eq, { f, val, dit, act, pied }) {
+    const d = appareil(eq), oc = de(eq, "onoff"), on = d ? d.isOn === true : oc && oc.valeur === true;
+    const b = rond("eq-power" + (on ? " on" : ""), POWER, on ? "OFF" : "ON");
+    if (d && d.reachable !== false) b.onclick = (e) => { e.stopPropagation(); bascule(eq); };
+    else inactif(b, eq);
+    allume(act, b, on);
+    const lum = num(de(eq, "luminosite")), niveau = d && typeof d.level === "number" ? d.level : lum;
+    if (on && f === "lampe" && niveau !== null && de(eq, "luminosite")) val(Math.round(niveau) + " %");
+    if (f === "lampe" && on) {
+      const k = de(eq, "temperature_couleur"), c = de(eq, "couleur");
+      const mode = d && d.colorMode ? d.colorMode : k && num(k) !== null ? "temperature" : c ? "color" : null;
+      const tein = (couleur, txt) => { const x = el("span", "eq-et"); pastille(x, couleur); x.appendChild(el("span", "", txt)); pied.appendChild(x); };
+      if (mode === "color" && c) { const h = d && typeof d.hue === "number" ? d.hue : (c.valeur && c.valeur.hue) || 0, s = d && typeof d.sat === "number" ? d.sat : (c.valeur && c.valeur.sat) || 1; tein("hsl(" + Math.round(h) + "," + Math.round(s * 100) + "%,60%)", "Couleur"); }
+      else if (mode === "temperature" && k) { const kv = d && typeof d.temp === "number" ? d.temp : num(k); if (kv !== null) tein(APP.colorOf ? APP.colorOf(true, "temperature", null, null, kv) : "#ffd9a8", Math.round(kv) + " K"); }
+    }
+    const pw = de(eq, "puissance");
+    if (f === "prise" && on && pw && num(pw) !== null) dit(texte(pw));
+  }
+  function tuileStore(eq, { val, dit, act, pied }) {
+    const pos = num(de(eq, "position")), m = mouvement(eq), ov1 = de(eq, "ouverture");
+    // ▲ ▼ directs (ouverture up / down) ; le sens en cours devient ■ (stopped)
+    // V2.2 ha-ouvrants : code de l'option selon le hub (up / open, down / close, stopped / stop) ; ouvrant sensible (porte de garage, portail ; demande du 25/11) : un seul bouton,
+    // ▼ (fermer, un appui) ou ■ pendant un mouvement ; l'ouverture passe par la configuration (deux appuis)
+    const ov = de(eq, "ouverture"), sens = (x) => C.codeOuverture(ov, x), stopR = () => rapide(rond("eq-stop", CARRE, "Stop"), eq, ov, sens("stop"));
+    const mettre = (b) => { if (b.tagName === "BUTTON") act.appendChild(b); };
+    if (ov && ov.sensible) mettre(m ? stopR() : rapide(rond("", BAS, "Fermer"), eq, ov, sens("descend")));
+    else {
+      mettre(m === "monte" ? stopR() : rapide(rond("", HAUT, "Monter"), eq, ov, sens("monte")));
+      mettre(m === "descend" ? stopR() : rapide(rond("", BAS, "Descendre"), eq, ov, sens("descend")));
+    }
+    // V2.2 ha-ouvrants : sans position (porte de garage), l'état lu (Ouverte, Fermée…) ; position : barre sur toute la largeur du pied
+    val(pos !== null ? nb(pos, 0) + " %" : ov1 && C.ETATS.ouverture[ov1.valeur] ? C.ETATS.ouverture[ov1.valeur] : "—");
+    dit(m === "monte" ? "monte…" : m === "descend" ? "descend…" : "");
+    if (pos !== null) { const barre = el("div", "eq-pbar"), r = el("i", ""); r.style.width = Math.max(0, Math.min(100, pos)) + "%"; barre.appendChild(r); pied.appendChild(barre); }
+    pile(pied, num(de(eq, "batterie")));
+  }
+  function tuileEnceinte(eq, { jo, val, dit, act }) {
+    if (C.expose(de(eq, "lecture"))) { const b = C.lecturePause(eq, "eq-lect"); if (!C.peut(de(eq, "lecture"))) inactif(b, eq); act.appendChild(b); }
+    // V2.2 ha-media-robots : lecteur OFF (Home Assistant) : « OFF »
+    const on0 = de(eq, "onoff"), vol = de(eq, "volume");
+    val(on0 && on0.valeur === false ? "OFF" : jo ? "Lecture" : "En pause", on0 && on0.valeur === false ? "eteint" : "");
+    if (vol) {
+      if (C.expose(vol)) {
+        const r = document.createElement("input"); r.type = "range"; r.min = 0; r.max = 100; r.value = num(vol) || 0; r.className = "eq-rng";
+        r.setAttribute("aria-label", "Volume");
+        if (C.peut(vol)) { r.onchange = () => C.ecrire(eq, vol, +r.value); r.onclick = (e) => e.stopPropagation(); } else r.disabled = true;
+        act.appendChild(r);
       }
-      const pw = de(eq, "puissance");
-      if (f === "prise" && on && pw && num(pw) !== null) dit(texte(pw));
-      return;
+      dit("Volume " + (num(vol) === null ? "—" : nb(num(vol), 0)) + " %");
     }
-    if (f === "store") {
-      const pos = num(de(eq, "position")), m = mouvement(eq), ov1 = de(eq, "ouverture");
-      // ▲ ▼ directs (ouverture up / down) ; le sens en cours devient ■ (stopped)
-      // V2.2 ha-ouvrants : code de l'option selon le hub (up / open, down / close, stopped / stop) ; ouvrant sensible (porte de garage, portail ; demande du 25/11) : un seul bouton,
-      // ▼ (fermer, un appui) ou ■ pendant un mouvement ; l'ouverture passe par la configuration (deux appuis)
-      const ov = de(eq, "ouverture"), sens = (x) => C.codeOuverture(ov, x), stopR = () => rapide(rond("eq-stop", CARRE, "Stop"), eq, ov, sens("stop"));
-      const mettre = (b) => { if (b.tagName === "BUTTON") act.appendChild(b); };
-      if (ov && ov.sensible) mettre(m ? stopR() : rapide(rond("", BAS, "Fermer"), eq, ov, sens("descend")));
-      else {
-        mettre(m === "monte" ? stopR() : rapide(rond("", HAUT, "Monter"), eq, ov, sens("monte")));
-        mettre(m === "descend" ? stopR() : rapide(rond("", BAS, "Descendre"), eq, ov, sens("descend")));
-      }
-      // V2.2 ha-ouvrants : sans position (porte de garage), l'état lu (Ouverte, Fermée…) ; position : barre sur toute la largeur du pied
-      val(pos !== null ? nb(pos, 0) + " %" : ov1 && C.ETATS.ouverture[ov1.valeur] ? C.ETATS.ouverture[ov1.valeur] : "—");
-      dit(m === "monte" ? "monte…" : m === "descend" ? "descend…" : "");
-      if (pos !== null) { const barre = el("div", "eq-pbar"), r = el("i", ""); r.style.width = Math.max(0, Math.min(100, pos)) + "%"; barre.appendChild(r); pied.appendChild(barre); }
-      pile(pied, num(de(eq, "batterie")));
-      return;
-    }
-    if (f === "enceinte") {
-      if (C.expose(de(eq, "lecture"))) { const b = C.lecturePause(eq, "eq-lect"); if (!C.peut(de(eq, "lecture"))) inactif(b, eq); act.appendChild(b); }
-      // V2.2 ha-media-robots : lecteur OFF (Home Assistant) : « OFF »
-      const on0 = de(eq, "onoff"), vol = de(eq, "volume");
-      val(on0 && on0.valeur === false ? "OFF" : jo ? "Lecture" : "En pause", on0 && on0.valeur === false ? "eteint" : "");
-      if (vol) {
-        if (C.expose(vol)) {
-          const r = document.createElement("input"); r.type = "range"; r.min = 0; r.max = 100; r.value = num(vol) || 0; r.className = "eq-rng";
-          r.setAttribute("aria-label", "Volume");
-          if (C.peut(vol)) { r.onchange = () => C.ecrire(eq, vol, +r.value); r.onclick = (e) => e.stopPropagation(); } else r.disabled = true;
-          act.appendChild(r);
-        }
-        dit("Volume " + (num(vol) === null ? "—" : nb(num(vol), 0)) + " %");
-      }
-      return;
-    }
-    if (f === "purificateur") {
-      const oc = de(eq, "onoff"), v = de(eq, "vitesse_predefinie"), on = oc ? oc.valeur === true : v && v.valeur && v.valeur !== "off";
-      const rd = allume(act, rapide(rond("eq-power" + (on ? " on" : ""), POWER, on ? "OFF" : "ON"), eq, oc, !on), on);
-      const n2 = de(eq, "niveau"), manuel = v && v.valeur === "on" && num(n2) !== null;
-      if (!on && !rd) val("OFF", "eteint");
-      else if (on) val(manuel ? "Vitesse " + nb(num(n2), 0) : v && v.valeur ? option(v, v.valeur) : "ON", on ? "" : "eteint");
-      const pm = de(eq, "pm25"), filtre = caps(eq).some((x) => x.cap === "probleme" && x.valeur === true && /filtre/i.test(x.libelle || ""));
-      if (filtre) dit("Filtre à changer", "orange");
-      else if (pm && num(pm) !== null) { const x = el("span", "eq-et"), q = C.qualite("pm25", num(pm)); if (q) C.pastille(x, q); x.appendChild(el("span", "", "PM2,5 " + texte(pm))); pied.appendChild(x); }
-      return;
-    }
-    if (f === "presence") {
-      const z = de(eq, "localisation");
-      val(z && z.valeur ? String(z.valeur) : "—", z && z.maison ? "vert" : "");
-      pile(pied, num(de(eq, "batterie")));
-      return;
-    }
-    if (f === "chauffage") {
-      // ON / OFF sans option off dans les modes : rond ⏻ comme les lumières (un appui) ; sinon aucune action rapide (OFF en deux appuis dans la configuration)
-      const h = C.chaud(eq);
-      const rd = h.o ? allume(act, rapide(rond("eq-power" + (h.off ? "" : " on"), POWER, h.off ? "ON" : "OFF"), eq, h.o, h.off), !h.off) : false;
-      if (!(h.off && rd)) val(h.off ? "OFF" : h.cs ? C.degres(h.cs) : C.plage(de(eq, "consigne_plage")), h.off ? "eteint" : "");
-      // Halo rouge (chauffe) ou bleu (refroidit), intensité selon l'écart (V2.2 ha-thermostat)
-      C.halo(t, h, true);
-      const actif = h.chauffe || h.refroidit;
-      if (actif) { const x = el("span", "eq-et"); C.pastille(x, h.chauffe ? "chauffe" : "froid"); x.appendChild(el("span", "", h.estime ? (h.chauffe ? "Mode chauffe" : "Mode clim") : h.chauffe ? "Chauffe" : "Refroidit")); pied.appendChild(x); }
-      if (h.mesure && typeof h.mesure.valeur === "number") dit(C.degres(h.mesure) + " mesurés");
-      return;
-    }
-    if (f === "hub") { const h = C.tuileHub(eq); val(h.v, h.cls || ""); dit(h.p); return; }
-    if (f === "telecommande") { pile(pied, num(de(eq, "batterie"))); return; }
-    if (f === "air") {
-      const v = ["temperature", "humidite", "co2"].map((k) => de(eq, k)).filter((c) => c && num(c) !== null).slice(0, 2).map(texte);
-      val(v.length ? v.join(" · ") : "—");
-      // Pastille, mot de qualité et la mesure qui le fixe
-      const q = C.pire(caps(eq));
-      if (q) { const x = el("span", "eq-et"); C.pastille(x, q.mot); x.appendChild(el("span", "", C.MOT[q.mot] + " · " + q.c.libelle + " " + C.mille(q.valeur, 0))); pied.appendChild(x); }
-      return;
-    }
-    // « depuis… » : heure retenue par le serveur à partir des événements du hub (étape evenements), sinon rien
-    if (f === "ouverture") { const c = de(eq, "ouvert"); val(texte(c), c.valeur === true ? "orange" : ""); dit(C.depuis(c.depuis)); pile(pied, num(de(eq, "batterie"))); return; }
-    if (f === "alarme") {
-      const c = caps(eq).filter((x) => ALERTES[x.cap])[0];
-      val(texte(c), c.valeur === true ? "rouge" : "");
-      if (c.valeur === true) dit(C.depuis(c.depuis));
-      pile(pied, num(de(eq, "batterie")));
-      return;
-    }
-    // V2.2 ha-ouvrants : état seul sur la tuile (commandes sensibles : configuration, deux appuis pour le sens risqué)
-    if (f === "serrure") { const c = de(eq, "verrou"); val(texte(c), c.valeur === "unlocked" || c.valeur === "open" || c.valeur === "jammed" ? "orange" : ""); pile(pied, num(de(eq, "batterie"))); return; }
-    if (f === "centrale") { const c = de(eq, "alarme"); val(texte(c), c.valeur === "triggered" ? "rouge" : ""); dit(!c.prevu && c.valeur && c.valeur !== "disarmed" && c.valeur !== "triggered" ? "Surveillance active" : ""); return; }
-    if (f === "sirene") { const c = de(eq, "sirene"); val(c.valeur === true ? "ON" : c.valeur === false ? "OFF" : "—", c.valeur === true ? "rouge" : "eteint"); return; }
-    if (f === "robot") { const c = de(eq, "robot"); val(texte(c), c.valeur === "error" ? "rouge" : ""); pile(pied, num(de(eq, "batterie"))); return; }
-    if (f === "vanne") { const c = de(eq, "ouverture"), p = num(de(eq, "position")); val(c ? texte(c) : "—"); dit(p !== null ? nb(p, 0) + " %" : ""); return; }
-    if (f === "mouvement") { const c = de(eq, "presence"); val(texte(c), c.valeur === true ? "orange" : ""); dit(c.valeur === true ? C.depuis(c.derniere) || "à l'instant" : C.vu(c.derniere)); pile(pied, num(de(eq, "batterie"))); return; }
+  }
+  function tuilePurificateur(eq, { val, dit, act, pied }) {
+    const oc = de(eq, "onoff"), v = de(eq, "vitesse_predefinie"), on = oc ? oc.valeur === true : v && v.valeur && v.valeur !== "off";
+    const rd = allume(act, rapide(rond("eq-power" + (on ? " on" : ""), POWER, on ? "OFF" : "ON"), eq, oc, !on), on);
+    const n2 = de(eq, "niveau"), manuel = v && v.valeur === "on" && num(n2) !== null;
+    if (!on && !rd) val("OFF", "eteint");
+    else if (on) val(manuel ? "Vitesse " + nb(num(n2), 0) : v && v.valeur ? option(v, v.valeur) : "ON", on ? "" : "eteint");
+    const pm = de(eq, "pm25"), filtre = caps(eq).some((x) => x.cap === "probleme" && x.valeur === true && /filtre/i.test(x.libelle || ""));
+    if (filtre) dit("Filtre à changer", "orange");
+    else if (pm && num(pm) !== null) { const x = el("span", "eq-et"), q = C.qualite("pm25", num(pm)); if (q) C.pastille(x, q); x.appendChild(el("span", "", "PM2,5 " + texte(pm))); pied.appendChild(x); }
+  }
+  function tuilePresence(eq, { val, pied }) {
+    const z = de(eq, "localisation");
+    val(z && z.valeur ? String(z.valeur) : "—", z && z.maison ? "vert" : "");
+    pile(pied, num(de(eq, "batterie")));
+  }
+  function tuileChauffage(eq, { val, dit, act, pied, t }) {
+    // ON / OFF sans option off dans les modes : rond ⏻ comme les lumières (un appui) ; sinon aucune action rapide (OFF en deux appuis dans la configuration)
+    const h = C.chaud(eq);
+    const rd = h.o ? allume(act, rapide(rond("eq-power" + (h.off ? "" : " on"), POWER, h.off ? "ON" : "OFF"), eq, h.o, h.off), !h.off) : false;
+    if (!(h.off && rd)) val(h.off ? "OFF" : h.cs ? C.degres(h.cs) : C.plage(de(eq, "consigne_plage")), h.off ? "eteint" : "");
+    // Halo rouge (chauffe) ou bleu (refroidit), intensité selon l'écart (V2.2 ha-thermostat)
+    C.halo(t, h, true);
+    const actif = h.chauffe || h.refroidit;
+    if (actif) { const x = el("span", "eq-et"); C.pastille(x, h.chauffe ? "chauffe" : "froid"); x.appendChild(el("span", "", h.estime ? (h.chauffe ? "Mode chauffe" : "Mode clim") : h.chauffe ? "Chauffe" : "Refroidit")); pied.appendChild(x); }
+    if (h.mesure && typeof h.mesure.valeur === "number") dit(C.degres(h.mesure) + " mesurés");
+  }
+  function tuileAir(eq, { val, pied }) {
+    const v = ["temperature", "humidite", "co2"].map((k) => de(eq, k)).filter((c) => c && num(c) !== null).slice(0, 2).map(texte);
+    val(v.length ? v.join(" · ") : "—");
+    // Pastille, mot de qualité et la mesure qui le fixe
+    const q = C.pire(caps(eq));
+    if (q) { const x = el("span", "eq-et"); C.pastille(x, q.mot); x.appendChild(el("span", "", C.MOT[q.mot] + " · " + q.c.libelle + " " + C.mille(q.valeur, 0))); pied.appendChild(x); }
+  }
+  function tuileAlarme(eq, { val, dit, pied }) {
+    const c = caps(eq).filter((x) => ALERTES[x.cap])[0];
+    val(texte(c), c.valeur === true ? "rouge" : "");
+    if (c.valeur === true) dit(C.depuis(c.depuis));
+    pile(pied, num(de(eq, "batterie")));
+  }
+  function tuileRepli(eq, { val, dit }) {
     // Repli : première valeur, aucune action
     const c = caps(eq).filter((x) => !x.prive && x.valeur !== null && x.valeur !== undefined && x.groupe !== "informations")[0];
     // V2.2 ha-depuis : bouton, scène, script sans valeur : heure du dernier appui, de la dernière activation ou du dernier lancement
@@ -261,6 +237,28 @@
     if (h) { val(C.quand(h.depuis)); dit(C.dernier(h)); return; }
     val(c ? texte(c) : "—");
     dit(c ? c.libelle : "");
+  }
+  // Contenu d'une tuile par famille : (eq, {f, jo, val, dit, act, pied, t}) ; val et dit écrivent dans le pied, act reçoit l'action rapide ; famille absente : tuileRepli
+  const TUILES = {
+    lampe: tuileLampe, prise: tuileLampe, store: tuileStore, enceinte: tuileEnceinte, purificateur: tuilePurificateur, presence: tuilePresence, chauffage: tuileChauffage, air: tuileAir, alarme: tuileAlarme,
+    hub: (eq, { val, dit }) => { const h = C.tuileHub(eq); val(h.v, h.cls || ""); dit(h.p); },
+    telecommande: (eq, { pied }) => { pile(pied, num(de(eq, "batterie"))); },
+    // « depuis… » : heure retenue par le serveur à partir des événements du hub (étape evenements), sinon rien
+    ouverture: (eq, { val, dit, pied }) => { const c = de(eq, "ouvert"); val(texte(c), c.valeur === true ? "orange" : ""); dit(C.depuis(c.depuis)); pile(pied, num(de(eq, "batterie"))); },
+    // V2.2 ha-ouvrants : état seul sur la tuile (commandes sensibles : configuration, deux appuis pour le sens risqué)
+    serrure: (eq, { val, pied }) => { const c = de(eq, "verrou"); val(texte(c), c.valeur === "unlocked" || c.valeur === "open" || c.valeur === "jammed" ? "orange" : ""); pile(pied, num(de(eq, "batterie"))); },
+    centrale: (eq, { val, dit }) => { const c = de(eq, "alarme"); val(texte(c), c.valeur === "triggered" ? "rouge" : ""); dit(!c.prevu && c.valeur && c.valeur !== "disarmed" && c.valeur !== "triggered" ? "Surveillance active" : ""); },
+    sirene: (eq, { val }) => { const c = de(eq, "sirene"); val(c.valeur === true ? "ON" : c.valeur === false ? "OFF" : "—", c.valeur === true ? "rouge" : "eteint"); },
+    robot: (eq, { val, pied }) => { const c = de(eq, "robot"); val(texte(c), c.valeur === "error" ? "rouge" : ""); pile(pied, num(de(eq, "batterie"))); },
+    vanne: (eq, { val, dit }) => { const c = de(eq, "ouverture"), p = num(de(eq, "position")); val(c ? texte(c) : "—"); dit(p !== null ? nb(p, 0) + " %" : ""); },
+    mouvement: (eq, { val, dit, pied }) => { const c = de(eq, "presence"); val(texte(c), c.valeur === true ? "orange" : ""); dit(c.valeur === true ? C.depuis(c.derniere) || "à l'instant" : C.vu(c.derniere)); pile(pied, num(de(eq, "batterie"))); },
+  };
+  function contenu(eq, f, hs, jo, act, pied, t) {
+    const val = (txt, cls) => { if (txt !== null && txt !== undefined && txt !== "") pied.appendChild(el("span", "eq-v2" + (cls ? " " + cls : ""), txt)); };
+    const dit = (txt, cls) => { if (txt) pied.appendChild(el("span", cls || "", txt)); };
+    if (eq.absent) { val("—"); dit("Absent depuis le " + date(eq.absent_depuis, true)); return; }
+    if (hs) { val("—"); dit("Injoignable"); return; }
+    (TUILES[f] || tuileRepli)(eq, { f, jo, val, dit, act, pied, t });
   }
   function pastille(p, couleur) { const s = el("i", "eq-teinte"); s.style.background = couleur; p.appendChild(s); }
 
@@ -411,6 +409,7 @@
       n.onclick = () => { catSaisie = { id: eq.id, mode: "creer", v: "", f: true }; rendreDetail(); };
       l.appendChild(n);
     }
+    if (eq.typeHub) c.appendChild(el("div", "eq-l", "Dans Domowa"));
     c.appendChild(l);
     if (catSaisie && catSaisie.id === eq.id) c.appendChild(saisieCategorie(eq));
     else if (choisie && /^perso-/.test(choisie)) {
@@ -420,7 +419,41 @@
       const su = C.deuxAppuis(el("button", "eq-action eq-catsuppr", "Supprimer la catégorie"), "cat|" + choisie, "Confirmer ?", () => supprimerCategorie(eq, choisie));
       g.appendChild(re); g.appendChild(su); c.appendChild(g);
     }
+    if (eq.typeHub) typeSurHub(eq, c, !!choisie);
     return c;
+  }
+  // Étape type-hub (contrat « Type sur le hub ») : type de l'appareil dans son hub, sous les catégories de Domowa : choix annoncés par le hub (typeHub.choix, un groupe par élément) après confirmation
+  // (avis du choix), ou motif s'il ne se change pas. La catégorie automatique suit le nouveau type ; une catégorie choisie reste.
+  let typeEnvoi = null, aSuivre = null; // id de l'équipement dont le changement est en cours ; à suivre dans sa nouvelle catégorie à la prochaine lecture
+  function typeSurHub(eq, c, choisie) {
+    const t = eq.typeHub, hub = eq.origine || "le hub";
+    c.appendChild(el("div", "eq-l eq-typehub", "Type sur le hub (" + hub + ")"));
+    if (!t.choix) { c.appendChild(el("div", "eq-note", t.motif)); return; }
+    t.choix.forEach((k) => {
+      if (t.choix.length > 1) c.appendChild(el("div", "eq-note", k.nom));
+      const l = el("div", "eq-cats eq-types");
+      k.options.forEach((o) => {
+        const sel = k.type === o.code, b = el("button", "eq-choix" + (sel ? " sel" : ""), o.libelle);
+        b.setAttribute("data-type", o.code); b.setAttribute("aria-pressed", sel ? "true" : "false");
+        b.disabled = typeEnvoi === eq.id;
+        if (!sel) b.onclick = () => APP.confirmer({ titre: "Changer le type : " + o.libelle + " ?", texte: "« " + (t.choix.length > 1 ? k.nom : eq.nom) + " » : " + o.avis, ok: "Changer", danger: true }, () => changerType(eq, k, o));
+        l.appendChild(b);
+      });
+      c.appendChild(l);
+    });
+    c.appendChild(el("div", "eq-note", typeEnvoi === eq.id ? "Changement en cours…" : choisie ? "Votre catégorie Domowa reste : choisissez « Automatique » pour qu'elle suive ce type." : "La catégorie automatique de Domowa suit ce type."));
+  }
+  function changerType(eq, k, o) {
+    if (typeEnvoi) return;
+    typeEnvoi = eq.id; rendreDetail();
+    APP.api("POST", "/api/equipements/" + encodeURIComponent(eq.id) + "/type", { element: k.element, type: o.code, confirm: true }, (err) => {
+      typeEnvoi = null;
+      if (err) { APP.banner("Type non changé : " + err, "err"); rendre(); charger(true); return; }
+      APP.banner("« " + eq.nom + " » : " + o.libelle + " dans " + (eq.origine || "le hub") + ".", "ok");
+      aSuivre = eq.id;
+      if (APP.refresh) APP.refresh(); // lumières et prises : l'appareil y entre ou en sort
+      charger(true);
+    });
   }
   // Champ du nom (création ou renommage) : gardé à la reconstruction (catSaisie.v), Entrée valide, « Annuler » referme
   function saisieCategorie(eq) {
@@ -855,6 +888,7 @@
       const k = C.codeAffiche();
       if (k && !liste.some((e) => e.id === k.id)) C.effacerCode();
       rendre(true);
+      if (aSuivre) { const e = liste.filter((x) => x.id === aSuivre)[0]; aSuivre = null; if (e) suivre(e); }
       const sc = JSON.stringify(C.categories(liste));
       if (sc !== sigCats) { sigCats = sc; if (!vue && APP.render) APP.render(); }
       if (aMontrer) { const e = liste.filter((x) => x.id === aMontrer && !x.absent)[0]; aMontrer = null; if (e) afficher(e); }

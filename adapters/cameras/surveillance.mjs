@@ -1,12 +1,12 @@
 // @zone cameras | Surveillance bébé (demande du 22/12) : écoute en permanence le son des caméras choisies (sortie PCM du flux partagé, diffusion.mjs), y cherche un pleur (pleurs-fil.mjs, rien ne sort de l'appareil) et tient les alertes que le client affiche et fait sonner. Une surveillance qui n'entend plus rien (caméra, flux ou analyse en panne) devient elle-même une alerte. Règle « Surveillance bébé » de .claude/rules/cameras.md. creerSurveillance(dépendances remplaçables) : essais banc/unitaires/surveillance.test.mjs.
 import { Worker } from 'node:worker_threads';
 import { HttpError } from '../../core/http.mjs';
-import { FENETRE, FREQ } from './pleurs-modele.mjs';
+import { FENETRE } from './pleurs-modele.mjs';
 
 export const FICHIER = 'surveillance-bebe.json';
 export const ILLISIBLE = 'Fichier surveillance-bebe.json illisible sur le serveur : rien n\'a été enregistré.';
-export const MAX_SURVEILLEES = 2;
-export const SEUIL = 0.3; // score d'une fenêtre de 0,975 s à partir duquel elle compte comme un pleur
+const MAX_SURVEILLEES = 2;
+const SEUIL = 0.3; // score d'une fenêtre de 0,975 s à partir duquel elle compte comme un pleur
 export const FENETRES = 2, SUR_MS = 8000; // pleur annoncé : 2 fenêtres en 8 s
 const BRUIT_MIN = 0.001; // niveau (0 à 1) sous lequel une fenêtre n'est pas analysée (silence)
 export const COUPURE_MS = 30000; // aucun son analysé depuis 30 s : alerte « interrompue »

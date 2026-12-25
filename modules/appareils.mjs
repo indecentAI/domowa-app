@@ -1,7 +1,7 @@
 // @zone appareils | Routes appareils : etat (V1.8 : mode local | distant du serveur, distant = demande arrivee par l'ecoute reseau ; V1.9 : version), liste des appareils ON/OFF (format ancien ; les cameras ont leurs routes) + pannes partielles, pieces ; commande d'un appareil : power, brightness (anciennes) et cmd {set} (generique, controlee contre caps). Reponse {device} relue apres 700 ms.
 import { HttpError, describe } from '../core/http.mjs';
 import { sleep, versionInstallee } from '../core/outils.mjs';
-import { lister, listerEtat, trouver, appliquer, relire, pieces, pannes } from '../core/appareils.mjs';
+import { listerEtat, trouver, appliquer, relire, pieces, pannes } from '../core/appareils.mjs';
 import { ancien, pourClient, reglage, manque, estOnOff, estReel } from '../core/modele.mjs';
 import { liberer } from './animations-moteur.mjs';
 import { etat } from '../core/serveur.mjs';

@@ -2,14 +2,14 @@
 // ON/OFF, lecture fraiche ; V1.4 : pieces locales, appareils independants et leur piece), POST /api/pieces {adapter, nom, icone, appareils, locaux} :
 // lecture fraiche (hub joignable, doublon parmi les pieces du hub et locales, appareils connus ; rien n'est ecrit si elle echoue). Avec au moins un appareil
 // du hub : une creation dans le hub, puis un deplacement, chacun envoye une seule fois (jamais renvoye ni defait), relecture 1 s apres, 201 ou 207 ;
-// sans appareil du hub (V2.5 etape piece-vide : aucun appareil compris, piece vide) : piece locale (registre, modules/pieces-registre.mjs), 201. Appareils independants (locaux) ranges dans le registre.
+// sans appareil du hub (V2.5 etape piece-vide : aucun appareil compris, piece vide) : piece locale (registre, core/pieces-registre.mjs), 201. Appareils independants (locaux) ranges dans le registre.
 // Pieces creees dans le hub notees dans donnees/pieces-creees.json [{id, adapter, nom, cree_le, supprimee_le?}].
 // Expose aussi a modules/pieces-gestion.mjs (modification, suppression) : lecture, controles, notes, creation dans le service, verrou commun.
 import { HttpError, describe } from '../core/http.mjs';
 import { log, sleep, withTimeout, borne, lireJson, lireStrict, signalerIllisible, ecrireJson } from '../core/outils.mjs';
 import { charger, gestionsPieces, hubs, invalider, lister } from '../core/appareils.mjs';
 import { ID_RE, estOnOff } from '../core/modele.mjs';
-import { lireRegistre, majRegistre, independants, estLocale, nouvelleLocale, noterPiecesHub } from './pieces-registre.mjs';
+import { lireRegistre, majRegistre, independants, estLocale, nouvelleLocale, noterPiecesHub } from '../core/pieces-registre.mjs';
 
 export const MAX_NOM = 30;
 export const MAX_APP = 50;
@@ -30,7 +30,7 @@ export const piecesValides = (l) => (Array.isArray(l) ? l : []).filter((r) => r 
 const onoff = (l) => l.filter(estOnOff);
 
 // Piece locale d'un appareil gere par le hub, range a la main par une version precedente (V2.6 etape zones-ha) : elle l'emporte sur celle du hub -> {id, nom} ou null
-export function pieceLocale(reg, id) { const p = reg.locales.find((q) => q.id === reg.rangement[id]); return p ? { id: p.id, nom: p.nom } : null; }
+function pieceLocale(reg, id) { const p = reg.locales.find((q) => q.id === reg.rangement[id]); return p ? { id: p.id, nom: p.nom } : null; }
 // Lecture fraiche d'un adaptateur : ses pieces et ses appareils ON/OFF (leve l'erreur de l'adaptateur) ; V2.6 etape zones-ha : gestionPieces.lire -> tous les appareils rangeables dans le hub,
 // avec genre, et piece du hub brute (chezHub).
 export async function lire(x) {

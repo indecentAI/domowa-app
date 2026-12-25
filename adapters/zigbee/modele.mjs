@@ -4,6 +4,8 @@
 // (rid local tiré à la première vue : jamais l'adresse IEEE, qui identifie l'appareil). Rôle de onoff : usage choisi (défaut : lumière -> eclairage, le reste -> appareil).
 import { projeter } from '../../core/modele.mjs';
 import { copieInconnue as copie } from '../../core/capacites.mjs';
+import { versXy as xyDe, deXy, versKelvin, versMired } from '../../core/couleur-xy.mjs';
+export { deXy, versKelvin, versMired };
 
 export const USAGES = Object.freeze(['eclairage', 'prise', 'appareil']);
 export const RID_RE = /^[a-z0-9]{6,20}$/;
@@ -14,33 +16,8 @@ const nb = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const borner = (v, a, b) => Math.min(b, Math.max(a, v));
 const lit = (f) => !f || f.access === undefined || (f.access & 1) === 1;
 const ecr = (f) => !!f && (f.access & 2) === 2;
-
-// Couleurs : teinte 0-359 / saturation 0-1 <-> CIE xy (sRGB, D65, gamma sRGB)
-const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-const gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
-export function hsVersRvb(h, s) {
-  const x = (((h % 360) + 360) % 360) / 60, c = borner(s, 0, 1), y = c * (1 - Math.abs((x % 2) - 1)), m = 1 - c;
-  const [r, g, b] = x < 1 ? [c, y, 0] : x < 2 ? [y, c, 0] : x < 3 ? [0, c, y] : x < 4 ? [0, y, c] : x < 5 ? [y, 0, c] : [c, 0, y];
-  return [r + m, g + m, b + m];
-}
-export function versXy(h, s) {
-  const [r, g, b] = hsVersRvb(h, s).map(lin);
-  const X = r * 0.4124 + g * 0.3576 + b * 0.1805, Y = r * 0.2126 + g * 0.7152 + b * 0.0722, Z = r * 0.0193 + g * 0.1192 + b * 0.9505, t = X + Y + Z;
-  return t ? { x: Math.round((X / t) * 10000) / 10000, y: Math.round((Y / t) * 10000) / 10000 } : { x: 0.3127, y: 0.329 };
-}
-export function deXy(x, y) {
-  if (!(y > 0)) return null;
-  const Y = 1, X = (x / y) * Y, Z = ((1 - x - y) / y) * Y;
-  let rgb = [X * 3.2406 - Y * 1.5372 - Z * 0.4986, -X * 0.9689 + Y * 1.8758 + Z * 0.0415, X * 0.0557 - Y * 0.204 + Z * 1.057].map((v) => Math.max(0, v));
-  const mx = Math.max(...rgb) || 1;
-  rgb = rgb.map((v) => gam(v / mx));
-  const [R, G, B] = rgb, M = Math.max(R, G, B), mn = Math.min(R, G, B), d = M - mn;
-  let h = 0;
-  if (d) h = M === R ? ((G - B) / d) % 6 : M === G ? (B - R) / d + 2 : (R - G) / d + 4;
-  return { hue: Math.round((h * 60 + 360) % 360) % 360, sat: M ? Math.round((d / M) * 100) / 100 : 0 };
-}
-export const versKelvin = (mired) => (nb(mired) && mired > 0 ? borner(Math.round(1e6 / mired), 1801, 6535) : null);
-export const versMired = (k) => Math.round(1e6 / borner(Number(k), 1801, 6535));
+// Zigbee2MQTT attend xy à 4 décimales
+export function versXy(h, s) { const c = xyDe(h, s), r4 = (v) => Math.round(v * 10000) / 10000; return { x: r4(c.x), y: r4(c.y) }; }
 
 const MESURES = { temperature: 'temperature', humidity: 'humidite', pressure: 'pression', illuminance: 'lux', illuminance_lux: 'lux', co2: 'co2', voc: 'cov', pm25: 'pm25', pm10: 'pm10',
   power: 'puissance', energy: 'energie', voltage: 'tension', current: 'courant', battery: 'batterie', linkquality: 'signal' };
@@ -58,6 +35,79 @@ export function groupes(def) {
 }
 export const usageDe = (app, g) => { const u = app.usages && app.usages[g.n]; return USAGES.includes(u) ? u : g.type === 'light' ? 'eclairage' : 'appareil'; };
 
+// Traduction d'un expose spécifique g ({type, n, ep, e, mode?}), une fonction par type ; contexte : app, st (état publié), aj(n, cap, valeur, champs, plan) ajoute une capacité,
+// v(feature) lit sa valeur dans st, P(feature) note sa propriété comme prise (hors inconnues), lib : libellé s'il y a plusieurs exposes
+function interrupteur(g, { app, aj, v, P, lib }) {
+  const s = feat(g.e, 'state'); P(s);
+  if (s) aj(g.n, 'onoff', v(s) === s.value_on ? true : v(s) === s.value_off ? false : null, { ecriture: ecr(s), role: usageDe(app, g), ...lib }, { genre: 'onoff', prop: s.property, on: s.value_on, off: s.value_off });
+}
+function lampe(g, z) {
+  interrupteur(g, z);
+  const { st, aj, v, P, lib } = z;
+  const b = feat(g.e, 'brightness'); P(b);
+  if (b) { const max = nb(b.value_max) || 254, x = nb(v(b)); aj(g.n, 'luminosite', x !== null && x > 0 ? borner(Math.round(x * 100 / max), 1, 100) : null, { ecriture: ecr(b), min: 1, max: 100, ...lib }, { genre: 'niveau', prop: b.property, max }); }
+  const hs = feat(g.e, 'color_hs'), xy = feat(g.e, 'color_xy'), c = hs || xy;
+  if (c) {
+    P(c); const cv = v(c);
+    let val = null;
+    if (cv && typeof cv === 'object') { if (nb(cv.hue) !== null && nb(cv.saturation) !== null) val = { hue: borner(Math.round(cv.hue), 0, 359), sat: borner(cv.saturation / 100, 0, 1) }; else if (nb(cv.x) !== null && nb(cv.y) !== null) val = deXy(cv.x, cv.y); }
+    aj(g.n, 'couleur', val, { ecriture: ecr(c) || ecr(feat(c, 'hue')) || ecr(feat(c, 'x')), ...lib }, { genre: hs ? 'hs' : 'xy', prop: c.property });
+  }
+  const k = feat(g.e, 'color_temp'); P(k);
+  if (k) aj(g.n, 'temperature_couleur', versKelvin(nb(v(k))), { ecriture: ecr(k), min: versKelvin(nb(k.value_max) || 500) || 2000, max: versKelvin(nb(k.value_min) || 153) || 6535, ...lib }, { genre: 'mired', prop: k.property });
+  const mode = st[g.ep ? 'color_mode_' + g.ep : 'color_mode'];
+  if (typeof mode === 'string') g.mode = mode === 'color_temp' ? 'temperature' : 'color';
+}
+function ouvrant(g, { aj, v, P, lib }) {
+  const s = feat(g.e, 'state'), p = feat(g.e, 'position'), t = feat(g.e, 'tilt'); P(s); P(p); P(t);
+  if (s) aj(g.n, 'ouverture', v(s) === s.value_on ? 'open' : v(s) === s.value_off ? 'close' : null, { ecriture: ecr(s), options: [{ code: 'open', libelle: 'Ouvrir' }, { code: 'close', libelle: 'Fermer' }], ...lib }, { genre: 'choix', prop: s.property, valeurs: { open: s.value_on, close: s.value_off } });
+  // Position : 0 % = remonté (convention Domowa) ; Zigbee2MQTT : 100 = ouvert -> inversée
+  if (p) aj(g.n, 'position', nb(v(p)) === null ? null : 100 - v(p), { ecriture: ecr(p), min: 0, max: 100, pas: 1, unite: '%', sens: 'inverse', ...lib }, { genre: 'inverse', prop: p.property });
+  if (t) aj(g.n, 'inclinaison', nb(v(t)), { ecriture: ecr(t), min: 0, max: 100, pas: 1, unite: '%', ...lib }, { genre: 'nombre', prop: t.property });
+}
+function serrure(g, { aj, v, P, lib }) {
+  const s = feat(g.e, 'state'); P(s); P(feat(g.e, 'lock_state'));
+  if (s) aj(g.n, 'verrou', v(s) === s.value_on ? 'locked' : v(s) === s.value_off ? 'unlocked' : null, { ecriture: ecr(s), options: [{ code: 'locked', libelle: 'Verrouillé' }, { code: 'unlocked', libelle: 'Déverrouillé' }], ...lib }, { genre: 'choix', prop: s.property, valeurs: { locked: s.value_on, unlocked: s.value_off } });
+}
+function thermostat(g, { aj, v, P, lib }) {
+  const sp = feat(g.e, 'occupied_heating_setpoint') || feat(g.e, 'current_heating_setpoint'), lt = feat(g.e, 'local_temperature'), sm = feat(g.e, 'system_mode'), rs = feat(g.e, 'running_state');
+  for (const f of g.e.features || []) P(f);
+  if (sp) aj(g.n, 'consigne_temperature', nb(v(sp)), { ecriture: ecr(sp), unite: '°C', ...(nb(sp.value_min) !== null ? { min: sp.value_min } : {}), ...(nb(sp.value_max) !== null ? { max: sp.value_max } : {}), pas: nb(sp.value_step) || 0.5, associee: 'temperature', ...lib }, { genre: 'nombre', prop: sp.property });
+  if (lt) aj(g.n, 'temperature', nb(v(lt)), { unite: '°C', ...lib });
+  if (sm) aj(g.n, 'mode', typeof v(sm) === 'string' ? v(sm) : null, { ecriture: ecr(sm), options: options(sm.values), ...lib }, { genre: 'texte', prop: sm.property });
+  if (rs) aj(g.n, 'activite', typeof v(rs) === 'string' ? v(rs) : null, lib);
+}
+function ventilateur(g, { aj, v, P, lib }) {
+  const s = feat(g.e, 'state'), m = feat(g.e, 'mode'); P(s); P(m);
+  if (s) aj(g.n, 'onoff', v(s) === s.value_on ? true : v(s) === s.value_off ? false : null, { ecriture: ecr(s), role: 'appareil', ...lib }, { genre: 'onoff', prop: s.property, on: s.value_on, off: s.value_off });
+  if (m) aj(g.n, 'vitesse_predefinie', typeof v(m) === 'string' ? v(m) : null, { ecriture: ecr(m), options: options(m.values), ...lib }, { genre: 'texte', prop: m.property });
+}
+const PAR_TYPE = { light: lampe, switch: interrupteur, cover: ouvrant, lock: serrure, climate: thermostat, fan: ventilateur };
+// Expose générique f (mesure, état à deux valeurs, action) : capacité ajoutée à l'élément n0 ; non reconnu : rien (sa valeur va dans inconnues)
+function generique(f, n0, { st, aj, P }) {
+  if (!lit(f) || f.category === 'config') return;
+  const val = st[f.property], base = String(f.name || '');
+  if (f.type === 'numeric') {
+    let cap = MESURES[base];
+    if (base === 'device_temperature') { P(f); aj(n0, 'diagnostic', nb(val), { nature: 'temperature', categorie: 'diagnostic', unite: '°C', libelle: 'Température interne' }); return; }
+    if (!cap) cap = 'mesure';
+    P(f);
+    aj(n0, cap, nb(val), { ...(cap === 'mesure' ? { libelle: String(f.label || base).slice(0, 40), ...(f.unit ? { unite: String(f.unit).slice(0, 12) } : {}) } : {}), ...(f.endpoint ? { libelle: String(f.label || base).slice(0, 40) + ' (' + f.endpoint + ')' } : {}) });
+  } else if (f.type === 'binary') {
+    const on = val === f.value_on ? true : val === f.value_off ? false : null;
+    if (base === 'contact') { P(f); aj(n0, 'ouvert', on === null ? null : !on); }
+    else if (BINAIRES[base]) { P(f); aj(n0, BINAIRES[base], on, BINAIRES[base] === 'probleme' ? { libelle: String(f.label || base).slice(0, 40) } : {}); }
+  } else if (f.type === 'enum' && base === 'action') { P(f); aj(n0, 'appui', typeof val === 'string' && val ? val : null); }
+}
+// Identité (fabricant, modèle, logiciel) d'après la définition Zigbee2MQTT
+function identite(def, dev, element) {
+  const l = [], info = (cap, valeur) => l.push({ cap, element, lecture: true, ecriture: false, disponible: true, valeur });
+  if (typeof def.vendor === 'string') info('fabricant', def.vendor.slice(0, 60));
+  if (typeof def.model === 'string') info('modele', (def.model + (typeof def.description === 'string' ? ' · ' + def.description : '')).slice(0, 60));
+  if (typeof dev.software_build_id === 'string') info('logiciel', dev.software_build_id.slice(0, 40));
+  return l;
+}
+
 // app : {rid, nom, usages, noms?} ; dev : entrée de bridge/devices ; etat : dernier état publié (objet) ou null ; joignable : availability (true | false | null)
 // -> {capacites, inconnues, plan: Map('<n>:<cap>' -> {genre, ...clés /set})}
 export function decrire(app, dev, etat, joignable = true) {
@@ -66,73 +116,15 @@ export function decrire(app, dev, etat, joignable = true) {
   const capacites = [], inconnues = [], plan = new Map(), pris = new Set();
   const plusieurs = specs.filter((g) => g.type === 'light' || g.type === 'switch').length > 1;
   const aj = (n, cap, valeur, o = {}, p = null) => { const element = elementId(app.rid, n); capacites.push({ cap, element, lecture: true, ecriture: false, disponible: dispo, valeur, ...o }); if (p && o.ecriture) plan.set(n + ':' + cap, p); };
+  const P = (f) => { if (f && f.property) pris.add(f.property); return f ? f.property : null; }, v = (f) => (f && f.property ? st[f.property] : undefined);
   for (const g of specs) {
     const lib = plusieurs || specs.length > 1 ? { libelle: (app.noms && app.noms[g.n]) || (g.ep ? g.ep : g.type + ' ' + (g.n + 1)) } : {};
-    const v = (f) => (f && f.property ? st[f.property] : undefined);
-    const P = (f) => { if (f && f.property) pris.add(f.property); return f ? f.property : null; };
-    if (g.type === 'light' || g.type === 'switch') {
-      const s = feat(g.e, 'state'); P(s);
-      if (s) aj(g.n, 'onoff', v(s) === s.value_on ? true : v(s) === s.value_off ? false : null, { ecriture: ecr(s), role: usageDe(app, g), ...lib }, { genre: 'onoff', prop: s.property, on: s.value_on, off: s.value_off });
-      if (g.type === 'light') {
-        const b = feat(g.e, 'brightness'); P(b);
-        if (b) { const max = nb(b.value_max) || 254, x = nb(v(b)); aj(g.n, 'luminosite', x !== null && x > 0 ? borner(Math.round(x * 100 / max), 1, 100) : null, { ecriture: ecr(b), min: 1, max: 100, ...lib }, { genre: 'niveau', prop: b.property, max }); }
-        const hs = feat(g.e, 'color_hs'), xy = feat(g.e, 'color_xy'), c = hs || xy;
-        if (c) {
-          P(c); const cv = v(c);
-          let val = null;
-          if (cv && typeof cv === 'object') { if (nb(cv.hue) !== null && nb(cv.saturation) !== null) val = { hue: borner(Math.round(cv.hue), 0, 359), sat: borner(cv.saturation / 100, 0, 1) }; else if (nb(cv.x) !== null && nb(cv.y) !== null) val = deXy(cv.x, cv.y); }
-          aj(g.n, 'couleur', val, { ecriture: ecr(c) || ecr(feat(c, 'hue')) || ecr(feat(c, 'x')), ...lib }, { genre: hs ? 'hs' : 'xy', prop: c.property });
-        }
-        const k = feat(g.e, 'color_temp'); P(k);
-        if (k) aj(g.n, 'temperature_couleur', versKelvin(nb(v(k))), { ecriture: ecr(k), min: versKelvin(nb(k.value_max) || 500) || 2000, max: versKelvin(nb(k.value_min) || 153) || 6535, ...lib }, { genre: 'mired', prop: k.property });
-        const mode = st[g.ep ? 'color_mode_' + g.ep : 'color_mode'];
-        if (typeof mode === 'string') g.mode = mode === 'color_temp' ? 'temperature' : 'color';
-      }
-    } else if (g.type === 'cover') {
-      const s = feat(g.e, 'state'), p = feat(g.e, 'position'), t = feat(g.e, 'tilt'); P(s); P(p); P(t);
-      if (s) aj(g.n, 'ouverture', v(s) === s.value_on ? 'open' : v(s) === s.value_off ? 'close' : null, { ecriture: ecr(s), options: [{ code: 'open', libelle: 'Ouvrir' }, { code: 'close', libelle: 'Fermer' }], ...lib }, { genre: 'choix', prop: s.property, valeurs: { open: s.value_on, close: s.value_off } });
-      // Position : 0 % = remonté (convention Domowa) ; Zigbee2MQTT : 100 = ouvert -> inversée
-      if (p) aj(g.n, 'position', nb(v(p)) === null ? null : 100 - v(p), { ecriture: ecr(p), min: 0, max: 100, pas: 1, unite: '%', sens: 'inverse', ...lib }, { genre: 'inverse', prop: p.property });
-      if (t) aj(g.n, 'inclinaison', nb(v(t)), { ecriture: ecr(t), min: 0, max: 100, pas: 1, unite: '%', ...lib }, { genre: 'nombre', prop: t.property });
-    } else if (g.type === 'lock') {
-      const s = feat(g.e, 'state'); P(s); P(feat(g.e, 'lock_state'));
-      if (s) aj(g.n, 'verrou', v(s) === s.value_on ? 'locked' : v(s) === s.value_off ? 'unlocked' : null, { ecriture: ecr(s), options: [{ code: 'locked', libelle: 'Verrouillé' }, { code: 'unlocked', libelle: 'Déverrouillé' }], ...lib }, { genre: 'choix', prop: s.property, valeurs: { locked: s.value_on, unlocked: s.value_off } });
-    } else if (g.type === 'climate') {
-      const sp = feat(g.e, 'occupied_heating_setpoint') || feat(g.e, 'current_heating_setpoint'), lt = feat(g.e, 'local_temperature'), sm = feat(g.e, 'system_mode'), rs = feat(g.e, 'running_state');
-      for (const f of g.e.features || []) P(f);
-      if (sp) aj(g.n, 'consigne_temperature', nb(v(sp)), { ecriture: ecr(sp), unite: '°C', ...(nb(sp.value_min) !== null ? { min: sp.value_min } : {}), ...(nb(sp.value_max) !== null ? { max: sp.value_max } : {}), pas: nb(sp.value_step) || 0.5, associee: 'temperature', ...lib }, { genre: 'nombre', prop: sp.property });
-      if (lt) aj(g.n, 'temperature', nb(v(lt)), { unite: '°C', ...lib });
-      if (sm) aj(g.n, 'mode', typeof v(sm) === 'string' ? v(sm) : null, { ecriture: ecr(sm), options: options(sm.values), ...lib }, { genre: 'texte', prop: sm.property });
-      if (rs) aj(g.n, 'activite', typeof v(rs) === 'string' ? v(rs) : null, lib);
-    } else if (g.type === 'fan') {
-      const s = feat(g.e, 'state'), m = feat(g.e, 'mode'); P(s); P(m);
-      if (s) aj(g.n, 'onoff', v(s) === s.value_on ? true : v(s) === s.value_off ? false : null, { ecriture: ecr(s), role: 'appareil', ...lib }, { genre: 'onoff', prop: s.property, on: s.value_on, off: s.value_off });
-      if (m) aj(g.n, 'vitesse_predefinie', typeof v(m) === 'string' ? v(m) : null, { ecriture: ecr(m), options: options(m.values), ...lib }, { genre: 'texte', prop: m.property });
-    }
+    PAR_TYPE[g.type](g, { app, st, aj, v, P, lib });
   }
   const n0 = specs.length ? specs[0].n : 0;
-  for (const f of generiques) {
-    if (!lit(f) || f.category === 'config') continue;
-    const val = st[f.property], base = String(f.name || '');
-    if (f.type === 'numeric') {
-      let cap = MESURES[base];
-      if (base === 'device_temperature') { pris.add(f.property); aj(n0, 'diagnostic', nb(val), { nature: 'temperature', categorie: 'diagnostic', unite: '°C', libelle: 'Température interne' }); continue; }
-      if (!cap) cap = 'mesure';
-      pris.add(f.property);
-      aj(n0, cap, nb(val), { ...(cap === 'mesure' ? { libelle: String(f.label || base).slice(0, 40), ...(f.unit ? { unite: String(f.unit).slice(0, 12) } : {}) } : {}), ...(f.endpoint ? { libelle: String(f.label || base).slice(0, 40) + ' (' + f.endpoint + ')' } : {}) });
-    } else if (f.type === 'binary') {
-      const on = val === f.value_on ? true : val === f.value_off ? false : null;
-      if (base === 'contact') { pris.add(f.property); aj(n0, 'ouvert', on === null ? null : !on); }
-      else if (BINAIRES[base]) { pris.add(f.property); aj(n0, BINAIRES[base], on, BINAIRES[base] === 'probleme' ? { libelle: String(f.label || base).slice(0, 40) } : {}); }
-    } else if (f.type === 'enum' && base === 'action') { pris.add(f.property); aj(n0, 'appui', typeof val === 'string' && val ? val : null); }
-  }
+  for (const f of generiques) generique(f, n0, { st, aj, P });
   for (const k of Object.keys(st).sort().slice(0, 200)) if (!pris.has(k)) inconnues.push({ cle: k, valeur: copie(st[k]), element: elementId(app.rid, n0) });
-  if (def) {
-    const el = elementId(app.rid, n0);
-    if (typeof def.vendor === 'string') capacites.push({ cap: 'fabricant', element: el, lecture: true, ecriture: false, disponible: true, valeur: def.vendor.slice(0, 60) });
-    if (typeof def.model === 'string') capacites.push({ cap: 'modele', element: el, lecture: true, ecriture: false, disponible: true, valeur: (def.model + (typeof def.description === 'string' ? ' · ' + def.description : '')).slice(0, 60) });
-    if (typeof dev.software_build_id === 'string') capacites.push({ cap: 'logiciel', element: el, lecture: true, ecriture: false, disponible: true, valeur: dev.software_build_id.slice(0, 40) });
-  }
+  if (def) capacites.push(...identite(def, dev, elementId(app.rid, n0)));
   return { capacites, inconnues, plan, specs };
 }
 

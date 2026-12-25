@@ -8,6 +8,7 @@ import { projeter } from '../../core/modele.mjs';
 import { HttpError } from '../../core/http.mjs';
 import { sansSecret, groupe, tx, copieInconnue as copie } from '../../core/capacites.mjs';
 import { DESCRIPTIONS as D, inconnu, objet, horodatage } from './domaines.mjs';
+import { typeHubDe } from './types.mjs';
 
 // Domaines integres (conception v2.1 §9 ; V2.2 ha-ecriture : entrees de Home Assistant input_boolean, input_number, input_select, input_text, input_button et script, jusque-la
 // en lecture seule comme domaines inconnus, memes identifiants) ; exclus : calendar, todo, notify, tts, stt, conversation, assist_satellite, wake_word, ai_task, image_processing, geo_location, weather,
@@ -214,19 +215,17 @@ export function piecesParElement(equipements) {
   return m;
 }
 
-// Equipements (conception v2.1 §3, §6) : un par appareil du registre (device_id), sans registre une entite = un equipement. Exclus : domaines EXCLUS (domaine inconnu : lecture seule, idLecture), entites masquees (hb),
-// groupes de lumieres, entites d'un appareil desactive (les entites desactivees ne sont ni dans /api/states ni dans list_for_display). Entite de categorie config ou diagnostic (ec) :
-// ses capacites vont en 35x/6xx de son appareil (configuration, diagnostic, capacite d'origine dans nature, sauf si elle y est deja), jamais une carte (sans appareil : ecartee).
-// Appareil enfant (parent_device_id : un canal d'un module a plusieurs relais, ZHA depuis Home Assistant 2026.12 ; etape appareils-enfants) : equipement a part, zone du module s'il n'a pas la sienne
-// (zoneHeritee : le module a une zone), nom « <module>, <canal> » sans nom choisi.
-// registre : {entites: resultat de config/entity_registry/list_for_display, appareils: config/device_registry/list, zones: config/area_registry/list} | null. Ordre stable (nom puis id).
-// Equipement : {id, hub: 'homeassistant', idNatif, nom, type, piece, joignable, vu_le, elements, capacites, inconnues, systeme? (V2.5 : true, appareil de type service, estSysteme), renommable?, nomOrigine? (V2.5 etape equipement-nom)}. En memoire seulement (capacites privees comprises : jamais journalise).
-export function versEquipements(etats, registre, ctx = {}) {
+// Registre indexe : {cat (libelles des categories d'entite), ent (entite), app (appareil), zones (nom)}, vides sans registre
+function indexer(registre) {
   const R = objet(registre), RE = objet(R.entites);
   const cat = objet(RE.entity_categories);
   const ent = new Map((Array.isArray(RE.entities) ? RE.entities : []).filter((x) => x && typeof x.ei === 'string').map((x) => [x.ei, x]));
   const app = new Map((Array.isArray(R.appareils) ? R.appareils : []).filter((d) => d && typeof d.id === 'string').map((d) => [d.id, d]));
   const zones = new Map((Array.isArray(R.zones) ? R.zones : []).filter((z) => z && typeof z.area_id === 'string').map((z) => [z.area_id, tx(z.name) || z.area_id]));
+  return { entites: !!R.entites, cat, ent, app, zones };
+}
+// Entites retenues, groupees par appareil du registre (« a:<device_id> »), sinon seules (« e:<entity_id> ») -> Map(cle -> [{st, r, di, dom, id, categorie, nom}])
+function grouper(etats, { cat, ent, app }) {
   const groupes = new Map(), vus = new Set();
   let n = 0;
   for (const st of Array.isArray(etats) ? etats : []) {
@@ -247,57 +246,76 @@ export function versEquipements(etats, registre, ctx = {}) {
     if (!groupes.has(k)) groupes.set(k, []);
     groupes.get(k).push({ st, r, di, dom, id, categorie, nom: (r && tx(r.en)) || nomDe(st) });
   }
-  const rangDom = (d) => (DOMAINES.includes(d) ? DOMAINES.indexOf(d) : DOMAINES.length); // domaine inconnu : apres les domaines integres
-  const liste = [];
-  for (const [k, membres] of groupes) {
-    membres.sort((x, y) => (!!x.categorie - !!y.categorie) || rangDom(x.dom) - rangDom(y.dom) || x.id.localeCompare(y.id));
-    const p = membres[0], di = p.di, dev = di ? app.get(di) || null : null;
-    const parent = (dev && typeof dev.parent_device_id === 'string' && app.get(dev.parent_device_id)) || null;
-    const zoneParent = parent ? tx(parent.area_id) : null, nomParent = parent ? tx(parent.name_by_user) || tx(parent.name) : null;
-    const origine = dev && tx(dev.name) ? (nomParent ? nomParent + ', ' : '') + dev.name : nomParent;
-    const systeme = estSysteme(dev) || estSysteme(parent);
-    const principaux = membres.filter((m) => !m.categorie);
-    const capacites = [], inconnues = [];
-    for (const m of membres) {
-      const d = decrire(m.st, ctx);
-      for (const c of d.capacites) {
-        // installer une mise a jour : jamais enveloppee (commande de l'equipement, entite update souvent de categorie config)
-        if (m.categorie && groupe(c.cap) !== 'informations' && c.cap !== 'maj_installer') capacites.push({ ...c, cap: m.categorie === 'config' ? 'configuration' : 'diagnostic', nature: c.cap, categorie: m.categorie, libelle: c.libelle || m.nom });
-        else capacites.push(m.categorie ? { ...c, categorie: m.categorie } : c);
-      }
-      inconnues.push(...d.inconnues.map((x) => ({ ...x, element: m.id })));
-      if (m.r) {
-        const { ei, di: _d, ai, ec, hb, ...reste } = m.r;
-        if (Object.keys(reste).length) inconnues.push({ cle: 'registre', valeur: copie(reste), element: m.id });
-      }
+  return groupes;
+}
+// Capacites et inconnues de toutes les entites d'un equipement ; meme capacite portee par plusieurs entites : libelle = nom de l'entite (sinon deux « ON / OFF » sans nom)
+function contenuDe(membres, ctx) {
+  const capacites = [], inconnues = [];
+  for (const m of membres) {
+    const d = decrire(m.st, ctx);
+    for (const c of d.capacites) {
+      // installer une mise a jour : jamais enveloppee (commande de l'equipement, entite update souvent de categorie config)
+      if (m.categorie && groupe(c.cap) !== 'informations' && c.cap !== 'maj_installer') capacites.push({ ...c, cap: m.categorie === 'config' ? 'configuration' : 'diagnostic', nature: c.cap, categorie: m.categorie, libelle: c.libelle || m.nom });
+      else capacites.push(m.categorie ? { ...c, categorie: m.categorie } : c);
     }
-    // meme capacite portee par plusieurs entites : libelle = nom de l'entite (sinon deux « ON / OFF » sans nom)
-    const compte = {};
-    for (const c of capacites) compte[c.cap] = (compte[c.cap] || 0) + 1;
-    for (let i = 0; i < capacites.length; i++) {
-      const c = capacites[i];
-      if (compte[c.cap] > 1 && !c.libelle) { const m = membres.find((x) => x.id === c.element); capacites[i] = { ...c, libelle: m ? m.nom : undefined }; }
+    inconnues.push(...d.inconnues.map((x) => ({ ...x, element: m.id })));
+    if (m.r) {
+      const { ei, di: _d, ai, ec, hb, ...reste } = m.r;
+      if (Object.keys(reste).length) inconnues.push({ cle: 'registre', valeur: copie(reste), element: m.id });
     }
-    if (dev) {
-      // Identite (registre des appareils, code de HA helpers/device_registry.py dict_repr) : capacites 65x en lecture, element principal ; le reste (identifiants, connexions) : inconnue privee
-      for (const [c, cap] of [['manufacturer', 'fabricant'], ['model', 'modele'], ['serial_number', 'serie'], ['hw_version', 'materiel'], ['model_id', 'code_produit'], ['sw_version', 'logiciel']]) {
-        if (tx(dev[c])) capacites.push({ cap, element: p.id, lecture: true, ecriture: false, disponible: true, valeur: dev[c] });
-      }
-      const { id, name, name_by_user, manufacturer, model, serial_number, hw_version, model_id, sw_version, area_id, disabled_by, ...reste } = dev;
-      inconnues.push({ cle: 'appareil', valeur: copie(reste), element: p.id, prive: true });
-    }
-    const zone = (dev && tx(dev.area_id)) || zoneParent || (p.r && tx(p.r.ai)) || null;
-    const vu = membres.map((m) => tx(m.st.last_updated)).filter(Boolean).sort().pop() || null;
-    liste.push({
-      id: 'homeassistant:' + (di || p.st.entity_id), hub: 'homeassistant', idNatif: di || p.st.entity_id,
-      nom: (dev && (tx(dev.name_by_user) || origine)) || nomDe(p.st), type: p.dom,
-      piece: zone ? { id: zone, name: zones.get(zone) || zone } : null,
-      joignable: (principaux.length ? principaux : membres).every((m) => m.st.state !== 'unavailable'), vu_le: vu,
-      elements: membres.map((m) => m.id), capacites, inconnues, ...(systeme ? { systeme: true } : {}), ...(zoneParent ? { zoneHeritee: true } : {}),
-      // V2.5 etape equipement-nom : appareil du registre (hors systeme) renommable (name_by_user) ; nom d'origine (name) annonce quand un nom choisi le remplace
-      ...(dev && !systeme ? { renommable: true, ...(tx(dev.name_by_user) && tx(dev.name) && dev.name_by_user !== origine ? { nomOrigine: origine } : {}) } : {}),
-    });
   }
-  return liste.sort((x, y) => x.nom.localeCompare(y.nom, 'fr') || x.id.localeCompare(y.id));
+  const compte = {};
+  for (const c of capacites) compte[c.cap] = (compte[c.cap] || 0) + 1;
+  for (let i = 0; i < capacites.length; i++) {
+    const c = capacites[i];
+    if (compte[c.cap] > 1 && !c.libelle) { const m = membres.find((x) => x.id === c.element); capacites[i] = { ...c, libelle: m ? m.nom : undefined }; }
+  }
+  return { capacites, inconnues };
+}
+// Identite (registre des appareils, code de HA helpers/device_registry.py dict_repr) : capacites 65x en lecture, element principal ; le reste (identifiants, connexions) : inconnue privee
+function identite(dev, element) {
+  const capacites = [];
+  for (const [c, cap] of [['manufacturer', 'fabricant'], ['model', 'modele'], ['serial_number', 'serie'], ['hw_version', 'materiel'], ['model_id', 'code_produit'], ['sw_version', 'logiciel']]) {
+    if (tx(dev[c])) capacites.push({ cap, element, lecture: true, ecriture: false, disponible: true, valeur: dev[c] });
+  }
+  const { id, name, name_by_user, manufacturer, model, serial_number, hw_version, model_id, sw_version, area_id, disabled_by, ...reste } = dev;
+  const inconnue = { cle: 'appareil', valeur: copie(reste), element, prive: true };
+  return { capacites, inconnue };
+}
+const rangDom = (d) => (DOMAINES.includes(d) ? DOMAINES.indexOf(d) : DOMAINES.length); // domaine inconnu : apres les domaines integres
+function versEquipement(membres, { entites, app, zones }, ctx) {
+  membres.sort((x, y) => (!!x.categorie - !!y.categorie) || rangDom(x.dom) - rangDom(y.dom) || x.id.localeCompare(y.id));
+  const p = membres[0], di = p.di, dev = di ? app.get(di) || null : null;
+  const parent = (dev && typeof dev.parent_device_id === 'string' && app.get(dev.parent_device_id)) || null;
+  const zoneParent = parent ? tx(parent.area_id) : null, nomParent = parent ? tx(parent.name_by_user) || tx(parent.name) : null;
+  const origine = dev && tx(dev.name) ? (nomParent ? nomParent + ', ' : '') + dev.name : nomParent;
+  const systeme = estSysteme(dev) || estSysteme(parent);
+  const principaux = membres.filter((m) => !m.categorie);
+  const { capacites, inconnues } = contenuDe(membres, ctx);
+  if (dev) { const i = identite(dev, p.id); capacites.push(...i.capacites); inconnues.push(i.inconnue); }
+  const zone = (dev && tx(dev.area_id)) || zoneParent || (p.r && tx(p.r.ai)) || null;
+  const vu = membres.map((m) => tx(m.st.last_updated)).filter(Boolean).sort().pop() || null;
+  return {
+    id: 'homeassistant:' + (di || p.st.entity_id), hub: 'homeassistant', idNatif: di || p.st.entity_id,
+    nom: (dev && (tx(dev.name_by_user) || origine)) || nomDe(p.st), type: p.dom,
+    piece: zone ? { id: zone, name: zones.get(zone) || zone } : null,
+    joignable: (principaux.length ? principaux : membres).every((m) => m.st.state !== 'unavailable'), vu_le: vu,
+    elements: membres.map((m) => m.id), capacites, inconnues, ...(systeme ? { systeme: true } : {}), ...(zoneParent ? { zoneHeritee: true } : {}),
+    // V2.5 etape equipement-nom : appareil du registre (hors systeme) renommable (name_by_user) ; nom d'origine (name) annonce quand un nom choisi le remplace
+    ...(dev && !systeme ? { renommable: true, ...(tx(dev.name_by_user) && tx(dev.name) && dev.name_by_user !== origine ? { nomOrigine: origine } : {}) } : {}),
+    ...(entites && !systeme ? { typeHub: typeHubDe(principaux, !!dev) } : {}), // etape type-hub
+  };
+}
+// Equipements (conception v2.1 §3, §6) : un par appareil du registre (device_id), sans registre une entite = un equipement. Exclus : domaines EXCLUS (domaine inconnu : lecture seule, idLecture), entites masquees (hb),
+// groupes de lumieres, entites d'un appareil desactive (les entites desactivees ne sont ni dans /api/states ni dans list_for_display). Entite de categorie config ou diagnostic (ec) :
+// ses capacites vont en 35x/6xx de son appareil (configuration, diagnostic, capacite d'origine dans nature, sauf si elle y est deja), jamais une carte (sans appareil : ecartee).
+// Appareil enfant (parent_device_id : un canal d'un module a plusieurs relais, ZHA depuis Home Assistant 2026.12 ; etape appareils-enfants) : equipement a part, zone du module s'il n'a pas la sienne
+// (zoneHeritee : le module a une zone), nom « <module>, <canal> » sans nom choisi.
+// registre : {entites: resultat de config/entity_registry/list_for_display, appareils: config/device_registry/list, zones: config/area_registry/list} | null. Ordre stable (nom puis id).
+// Equipement : {id, hub: 'homeassistant', idNatif, nom, type, piece, joignable, vu_le, elements, capacites, inconnues, systeme? (V2.5 : true, appareil de type service, estSysteme), renommable?, nomOrigine? (V2.5 etape equipement-nom)}. En memoire seulement (capacites privees comprises : jamais journalise).
+export function versEquipements(etats, registre, ctx = {}) {
+  const index = indexer(registre);
+  return [...grouper(etats, index).values()].map((membres) => versEquipement(membres, index, ctx))
+    .sort((x, y) => x.nom.localeCompare(y.nom, 'fr') || x.id.localeCompare(y.id));
 }
 // FIN

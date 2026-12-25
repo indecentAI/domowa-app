@@ -17,9 +17,9 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { HttpError } from '../core/http.mjs';
 import { DONNEES, ecrireJson } from '../core/outils.mjs';
-import { equipements, codeAppairage, ecrireCapacite, masques, renommerEquipement, surChangement } from '../core/appareils.mjs';
+import { equipements, codeAppairage, ecrireCapacite, masques, renommerEquipement, changerTypeEquipement, surChangement } from '../core/appareils.mjs';
 import { declarerAlertes, signalerAlertes } from '../core/alertes.mjs';
-import { lireRegistre } from './pieces-registre.mjs';
+import { lireRegistre } from '../core/pieces-registre.mjs';
 import { roleDemande } from '../core/routeur.mjs';
 import { reservee, sansCapacite } from '../core/capacites.mjs';
 import { lireMasques, masquerTous } from './capacites-masquees.mjs';
@@ -148,7 +148,7 @@ export function poserIcone(icones, id, nomIcone) {
 const lireIcones = () => lireDonnee(FICHIER_ICONES, analyserIcones, () => ({ icones: {} }));
 // Categories choisies (V2.4 etape categories-choix, decision du 30/11) : donnees/categories.json {v: 1, equipements: {id d'equipement: cle}} (meme forme et memes regles
 // que icones.json : fichier a part, absent = categories automatiques, illisible : jamais reecrit, ecritures refusees ; 2000 au plus ; dans sauvegarde.sh ; sans secret).
-// Cles : CATEGORIES_EQUIPEMENTS ici ET CATEGORIES de public/equipements-cartes.js (meme liste) ; une cle retiree d'une version suivante est ignoree a la lecture.
+// Cles : CATEGORIES_EQUIPEMENTS ici ET CATEGORIES de public/equipements-lecture.js (meme liste) ; une cle retiree d'une version suivante est ignoree a la lecture.
 const FICHIER_CATEGORIES = 'categories.json';
 export const CATEGORIES_EQUIPEMENTS = Object.freeze(['eclairage', 'prises', 'ouvrants', 'climat', 'securite', 'multimedia', 'robots', 'autres']);
 export function analyserCategories(texte) {
@@ -180,8 +180,8 @@ const lireCategories = () => lireDonnee(FICHIER_CATEGORIES, analyserCategories, 
 // la casse et distincts des 8 categories integrees ; dans sauvegarde.sh ; sans secret). Un equipement range ici n'a plus d'entree dans categories.json (la categorie perso prime).
 const FICHIER_PERSO = 'categories-perso.json';
 export const MAX_PERSO = 20, NOM_PERSO_MAX = 30;
-export const PERSO_RE = /^perso-[0-9a-f]{8}$/;
-// Libelles des categories integrees (memes que CATEGORIES de public/equipements-cartes.js, verifie par l'essai unitaire) : un nom perso ne les reprend pas
+const PERSO_RE = /^perso-[0-9a-f]{8}$/;
+// Libelles des categories integrees (memes que CATEGORIES de public/equipements-lecture.js, verifie par l'essai unitaire) : un nom perso ne les reprend pas
 export const LIBELLES_CATEGORIES = Object.freeze(['Éclairage', 'Prises', 'Ouvrants', 'Climat', 'Sécurité', 'Multimédia', 'Robots', 'Autres']);
 // Nom d'une categorie : texte sans caractere de controle, espaces resserres, 1 a 30 caracteres ; sinon null
 export function nomPerso(v) {
@@ -482,6 +482,16 @@ export const routes = [
     const b = await c.corps();
     if (!CLE_RE.test(id) || !b || !('nom' in b)) throw new HttpError(400, 'Nom invalide.');
     const e = await renommerEquipement(id, b.nom);
+    return { ok: true, equipement: e, time: new Date().toISOString() };
+  }, { droit: 'admin' }],
+  // Etape type-hub : {element, type (code d'un choix de typeHub), confirm: true} : type de l'appareil dans son hub (changerTypeEquipement de core/appareils.mjs) ; Admin
+  ['POST', /^\/api\/equipements\/([^/]{1,220})\/type$/, async (c) => {
+    let id;
+    try { id = decodeURIComponent(c.m[1]); } catch (e) { throw new HttpError(400, 'Appareil invalide.'); }
+    const b = await c.corps();
+    if (!CLE_RE.test(id) || !b || !pour(b.element) || !b.element || typeof b.type !== 'string' || !/^[a-z_]{1,40}$/.test(b.type)) throw new HttpError(400, 'Type invalide.');
+    if (b.confirm !== true) throw new HttpError(409, 'Confirmation requise.');
+    const e = await changerTypeEquipement(id, b.element, b.type);
     return { ok: true, equipement: e, time: new Date().toISOString() };
   }, { droit: 'admin' }],
   // {id, element, cap} : code d'appairage (capacite secrete) d'un element, sur demande ; ecoute locale seulement (contrat « Mode distant » : req.distant pose par server.mjs) ;

@@ -1,6 +1,6 @@
 // @zone equipements-vue | Affichage immédiat des commandes d'équipement (V3.0 révision 2 étape affichage-immediat, demande du 23/12 ; règle « Affichage immédiat » de .claude/rules/equipements.md) : la valeur
 // demandée est posée sur une copie de l'équipement dès l'appui, avant la réponse ; elle y reste jusqu'à ce qu'une lecture montre un changement, sinon l'état lu revient (échec, ou rien après
-// CONFIRMER_MS). Mouvement, serrure, alarme : état de passage (« Ouverture… », « Verrouillage… »), jamais l'état final avant l'appareil. Chargé avant equipements-cartes.js (APP.cartes.ecrire).
+// CONFIRMER_MS). Mouvement, serrure, alarme : état de passage (« Ouverture… », « Verrouillage… »), jamais l'état final avant l'appareil. Chargé avant equipements-widgets.js (APP.cartes.ecrire).
 (function () {
   // Attente de confirmation après une réponse où rien n'a changé (appareil lent) : relectures sans cache, puis abandon
   const RELIRE_MS = 2000, CONFIRMER_MS = 6000;

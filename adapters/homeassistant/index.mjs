@@ -1,11 +1,12 @@
 // @zone homeassistant | Adaptateur Home Assistant (V2.0) : lister (GET /api/states : lumieres et prises, modele.mjs, capacites projetees V2.1), relire (GET /api/states/<entite>), equipements (V2.1 : toutes les entites des domaines integres, registre WebSocket, registre.mjs), ecrire (V2.2 : ecriture generique, ecriture.mjs), appliquer (etape 3 : light.turn_on / turn_off, switch.turn_on / turn_off, une action par commande, jamais renvoyee) ; connexion dans connexion.mjs, contrat hub dans hub.mjs. Interface : core/appareils.mjs.
 import { HttpError } from '../../core/http.mjs';
 import { log, borne } from '../../core/outils.mjs';
-import { salle } from '../../modules/pieces-registre.mjs';
-import { obtenir, envoyer, erreur, erreurCode } from './connexion.mjs';
+import { salle } from '../../core/pieces-registre.mjs';
+import { obtenir, envoyer, configurer, erreur, erreurCode } from './connexion.mjs';
 import { creerScene } from './scenes.mjs';
 import { depuisEtats, versModele, versEquipements, retenue, entiteDe, actionLumiere, MAX_APPAREILS, scenesDepuisEtats, lancerScene, SCENE_ENTITE, nomScene, zonesDe, rangeablesDe, piecesParElement, zonablesDe, viseZone, ICONES_ZONE } from './modele.mjs';
-import { lireRegistre, renommerEntite, renommerAppareil, changerZone, creerZone, modifierZone, supprimerZone, lireConfigs } from './registre.mjs';
+import { lireRegistre, renommerEntite, renommerAppareil, changerZone, creerZone, modifierZone, supprimerZone, lireConfigs, lireEntite, changerClasse } from './registre.mjs';
+import { changerTypeAvec, creerEnveloppe, enveloppesDe } from './types.mjs';
 import { masquer } from './ecriture.mjs';
 import { suivre as suivreChangements } from './evenements.mjs';
 import { cible } from './connexion.mjs';
@@ -19,7 +20,7 @@ let signale = false;
 // Pieces : zones de Home Assistant (V2.5 etape ha-pieces), gerees comme celles d'un hub depuis la V2.6 etape zones-ha (gestionPieces ci-dessous, demande du 23/12/2026) : creees, renommees, supprimees,
 // appareils (tous, pas seulement lumieres et prises) ranges dedans. Un appareil range a la main dans une piece locale par une version precedente (donnees/pieces.json) y reste, sa piece locale l'emporte. room = piece locale, sinon zone, sinon « Autres ». Commande de piece : un par un (pas de piece(), modules/pieces.mjs).
 // Derniere lecture des equipements (zones, piece de chaque element, rangeables) : relue si plus vieille que 60 s (en arriere-plan ; la premiere fois attendue, 6 s au plus) ; echec : derniere connue.
-let vue = { t: 0, registre: false, l: [], etats: [], zones: [], parElement: new Map(), zonables: new Set(), vol: null };
+let vue = { t: 0, registre: false, l: [], etats: [], zones: [], parElement: new Map(), zonables: new Set(), enveloppes: new Set(), vol: null };
 let ecritures = 0; // ecritures de zone faites : une lecture commencee avant n'est pas gardee
 function relireVue() {
   if (!vue.vol) vue.vol = equipements().catch(() => { vue.t = Date.now(); }).finally(() => { vue.vol = null; });
@@ -33,7 +34,7 @@ async function vueFraiche() {
 export async function lister() {
   const [etats, v] = await Promise.all([obtenir('/api/states', { delai: 8000 }), vueFraiche()]);
   if (!Array.isArray(etats)) throw erreurCode('HA_REPONSE');
-  const l = depuisEtats(etats);
+  const l = depuisEtats(etats.filter((x) => !x || !v.enveloppes.has(x.entity_id))); // etape type-hub : prise affichee en tant que lumiere (ou autre) : jamais les deux
   if (l.length >= MAX_APPAREILS && !signale) { signale = true; log('homeassistant :', MAX_APPAREILS, 'appareils au plus, les suivants sont ignorés'); }
   const s = salle();
   return l.map((d) => ({ ...d, room: s(d.id) || v.parElement.get(d.id) || null }));
@@ -114,7 +115,7 @@ export async function equipements() {
   const l = masquer(versEquipements(e.value, reg, { uniteTemp: typeof u === 'string' && u ? u.slice(0, 8) : null }));
   // V2.5 etape ha-pieces : vue gardee pour lister, pieces et rangement (registre illisible : zones et pieces de la derniere lecture reussie gardees)
   if (avant !== ecritures) return l;
-  vue = { ...vue, t: Date.now(), l, etats: e.value, registre: !!reg && Array.isArray(reg.appareils) && Array.isArray(reg.zones), ...(reg ? { zones: zonesDe(reg), parElement: piecesParElement(l), zonables: zonablesDe(l, reg) } : {}) };
+  vue = { ...vue, t: Date.now(), l, etats: e.value, registre: !!reg && Array.isArray(reg.appareils) && Array.isArray(reg.zones), ...(reg ? { zones: zonesDe(reg), parElement: piecesParElement(l), zonables: zonablesDe(l, reg), enveloppes: enveloppesDe(reg.entites && reg.entites.entities) } : {}) };
   return l;
 }
 // V2.5 etape equipement-nom (contrat « Renommer un équipement ») : nom de l'appareil du registre (name_by_user ; null = nom d'origine), jamais celui d'une entite ;
@@ -122,6 +123,17 @@ export async function equipements() {
 export async function renommerEquipement(idNatif, nom, e) {
   if (!e || e.renommable !== true || typeof idNatif !== 'string' || idNatif.includes('.')) throw new HttpError(409, 'Cet appareil se renomme dans Home Assistant.');
   await renommerAppareil(idNatif, nom);
+}
+// Etape type-hub (contrat « Type sur le hub ») : type d'un element dans Home Assistant (types.mjs) ; droits d'administration du jeton exiges
+export async function changerType(element, code) {
+  const e = entiteDe(element);
+  if (!e) throw new HttpError(404, 'Appareil inconnu.');
+  await ecrit(changerTypeAvec({
+    entree: (x) => lireEntite(x),
+    classe: (x, classe) => changerClasse(x, classe),
+    creer: (x, cible, inverse) => creerEnveloppe(configurer, x, cible, inverse, () => erreurCode('HA_REFUS')),
+    retirer: (id) => configurer('DELETE', '/api/config/config_entries/entry/' + id, null),
+  }, e, code));
 }
 export async function relire(d) {
   const e = entiteDe(d.id);

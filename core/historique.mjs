@@ -1,4 +1,4 @@
-// @zone equipements | Historique des 24 dernieres heures d'un capteur (etape historique-presence, contrat « Historique » de .claude/rules/equipements.md) : fonctions pures (capacites
+// @zone equipements | Historique des 24 dernieres heures d'un capteur (etape historique-presence, contrat « Historique » de .claude/rules/historique.md) : fonctions pures (capacites
 // concernees, mise en forme des points) et memoire vive d'un adaptateur dont le hub ne garde pas d'historique (creerMemoire). Rien n'est ecrit sur le disque ni journalise (presence dans
 // la maison) : la memoire repart de zero au redemarrage du serveur.
 // Point : {t (ms), v (true | false | texte | null : inconnu), i? (etat au debut de la periode ou du suivi : pas un changement), a? (changement constate par une lecture : heure approchee)}.

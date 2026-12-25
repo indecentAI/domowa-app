@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { privee } from '../../core/reseau.mjs';
 
 export const MAX = 256 * 1024;
-export const DELAI = 4000;
+const DELAI = 4000;
 export const erreurCode = (code, extra) => Object.assign(new Error(code), { code }, extra || {});
 const verifier = (adresse) => { if (!privee(adresse)) throw erreurCode('WF_ADRESSE'); };
 

@@ -16,7 +16,7 @@ import { preparer as preparerHoraires, prepare, extraireCompact, NON_RANGE, FICH
 
 export const RAYON_MAX = 2000, PROCHES_MAX = 30;
 export const FICHIER = 'transports.json', MAX_RESEAUX = 4, MAX_SUIVIS = 12, NOM_MAX = 40, CATALOGUE_FRAIS = 12 * 3600000, MAJ_TOUR = 30 * 60000, MAJ_PREMIER = 2 * 60000, CATALOGUE_REPRISE = 60000, RESULTATS = 20;
-export const ID_SUIVI = /^s[a-f0-9]{8}$/;
+const ID_SUIVI = /^s[a-f0-9]{8}$/;
 // Quotas officiels PRIM par clé (page « Temps réel » de PRIM, lue le 23/12) : prochains passages d'un arrêt 1 000 000 par jour, messages info trafic 20 000 ;
 // plafonds de cet appareil bien en dessous (PRIM_JOUR par API, demande du 23/12 : « Ok simplifie »)
 export const PRIM_FRAIS = 30000, PRIM_ALERTES_FRAIS = 2 * 60000, PRIM_LIGNES = 3, PRIM_JOUR = { passages: 20000, alertes: 5000 }, PRIM_PAGE = 'https://prim.iledefrance-mobilites.fr/fr', PRIM_CLE = 'prim-cle.txt', CLE_RE = /^[\x21-\x7e]{8,200}$/;

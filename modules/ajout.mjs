@@ -2,13 +2,12 @@
 // (export ajout), recherche sur le réseau local (toutes les familles en parallèle, 6 s, une à la fois), identification d'une adresse IPv4 privée, ajout, usage d'une sortie (rôle de son ON / OFF),
 // retrait. Toutes Admin (V2.3 : règle des deux rôles). Le mot de passe saisi n'est jamais renvoyé, gardé ici ni journalisé ; message d'échec : HttpError ou traduction (describe), jamais e.message.
 import { HttpError } from '../core/http.mjs';
-import { log, borne } from '../core/outils.mjs';
+import { log, borne, texte } from '../core/outils.mjs';
 import { ajouts, invalider, invaliderEquipements } from '../core/appareils.mjs';
 import { privee, ADRESSE_REFUSEE } from '../core/reseau.mjs';
 
 const maintenant = () => new Date().toISOString();
 
-const texte = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
 const ID_EQUIP = /^([a-z0-9_-]{1,40}):([A-Za-z0-9_.-]{1,160})$/;
 const famille = (f) => ajouts().find((x) => x.id === f) || null;
 // Équipement « <famille>:<id> » d'une famille d'ajout, ou 404

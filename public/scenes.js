@@ -372,15 +372,10 @@
       if (err && !(r && r.failed)) { APP.banner(err, "err"); APP.refresh(); return; }
       if (r && r.devices) APP.devices = r.devices;
       if (r && r.retour !== undefined) { retour = r.retour; APP.renderScenes(); } // V2.4 étape scenes-retour
-      var items = [], i, l, st;
+      var items = [], i, l;
       for (i = 0; i < s.lights.length; i++) {
-        l = s.lights[i]; st = { on: l.on };
-        if (l.on) {
-          if (l.level !== undefined) st.level = l.level;
-          if (l.mode === "color") { st.mode = "color"; st.hue = l.hue; st.sat = l.sat; }
-          else if (l.mode === "temperature") { st.mode = "temperature"; st.kelvin = l.kelvin; }
-        }
-        items.push({ id: l.id, name: l.name, st: st });
+        l = s.lights[i];
+        items.push({ id: l.id, name: l.name, st: APP.etatDeScene(l) });
       }
       APP.report(r, items, "Scène « " + s.name + " » appliquée.");
       APP.render();

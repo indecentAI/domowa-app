@@ -1,4 +1,4 @@
-// @zone pieces | Modification et suppression des pieces (contrat gestionPieces : modifier, supprimer, contenu ; registre local : modules/pieces-registre.mjs ;
+// @zone pieces | Modification et suppression des pieces (contrat gestionPieces : modifier, supprimer, contenu ; registre local : core/pieces-registre.mjs ;
 // contrat « Pièces » de .claude/rules/pieces.md ; aucun nom de marque) : POST /api/pieces/:id/modifier {adapter, nom, icone?, ajouter?, locaux?} et
 // POST /api/pieces/:id/supprimer {adapter, confirm: true, destination?}. Piece du hub : chaque ecriture est envoyee une seule fois, jamais renvoyee ni defaite ;
 // sans reponse claire, relecture ; une operation a la fois (verrou commun avec la creation). Une piece du hub n'est supprimee que vide : ses appareils
@@ -13,7 +13,7 @@ import { oublierVue, deplacerVue } from './pieces-vues.mjs';
 import { log, borne, lireStrict, signalerIllisible, ecrireJson } from '../core/outils.mjs';
 import { charger, gestionsPieces, invalider } from '../core/appareils.mjs';
 import { nomValide, MAX_NOM, cle, iconesDe, piecesValides, lire, contenu, peut, majNotes, listeIds, doublon, verifierIndependants, creerAuService, CORPS_PIECES, noter, raison, avecVerrou, relirePieces, deplacer, appareilsOnOff } from './pieces-creation.mjs';
-import { lireRegistre, majRegistre, estLocale, independants } from './pieces-registre.mjs';
+import { lireRegistre, majRegistre, estLocale, independants } from '../core/pieces-registre.mjs';
 import { moteur } from './automatisations-moteur.mjs';
 import { remplacerPiece as remplacerAccueil } from './accueil.mjs';
 import { ID_RE } from '../core/modele.mjs';

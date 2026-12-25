@@ -33,8 +33,8 @@ import { lister as listerSauv, chemin as cheminSauv, controler as controlerSauv,
  * @property {() => string} [mode] local | distant
  */
 
-export const USINE = 'usine'; // operation « reglages d'usine » de relancer (jamais un nom d'archive : NOM_RE)
-export const MOT_USINE = 'REINITIALISER'; // texte a taper (accents et casse ignores)
+const USINE = 'usine'; // operation « reglages d'usine » de relancer (jamais un nom d'archive : NOM_RE)
+const MOT_USINE = 'REINITIALISER'; // texte a taper (accents et casse ignores)
 const sansAccent = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
 // Operation du serveur qu'un redemarrage couperait : message du refus, sinon null
 export function occupeServeur() {

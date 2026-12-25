@@ -8,7 +8,7 @@ const vide = () => ({ coupes: [], cadences: {}, delai: DELAI_DEFAUT });
 const sur = (f, d) => { try { return f(); } catch { return d; } };
 
 // Lecture stricte : absent = defauts ; illisible ou mauvaise forme = defauts, jamais reecrit, ecritures refusees (409)
-export function lireSources() {
+function lireSources() {
   const r = lireStrict(FICHIER);
   if (r.etat === 'absent') return { ...vide(), lisible: true };
   const v = r.valeur;

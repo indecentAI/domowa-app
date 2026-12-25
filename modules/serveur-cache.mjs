@@ -8,7 +8,7 @@ import { occupeServeur } from './serveur.mjs';
 import { fichiersCache, oublierCatalogue } from './transports.mjs';
 
 export const TRACES = ['maj-check.txt', 'maj-dernier.txt', 'maj-fetch.txt', 'maj-npm.txt', 'installation-check.txt']; // sorties de maj.sh et installer.sh, dans sauvegardes/
-export const AGE_INACHEVE = 10 * 60000; // un temporaire plus recent peut etre en cours d'ecriture : laisse
+const AGE_INACHEVE = 10 * 60000; // un temporaire plus recent peut etre en cours d'ecriture : laisse
 const taille = (f) => { try { const s = fs.lstatSync(f); return s.isFile() ? s.size : null; } catch { return null; } };
 // Temporaires (.tmp) laisses par une ecriture coupee ; liens symboliques jamais suivis
 function inacheves(dossier, avant, r = []) {

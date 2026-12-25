@@ -12,7 +12,7 @@ export const HOTE = 'transport.data.gouv.fr', CHEMIN = '/api/datasets';
 export const ATTRIBUTION = 'Données : point d\'accès national transport.data.gouv.fr (Licence Ouverte) et réseaux de transport';
 export const TR_MAX = 16 * 1024 * 1024, TR_DELAI = 15000;
 export const CATALOGUE_MAX = 64 * 1024 * 1024, CATALOGUE_DELAI = 120000, GTFS_MAX = 600 * 1024 * 1024, INACTIVITE = 60000, REDIRECTIONS = 5;
-export const FORMATS_TR = ['gtfs-rt', 'siri', 'siri lite'];
+const FORMATS_TR = ['gtfs-rt', 'siri', 'siri lite'];
 const txt = (s, n) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '');
 export const ID_RESEAU = /^[A-Za-z0-9_-]{1,64}$/;
 const date = (s) => (typeof s === 'string' && /^\d{4}-\d\d-\d\d/.test(s) ? s.slice(0, 19) : null);
@@ -72,7 +72,7 @@ function ouvrir(u, quoi, delai, n = 0, entetes = null) {
     req.end();
   });
 }
-export const adresseCatalogue = () => (essai() ? essai().origine : 'https://' + HOTE) + CHEMIN;
+const adresseCatalogue = () => (essai() ? essai().origine : 'https://' + HOTE) + CHEMIN;
 // Catalogue national -> réseaux (analyserCatalogue)
 export async function catalogue(o = {}) {
   const r = await ouvrir(o.adresse || adresseCatalogue(), 'catalogue des réseaux', o.delai || CATALOGUE_DELAI);
@@ -102,11 +102,11 @@ export async function lireFlux(u, o = {}) {
 // Prochains passages d'Île-de-France Mobilités (étape transports-prim ; documentation fonctionnelle PRIM : GET https://prim.iledefrance-mobilites.fr/marketplace/stop-monitoring
 // ?MonitoringRef=…, en-tête apikey, réponse SIRI Lite JSON) : hôte unique, sans redirection (la clé ne part jamais ailleurs) ; clé jamais dans l'adresse ni le journal
 export const PRIM_HOTE = 'prim.iledefrance-mobilites.fr', PRIM_MAX = 4 * 1024 * 1024;
-export const adressePrim = (ref) => (essai() ? essai().origine : 'https://' + PRIM_HOTE) + '/marketplace/stop-monitoring?MonitoringRef=' + encodeURIComponent(ref);
+const adressePrim = (ref) => (essai() ? essai().origine : 'https://' + PRIM_HOTE) + '/marketplace/stop-monitoring?MonitoringRef=' + encodeURIComponent(ref);
 export const lirePrim = (ref, cle, o = {}) => jsonPrim(adressePrim(ref), cle, o);
 // Messages d'information trafic d'une ligne (API « Messages Info Trafic » v2 de PRIM, Navitia line_reports : GET /marketplace/v2/navitia/line_reports/lines/<line:IDFM:Cxxxxx>/line_reports,
 // même en-tête apikey ; réponse {disruptions, line_reports}, objet Disruption de la documentation Navitia)
-export const adresseAlertesPrim = (ligne) => (essai() ? essai().origine : 'https://' + PRIM_HOTE) + '/marketplace/v2/navitia/line_reports/lines/' + encodeURIComponent(ligne) + '/line_reports?count=25';
+const adresseAlertesPrim = (ligne) => (essai() ? essai().origine : 'https://' + PRIM_HOTE) + '/marketplace/v2/navitia/line_reports/lines/' + encodeURIComponent(ligne) + '/line_reports?count=25';
 export const lireAlertesPrim = (ligne, cle, o = {}) => jsonPrim(adresseAlertesPrim(ligne), cle, o);
 async function jsonPrim(u, cle, o) {
   if (typeof cle !== 'string' || !cle) throw new Error('temps réel IDF : clé absente');

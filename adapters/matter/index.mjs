@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { HttpError } from '../../core/http.mjs';
 import { log, borne, nouvelId, DONNEES } from '../../core/outils.mjs';
-import { salle } from '../../modules/pieces-registre.mjs';
+import { salle } from '../../core/pieces-registre.mjs';
 import * as pilote from './pilote.mjs';
 import { commandes, sorties, nomNoeud, nomSortie, usageDe, versModele, versEquipement, elementDe, elementId, USAGES, RID_RE } from './modele.mjs';
 import { lire, modifier, MAX_APPAREILS } from './registre.mjs';
@@ -19,7 +19,7 @@ const M = { p: null, ouverture: null, erreur: null, vus: new Map() };
 let rappel = null;
 export function abonner(fn) { rappel = typeof fn === 'function' ? fn : null; }
 export const ecoute = () => !!M.p;
-export const stockage = () => path.join(DONNEES, 'matter');
+const stockage = () => path.join(DONNEES, 'matter');
 function demarrer() {
   if (M.p || M.ouverture || !lire().actif || !pilote.installation().installe) return;
   const d = stockage();

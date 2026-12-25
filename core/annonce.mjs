@@ -8,7 +8,7 @@ export const SERVICES = '_services._dns-sd._udp.local';
 const TTL = 120;
 // Noms auxquels on repond : le type de service, la liste des types, et nos propres enregistrements (un client Android resout l'instance et l'hote
 // par des questions SRV, TXT et A separees). Toute autre question : aucune reponse.
-export const NOMS = [SERVICE, SERVICES, INSTANCE, HOTE];
+const NOMS = [SERVICE, SERVICES, INSTANCE, HOTE];
 
 // Enregistrements de Domowa (adresse : IPv4 privee de l'ecoute reseau ; port : celui de l'ecoute).
 function enregistrements(adresse, port) {

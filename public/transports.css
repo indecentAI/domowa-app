@@ -39,7 +39,8 @@
 .tp-reg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 .tp-col{display:flex;flex-direction:column;gap:6px;min-width:0}
 .tp-res,.tp-suivi{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:var(--carte-fond-2);border:1px solid var(--carte-bord)}
-.tp-rt{flex:1;display:flex;flex-direction:column;min-width:0}
+/* textes d'une ligne de liste (nom et détail) et état du temps réel d'un passage */
+.tp-rt{flex:1;display:flex;flex-direction:column;min-width:0;font-size:12px;font-weight:600;white-space:nowrap}
 .tp-rn{font-size:15px;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tp-rs{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tp-rb{display:flex;gap:6px}
@@ -85,7 +86,6 @@
 .tp-pchoix{cursor:pointer;border-radius:var(--r-etiquette)}
 @media (orientation:portrait){.tp-avec-plan{grid-template-columns:minmax(0,1fr)}.tp-avec-plan .tp-arret:not(.tp-plan){display:none}.tp-plan{contain:none}.tp-planl{overflow:visible}}
 /* Temps réel (étape transports-temps-reel) : retard, supprimé, à l'heure ; bandeau d'alerte du réseau */
-.tp-rt{font-size:12px;font-weight:600;white-space:nowrap}
 .tp-rtard{color:var(--alerte-74)}
 .tp-rtsup{color:var(--danger-77)}
 .tp-rtok{color:var(--succes)}

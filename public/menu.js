@@ -59,7 +59,7 @@
     var noneEq = eqs && autresEq ? autresEq("none", eqs).length : 0;
     // « Autres » (V1.4) : pièce par défaut, en dernier : appareils ON/OFF sans pièce et appareils indépendants non rangés (pieces-liste.js : clé none)
     if (hasNone || autresInd || noneEq) rooms.push({ key: "none", label: "Autres", count: (rc.none || 0) + autresInd + noneEq, onoff: rc.none || 0 });
-    // V2.4 étape categories-accueil : catégories d'équipements (equipements-cartes.js : APP.cartes.categories), ouvertes dans la vue Équipements (APP.nav.cat) ;
+    // V2.4 étape categories-accueil : catégories d'équipements (equipements-lecture.js : APP.cartes.categories), ouvertes dans la vue Équipements (APP.nav.cat) ;
     // liste des équipements pas encore lue (ou route absente) : catégories tirées des lampes et prises seulement (eclairage, prises)
     var total, nouveaux = 0, absents = 0; // absents : équipements « Absent du hub » (rubrique « Absents ») ; nouveaux : équipements « Nouveau » (étape tuiles-regles : rubrique « Nouveaux », bulles jaunes)
     if (eqs && APP.cartes) {
