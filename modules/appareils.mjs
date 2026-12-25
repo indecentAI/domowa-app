@@ -1,7 +1,7 @@
 // @zone appareils | Routes appareils : etat (V1.8 : mode local | distant du serveur, distant = demande arrivee par l'ecoute reseau ; V1.9 : version), liste des appareils ON/OFF (format ancien ; les cameras ont leurs routes) + pannes partielles, pieces ; commande d'un appareil : power, brightness (anciennes) et cmd {set} (generique, controlee contre caps). Reponse {device} relue apres 700 ms.
 import { HttpError, describe } from '../core/http.mjs';
 import { sleep, versionInstallee } from '../core/outils.mjs';
-import { listerEtat, trouver, appliquer, relire, pieces, pannes } from '../core/appareils.mjs';
+import { listerEtat, trouver, appliquer, relire, pieces, pannes, piecesEnPanne, etatHubs } from '../core/appareils.mjs';
 import { ancien, pourClient, reglage, manque, estOnOff, estReel } from '../core/modele.mjs';
 import { liberer } from './animations-moteur.mjs';
 import { etat } from '../core/serveur.mjs';
@@ -20,7 +20,9 @@ export const routes = [
   ['GET', '/api/devices', async () => {
     const r = await listerEtat();
     if (r.horsLigne && !r.liste.some(estOnOff)) throw r.horsLigne;
-    const rep = { devices: pourClient(r.liste), pannes: pannes(), time: maintenant() };
+    const rep = { devices: pourClient(r.liste), pannes: pannes(), hubs: etatHubs(), time: maintenant() };
+    const pp = piecesEnPanne();
+    if (pp.length) rep.piecesPanne = pp; // etape ergonomie : pieces connues d'un hub en panne
     if (r.horsLigne) rep.horsLigne = describe(r.horsLigne)[1];
     return rep;
   }],

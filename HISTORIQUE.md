@@ -1,19 +1,23 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V3.0 - Temps réel, alertes et pièces du hub
+- Révision 3 (25/12/2026) : guide réécrit en étapes courtes ; le « ? » d'un écran ou d'un appareil ouvre la rubrique qui le concerne, « Que faire ? » apparaît après une erreur ; la recherche comprend les synonymes et les fautes de frappe.
+- Révision 3 : premiers pas : carte « Connecter un hub » sur un accueil neuf ; adresse sans réponse : « Aucun hub reconnu » et marque au choix ; « Déconnecter » un hub demande confirmation ; « Nouvelle pièce » en un seul appui.
+- Révision 3 : un hub en panne sur deux : « 1 hub sur 2 », ses pièces restent affichées, grisées. Chauffage : « Non appliqué » visible, question avant de quitter. Serrure et alarme : code refusé dit près du champ.
+- Révision 3 : plan d'une pièce : placer une forme en deux touchers ou au clavier ; météo : motif d'un refus près du champ ; Matter : code en cours de frappe gardé ; application Android : empreinte du serveur entière en portrait.
+- Révision 3 : type d'un appareil changé dans Home Assistant depuis la carte « Catégorie » (interrupteur en lumière, prise, volet… ; type d'un capteur) ; DIRIGERA ne le permet pas.
 - Révision 2 (24/12/2026) : automatisations : action « Notification sur le téléphone », reçue même téléphone verrouillé (application Android à jour, « Notifications » ON) ; hors du Wi-Fi de la maison, elle arrive au retour, dans les 24 heures.
 - Révision 2 : puissance en courbe et énergie heure par heure sur 24 heures dans la fiche d'une prise ou d'un compteur ; « Afficher moins » dans l'historique de présence.
 - Révision 2 : appareils Tuya en direct sur le réseau local, sans cloud (ventilateurs, lampes, prises) : « + Ajouter un appareil » › « Par adresse », avec la clé locale de l'appareil.
 - Révision 2 : toute commande s'affiche dès l'appui, pour tous les appareils ; si l'appareil ne suit pas, l'état d'avant revient.
 - Révision 2 : Home Assistant : les relais d'un module qui en a plusieurs portent le nom et la pièce du module ; un appareil sans rien à commander ni à mesurer est décoché d'office dans « Appareils visibles ».
-- En essai : type d'un appareil changé dans Home Assistant depuis la carte « Catégorie » (interrupteur en lumière, prise, volet… ; type d'un capteur) ; DIRIGERA ne le permet pas.
 - Transports : temps réel des réseaux qui le publient (retards, suppressions, perturbations) ; Île-de-France avec votre clé PRIM gratuite ; plan de la ligne ; nouveaux horaires installés d'office.
 - Alertes : surveillance bébé par le micro d'une caméra (2 au plus, analyse sur place, rien d'enregistré ni envoyé ; une aide, pas un dispositif de sécurité) ; notifications Android même téléphone verrouillé (pleurs, fuite d'eau, fumée, gaz), OFF au départ : Plus › Réglages.
 - Pièces et Home Assistant : ranger un appareil change sa zone dans Home Assistant ; créer, renommer et supprimer une pièce le fait aussi là-bas ; avant une suppression, une alerte nomme les automatisations qui visent la pièce.
 - Scènes : création possible dans Home Assistant ou DIRIGERA ; interrupteur « Scènes du hub » pour les masquer. Capteurs de présence : historique de 24 heures ; état « Clair » ou « Sombre » comme condition d'une automatisation.
 - Allure : une seule flèche « ← » par écran, confirmation avant de quitter des changements non enregistrés, boutons à plat, écrans Appareils et Pièces par ordre alphabétique, barre d'état Android visible en portrait.
 - Accueil et caméras : aperçu d'une carte ou d'un widget avant de l'ajouter ; ciel actuel sur la carte Météo ; widget météo « compact heures » ; zoom à deux doigts dans une caméra ; Serveur › Cache : « Vider le cache ».
-Bibliothèque DIRIGERA 2.2.1. Les versions d'essai v2.6-9-essai1 à essai6 sont remplacées par cette version.
+Bibliothèque DIRIGERA 2.2.1. Les versions d'essai v2.6-9-essai1 à essai6 sont remplacées par cette version. Révision 3, technique : code rationalisé sans changement de comportement (core/appareils.mjs et cartes des équipements découpés, registre commun des appareils ajoutés, registre des pièces dans core/), recherche de caméras par node:dgram (node-ssdp et le paquet ip vulnérable retirés) ; remplace l'essai v3.0-3-essai1.
 
 ## V2.6 - Météo et automatisations
 - Météo : carte « Météo » de l'accueil et détail (mesures avec leur source, 12 heures, 3 jours), à partir des capteurs de la maison et, si vous l'activez, d'Internet (Open-Meteo, seule la position arrondie à 1 km part) ; position prise sur cet appareil (navigateur) ou sur le hub.

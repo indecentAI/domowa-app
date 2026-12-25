@@ -20,15 +20,15 @@
   ];
   // Aide « ? » : rubriques du guide (étape guide-socle, guide-textes.js, fenêtre « signaler » ; adresse : variable {adresse})
   if (APP.guide) APP.guide.variable("adresse", ADRESSE);
-  let root = null, body = null, aide = false;
+  let root = null, body = null;
   // f : {type: bug | evolution, theme, precision, texte, sujets: [], infos: bool, tech: [[libellé, valeur]] | null, etape, copie}
   let f = null;
 
-  function fermer() { if (!root) return; root.remove(); root = null; body = null; aide = false; f = null; }
+  function fermer() { if (!root) return; root.remove(); root = null; body = null; f = null; }
   function ouvrir() {
     if (root) return;
     f = { type: null, theme: null, precision: null, texte: "", sujets: [], infos: true, tech: null, etape: "choix", copie: "" };
-    ({ root, body } = APP.cadre({ id: "sgFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Signaler un problème", panneau: "sg-panel", corps: "sg-body", fermer, aide: () => { aide = !aide; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    ({ root, body } = APP.cadre({ id: "sgFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Signaler un problème", panneau: "sg-panel", corps: "sg-body", fermer, aide: () => APP.guide.ouvrir("signaler") })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     rendre();
     lireTech();
   }
@@ -103,10 +103,6 @@
   function rendre() {
     if (!body) return;
     body.replaceChildren();
-    if (aide) {
-      APP.guide.aide(body, "signaler", () => { aide = false; rendre(); });
-      return;
-    }
     const e = f.etape;
     if (e === "choix") {
       body.appendChild(el("p", "hb-p sg-intro", "Un message est préparé ici, puis vous l'envoyez depuis votre application mail. Aucun compte à créer."));

@@ -8,19 +8,31 @@
   // (« Confirmer ? », 5 s), l'autre en un appui ; toutes sensibles pour le serveur : confirm envoyé dans les deux cas. Jamais dans un groupe, une scène, une animation ni Tout OFF.
   // Code d'alarme ou de serrure (code_format déclaré) : champ masqué tapé à chaque fois, clavier chiffres ou texte (clavier_code) ; gardé en mémoire 30 s au plus après la
   // dernière frappe (reconstruction de la configuration), effacé à l'envoi, au changement de sélection ou de vue (effacerCode) ; jamais stocké, journalisé ni renvoyé.
-  let saisie = null, saisieT = null;
+  let saisie = null, saisieT = null, numCode = 0;
   function oublierSaisie() { saisie = null; if (saisieT) { clearTimeout(saisieT); saisieT = null; } }
   const saisieEnCours = () => (saisie ? { id: saisie.cle.split("|")[0] } : null);
+  // Étape ergonomie : refus dit près du champ (gardé jusqu'à la frappe suivante) ; boutons qui exigent le code inactifs tant qu'il est vide (exiger)
+  const refus = {};
   function champCode(eq, c) {
     const cle = eq.id + "|" + c.element, i = el("input", "eq-saisie eq-codesaisi");
     i.type = "password"; i.autocomplete = "off"; i.setAttribute("autocomplete", "off"); i.setAttribute("aria-label", "Code");
     i.setAttribute("inputmode", c.clavier_code === "chiffres" ? "numeric" : "text"); i.maxLength = 64; i.spellcheck = false;
     i.placeholder = "Code";
     if (saisie && saisie.cle === cle) i.value = saisie.v;
-    i.oninput = () => { saisie = { cle, v: i.value }; if (saisieT) clearTimeout(saisieT); saisieT = setTimeout(() => { oublierSaisie(); i.value = ""; }, 30000); };
+    const note = el("div", "eq-note eq-codenote"), exigeants = [];
+    const maj = () => {
+      const vide = !i.value;
+      note.textContent = refus[cle] || (vide && exigeants.length ? "Tapez d'abord le code." : ""); note.classList.toggle("err", !!refus[cle]); note.hidden = !note.textContent;
+      exigeants.forEach((b) => { b.disabled = vide; });
+    };
+    i.setAttribute("aria-describedby", note.id = "eqCode" + (++numCode));
+    i.oninput = () => { delete refus[cle]; saisie = { cle, v: i.value }; if (saisieT) clearTimeout(saisieT); saisieT = setTimeout(() => { oublierSaisie(); i.value = ""; maj(); }, 30000); maj(); };
     i.onclick = (e) => { if (e) e.stopPropagation(); };
     const r = el("div", "eq-rangee"); r.appendChild(el("span", "eq-l", "Code")); r.appendChild(i);
-    return { r, lire: () => i.value, vider: () => { i.value = ""; oublierSaisie(); } };
+    const z = el("div", "eq-codezone"); z.appendChild(r); z.appendChild(note);
+    return { r: z, lire: () => i.value, vider: () => { i.value = ""; oublierSaisie(); maj(); },
+      exiger: (l) => { l.forEach((b) => { if (!b.classList.contains("eq-inactif") && b.getAttribute("aria-pressed") !== "true") exigeants.push(b); }); maj(); },
+      refuse: (err) => { if (/^Code refusé/.test(err)) refus[cle] = err; } };
   }
   // Piste de deux états : choix [[code, libellé, classe (on | off), risqué]] ; actif : code actif ; choisir(code) : envoi (sans fonction : inactive)
   function deuxEtats(cle, choix, actif, lib, choisir) {
@@ -39,7 +51,7 @@
   function avecCode(eq, c, champ, requis, valeur, ok) {
     const v = champ ? champ.lire() : "";
     if (requis && !v) { APP.banner("Tapez le code.", "warn"); return; }
-    const o = { confirm: true, ok };
+    const o = { confirm: true, ok, echec: champ ? champ.refuse : undefined };
     if (champ && v) o.options = { code: v };
     if (champ) champ.vider();
     ecrire(eq, c, valeur, o);
@@ -50,8 +62,10 @@
     if (expose(c)) {
       const champ = c.clavier_code ? champCode(eq, c) : null;
       if (champ) k.appendChild(champ.r);
-      k.appendChild(deuxEtats(eq.id + "|verrou", [["lock", "Verrouillée", "on", false], ["unlock", "Déverrouillée", "off", true]], c.prevu ? null : ETAT_VERROU[v] || null, "Serrure",
-        peut(c) ? (x) => avecCode(eq, c, champ, !!champ, x, x === "lock" ? "Verrouillage demandé." : "Déverrouillage demandé.") : null));
+      const s = deuxEtats(eq.id + "|verrou", [["lock", "Verrouillée", "on", false], ["unlock", "Déverrouillée", "off", true]], c.prevu ? null : ETAT_VERROU[v] || null, "Serrure",
+        peut(c) ? (x) => avecCode(eq, c, champ, !!champ, x, x === "lock" ? "Verrouillage demandé." : "Déverrouillage demandé.") : null);
+      k.appendChild(s);
+      if (champ) champ.exiger([...s.children]);
       if (v === "jammed") k.appendChild(el("div", "eq-note", "La serrure signale un blocage : vérifiez la porte."));
     }
     box.appendChild(k);
@@ -66,7 +80,9 @@
       if (champ) k.appendChild(champ.r);
       const envoi = (x) => avecCode(eq, c, champ, x === "disarm" ? !!champ : reqArme, x, x === "disarm" ? "Désarmement demandé." : "Armement demandé.");
       const choisir = peut(c) ? (x) => { if (x !== "arm") return envoi(x); if (modes.length === 1) return envoi(modes[0].code); APP.banner("Choisissez le mode d'armement ci-dessous.", "warn"); } : null;
-      k.appendChild(deuxEtats(eq.id + "|alarme", [["disarm", "Désarmée", "off", true], ["arm", "Armée", "on", false]], v && !c.prevu ? (arme ? "arm" : "disarm") : null, "Alarme", choisir));
+      const s = deuxEtats(eq.id + "|alarme", [["disarm", "Désarmée", "off", true], ["arm", "Armée", "on", false]], v && !c.prevu ? (arme ? "arm" : "disarm") : null, "Alarme", choisir);
+      k.appendChild(s);
+      if (champ) champ.exiger(reqArme ? [...s.children] : [s.children[0]]);
       // Plusieurs modes d'armement : pastilles (le mode actif en surbrillance), un appui
       if (modes.length > 1) {
         const g = el("div", "eq-pres"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "Mode d'armement");
@@ -77,6 +93,7 @@
           g.appendChild(b);
         });
         k.appendChild(g);
+        if (reqArme) champ.exiger([...g.children]);
       }
     }
     box.appendChild(k);

@@ -74,7 +74,7 @@
   function ouvrir(o) {
     envoi = false; fermer();
     const N = o.nom || null;
-    const c = APP.cadre({ titre: (N ? "Icône et nom : " : "Icône : ") + o.titre, voile: "ic-fond", panneau: "ic-feuille", corps: "ic-corps", fermer, fermerCls: "ic-fermer" });
+    const c = APP.cadre({ titre: (N ? "Icône et nom : " : "Icône : ") + o.titre, voile: "ic-fond", panneau: "ic-feuille", corps: "ic-corps", fermer, fermerCls: "ic-fermer", aide: () => APP.guide.ouvrir("eq-icone") });
     const corps = c.body;
     let choix = o.actuelle || null, inp = null, err = null, origine = false;
     const boutons = [];

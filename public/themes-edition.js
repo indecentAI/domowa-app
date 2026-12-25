@@ -54,7 +54,7 @@
   }
   function ouvrir() {
     if (root) return;
-    ({ root, panel, body } = APP.cadre({ id: "thFenetre", ecran: { nom: "Plus", vue: "plus" }, titre: "Thèmes", panneau: "th-panel", corps: "th-body", fermer, modifie })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    ({ root, panel, body } = APP.cadre({ id: "thFenetre", ecran: { nom: "Plus", vue: "plus" }, titre: "Thèmes", panneau: "th-panel", corps: "th-body", fermer, modifie, aide: () => APP.guide.ouvrir("themes") })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     vue = "liste"; rendre(); synchroniser();
   }
   function versListe() { desarmer(); ed = null; vue = "liste"; erreur = ""; TH.appliquer(); rendre(); }
@@ -65,7 +65,6 @@
   function vueListe(box) {
     const choix = TH.choix;
     const a = el("div", "th-aide", AIDE + " ");
-    if (APP.guide) { const b = el("button", "b-small gd-lien th-plus", "En savoir plus ›"); b.onclick = () => APP.guide.ouvrir("themes"); a.appendChild(b); }
     box.appendChild(a);
     box.appendChild(el("div", "hb-sec", "Thème de cet appareil"));
     const l = el("div", "th-liste");

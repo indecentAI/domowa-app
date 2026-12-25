@@ -18,7 +18,8 @@
 (function () {
   "use strict";
   const el = APP.el;
-  // Aide « ? » : rubriques du guide (étape guide-socle, guide-textes.js, fenêtre « serveur »)
+  // Aide « ? » : rubriques du guide (étape guide-socle, guide-textes.js, fenêtre « serveur ») ; sous-vue : sa rubrique, au-dessus d'elle (étape guide-clair)
+  const SOUS_VUES = { sauv: "serveur-sauvegardes", usine: "serveur-usine", journ: "serveur-journaux", sources: "serveur-sources", dem: "serveur-demarrage", cache: "serveur-cache" };
   let dm = null, dmErreur = "", dmOk = "", ca = null, caErreur = "", caOk = "";
   let jr = null, jrErreur = "", jrOk = "", so = null, soErreur = "", soOk = "";
   let root = null, body = null, aide = false, d = null, hubs = null, erreur = "", arme = false, armeT = 0, attente = null;
@@ -30,7 +31,7 @@
   function armer(cle) { arme = cle; clearTimeout(armeT); armeT = setTimeout(() => { arme = false; rendre(); }, 8000); rendre(); }
   function ouvrir() {
     if (root) return;
-    ({ root, body } = APP.cadre({ id: "svFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Serveur", panneau: "sv-panel", corps: "sv-body", fermer, aide: () => { aide = !aide; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    ({ root, body } = APP.cadre({ id: "svFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Serveur", panneau: "sv-panel", corps: "sv-body", fermer, aide: () => { if (SOUS_VUES[vue]) { APP.guide.ouvrir(SOUS_VUES[vue]); return; } aide = !aide; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     rendre(); lire();
     // État relu toutes les 15 s, vue principale seulement (jamais pendant une saisie)
     suiviT = setInterval(() => { if (root && vue === "main" && !aide && !attente) lire(); }, 15000);

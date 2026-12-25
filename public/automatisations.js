@@ -209,7 +209,7 @@
   function historique() {
     APP.api("GET", "/api/automatisations/historique", null, (err, d) => {
       if (err) { APP.banner(err, "err"); return; }
-      const f = fenetre("Historique des automatisations");
+      const f = fenetre("Historique des automatisations"); APP.guide.poser(f.body, "auto-securite");
       if (!d.historique.length) f.body.appendChild(el("p", "hb-note", "Rien depuis le dernier démarrage du serveur."));
       d.historique.forEach((h) => {
         const l = el("div", "au-hist");
@@ -340,6 +340,7 @@
     const ok = bouton("b-main au-enreg", "Enregistrer", enregistrer);
     ok.disabled = !feuilles(brouillon.quand).length || !brouillon.alors.length;
     tete.appendChild(ok);
+    tete.appendChild(APP.guide.point("auto-conditions", "hb-ic au-aide"));
     v.appendChild(tete);
     if (!cat) v.appendChild(el("div", "hb-note", "Lecture des appareils…"));
     const cols = el("div", "au-cols");
@@ -441,6 +442,7 @@
     if (l.length > 1) f.appendChild(champSelect("Lieu", l, c.lieu || "", (v) => { if (v) c.lieu = v; else delete c.lieu; f.refaire(); }));
   }
   // Fenêtre commune : forme reconstruite à chaque choix (f.refaire), bouton Valider
+  const AIDES = { "Action": "auto-actions", "Nouvelle action": "auto-actions", "Modèle Climat": "auto-climat" };
   function formulaire(titre, initial, construire, valider, fini) {
     const w = fenetre(titre), x = structuredClone(initial);
     const zone = el("div", "au-form");
@@ -451,6 +453,7 @@
     pied.appendChild(bouton("b-small", "Annuler", w.fermer));
     pied.appendChild(bouton("b-main", "Valider", () => { const r = valider(x); if (typeof r === "string") { APP.banner(r, "err"); return; } w.fermer(); fini(r); }));
     w.body.appendChild(pied);
+    APP.guide.poser(w.body, AIDES[titre] || "auto-conditions"); // aide « ? » : la rubrique de ce formulaire
   }
   const nombreOk = (v) => typeof v === "number" && isFinite(v);
   function verifierComparaison(c) {

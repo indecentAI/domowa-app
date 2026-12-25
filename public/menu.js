@@ -54,6 +54,11 @@
     }
     ajout.sort(function (a, b) { return a.label.localeCompare(b.label); });
     rooms = rooms.concat(ajout);
+    // Étape ergonomie : pièces d'un hub en panne gardées (grisées sur l'accueil, avec le motif) au lieu de disparaître
+    (APP.piecesPanne || []).forEach(function (p) {
+      if (seen[p.id]) return;
+      seen[p.id] = 1; rooms.push({ key: p.id, label: p.name, count: 0, onoff: 0, panne: p.motif || "Hub injoignable." });
+    });
     // V2.4 étape pieces-appareils : autres équipements rangés dans chaque pièce comptés (plan.js : APP.piecesAutresEquip, hors lampes, prises et hub)
     if (eqs && autresEq) for (i = 0; i < rooms.length; i++) rooms[i].count += autresEq(rooms[i].key, eqs).length;
     var noneEq = eqs && autresEq ? autresEq("none", eqs).length : 0;
@@ -102,7 +107,7 @@
       if (active) here = text;
     }
     function section(t) { m.appendChild(el("div", "mlabel", t)); }
-    function roomItem(x) { item(x.label, x.count, lists && !APP.cat && APP.room === x.key, function () { goList(x.key, null); }); }
+    function roomItem(x) { item(x.label, x.panne ? "Injoignable" : x.count, lists && !APP.cat && APP.room === x.key, function () { goList(x.key, null); }); }
     function catItem(x) { item(x.label, x.count, false, function () { goCat(x.key); }); }
     function extItem(x) { item(x.label, x.count, view === x.key, function () { goView(x.key); }); }
 

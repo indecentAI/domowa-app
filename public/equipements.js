@@ -8,7 +8,7 @@
 // Filtres Tous, par catégorie (V2.3 étape categories-vue : C.categorie, APP.equipements.ouvrirCategorie(cle)), Nouveaux, Absents ; Oublier (deux appuis), aide « ? ». GET /api/equipements toutes les 15 s, vue ouverte ; catégorie « Équipements », crochet APP.surVue (ordre 35).
 (function () {
   const $ = APP.$, el = APP.el, VUE = "equip";
-  let liste = [], pannes = [], existe = false, distant = APP.distant, vue = false, timer = null, rev = 0, filtre = "tous", selId = null, aide = false;
+  let liste = [], pannes = [], existe = false, distant = APP.distant, vue = false, timer = null, rev = 0, filtre = "tous", selId = null;
   let selOuvert = false, oubli = null, oubliT = null, R = null, enRetard = null;
   let positions = [0, 10, 50, 80, 100], positionsLues = false, supprimer = false, lpT = null, lpFait = false, geste = false;
   const vusEnvoyes = {}, cibles = {};
@@ -302,8 +302,7 @@
     if (pe) h.appendChild(pe);
     else if ((f === "lampe" || f === "prise") && d && APP.piecesChoix) h.appendChild(APP.piecesChoix.pastille([d.id], eq.nom));
     else if (!eq.absent && f !== "hub") h.appendChild(el("span", "eq-pp", (eq.piece && eq.piece.name) || "Autres"));
-    const q = el("button", "eq-aide", "?"); q.setAttribute("aria-label", "Aide"); q.onclick = () => { aide = true; rendreDetail(); };
-    h.appendChild(q);
+    h.appendChild(APP.guide.point(() => rubriqueDe(eq), "eq-aide")); // étape guide-clair : la rubrique de cet appareil, au-dessus de la fiche (rien n'y est perdu)
     return h;
   }
   function ligne(lib, val, cls) { const l = el("div", "eq-ligne" + (cls ? " " + cls : "")); l.appendChild(el("span", "eq-l", lib)); l.appendChild(el("b", "", val)); return l; }
@@ -664,9 +663,14 @@
 
   // ---------- sélection et « Nouveau » ----------
   function ouvrir(eq) {
+    if (selId && selId !== eq.id && selOuvert) { C.siApplique(selection(), () => ouvrirEq(eq)); return; } // étape ergonomie : consigne choisie, non envoyée
+    ouvrirEq(eq);
+  }
+  const selection = () => liste.filter((e) => e.id === selId)[0] || null;
+  function ouvrirEq(eq) {
     if (selId !== eq.id) { supprimer = false; const k = C.codeAffiche(); if (k && k.id !== eq.id) C.effacerCode(); }
     if (selId !== eq.id) neufOuvert = null;
-    selId = eq.id; aide = false; selOuvert = true; vu(eq); rendre();
+    selId = eq.id; selOuvert = true; vu(eq); rendre();
   }
   // Lampe liée (télécommande) : sa configuration, si elle est un équipement de la liste
   function ouvrirElement(element) { const e = liste.filter((x) => !x.absent && (x.elements || []).indexOf(element) >= 0)[0]; if (e) ouvrir(e); }
@@ -690,15 +694,16 @@
   }
 
   // ---------- aide ----------
-  // Aide « ? » : rubriques du guide (étape guide-maison, guide-textes.js, fenêtre « equipements ») ; la flèche revient à la configuration
-  function rendreAide(box) {
-    const p = el("div", "eq-carte eq-aidebox");
-    const t = el("div", "pc-un eq-tete"); t.appendChild(APP.fleche(() => { aide = false; rendreDetail(); }, "hb-retour")); t.appendChild(el("span", "pc-unnom", "Aide : Appareils"));
-    p.appendChild(t);
-    const c = el("div", "eq-aidecorps");
-    APP.guide.aide(c, "equipements");
-    p.appendChild(c);
-    box.appendChild(p);
+  // Aide « ? » d'une fiche (étape guide-clair) : rubrique du guide propre à la famille de l'appareil ; injoignable ou absent : celle qui dit quoi faire
+  const RUBRIQUES = { lampe: "lampe", prise: "lampe", store: "eq-ouvrants", chauffage: "eq-chauffage", serrure: "eq-securite", centrale: "eq-securite", sirene: "eq-securite", vanne: "eq-securite",
+    enceinte: "eq-medias", robot: "eq-medias", telecommande: "eq-telecommande", mouvement: "eq-telecommande", presence: "eq-personnes", ouverture: "eq-historique", air: "eq-air", alarme: "eq-alarme",
+    hub: "hubs", absent: "eq-pastille", purificateur: "eq-tuiles" };
+  function rubriqueDe(eq) {
+    const f = famille(eq);
+    if (!eq.absent && eq.joignable === false) return "eq-panne";
+    if (RUBRIQUES[f]) return RUBRIQUES[f];
+    const d = (/^homeassistant:([a-z_]+)\./.exec(eq.id) || [])[1];
+    return /^(sensor|binary_sensor)$/.test(d) ? "eq-historique" : d === "fan" ? "eq-tuiles" : d === "update" ? "hubs-systeme" : d ? "eq-ha" : "eq-tuiles";
   }
 
   // ---------- vue ----------
@@ -728,6 +733,7 @@
     if (n || filtre === "nouveaux") bouton("nouveaux", "Nouveaux", n);
     if (a || filtre === "absents") bouton("absents", "Absents", a);
     if (filtre === "nouveaux" && n) { const t = el("button", "eq-filtre eq-toutvu", "Tout marquer comme vu"); t.onclick = toutVu; f.appendChild(t); }
+    if (APP.tel) f.appendChild(APP.guide.point("eq-tuiles", "eq-filtre eq-faide")); // smartphone : aide de la liste (tablette : « ? » de la fiche, toujours affichée)
     box.appendChild(f);
     f.scrollLeft = defilFiltres; // ligne reconstruite à chaque lecture : position gardée ; puce choisie amenée en vue à l'ouverture sur une catégorie
     const on = f.querySelector(".eq-filtre.on");
@@ -820,8 +826,7 @@
     d.className = "eq-detail" + (selOuvert ? " ouvert" : "");
     if (R) { APP.reglagesRetirer(R); R = null; }
     d.innerHTML = "";
-    if (aide) rendreAide(d);
-    else {
+    {
       const eq = liste.filter((e) => e.id === selId)[0];
       // Étape feuille-vide : une configuration qui ne se dessine pas (erreur, appareil disparu) ne laisse jamais la feuille vide et sans « × » : carte de repli
       let c = null, echec = !eq;
@@ -829,8 +834,8 @@
       if (c) d.appendChild(c);
       else if (echec && selOuvert) d.appendChild(repli(eq));
     }
-    // Étape retour-fenetres : « × » en haut de la feuille, au bout de la tête de la configuration (masqué hors feuille) ; l'aide a sa flèche (retour à la configuration, étape guide-maison)
-    const tete = aide ? null : d.querySelector(".eq-tete");
+    // Étape retour-fenetres : « × » en haut de la feuille, au bout de la tête de la configuration (masqué hors feuille)
+    const tete = d.querySelector(".eq-tete");
     if (tete) tete.appendChild(APP.croix(fermerFeuille, "Fermer", "eq-fermer"));
     d.scrollTop = defil;
   }
@@ -842,10 +847,10 @@
     return p;
   }
   // Configuration en feuille (V2.3 étape equipements-etroit) : smartphone, ou version tablette sous 820 px de large ; jamais d'équipement ouvert d'office
-  function fermerFeuille() { selOuvert = false; aide = false; rendre(); } // rendre : grille comprise (« Nouveaux » : l'appareil vu en sort)
-  // Étape retour-fenetres : feuille ouverte = mode d'écran (APP.modesDessus de navigation.js) : Retour d'Android et Échap ferment l'aide, puis la feuille
+  function fermerFeuille() { C.siApplique(selection(), () => { selOuvert = false; rendre(); }); } // rendre : grille comprise (« Nouveaux » : l'appareil vu en sort)
+  // Étape retour-fenetres : feuille ouverte = mode d'écran (APP.modesDessus de navigation.js) : Retour d'Android et Échap la ferment
   const feuilleOuverte = () => !!(vue && selOuvert && $("viewEquip").classList.contains("eq-feuille"));
-  (APP.modesDessus = APP.modesDessus || []).push({ actif: feuilleOuverte, quitter: () => { if (aide) { aide = false; rendreDetail(); } else fermerFeuille(); } });
+  (APP.modesDessus = APP.modesDessus || []).push({ actif: feuilleOuverte, quitter: fermerFeuille });
   const etroit = window.matchMedia ? window.matchMedia("(max-width: 819.98px)") : null;
   const feuille = () => document.documentElement.classList.contains("tel") || !!(etroit && etroit.matches);
   if (etroit && etroit.addEventListener) etroit.addEventListener("change", () => { if (vue) rendre(); });
@@ -901,9 +906,10 @@
     const propre = name === VUE;
     $("viewEquip").className = "view" + (propre ? "" : " hidden");
     if (vue && !propre) {
+      if (selOuvert) C.siApplique(selection(), () => {}); // étape ergonomie : la vue change, la question reste au-dessus
       C.effacerCode();
       if (R) { APP.reglagesRetirer(R); R = null; }
-      $("viewEquip").innerHTML = ""; selOuvert = false; aide = false; supprimer = false;
+      $("viewEquip").innerHTML = ""; selOuvert = false; supprimer = false;
     }
     vue = propre;
     if (propre) { if (!positionsLues) lirePositions(); rendre(); demarrer(); charger(); } else arreter();

@@ -7,12 +7,12 @@
   const URGENTES = [["pleurs", "Pleurs de bébé"], ["coupure", "Surveillance bébé interrompue"], ["fuite", "Fuite d'eau"], ["fumee", "Fumée"], ["monoxyde", "Monoxyde de carbone"], ["gaz", "Gaz"]];
   const LIENS = { arret: "", connexion: "Connexion au serveur…", relie: "Reliée au serveur : les alertes arriveront sur cet appareil.", perdu: "Serveur hors de portée : aucune alerte ne peut arriver.",
     refuse: "Cet appareil n'est plus autorisé par le serveur.", ancien: "Le serveur doit être mis à jour pour envoyer des alertes." };
-  let root = null, body = null, aide = false, demande = false; // demande : activation demandée, réponse attendue
+  let root = null, body = null, demande = false; // demande : activation demandée, réponse attendue
 
-  function fermer() { if (!root) return; root.remove(); root = null; body = null; aide = false; demande = false; }
+  function fermer() { if (!root) return; root.remove(); root = null; body = null; demande = false; }
   function ouvrir() {
     if (root) return;
-    ({ root, body } = APP.cadre({ id: "ntFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Notifications", panneau: "nt-panel", corps: "nt-body", fermer, aide: () => { aide = !aide; rendre(); } }));
+    ({ root, body } = APP.cadre({ id: "ntFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Notifications", panneau: "nt-panel", corps: "nt-body", fermer, aide: () => APP.guide.ouvrir("notifications") }));
     rendre(); N.demander("etat");
   }
   function inter(cle, nom, on, fn, inactif) {
@@ -32,7 +32,6 @@
     if (!root) return;
     const ae = document.activeElement, cle = ae && body.contains(ae) ? ae.getAttribute("data-cle") : null, haut = body.scrollTop;
     body.replaceChildren();
-    if (aide) { APP.guide.aide(body, "notifications", () => { aide = false; rendre(); }); return; }
     const e = N.etat();
     if (!e) { body.appendChild(el("div", "nt-etat", "Lecture des réglages de l'application…")); return; }
     const regler = (type) => (on) => N.demander("type", { type, on });

@@ -61,7 +61,7 @@
     liste.forEach((c) => { coche[cle(c)] = !c.masquee; });
     let envoi = false;
     const fermer = () => { if (envoi || !f) return; f.root.remove(); f = null; };
-    f = APP.cadre({ id: "mqFenetre", titre: "Capacités", panneau: "mq-panel", corps: "mq-corps", fermer, fermerCls: "mq-fermer" });
+    f = APP.cadre({ id: "mqFenetre", titre: "Capacités", panneau: "mq-panel", corps: "mq-corps", fermer, fermerCls: "mq-fermer", aide: () => APP.guide.ouvrir("eq-capacites") });
     f.body.appendChild(el("p", "mq-texte", eq.nom + " : une capacité décochée n'est plus affichée nulle part (vue Appareils, widgets et raccourcis des pièces, panneau des lumières, scènes). Réglage commun à tous les appareils."));
     const pied = el("div", "fc-pied mq-pied"), tout = el("button", "b-small mq-tout", "Tout cocher"), ok = el("button", "b-main mq-ok", "Enregistrer");
     const compter = () => { const n = liste.filter((c) => coche[cle(c)]).length; ok.textContent = "Enregistrer (" + n + " sur " + liste.length + ")"; };

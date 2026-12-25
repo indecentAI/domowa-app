@@ -53,7 +53,7 @@
     [/Home Assistant|pas un clone|ne se met pas à jour depuis l'application/, "maj-ailleurs"],
     [/déjà en cours|appairage de hub|opération sur les pièces/, "maj-occupe"],
     [/plus celle affichée|Aucune version disponible/, "maj-change"],
-    [/n'a pas passé le contrôle|Aucune version précédente/, "maj-deroulement"],
+    [/n'a pas passé le contrôle|Aucune version précédente/, "maj"],
     [/a échoué|Lancement impossible|Confirmation requise/, "maj-echec"],
     [/Versions d'essai|Choix requis \(actif\)|maj.sh a refusé/, "maj-essai"], // étape essais-serveur
   ];

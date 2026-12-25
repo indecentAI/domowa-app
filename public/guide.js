@@ -2,8 +2,9 @@
 // écran « Guide » de Plus › Réglages (APP.guide.ecran, cadre APP.cadre en écran, parent Réglages) ; fenêtre du guide au-dessus de l'écran ou de la fenêtre en cours
 // (APP.guide.ouvrir(id?) : « En savoir plus » d'une aide, « Que faire ? » d'une erreur ; Retour d'Android et Échap le ferment) ;
 // aide « ? » courte commune des écrans (APP.guide.aide(body, fenetre, retour) : textes courts des rubriques essentielles, titres des autres, « Ouvrir le guide ») ;
+// bouton « ? » d'un écran à un seul sujet (APP.guide.point(id, cls) : ouvre la rubrique précise au-dessus de l'écran, rien n'y est perdu) ;
 // recherche hors ligne (APP.guide.moteur : normaliser, indexer, chercher : score par champ pondéré (titre 6, mots clés 4, court 2, texte 1), occurrences saturées, rareté du mot, début de mot, synonymes ; résultats
-// classés, score non affiché). Rien n'est lu au chargement du fichier (essais unitaires dans node:vm). APP.guide {charger, ecran, ouvrir, aide, echec, rubriqueDe, copier, commande ({t, c} -> bloc de commande à copier, champ commandes d'une rubrique), ids, rubrique, variable, moteur} ; echec(texte, cls, fenetre, regles?) : message d'échec et « Que faire ? » (étape guide-depannage).
+// classés, score non affiché). Rien n'est lu au chargement du fichier (essais unitaires dans node:vm). APP.guide {charger, ecran, ouvrir, point, poser, aide, echec, rubriqueDe, copier, commande ({t, c} -> bloc de commande à copier, champ commandes d'une rubrique), ids, rubrique, variable, moteur} ; echec(texte, cls, fenetre, regles?) : message d'échec et « Que faire ? » (étape guide-depannage).
 (function () {
   "use strict";
   const el = APP.el;
@@ -17,22 +18,49 @@
     return sansAccent(s).split(/[^a-z0-9]+/).filter((m) => m && !VIDES.has(m) && (m.length > 1 || /\d/.test(m))).map(racine);
   }
   const POIDS = { titre: 6, mots: 4, court: 2, texte: 1 }; // titre devant les mots clés : à égalité, la rubrique qui porte le mot dans son titre l'emporte
+  const corps = (r) => (r.etapes || []).concat(r.savoir || []).join(" "); // étapes et « À savoir »
   // Index : un document par rubrique, ses champs normalisés ; df : nombre de rubriques qui contiennent chaque mot
   function indexer(rubriques, synonymes) {
     const syn = {};
     for (const k of Object.keys(synonymes || {})) syn[racine(sansAccent(k))] = (synonymes[k] || []).map((a) => racine(sansAccent(a)));
     const docs = rubriques.map((r) => ({ r, champs: [[normaliser(r.titre), POIDS.titre], [normaliser((r.mots || []).join(" ")), POIDS.mots],
-      [normaliser(r.court), POIDS.court], [normaliser((r.texte || []).join(" ")), POIDS.texte]] }));
+      [normaliser(r.court), POIDS.court], [normaliser(corps(r)), POIDS.texte]] }));
     const df = {};
     for (const d of docs) for (const t of new Set([].concat(...d.champs.map((c) => c[0])))) df[t] = (df[t] || 0) + 1;
     return { docs, df, syn };
   }
-  // Termes cherchés : chacun avec ses variantes [mot, poids] (synonymes à 0,7)
+  // Nombre de fautes entre deux mots (lettre ajoutée, oubliée, remplacée, ou deux lettres voisines inversées)
+  function ecart(a, b) {
+    let av = [], p = b.split("").map((_, j) => j + 1); p.unshift(0);
+    for (let i = 1; i <= a.length; i++) {
+      const l = [i];
+      for (let j = 1; j <= b.length; j++) {
+        l[j] = Math.min(p[j] + 1, l[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) l[j] = Math.min(l[j], av[j - 2] + 1);
+      }
+      av = p; p = l;
+    }
+    return p[b.length];
+  }
+  // Mot absent du guide : mots du guide les plus proches, même première lettre (1 faute dès 5 lettres, 2 dès 8)
+  function proches(I, t) {
+    const max = t.length >= 8 ? 2 : t.length >= 5 ? 1 : 0;
+    if (!max || /\d/.test(t)) return [];
+    const L = Object.keys(I.df).concat(Object.keys(I.syn)).filter((k) => k[0] === t[0] && Math.abs(k.length - t.length) <= max)
+      .map((k) => [k, ecart(t, k)]).filter((x) => x[1] <= max);
+    const mieux = Math.min(...L.map((x) => x[1]));
+    return [...new Set(L.filter((x) => x[1] === mieux).map((x) => x[0]))];
+  }
+  // Termes cherchés : chacun avec ses variantes [mot, poids] (synonymes à 0,7 ; mot mal tapé : mots proches à 0,6)
   function variantes(I, q) {
-    return [...new Set(normaliser(q))].map((t) => [[t, 1]].concat((I.syn[t] || []).map((a) => [a, 0.7])));
+    const connus = Object.keys(I.df), avec = (t, p) => [[t, p]].concat((I.syn[t] || []).map((a) => [a, 0.7 * p]));
+    return [...new Set(normaliser(q))].map((t) => {
+      if (I.syn[t] || connus.some((k) => (t.length >= 3 ? k.startsWith(t) : k === t))) return avec(t, 1);
+      return [[t, 1]].concat(...proches(I, t).map((k) => avec(k, 0.6)));
+    });
   }
   // Score : pour chaque terme, somme sur les champs de poids × x / (x + 1) × rareté (x = occurrences exactes + 0,5 × débuts de mot, mots de 3 lettres ou plus) ;
-  // tous les termes trouvés : × 1,5. Résultats : {r, score, occ}, score décroissant, puis ordre du guide.
+  // tous les termes trouvés : × 1,5 ; plus la part du titre que la recherche couvre (× 1 à 1,5). Résultats : {r, score, occ}, score décroissant, puis ordre du guide.
   function chercher(I, q) {
     const T = variantes(I, q);
     if (!T.length) return [];
@@ -51,7 +79,8 @@
         if (st) trouves++;
         s += st;
       }
-      if (s > 0) res.push({ r: d.r, score: T.length > 1 && trouves === T.length ? s * 1.5 : s, occ, rang });
+      const titre = d.champs[0][0], part = titre.filter((k) => T.some((alts) => alts.some((x) => x[0] === k))).length / (titre.length || 1);
+      if (s > 0) res.push({ r: d.r, score: (T.length > 1 && trouves === T.length ? s * 1.5 : s) * (1 + part / 2), occ, rang });
     });
     return res.sort((a, b) => b.score - a.score || a.rang - b.rang).map((x) => ({ r: x.r, score: x.score, occ: x.occ }));
   }
@@ -105,23 +134,23 @@
       default: return true;
     }
   }
-  // Aide propre à chaque type de hub (contrat « Hubs » : sections {titre, court?, lignes, essentiel?, depannage?} de GET /api/hubs, aucune marque ici) : rubriques
-  // ajoutées au chapitre Hubs (ou Dépannage), citées par le « ? » de l'écran Hubs ; textes passés par APP.lieu (« cet appareil » -> « le serveur » depuis un autre appareil)
+  // Aide propre à chaque type de hub (contrat « Hubs » : sections {id, titre, court, etapes?, savoir?, voir?, mots?, essentiel?, depannage?, securite?} de GET /api/hubs, aucune marque
+  // ici) : rubriques hub-<type>-<id> du chapitre Hubs (ou Dépannage, Vie privée et sécurité), citées par le « ? » de l'écran Hubs ; textes passés par APP.lieu (« cet appareil » -> « le serveur » depuis un autre appareil)
   let extras = [], hubsLus = false;
   function depuisHubs(d) {
     const L = [];
-    for (const t of (d && d.types) || []) (t.aide || []).forEach((s, i) => {
-      const lignes = (s.lignes || []).filter(Boolean);
-      if (!s.titre || !(s.court || lignes.length)) return;
-      L.push({ id: "hub-" + t.type + "-" + (i + 1), chap: s.depannage ? "depannage" : "hubs", titre: s.titre, court: s.court || lignes[0], texte: s.court ? lignes : lignes.slice(1),
-        fenetres: ["hubs"], essentiel: !!s.essentiel, mots: [t.nom], erreurs: s.erreurs || [], lieu: true });
-    });
+    for (const t of (d && d.types) || []) for (const s of t.aide || []) {
+      if (!s.id || !s.titre || !s.court) continue;
+      L.push({ id: "hub-" + t.type + "-" + s.id, chap: s.depannage ? "depannage" : s.securite ? "securite" : "hubs", titre: s.titre, court: s.court, etapes: s.etapes, savoir: s.savoir,
+        voir: s.voir, fenetres: s.securite ? [] : ["hubs"], essentiel: !!s.essentiel, mots: [t.nom].concat(s.mots || []), erreurs: s.erreurs || [], lieu: true });
+    }
     return L;
   }
   function pret(T) {
     const lieu = (r, x) => (r.lieu && APP.lieu ? APP.lieu(x) : x);
-    const R = (T.rubriques || []).concat(extras).map((r) => ({ ...r, titre: remplir(r.titre), court: lieu(r, remplir(r.court)), texte: (r.texte || []).map((x) => lieu(r, remplir(x))) }));
-    D = { chapitres: T.chapitres || [], rubriques: R, par: {} };
+    const lignes = (r, l) => (l || []).map((x) => lieu(r, remplir(x)));
+    const R = (T.rubriques || []).concat(extras).map((r) => ({ ...r, titre: remplir(r.titre), court: lieu(r, remplir(r.court)), etapes: lignes(r, r.etapes), savoir: lignes(r, r.savoir) }));
+    D = { chapitres: T.chapitres || [], rubriques: R, par: {}, redir: T.redirections || {} };
     for (const r of R) D.par[r.id] = r;
     I = indexer(R, T.synonymes);
   }
@@ -149,18 +178,21 @@
       document.head.appendChild(s);
     });
   }
+  const trouverId = (id) => (D && (D.par[id] ? id : D.redir[id])) || id; // ancien identifiant : rubrique qui le remplace
   const rubriques = () => (D ? D.rubriques.filter(visible) : []);
   const chapitres = () => (D ? D.chapitres.filter((c) => rubriques().some((r) => r.chap === c.id)) : []);
   const nomChap = (id) => { const c = D && D.chapitres.find((x) => x.id === id); return c ? c.titre : ""; };
 
   // --- Fenêtre ou écran du guide ---
+  const SECOURS = ["debuter", "eq-panne", "signaler"];
   let G = null; // {root, body, ecran, q, chap, rub, avant, champ, zone}
   const tel = () => document.documentElement.classList.contains("tel");
   // Étape guide-portrait : en portrait (tablette ou smartphone) et sur le smartphone, chapitres en accordéon : le contenu s'ouvre sous le bouton du chapitre ; tablette en paysage inchangée
   const mqPortrait = typeof matchMedia === "function" ? matchMedia("(orientation: portrait)") : null; // absent hors navigateur (essais unitaires)
   const accordeon = () => tel() || !!(mqPortrait && mqPortrait.matches);
   if (mqPortrait && mqPortrait.addEventListener) mqPortrait.addEventListener("change", () => { if (G && G.zone && D) rendreZone(false); });
-  function fermer() { if (!G) return; G.root.remove(); G = null; }
+  // Fermé : le focus revient au bouton qui l'a ouvert (« ? », « Que faire ? ») ; jamais à un champ (le clavier du téléphone s'ouvrirait)
+  function fermer() { if (!G) return; const o = G.origine; G.root.remove(); G = null; if (o && o.tagName === "BUTTON" && document.contains(o)) o.focus({ preventScroll: true }); }
   function etat() { return { q: G.q, chap: G.chap, rub: G.rub }; }
   // Pas de flèche de sous-écran (étape guide-portrait, demande du 14/12/2026) : les chapitres restent à portée, le chapitre ouvert se referme d'un appui ; Retour d'Android et Échap ferment le guide
   function aller(e) { G.avant = null; Object.assign(G, { q: "", chap: null, rub: null }, e); G.champ.value = G.q; rendreZone(true); }
@@ -177,6 +209,15 @@
     if (avecChap) b.appendChild(el("span", "gd-ec", nomChap(r.chap)));
     const c = el("span", "gd-ex"); morceaux(c, r.court); b.appendChild(c);
     return b;
+  }
+  // Recherche sans résultat : une issue utile (parcourir les chapitres, rubriques de premier recours, signaler)
+  function sansResultat(art) {
+    art.appendChild(el("p", "hb-p", "Essayez un mot plus simple, par exemple « lampe », « pièce » ou « code »."));
+    art.appendChild(el("div", "hb-sec", "Ces rubriques peuvent aider"));
+    const l = el("div", "gd-liens");
+    l.appendChild(bouton("b-small gd-lien gd-tous", "Voir tous les chapitres", () => aller({})));
+    for (const id of SECOURS) { const r = D.par[id]; if (r && visible(r)) { const b = bouton("b-small gd-lien", r.titre, () => aller({ rub: id, chap: r.chap })); b.setAttribute("data-id", id); l.appendChild(b); } }
+    art.appendChild(l);
   }
   function rendreZone(haut) {
     const z = G.zone;
@@ -201,15 +242,19 @@
     if (G.q) {
       const L = chercher(I, G.q).filter((x) => visible(x.r));
       art.appendChild(el("div", "hb-sec gd-nb", L.length ? L.length + (L.length > 1 ? " rubriques" : " rubrique") : "Aucune rubrique"));
-      if (!L.length) art.appendChild(el("p", "hb-p", "Essayez un autre mot, ou parcourez les chapitres."));
+      if (!L.length) sansResultat(art);
       for (const x of L) art.appendChild(entree(x.r, true));
     } else if (G.rub && D.par[G.rub]) {
       const r = D.par[G.rub];
       if (!acc) art.appendChild(el("div", "hb-sec", nomChap(r.chap)));
       art.appendChild(el("h3", "gd-titre", r.titre));
       art.appendChild(el("p", "hb-p gd-court", r.court));
-      for (const p of r.texte) art.appendChild(el("p", "hb-p", p));
+      if (r.etapes.length) { const l = el("ol", "gd-etapes"); for (const p of r.etapes) l.appendChild(el("li", "", p)); art.appendChild(l); }
       for (const k of r.commandes || []) art.appendChild(commande(k)); // demande du 16/12 : installation complète dans le guide, commandes à copier
+      if (r.savoir.length) {
+        art.appendChild(el("div", "hb-sec", "À savoir"));
+        const l = el("ul", "gd-savoir"); for (const p of r.savoir) l.appendChild(el("li", "", p)); art.appendChild(l);
+      }
       const voir = (r.voir || []).map((id) => D.par[id]).filter((v) => v && visible(v));
       if (voir.length) {
         art.appendChild(el("div", "hb-sec", "Voir aussi"));
@@ -231,9 +276,10 @@
   }
   function construire(ecran, id) {
     fermer();
+    const origine = document.activeElement;
     const f = APP.cadre({ id: "gdFenetre", titre: "Guide", panneau: "gd-panel", corps: "gd-body", large: !ecran, fermer,
       ...(ecran ? { ecran: { nom: "Réglages", vue: "reglages" } } : {}) });
-    G = { root: f.root, body: f.body, ecran, q: "", chap: null, rub: null, avant: null };
+    G = { root: f.root, body: f.body, ecran, origine, q: "", chap: null, rub: null, avant: null };
     const champ = el("input", "hb-in gd-q");
     champ.type = "search"; champ.placeholder = "Rechercher dans le guide"; champ.setAttribute("aria-label", "Rechercher dans le guide");
     champ.autocomplete = "off"; champ.spellcheck = false;
@@ -249,7 +295,7 @@
     G.zone.appendChild(el("p", "hb-p", "Chargement…"));
     charger(() => {
       if (!G || G.root !== f.root) return;
-      const r = id && D && D.par[id];
+      const r = id && D && D.par[trouverId(id)];
       if (r && visible(r)) { G.rub = r.id; G.chap = r.chap; }
       rendreZone(true);
     });
@@ -257,13 +303,27 @@
   // Écran « Guide » (Plus › Réglages) ; fenêtre du guide, sur une rubrique ou non (un guide déjà ouvert y va)
   function ecran() { construire(true, null); }
   function ouvrir(id) {
-    if (G && id) { charger(() => { if (G && D && D.par[id]) aller({ rub: id, chap: D.par[id].chap }); }); return; }
+    if (G && id) { charger(() => { const r = D && D.par[trouverId(id)]; if (G && r) aller({ rub: r.id, chap: r.chap }); }); return; }
     if (G && !id) return;
     construire(false, id);
   }
   APP.surVue(() => { if (G && !G.ecran) fermer(); }, 3); // changement de vue : la fenêtre du guide se ferme (l'écran : fermerEcrans de fenetres.js, ordre 4)
 
-  // --- Aide « ? » courte d'un écran ---
+  // Bouton « ? » qui ouvre une rubrique précise, au-dessus de l'écran : rien n'y est perdu (écran à un seul sujet) ; id : identifiant, ou fonction qui le rend
+  function point(id, cls) {
+    const b = bouton(cls || "hb-ic", "?", () => ouvrir(typeof id === "function" ? id() : id));
+    b.classList.add("gd-point"); b.type = "button"; b.title = "Aide"; b.setAttribute("aria-label", "Aide");
+    if (typeof id === "string") b.setAttribute("data-aide", id);
+    return b;
+  }
+
+  // Même bouton, posé en tête d'une fenêtre qui n'a pas d'aide à elle : e, un élément de la fenêtre
+  function poser(e, id) {
+    const p = e && e.closest(".hb-panel"), ics = p && p.querySelector(".hb-ics");
+    if (ics && !ics.querySelector('[aria-label="Aide"]')) ics.insertBefore(point(id), ics.firstChild);
+  }
+
+  // --- Aide « ? » courte d'un écran à plusieurs sujets ---
   function aide(body, fenetre, retour) {
     if (retour) body.appendChild(APP.retour(retour)); // sous-écran : flèche de la tête ; fenêtre d'aide (sans retour) : « × »
     const tete = el("div", "gd-atete");
@@ -286,9 +346,11 @@
         b.appendChild(el("span", "gd-ex", r.court));
         z.appendChild(b);
       }
-      const autres = L.filter((x) => !x.essentiel);
-      if (autres.length) {
-        z.appendChild(el("div", "hb-sec", "Autres questions"));
+      // Puis les titres : autres questions, et à part les problèmes (chapitre Dépannage)
+      const depan = (x) => x.chap === "depannage";
+      for (const [titre, autres] of [["Autres questions", L.filter((x) => !x.essentiel && !depan(x))], ["En cas de problème", L.filter((x) => !x.essentiel && depan(x))]]) {
+        if (!autres.length) continue;
+        z.appendChild(el("div", "hb-sec", titre));
         const l = el("div", "gd-liens");
         for (const r of autres) { const b = bouton("b-small gd-lien", r.titre, () => ouvrir(r.id)); b.setAttribute("data-id", r.id); l.appendChild(b); }
         z.appendChild(l);
@@ -316,9 +378,9 @@
   }
 
   APP.guide = {
-    charger, ecran, ouvrir, aide, echec, rubriqueDe, copier, commande,
+    charger, ecran, ouvrir, point, poser, aide, echec, rubriqueDe, copier, commande,
     ids: () => (D ? D.rubriques.map((r) => r.id) : []),
-    rubrique: (id) => (D && D.par[id]) || null,
+    rubrique: (id) => (D && D.par[trouverId(id)]) || null,
     variable: (k, v) => { vars[k] = v; if (D && APP.GUIDE_TEXTES) pret(APP.GUIDE_TEXTES); },
     ouvert: () => !!G,
     moteur: { normaliser, indexer, chercher, marquer, trouver }

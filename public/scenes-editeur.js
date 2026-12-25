@@ -69,6 +69,7 @@
       eqs = null; choisis = {};
       F = APP.stCompte.fenetre(s ? "Scène « " + s.name + " »" : "Nouvelle scène", () => { F = null; retirerLampe(); });
       F.corps.parentNode.classList.add("se-panel");
+      APP.guide.poser(F.corps, s ? "scene-reglages" : "scene-creer");
       const avant = photo();
       F.modifie = () => !envoi && (photo() !== avant || regleModifie());
       rendre();

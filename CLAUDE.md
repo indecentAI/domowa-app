@@ -50,7 +50,7 @@
 - Rien d'irréversible sans accord ; migration de données dans le code, automatique, sans perte, réversible.
 
 ## Contrats communs (cœur ; contrats de zone : .claude/rules/)
-- GET /api/devices -> {devices, pannes: [{adapter, libelle, motif}], horsLigne? (message : vrai hub injoignable avec appareils simulés ; client : « Hors ligne » et bandeau, simulés affichés), time}. Appareil côté client (format ancien) : {id, name, kind: light|outlet, room: {id,name}|null, isOn, reachable, level 1-100, canDim, colorMode: color|temperature, hue 0-359, sat 0-1, temp (K), tempLo, tempHi, canColor, canTemp, simule? (true pour la source simulée, absent sinon)}.
+- GET /api/devices -> {devices, pannes: [{adapter, libelle, motif}], horsLigne? (message : vrai hub injoignable avec appareils simulés ; client : « Hors ligne » et bandeau, simulés affichés), hubs: {total, panne} (hubs employés, simulés compris ; client : « Aucun hub » à 0, « 1 hub sur 2 »), piecesPanne? ([{id, name, adapter, motif}] : pièces d'un hub en panne, telles qu'à sa dernière lecture, en mémoire seulement), time}. Appareil côté client (format ancien) : {id, name, kind: light|outlet, room: {id,name}|null, isOn, reachable, level 1-100, canDim, colorMode: color|temperature, hue 0-359, sat 0-1, temp (K), tempLo, tempHi, canColor, canTemp, simule? (true pour la source simulée, absent sinon)}.
 - Réglage (set ou st) : {on?, level?, mode?: color|temperature, hue?, sat?, kelvin? 1801-6535}. Commande générique : POST /api/devices/:id/cmd {set}.
 - Réponse d'une commande groupée : 200, ou 207 avec {ok, requested, failed: [{id, name, reason}], devices}.
 

@@ -36,7 +36,8 @@
 .np-fait{text-align:center;padding:18px 14px 6px}
 .np-rond{display:inline-flex;width:64px;height:64px;border-radius:50%;border:2px solid var(--sel);align-items:center;justify-content:center;color:var(--neutre-100)}
 @media (max-height:620px){.np-ics{gap:6px}.np-ic svg{width:22px;height:22px}}
-@media (max-width:820px){.np-grille{grid-template-columns:1fr}.np-liste{max-height:none;overflow:visible}.np-pied{flex-wrap:wrap}.np-go{flex:1;min-width:0}}
+@media (max-width:820px){.np-grille{grid-template-columns:1fr}.np-liste{max-height:none;overflow:visible}.np-pied{flex-wrap:wrap}.np-go{flex:1;min-width:0}
+ .tab .np-bas{position:sticky;bottom:-18px;z-index:2;margin:14px -18px -18px;padding:12px 18px 14px;background:var(--fenetre-plein)}} /* étape ergonomie : « Créer » toujours visible quand la liste défile avec la fenêtre */
 /* V1.4 : fenêtre « Pièces » (pieces-gestion.js, préfixe pg- ; formulaire et liste d'appareils : classes np- ci-dessus) */
 .pg-panel{width:1010px}
 .pg-gl{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px}

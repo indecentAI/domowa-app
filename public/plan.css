@@ -32,6 +32,9 @@ body.busy .tiles{pointer-events:none}
 .tiles.org .bub{cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
 .tiles.org .bname{color:var(--neutre-100)}
 .bub.drag{z-index:5;opacity:.9}
+.bub.choisie{z-index:4}
+.bub.choisie .bubble{border-color:var(--sel);box-shadow:var(--sel-anneau)}
+.bub.choisie .bname{color:var(--sel)}
 .bub .bfill{opacity:var(--o,.22)}
 .bub.on .bfill{opacity:var(--o,.85)}
 #rooms{display:none}
@@ -93,6 +96,7 @@ body.busy .tiles{pointer-events:none}
 .pl-dim{width:72px;height:44px;padding:0 10px;border-radius:12px;border:1px solid var(--trait-18);background:var(--surface-7);color:var(--text);font-size:15px}
 .pl-fois{color:var(--muted);font-size:15px}
 .pl-dims .b-small{margin:0}
+.pl-aide{flex:0 1 auto;min-width:0;text-align:right;font-size:12px;line-height:1.3;color:var(--texte-84-b)}
 .pl-cadre{display:contents}
 .pl-cadre.pl-ratio{display:block;flex:1 1 auto;min-height:240px;overflow:auto;-webkit-overflow-scrolling:touch}
 .pl-ratio .tiles.abs{flex:none}

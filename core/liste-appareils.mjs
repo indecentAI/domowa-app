@@ -2,7 +2,7 @@
 import { borne, log } from './outils.mjs';
 import { estOnOff, estReel } from './modele.mjs';
 import { sansCapacite } from './capacites.mjs';
-import { gen, DELAI, enVol, panne, charger, adaptateurs, retrait, cachesEq, deX, invalider, invaliderEquipements } from './registre-adaptateurs.mjs';
+import { gen, DELAI, enVol, panne, charger, adaptateurs, retrait, cachesEq, deX, hubUtilise, invalider, invaliderEquipements } from './registre-adaptateurs.mjs';
 import { PRIORITE, envoyer, DELAI_FILE, nbEcritures, DELAI_ANIMATION } from './file-service.mjs';
 
 // Cache par adaptateur : une seule lecture en vol par generation ; toute commande change de generation (la lecture suivante est fraiche).
@@ -34,6 +34,15 @@ function noter(x, e) {
   enPanne.set(x.id, p);
 }
 export const pannes = () => [...enPanne.values()].map((p) => ({ ...p }));
+// Etape ergonomie : pieces d'un hub en panne, telles qu'a sa derniere lecture reussie (memoire seulement, perdues au redemarrage du serveur) : l'accueil les garde, grisees.
+const piecesVues = new Map(); // id de l'adaptateur -> Map(id de piece -> nom)
+function noterPieces(id, l) { piecesVues.set(id, new Map(l.filter((d) => d.adapter === id && d.room && d.room.id).map((d) => [d.room.id, d.room.name]))); }
+export const piecesEnPanne = () => [...enPanne.values()].flatMap((p) => [...(piecesVues.get(p.adapter) || new Map())].map(([id, name]) => ({ id, name, adapter: p.adapter, motif: p.motif })));
+// Hubs employes (jeton present, hors retrait, simules compris) et combien sont en panne : etat de l'en-tete (« 1 hub sur 2 »)
+export function etatHubs() {
+  const l = adaptateurs.filter((x) => !retrait(x) && hubUtilise(x));
+  return { total: l.length, panne: l.filter((x) => enPanne.has(x.id)).length };
+}
 // Identifiants uniques entre adaptateurs (CLAUDE.md) : un appareil sans identifiant (texte non vide) ou dont l'identifiant est deja rendu
 // (par un adaptateur charge avant, ou deux fois par le meme) est retire de la liste, journal une fois par cas. Sans cela, il serait
 // affiche deux fois et ses commandes iraient au premier appareil de meme identifiant (trouver()).
@@ -67,6 +76,7 @@ export async function listerEtat(adapter) {
     if (e) { if (!err) err = e; } else liste.push(...r.value);
   });
   const l = sansMasques(uniques(liste));
+  res.forEach((r, i) => { if (r.status === 'fulfilled') noterPieces(choisis[i].id, l); });
   return { liste: l, horsLigne: err && !l.some((d) => estOnOff(d) && estReel(d)) ? err : null };
 }
 // V2.5 etape appareils-visibles (regle « Appareils visibles » de .claude/rules/equipements.md) : appareils masques, retires de lister(), listerEtat() et equipements() (donc de

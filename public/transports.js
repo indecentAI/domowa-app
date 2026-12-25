@@ -270,11 +270,11 @@
     return i;
   }
   function rendreReglage(b) {
-    if (erreur) b.appendChild(el("div", "hb-err", erreur));
+    if (erreur) b.appendChild(APP.guide.echec(erreur, "hb-err", "transports"));
     if (!reg) { b.appendChild(el("div", "hb-note", "Lecture…")); return; }
-    if (!reg.lisible) b.appendChild(el("div", "hb-err", "Fichier transports.json illisible : rien ne peut être enregistré (voir la sauvegarde)."));
+    if (!reg.lisible) b.appendChild(APP.guide.echec("Fichier transports.json illisible : rien ne peut être enregistré (voir la sauvegarde).", "hb-err", "transports"));
     if (reg.travail) b.appendChild(el("div", "hb-note tp-travail", travail(reg.travail)));
-    else if (reg.dernier && reg.dernier.resultat === "echec") b.appendChild(el("div", "hb-err", (reg.dernier.auto ? "Mise à jour automatique en échec : " : "Échec : ") + reg.dernier.motif));
+    else if (reg.dernier && reg.dernier.resultat === "echec") b.appendChild(APP.guide.echec((reg.dernier.auto ? "Mise à jour automatique en échec : " : "Échec : ") + reg.dernier.motif, "hb-err", "transports"));
     const w = el("div", "tp-reg");
     // Colonne Réseaux
     const cr = el("div", "tp-col");

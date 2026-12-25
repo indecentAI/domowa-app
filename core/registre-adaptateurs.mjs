@@ -93,6 +93,7 @@ export function adressesHubs() {
 const avecUtilise = (x) => !!(x.a.hub && typeof x.a.hub === 'object' && typeof x.a.hub.utilise === 'function');
 const sur = (f, defaut) => { try { return f(); } catch (e) { return defaut; } };
 const utilise = (x) => avecUtilise(x) && sur(() => x.a.hub.utilise() === true, false);
+export const hubUtilise = utilise;
 // V2.3 etape simu-connecte : un hub simule (manifeste simule) n'est jamais en retrait ni ne bloque un vrai hub ; utilise, il met en retrait les vrais hubs non configures
 // (sans vrai hub : ni « Aucun hub configuré. » ni « Hors ligne », comme un hub connecte), jamais un vrai hub utilise.
 // Etape simu-remplace (decision du 30/11 : « le simulateur remplace le hub ») : une source simulee active met en retrait TOUS les vrais hubs, configures compris

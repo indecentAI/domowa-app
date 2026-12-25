@@ -430,7 +430,7 @@
   function ouvrirDetail(id) {
     if (!APP.stCompte) return;
     detailId = id;
-    if (!fen) { choixSel = null; fen = APP.stCompte.fenetre("", function () { fen = null; detailId = null; arme = null; choixSel = null; geste = false; aRefaire = false; clearTimeout(armeT); if (!ouverte) arreterLecture(); }, true); }
+    if (!fen) { choixSel = null; fen = APP.stCompte.fenetre("", function () { fen = null; detailId = null; arme = null; choixSel = null; geste = false; aRefaire = false; clearTimeout(armeT); if (!ouverte) arreterLecture(); }, true); if (APP.guide) APP.guide.poser(fen.corps, "lave-linge"); }
     majDetail();
     if (fen) { demarrerLecture(); charger(); }
   }

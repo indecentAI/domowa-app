@@ -206,7 +206,7 @@
     // Étape pieces-ordre (demande du 23/12) : pièces par ordre alphabétique, « Autres » (clé none : appareils sans pièce) en dernier
     const rang = (x) => (x.key === "none" ? 1 : 0);
     md.rooms.slice().sort((a, b) => rang(a) - rang(b) || a.label.localeCompare(b.label, "fr", { sensitivity: "base" })).forEach((x) => {
-      const li = ligne(x.label, x.count, () => APP.nav.list(x.key, null), "tf-piece");
+      const li = ligne(x.label, x.panne ? "Injoignable" : x.count, () => (x.panne ? APP.banner(x.label + " : " + x.panne, "warn") : APP.nav.list(x.key, null)), "tf-piece" + (x.panne ? " tf-panne" : ""));
       if (x.key === "none" || !APP.homeEdite) { l.appendChild(li); return; }
       const r = el("div", "tf-prang"), ed = el("button", "tf-pmod adm", "");
       ed.innerHTML = CRAYON; ed.setAttribute("aria-label", "Modifier la pièce " + x.label); ed.title = "Modifier"; ed.setAttribute("data-piece", x.key);
@@ -306,6 +306,7 @@
     APP.affichage.boutons(aff, "tf-affb");
     l.appendChild(aff);
     l.appendChild(el("div", "tf-aide", "Automatique : smartphone si le plus petit côté de l'écran fait moins de 600 px. Le choix est pris en compte aussitôt (page rechargée) et gardé sur cet appareil."));
+    if (APP.guide) { const b = el("button", "b-small gd-lien tf-affaide", "En savoir plus ›"); b.onclick = () => APP.guide.ouvrir("affichage"); l.appendChild(b); }
     l.appendChild(el("div", "tf-sec", "Thème")); // V2.2 étape 6 ; étape 10 : choix et personnalisation dans la fenêtre « Thèmes »
     l.appendChild(ligne("Thème", APP.theme.nom(), () => APP.themes.ouvrir(), "tf-theme"));
     box.appendChild(l);
@@ -399,6 +400,7 @@
   function ouvrirReglage() {
     if (fen || !APP.stCompte || !APP.stCompte.fenetre) return;
     fen = APP.stCompte.fenetre("Barre d'onglets", () => { fen = null; const r = document.querySelector("#viewPlus .tf-onglets"); if (r) r.focus(); }, false, { nom: "Plus", vue: "plus" }); // étape plus-ecrans : écran
+    APP.guide.poser(fen.corps, "onglets");
     fen.corps.classList.add("horg-fen");
     remplir();
   }

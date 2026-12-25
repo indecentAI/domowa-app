@@ -1,7 +1,7 @@
 // @zone pieces | Fenêtre « Nouvelle pièce » (préfixe np-, allure et classes hb- de la fenêtre Hubs) : carte « + » au bout de la ligne des pièces de l'accueil (APP.homePieces, home.js), crayon et « + » du volet Pièces (APP.nav.outilsPieces, menu.js) ;
 // GET /api/pieces (adaptateurs qui savent créer une pièce, leurs pièces et appareils ON/OFF ; pièces locales et appareils indépendants), nom (1 à 30 caractères, doublon refusé parmi les pièces du hub et locales),
 // icône dessinée ici (clés génériques déclarées par l'adaptateur), appareils du hub et indépendants (V2.5 étape piece-vide : aucun permis, pièce vide locale ; sans pièce en premier ; « quittera <pièce> » ; sans appareil du hub : pièce locale),
-// confirmation en deux appuis, POST /api/pieces, compte rendu (créée, déplacés, non déplacés : jamais annulé ni renvoyé), aide « ? ». Aucune marque. APP.pieces {ouvrir, svg, nomIcone, dessinees, cle, propre}.
+// création en un appui (étape ergonomie : une pièce se supprime), POST /api/pieces, compte rendu (créée, déplacés, non déplacés : jamais annulé ni renvoyé), aide « ? ». Aucune marque. APP.pieces {ouvrir, svg, nomIcone, dessinees, cle, propre}.
 (function () {
   const el = APP.el;
   // Dessins locaux des icônes de pièce (clé générique -> chemins SVG 24x24 en trait) ; une clé sans dessin n'est pas proposée.
@@ -30,7 +30,7 @@
   let root = null, body = null, vue = "form", etat = null, chargeErr = "", cible = null;
   // V2.3 étape simu-remplace : sans hub qui crée des pièces (Home Assistant, hub simulé), cible locale : pièce créée sur cet appareil (registre), appareils rangés localement
   const localeCible = () => ({ adapter: null, nom: APP.lieu("cet appareil"), hub: null, max: 30, icones: Object.keys(ICONES), pieces: [], appareils: [], panne: null, locale: true });
-  let nom = "", icone = null, coches = {}, cochesL = {}, arme = false, armeT = null, envoi = false, erreur = "", resultat = null;
+  let nom = "", icone = null, coches = {}, cochesL = {}, envoi = false, erreur = "", resultat = null;
 
   function charger() {
     etat = null; chargeErr = ""; rendre();
@@ -58,7 +58,6 @@
   const independants = () => (etat && Array.isArray(etat.independants) ? etat.independants.filter((a) => !a.fixe) : []); // V2.4 étape piece-plan : appareil mobile (fixe) jamais rangé
   const locales = () => (etat && Array.isArray(etat.locales) ? etat.locales : []);
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; return b; }
-  function desarmer() { arme = false; clearTimeout(armeT); }
 
   // ---------- état du formulaire ----------
   function verdict() {
@@ -85,7 +84,7 @@
     if (!cible) { box.appendChild(el("div", "hb-err", "Aucun hub connecté ne permet de créer une pièce. Connectez un hub (écran Hubs : Plus › Hubs, ou en touchant l'état en haut de l'écran).")); return box; }
     if (etat.cibles.length > 1) {
       const r = el("div", "np-cibles");
-      etat.cibles.forEach((c) => r.appendChild(bouton("np-cible" + (c === cible ? " sel" : ""), c.hub || c.nom, () => { if (envoi) return; cible = c; coches = {}; desarmer(); erreur = ""; charger(); })));
+      etat.cibles.forEach((c) => r.appendChild(bouton("np-cible" + (c === cible ? " sel" : ""), c.hub || c.nom, () => { if (envoi) return; cible = c; coches = {}; erreur = ""; charger(); })));
       box.appendChild(r);
     }
     if (cible.panne) {
@@ -98,7 +97,7 @@
     g.appendChild(el("label", "hb-lab", "Nom"));
     const inp = el("input", "hb-in");
     inp.id = "npNom"; inp.value = nom; inp.maxLength = cible.max; inp.disabled = envoi; inp.autocomplete = "off";
-    inp.oninput = () => { nom = inp.value; desarmer(); erreur = ""; majPied(); majNom(); };
+    inp.oninput = () => { nom = inp.value; erreur = ""; majPied(); majNom(); };
     g.appendChild(inp);
     const aide = el("div", "np-aide" + (v.err ? " err" : ""), v.err || v.aide);
     aide.id = "npAideNom";
@@ -110,7 +109,7 @@
     iconesDe(cible).forEach((k) => {
       const b = el("button", "np-ic" + (k === icone ? " sel" : ""));
       b.innerHTML = svg(k, 26); b.title = NOMS[k] || k; b.setAttribute("aria-label", NOMS[k] || k); b.disabled = envoi;
-      b.onclick = () => { icone = k; desarmer(); rendre(); };
+      b.onclick = () => { icone = k; rendre(); };
       ics.appendChild(b);
     });
     g.appendChild(ics);
@@ -130,7 +129,7 @@
       const etiq = !a.joignable ? "injoignable" : a.piece ? (on ? "quittera " + a.piece.nom : a.piece.nom) : "";
       if (etiq) b.appendChild(el("span", "np-dep" + (!a.joignable ? " ko" : ""), etiq));
       b.disabled = envoi;
-      b.onclick = () => { if (coches[a.id]) delete coches[a.id]; else coches[a.id] = true; desarmer(); erreur = ""; rendre(); };
+      b.onclick = () => { if (coches[a.id]) delete coches[a.id]; else coches[a.id] = true; erreur = ""; rendre(); };
       liste.appendChild(b);
     };
     if (sans.length) { liste.appendChild(el("div", "hb-sec np-sec", "Autres (sans pièce)")); sans.forEach(ligne); }
@@ -147,13 +146,13 @@
         b.appendChild(el("span", "np-anom", a.nom));
         b.appendChild(el("span", "np-dep", a.piece ? (on ? "quittera " + (a.piece.nom || "sa pièce") : (a.piece.nom || "pièce du hub")) : a.genre));
         b.disabled = envoi;
-        b.onclick = () => { if (cochesL[a.id]) delete cochesL[a.id]; else cochesL[a.id] = true; desarmer(); erreur = ""; rendre(); };
+        b.onclick = () => { if (cochesL[a.id]) delete cochesL[a.id]; else cochesL[a.id] = true; erreur = ""; rendre(); };
         liste.appendChild(b);
       });
     }
     d.appendChild(liste);
     grille.appendChild(g); grille.appendChild(d); box.appendChild(grille);
-    // Pied : note, confirmation en deux appuis
+    // Pied : bouton « Créer » et note ; une colonne (smartphone, tablette en portrait) : fixe en bas de la fenêtre
     const pied = el("div", "np-pied np-bas");
     pied.id = "npPied";
     box.appendChild(pied);
@@ -176,26 +175,13 @@
       const b = el("button", "b-main np-go", "Création…"); b.disabled = true; pied.appendChild(b);
       return;
     }
-    if (arme && v.ok) {
-      let t = vide() ? "Créer « " + v.nom + APP.lieu(" » sur cet appareil, vide (pièce locale)")
-        : loc ? "Créer « " + v.nom + APP.lieu(" » sur cet appareil (pièce locale) et y ranger ") + m + " appareil" + s(m) + (cible.locale ? "" : " indépendant" + s(m))
-        : "Créer « " + v.nom + " » dans le hub et y déplacer " + n + " appareil" + s(n) + (m ? ", et y ranger " + m + " appareil" + s(m) + " indépendant" + s(m) : "");
-      if (q.length) t += " (" + (q.length === 1 ? "1 quitte " + q[0].piece.nom : q.length + " quittent leur pièce") + ")";
-      pied.appendChild(el("div", "hb-note", t + " ?"));
-      pied.appendChild(bouton("b-small np-annuler", "Annuler", () => { desarmer(); rendre(); }));
-      pied.appendChild(bouton("b-main np-go np-arme", "Confirmer la création", envoyer));
-      return;
-    }
     // Demande du 11/12/2026 : note courte, sous le bouton (le détail est dans l'aide « ? »)
     let note = (vide() ? "Aucun appareil sélectionné."
       : cible.locale ? "Les appareils y sont rangés sans modifier le hub."
       : loc ? APP.lieu("Pièce locale : reste sur cet appareil jusqu'au premier appareil du hub.")
       : "Pièce créée aussi dans le hub (" + cible.nom + ").");
-    if (q.length) note += " Les cochés quittent leur pièce.";
-    const b = bouton("b-main np-go", v.nom ? "Créer « " + v.nom + " »" + (n + m ? " (" + (n + m) + " appareil" + s(n + m) + ")" : "") : "Créer la pièce", () => {
-      if (!verdict().ok) return;
-      arme = true; clearTimeout(armeT); armeT = setTimeout(() => { arme = false; if (root && vue === "form") rendre(); }, 8000); rendre();
-    });
+    if (q.length) note += q.length === 1 ? " 1 appareil quitte " + (q[0].piece.nom || "sa pièce") + "." : " " + q.length + " appareils quittent leur pièce.";
+    const b = bouton("b-main np-go", v.nom ? "Créer « " + v.nom + " »" + (n + m ? " (" + (n + m) + " appareil" + s(n + m) + ")" : "") : "Créer la pièce", envoyer);
     b.disabled = !v.ok;
     pied.appendChild(b);
     pied.appendChild(el("div", "hb-note", note));
@@ -204,7 +190,7 @@
   function envoyer() {
     const v = verdict();
     if (!v.ok || envoi) return;
-    desarmer(); envoi = true; erreur = ""; rendre();
+    envoi = true; erreur = ""; rendre();
     const corps = { adapter: cible.adapter, nom: v.nom, icone: icone, appareils: choisis().map((a) => a.id), locaux: choisisL().map((a) => a.id) };
     APP.api("POST", "/api/pieces", corps, (err, d) => {
       envoi = false;
@@ -257,7 +243,6 @@
   }
   function fermer() {
     if (!root || envoi) return;
-    desarmer();
     root.remove(); root = null; body = null;
     etat = null; cible = null; nom = ""; icone = null; coches = {}; cochesL = {}; erreur = ""; resultat = null; vue = "form";
   }

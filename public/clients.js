@@ -17,7 +17,7 @@
   }
   function ouvrir() {
     if (root) return;
-    ({ root, body } = APP.cadre({ id: "caFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Clients autorisés", panneau: "ca-panel", corps: "ca-body", fermer, aide: () => { vue = vue === "aide" ? "main" : "aide"; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    ({ root, body } = APP.cadre({ id: "caFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Clients autorisés", panneau: "ca-panel", corps: "ca-body", fermer, aide: () => { if (vue === "mode") { APP.guide.ouvrir("clients-ouvrir"); return; } if (vue === "roles") { APP.guide.ouvrir("clients-roles"); return; } vue = vue === "aide" ? "main" : "aide"; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     d = null; rendre(); lire();
   }
   // V1.9 révision 2 : chaque échec affiché a sa rubrique d'aide (« Que faire ? » : rubrique du guide, étape guide-reglages) ; messages du serveur : modules/appairage.mjs, core/acces.mjs, core/serveur.mjs

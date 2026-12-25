@@ -218,7 +218,7 @@
     tete.appendChild(tt);
     if (APP.admin()) { const r = el("button", "b-small me-regler", "Régler"); r.onclick = () => { mode = "reglage"; aide = false; vue = null; lireReglage(); rendre(); }; tete.appendChild(r); }
     b.appendChild(tete);
-    if (erreur) b.appendChild(el("div", "hb-err", erreur));
+    if (erreur) b.appendChild(APP.guide.echec(erreur, "hb-err", "meteo"));
     // Mesures et leur source
     const g = el("div", "me-mesures");
     Object.keys(SOURCES).forEach((k) => {
@@ -269,9 +269,9 @@
   // Réglage (Admin)
   const lireNb = (s) => { const t = String(s).trim().replace(",", "."); return t === "" ? null : /^-?\d{1,3}(\.\d+)?$/.test(t) ? Number(t) : NaN; };
   function rendreReglage(b) {
-    if (erreur) b.appendChild(el("div", "hb-err", erreur));
+    if (erreur && !champFaux) b.appendChild(APP.guide.echec(erreur, "hb-err", "meteo"));
     if (!reg || !brouillon) { b.appendChild(el("div", "hb-note", "Lecture…")); return; }
-    if (!reg.lisible) b.appendChild(el("div", "hb-err", "Fichier meteo.json illisible : rien ne peut être enregistré (voir la sauvegarde)."));
+    if (!reg.lisible) b.appendChild(APP.guide.echec("Fichier meteo.json illisible : rien ne peut être enregistré (voir la sauvegarde).", "hb-err", "meteo"));
     const w = el("div", "me-reg");
     // Colonne Internet
     const ci = el("div", "me-col");
@@ -290,11 +290,13 @@
       i.type = "text"; i.inputMode = "decimal"; i.autocomplete = "off"; i.spellcheck = false; i.value = brouillon[k]; i.id = k === "lat" ? "meLat" : "meLon";
       i.placeholder = k === "lat" ? "ex. 45,76" : "ex. 4,84";
       i.oninput = () => { brouillon[k] = i.value; if (brouillon.hub) { brouillon.hub = null; rendre(); } };
+      if (erreur && champFaux && (champFaux === k || champFaux === "deux")) { i.setAttribute("aria-invalid", "true"); i.setAttribute("aria-describedby", "mePosErr"); }
       z.appendChild(i); return z;
     };
     const pos = el("div", "me-pos");
     pos.appendChild(champ("lat", "Latitude")); pos.appendChild(champ("lon", "Longitude"));
     ci.appendChild(pos);
+    if (erreur && champFaux) { const e = APP.guide.echec(erreur, "hb-err", "meteo"); e.id = "mePosErr"; ci.appendChild(e); }
     // Étape meteo-position (demande du 17/12) : position de cet appareil (géolocalisation du navigateur, arrondie ici à 0,01° avant d'être montrée) ou d'un hub
     // (lue par le serveur à l'enregistrement, jamais envoyée au navigateur avant) ; rien ne part avant « Enregistrer »
     const pb = el("div", "me-posb");
@@ -420,7 +422,7 @@
   const avecFav = (o) => (brouillon.avecFav ? Object.assign(o, { favoris: corpsFavoris(brouillon.lieux) }) : o);
   function apresEnregistrement(r) {
     const nouveaux = brouillon.avecFav ? brouillon.lieux.filter((x) => x.fav && !x.id) : [];
-    const fini = (x) => { reg = x; mode = "detail"; d = null; rendre(); charger(true); };
+    const fini = (x) => { reg = x; mode = "detail"; d = null; rendre(); charger(true); [f.body, f.panel, f.root].forEach((z) => { z.scrollTop = 0; }); }; // météo montrée depuis le haut
     if (!nouveaux.length) { fini(r); return; }
     const ids = brouillon.lieux.map((x) => ({ ...x, id: x.id || ((r.lieux || []).filter((y) => y.nom === x.nom && y.lat === x.lat && y.lon === x.lon)[0] || {}).id }));
     APP.api("POST", "/api/meteo/reglage", { favoris: corpsFavoris(ids) }, (err, r2) => { occupe = false; if (!f) return; if (err) { erreur = err; rendre(); return; } fini(r2); });
@@ -445,25 +447,34 @@
     }, { enableHighAccuracy: haute, timeout: 30000, maximumAge: 600000 });
     geoMotif = ""; essai(!!(APP.apk && APP.apk.present), true);
   }
+  // Étape ergonomie : erreur montrée là où elle est à corriger : sous la position (champ : lat, lon ou deux), sinon en tête ; l'écran y défile et le champ prend le focus
+  let champFaux = null;
+  function refuser(texte, champ) {
+    erreur = texte; champFaux = champ || null; rendre();
+    const e = f && f.body.querySelector(".hb-err"), i = champ && f.body.querySelector(champ === "lon" ? "#meLon" : "#meLat");
+    if (i) i.focus({ preventScroll: true });
+    if (e) e.scrollIntoView({ block: "center" });
+  }
   function enregistrer() {
+    champFaux = null;
     if (brouillon.hub) {
       occupe = true; erreur = ""; rendre();
       APP.api("POST", "/api/meteo/reglage", avecFav({ internet: { hub: brouillon.hub, actif: brouillon.actif }, stations: brouillon.stations, lieux: corpsLieux() }), (err, r) => {
         occupe = false;
         if (!f) return;
-        if (err) { erreur = err; rendre(); return; }
+        if (err) { refuser(err); return; }
         apresEnregistrement(r);
       });
       return;
     }
     const lat = lireNb(brouillon.lat), lon = lireNb(brouillon.lon);
-    if (Number.isNaN(lat) || Number.isNaN(lon) || (lat === null) !== (lon === null)) { erreur = "Position invalide : deux nombres, par exemple 45,76 et 4,84."; rendre(); return; }
-    if (brouillon.actif && lat === null) { erreur = "Position attendue : latitude et longitude."; rendre(); return; }
+    if (Number.isNaN(lat) || Number.isNaN(lon) || (lat === null) !== (lon === null)) { refuser("Position invalide : deux nombres, par exemple 45,76 et 4,84.", Number.isNaN(lat) && Number.isNaN(lon) ? "deux" : Number.isNaN(lat) || (lat === null && !Number.isNaN(lon)) ? "lat" : "lon"); return; }
+    if (brouillon.actif && lat === null) { refuser("Position attendue : latitude et longitude.", "deux"); return; }
     occupe = true; erreur = ""; rendre();
     APP.api("POST", "/api/meteo/reglage", avecFav({ internet: { lat, lon, actif: brouillon.actif }, stations: brouillon.stations, lieux: corpsLieux() }), (err, r) => {
       occupe = false;
       if (!f) return;
-      if (err) { erreur = err; rendre(); return; }
+      if (err) { refuser(err); return; }
       apresEnregistrement(r);
     });
   }

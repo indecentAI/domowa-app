@@ -108,7 +108,16 @@ var APP = window.APP = {
   }
   document.addEventListener("fullscreenchange", bannerPlace);
   document.addEventListener("webkitfullscreenchange", bannerPlace);
-  var setStatus = function (ok, msg) { var s = $("status"); s.textContent = msg; s.className = "status " + (ok ? "ok" : "bad"); };
+  // ok : vrai (vert), faux (rouge) ou "warn" (orange : un hub sur plusieurs en panne, étape ergonomie)
+  var setStatus = function (ok, msg) { var s = $("status"); s.textContent = msg; s.className = "status " + (ok === "warn" ? "warn" : ok ? "ok" : "bad"); };
+  // Hubs en panne (hubs {total, panne} de GET /api/devices) : « 1 hub sur 2 » ; seul hub en panne alors qu'une autre source répond : « Hub injoignable »
+  function statutHubs(h) {
+    if (!h || !h.panne) return setStatus(true, "Connecté"); // V2.0 : sans le type de hub (DIRIGERA ou Home Assistant)
+    if (h.total > 1 && h.panne < h.total) return setStatus("warn", (h.total - h.panne) + " hub" + (h.total - h.panne > 1 ? "s" : "") + " sur " + h.total);
+    setStatus("warn", h.total > 1 ? "Hubs injoignables" : "Hub injoignable");
+  }
+  APP.sansHub = false; // aucun hub configuré : l'accueil propose d'en connecter un (home.js), sans bandeau d'erreur répété
+  APP.piecesPanne = []; // pièces d'un hub en panne [{id, name, motif}] (menu.js)
   APP.setBusy = function (b) { APP.rev = (APP.rev || 0) + 1; APP.busy = b; document.body.className = b ? "busy" : ""; };
 
   function kelvinColor(k) {
@@ -198,10 +207,14 @@ var APP = window.APP = {
     APP.api("GET", "/api/devices", null, function (err, d) {
       if (APP.busy || rev0 !== APP.rev) return;
       if (err || !d || !d.devices) {
-        APP.connErr = true; setStatus(false, "Hors ligne");
-        APP.banner(err || "Réponse inattendue du serveur.", "err");
+        var neuf = /^Aucun hub configuré/.test(err || "");
+        APP.connErr = true; setStatus(false, neuf ? "Aucun hub" : "Hors ligne");
+        if (neuf !== APP.sansHub) { APP.sansHub = neuf; APP.render(); }
+        if (!neuf) APP.banner(err || "Réponse inattendue du serveur.", "err");
         return;
       }
+      APP.sansHub = false;
+      APP.piecesPanne = Array.isArray(d.piecesPanne) ? d.piecesPanne : [];
       APP.devices = d.devices;
       // V2.3 étape simu-hors-ligne : vrai hub injoignable, appareils simulés présents : « Hors ligne » et bandeau gardés, simulés affichés
       if (d.horsLigne) {
@@ -211,7 +224,7 @@ var APP = window.APP = {
         APP.render();
         return;
       }
-      setStatus(true, "Connecté"); // V2.0 : sans le type de hub (DIRIGERA ou Home Assistant)
+      statutHubs(d.hubs);
       if (APP.connErr) { APP.banner("", ""); APP.connErr = false; APP.pannesMsg = ""; }
       montrerPannes(d.pannes);
       $("stamp").textContent = "Actualisé à " + now();

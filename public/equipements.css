@@ -130,6 +130,9 @@
 .eq-carte{background:var(--carte-fond);box-shadow:var(--carte-ombre);border:1px solid var(--carte-bord);border-radius:var(--r-carte);padding:13px 15px;display:flex;flex-direction:column;gap:10px}
 .eq-lbl{font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse);text-transform:uppercase}
 .eq-note{font-size:13px;color:var(--muted)}
+.eq-codezone{display:flex;flex-direction:column;gap:4px}
+.eq-codenote{text-align:right}
+.eq-codenote.err{color:var(--danger-77);font-weight:500}
 .eq-ligne{display:flex;align-items:baseline;gap:8px;font-size:14px}
 .eq-l{color:var(--muted);font-size:13px;flex:1;min-width:0}
 .eq-ligne b{font-weight:500;text-align:right;overflow-wrap:anywhere}
@@ -163,9 +166,6 @@
 .eq-carte-lien{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--texte-84-c)}
 .eq-bouton{min-height:44px;padding:0 14px;margin-right:0}
 .eq-bouton.arme{background:var(--accent-32);border-color:var(--sel);color:var(--neutre-100)}
-.eq-aidebox{max-height:100%;min-height:0}
-.eq-aidecorps{display:flex;flex-direction:column;gap:4px;font-size:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
-.eq-aidecorps p{margin:0 0 6px;color:var(--texte-84-c);line-height:1.35}
 /* cartes des familles (APP.cartes, equipements-*.js) : style des menus du panneau des lumières ; choix actif : fond gris clair seul, sans contour ni lueur */
 .eq-cartes{display:flex;flex-direction:column;gap:10px}
 .eq-cartes.eq-hs{opacity:.5}
@@ -268,7 +268,11 @@
 .eq-thermo.inactif .eq-thermo-svg{cursor:default;opacity:.55}
 .eq-thermo.inactif .eq-thermo-num{color:var(--muted)}
 .eq-thermo > .eq-piste{margin-top:8px}
-.eq-valider{display:flex;gap:8px}
+.eq-valider{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* Étape ergonomie : choix non envoyés : barre toujours visible en bas de la configuration qui défile */
+.eq-valider.attente{position:sticky;bottom:-1px;z-index:3;margin:0 -8px -6px;padding:8px;background:var(--fenetre-plein);border-top:1px solid var(--ligne)}
+.eq-nonappl{flex:1 1 100%;font-size:13px;font-weight:500;color:var(--alerte-77)}
+.eq-nonappl[hidden]{display:none}
 .eq-valider > .b-small{margin-right:0;padding:0 18px;flex:none}
 .eq-valider > .eq-aller{flex:1;min-width:0}
 .eq-qual{display:flex;align-items:center;gap:10px}

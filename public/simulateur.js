@@ -5,9 +5,9 @@
   "use strict";
   const el = APP.el, $ = APP.$;
   // Aide « ? » : rubriques du guide (étape guide-reglages, guide-textes.js, fenêtre « simulateur »)
-  let d = null, root = null, body = null, aide = false, erreur = "", occupe = false, tic = null;
+  let d = null, root = null, body = null, erreur = "", occupe = false, tic = null;
 
-  function fermer() { if (!root) return; clearInterval(tic); tic = null; root.remove(); root = null; body = null; aide = false; erreur = ""; }
+  function fermer() { if (!root) return; clearInterval(tic); tic = null; root.remove(); root = null; body = null; erreur = ""; }
   function lire() { APP.api("GET", "/api/simulateur", null, (err, r) => { if (!root) return; if (err) erreur = err; else if (r) { d = r; erreur = ""; } rendre(); }); }
   // Après un changement : l'application relit ses appareils et, vue ouverte, ses équipements (sans cache)
   function apres() { APP.refresh(); const v = $("viewEquip"); if (APP.equipements && v && !v.classList.contains("hidden")) APP.equipements.charger(true); }
@@ -17,9 +17,9 @@
   }
   function ouvrir() {
     if (root) return;
-    ({ root, body } = APP.cadre({ id: "siFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Simulateur", panneau: "si-panel", corps: "si-body", fermer, aide: () => { aide = !aide; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
+    ({ root, body } = APP.cadre({ id: "siFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Simulateur", panneau: "si-panel", corps: "si-body", fermer, aide: () => APP.guide.ouvrir("simulateur") })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
     d = null; rendre(); lire();
-    tic = setInterval(() => { if (!document.hidden && !occupe && !aide) lire(); }, 3000);
+    tic = setInterval(() => { if (!document.hidden && !occupe) lire(); }, 3000);
   }
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.onclick = fn; b.disabled = occupe; return b; }
   // Carte d'un appareil du hub simulé : nom, type, état lisible (rendu par le serveur), actions et Hors ligne / En ligne
@@ -45,10 +45,6 @@
   function rendre() {
     if (!body) return;
     body.replaceChildren();
-    if (aide) {
-      APP.guide.aide(body, "simulateur", () => { aide = false; rendre(); }); // flèche en tête, comme les autres écrans
-      return;
-    }
     if (erreur) body.appendChild(el("div", "hb-err", erreur));
     if (!d) { body.appendChild(el("div", "hb-note", "Lecture…")); return; }
     if (!d.lisible) body.appendChild(el("div", "hb-err", "donnees/simulateur.json illisible : hubs simulés désactivés, réglage non modifiable (voir la sauvegarde)."));

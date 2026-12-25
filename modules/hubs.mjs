@@ -31,10 +31,17 @@ function champsDe(x) {
   if (!a || typeof a.appairer !== 'function' || typeof a.verifier !== 'function' || !Array.isArray(a.champs)) return null;
   return a.champs.filter((c) => c && /^[a-z_]{1,30}$/.test(c.cle) && TYPES_CHAMP.includes(c.type)).map((c) => ({ cle: c.cle, libelle: texte(c.libelle, 60) || c.cle, type: c.type, court: c.court === true }));
 }
-// Aide propre au type (rubriques du guide, étape guide-reglages ; contrat « Hubs ») : [{titre, court?, lignes, essentiel?, depannage?, erreurs?}] ; 10 sections, 12 lignes de 400 caracteres, court de 300 au plus ; erreurs (etape guide-depannage) : 10 extraits de messages de 80 caracteres, « Que faire ? » de l'ecran Hubs.
+// Aide propre au type (rubriques du guide ; contrat « Hubs ») : [{id, titre, court, etapes?, savoir?, voir?, mots?, essentiel?, depannage?, securite?, erreurs?}] ; 10 sections ; id : fixe (rubrique hub-<type>-<id>),
+// jamais une position ; court 300 caracteres, 7 etapes et 8 lignes « A savoir » de 400, 4 renvois, 20 mots de recherche ; erreurs : 10 extraits de messages de 80 caracteres (« Que faire ? » de l'ecran Hubs).
 function aideDe(x) {
   const a = Array.isArray(x.hub.aide) ? x.hub.aide : [];
-  return a.slice(0, 10).filter((s) => s && texte(s.titre, 80) && Array.isArray(s.lignes)).map((s) => ({ titre: texte(s.titre, 80), ...(texte(s.court, 300) ? { court: texte(s.court, 300) } : {}), lignes: s.lignes.slice(0, 12).map((l) => texte(l, 400)).filter(Boolean), ...(s.essentiel === true ? { essentiel: true } : {}), ...(s.depannage === true ? { depannage: true } : {}), ...(Array.isArray(s.erreurs) ? { erreurs: s.erreurs.slice(0, 10).map((e) => texte(e, 80)).filter(Boolean) } : {}) }));
+  const liste = (l, n, max) => (Array.isArray(l) ? l.slice(0, n).map((e) => texte(e, max)).filter(Boolean) : []);
+  return a.slice(0, 10).filter((s) => s && /^[a-z0-9-]{1,30}$/.test(s.id) && texte(s.titre, 80) && texte(s.court, 300)).map((s) => {
+    const o = { id: s.id, titre: texte(s.titre, 80), court: texte(s.court, 300) };
+    for (const [cle, n, max] of [['etapes', 7, 400], ['savoir', 8, 400], ['voir', 4, 40], ['mots', 20, 40], ['erreurs', 10, 80]]) { const l = liste(s[cle], n, max); if (l.length) o[cle] = l; }
+    for (const cle of ['essentiel', 'depannage', 'securite']) if (s[cle] === true) o[cle] = true;
+    return o;
+  });
 }
 const typeDe = (t) => hubs().find((x) => x.id === t) || null;
 // V2.0 : ordre des types = priorite declaree par l'adaptateur (hub.priorite, petit d'abord, 9 par defaut), puis ordre de chargement ; types libres = non bloques.
@@ -85,8 +92,8 @@ async function rechercher(c) {
 }
 
 // V2.0 : type du hub a une adresse tapee a la main. Les types libres qui savent se reconnaitre (hub.identifier(adresse, {signal}) -> vrai, sans jeton
-// ni ecriture) sont sondes en parallele, 6 s au plus ; le plus prioritaire qui repond vrai l'emporte ; sinon le plus prioritaire des types sans sonde
-// (sa propre verification d'appairage tranchera) ; sinon 404.
+// ni ecriture) sont sondes en parallele, 6 s au plus ; le plus prioritaire qui repond vrai l'emporte ; sinon 404 (etape ergonomie : jamais un type suppose ; la fenetre propose
+// alors de choisir la marque, ex. port change ou type sans sonde).
 let enIdentification = false;
 async function identifier(c) {
   const body = await c.corps();
@@ -99,10 +106,10 @@ async function identifier(c) {
   const ctrl = new AbortController();
   let rep;
   try {
-    rep = await Promise.all(xs.map((x) => (typeof x.hub.identifier === 'function' ? borne(() => x.hub.identifier(a, { signal: ctrl.signal }), 6000).then((v) => v === true, () => false) : Promise.resolve(null))));
+    rep = await Promise.all(xs.map((x) => (typeof x.hub.identifier === 'function' ? borne(() => x.hub.identifier(a, { signal: ctrl.signal }), 6000).then((v) => v === true, () => false) : false)));
   } finally { ctrl.abort(); enIdentification = false; }
-  const x = xs[rep.indexOf(true)] || xs[rep.indexOf(null)];
-  if (!x) throw new HttpError(404, 'Aucun hub reconnu à cette adresse : vérifiez-la (la box l\'affiche dans la liste des appareils connectés).');
+  const x = xs[rep.indexOf(true)];
+  if (!x) throw new HttpError(404, 'Aucun hub reconnu : rien ne répond à cette adresse. Vérifiez-la (la box l\'affiche parmi les appareils connectés).');
   return { type: x.id, time: new Date().toISOString() };
 }
 

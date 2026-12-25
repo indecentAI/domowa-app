@@ -63,7 +63,7 @@
     if (res && res.length) res.forEach((d) => L.appendChild(ligneTrouve(d)));
     if (cherche) L.appendChild(el("div", "hb-note", "Recherche sur le réseau…"));
     else if (res && !res.length) L.appendChild(el("div", "hb-note", "Rien de nouveau trouvé sur le réseau."));
-    if (erreur) L.appendChild(el("div", "hb-err", erreur));
+    if (erreur) L.appendChild(APP.guide.echec(erreur, "hb-err", "ajout"));
     if (!cherche) { const b = el("button", "b-small aj-relancer", "Rechercher à nouveau"); b.onclick = rechercher; L.appendChild(b); }
     L.appendChild(el("div", "hb-note", "Seuls les appareils déjà sur le Wi-Fi de la maison peuvent apparaître ici."));
     R.appendChild(sec("Ajouter par type"));
@@ -82,7 +82,7 @@
   function fermerA() { if (!A) return; A.root.remove(); A = null; }
   function assistant(o) {
     fermerA();
-    const f = APP.cadre({ id: "ajAssistant", titre: "Ajouter par adresse", panneau: "aj-apanel", corps: "aj-abody", fermer: () => { if (!A || !A.occupe) fermerA(); }, aide: () => { if (A) { A.aide = !A.aide; rendreA(); } } });
+    const f = APP.cadre({ id: "ajAssistant", titre: "Ajouter par adresse", panneau: "aj-apanel", corps: "aj-abody", fermer: () => { if (!A || !A.occupe) fermerA(); }, aide: aideA });
     A = { root: f.root, body: f.body, titre: f.titre, etape: "adresse", adresse: o.adresse || "", id: null, occupe: false, erreur: "", aide: false };
     if (o.ajoute) { // étape zigbee : appareil déjà ajouté par sa famille (appairage), directement à « Nommer et ranger »
       const d = o.ajoute;
@@ -106,6 +106,14 @@
       if (d.motDePasse) { A.etape = "mdp"; rendreA(); return; }
       ajouter(null);
     });
+  }
+  // Aide « ? » de l'assistant (étape guide-clair) : rubrique de l'étape en cours ou de la marque reconnue ; adresse seule : aide courte « ajout »
+  const RUBRIQUES = { ranger: "ajout-usage", confiance: "ajout-https", shelly: "ajout-shelly", wifi: "ajout-wifi", tuya: "ajout-tuya" };
+  function aideA() {
+    if (!A) return;
+    const id = RUBRIQUES[A.etape] || RUBRIQUES[A.id && A.id.famille];
+    if (id && !A.aide) { APP.guide.ouvrir(id); return; }
+    A.aide = !A.aide; rendreA();
   }
   function ajouter(mdp, util) {
     poster("/api/ajout/ajouter", { famille: A.id.famille, adresse: A.adresse, ...(mdp ? { motDePasse: mdp } : {}), ...(typeof util === "string" ? { utilisateur: util } : {}) }, (d) => {
@@ -165,7 +173,7 @@
       b.appendChild(el("div", "hb-note", "L'appareil doit déjà être sur le Wi-Fi de la maison. Son adresse IP se lit dans l'application du fabricant ou dans votre box."));
       const c = champ("Adresse IP de l'appareil", "text", A.adresse, (v) => { A.adresse = v; }, { mode: "decimal", ph: "192.168.1.20", entree: identifier });
       b.appendChild(c.l);
-      if (A.erreur) b.appendChild(el("div", "hb-err", A.erreur));
+      if (A.erreur) b.appendChild(APP.guide.echec(A.erreur, "hb-err", "ajout"));
       if (/chaîne de confiance Shelly/.test(A.erreur) && !A.occupe) b.appendChild(bouton("b-small aj-confiance", "Ajouter la chaîne de confiance Shelly", () => { A.etape = "confiance"; A.erreur = ""; rendreA(); }));
       b.appendChild(bouton("b-main hb-large aj-suivant", A.occupe ? "Recherche…" : "Continuer", identifier));
       if (!A.occupe) setTimeout(() => { if (c.i.isConnected && !A.adresse) c.i.focus(); }, 0);
@@ -174,7 +182,7 @@
       const l = el("label", "hb-lab", "Chaîne de confiance Shelly"), t = el("textarea", "hb-in aj-pem");
       t.rows = 5; t.spellcheck = false; t.autocomplete = "off"; t.value = A.pem || ""; t.oninput = () => { A.pem = t.value; };
       l.appendChild(t); b.appendChild(l);
-      if (A.erreur) b.appendChild(el("div", "hb-err", A.erreur));
+      if (A.erreur) b.appendChild(APP.guide.echec(A.erreur, "hb-err", "ajout"));
       b.appendChild(bouton("b-main hb-large aj-suivant", A.occupe ? "Enregistrement…" : "Enregistrer et continuer", () => {
         if (!(A.pem || "").trim()) { A.erreur = "Collez la chaîne de confiance."; rendreA(); return; }
         poster("/api/shelly/confiance", { pem: A.pem }, () => { A.pem = ""; A.etape = "adresse"; identifier(); });
@@ -191,7 +199,7 @@
       const c = champ(sai.motDePasse || "Mot de passe de l'appareil", "password", "", (v) => { mdp = v; }, { entree: envoyer });
       b.appendChild(c.l);
       b.appendChild(el("div", "hb-note", A.id.mdpGarde ? APP.lieu("Envoyé une fois ; gardé sur cet appareil dans un fichier protégé (l'appareil le demande à chaque commande), jamais renvoyé.") : "Envoyé une fois au serveur ; seul un code dérivé est gardé, jamais le mot de passe."));
-      if (A.erreur) b.appendChild(el("div", "hb-err", A.erreur));
+      if (A.erreur) b.appendChild(APP.guide.echec(A.erreur, "hb-err", "ajout"));
       b.appendChild(bouton("b-main hb-large aj-suivant", A.occupe ? "Ajout…" : "Ajouter", envoyer));
       b.appendChild(APP.retour(() => { A.etape = "adresse"; A.erreur = ""; rendreA(); }, A.occupe));
       setTimeout(() => { if (c.i.isConnected && !(avecUtil && !A.util)) c.i.focus(); }, 0);
@@ -207,7 +215,7 @@
         b.appendChild(choixUsage(A.usages[s.element], (k) => { A.usages[s.element] = k; rendreA(); }));
       });
       if (n) b.appendChild(el("div", "hb-note", "Lampe et Prise vont dans Tout OFF et les pièces ; Autre appareil n'est jamais coupé par Tout OFF. Pièce : Pièces › crayon de la pièce."));
-      if (A.erreur) b.appendChild(el("div", "hb-err", A.erreur));
+      if (A.erreur) b.appendChild(APP.guide.echec(A.erreur, "hb-err", "ajout"));
       b.appendChild(bouton("b-main hb-large aj-terminer", A.occupe ? "Enregistrement…" : "Terminer", terminer));
     }
   }

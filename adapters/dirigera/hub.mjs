@@ -32,27 +32,23 @@ export const hub = {
   // Aide de la fenetre « Hubs » (a tenir a jour avec appairage.mjs et les routes /api/hubs/*).
   // Aide (étape guide-reglages) : rubriques du guide, chapitre Hubs (ou Dépannage si depannage), court = texte de l'aide « ? » de l'écran Hubs si essentiel.
   aide: [
-    { titre: 'Connecter le hub IKEA DIRIGERA', essentiel: true,
-      court: 'Le hub et cet appareil sur le même Wi-Fi : « Connecter un hub », puis appuyez une fois sur le bouton sous le hub pendant le compte à rebours.',
-      lignes: [
-        '« Rechercher sur le réseau » choisit le hub trouvé. Sinon, tapez son adresse : la box l\'affiche parmi les appareils connectés (réservez-la dans la box).',
-        'Au compte à rebours (60 secondes), un appui bref sur le bouton sous le hub. L\'état passe à « Connecté » : lumières et prises apparaissent.',
-      ] },
-    { titre: 'Reconnecter, changer ou déconnecter le hub', court: 'Reconnecter si l\'état indique « Déconnecté » ou « Jeton refusé » ; Changer de hub avec la nouvelle adresse ; Déconnecter efface la connexion, l\'adresse est gardée.',
-      lignes: [
-        'Reconnecter : même parcours, avec le bouton sous le hub (après une réinitialisation du hub, par exemple).',
-        'Changer de hub : le hub actuel reste utilisé si l\'appairage échoue ou est annulé.',
-        'Déconnecter (confirmation demandée) : lumières et prises disparaissent jusqu\'à la reconnexion.',
-      ] },
-    { titre: 'Sécurité du hub DIRIGERA', court: 'Connexion chiffrée, acceptée seulement d\'un appareil portant un certificat IKEA. La clé d\'accès reste sur cet appareil, jamais affichée.',
-      lignes: ['Recherche et adresses limitées au réseau local.'] },
-    { titre: 'Le hub DIRIGERA ne se connecte pas', depannage: true, erreurs: ['Bouton non appuyé', 'Hub inaccessible', 'certificat TLS', 'Configuration du hub illisible', 'Jeton refusé par le hub'], court: 'Vérifiez l\'adresse, le Wi-Fi et que le hub est sous tension, puis recommencez avec un seul appui bref sur le bouton.',
-      lignes: [
-        '« Bouton non appuyé dans les 60 secondes » : recommencez, un appui bref.',
-        '« Erreur de certificat TLS » : l\'appareil à cette adresse n\'est pas un hub IKEA.',
+    { id: 'connecter', titre: 'Connecter le hub IKEA DIRIGERA', essentiel: true, court: 'Le hub et cet appareil doivent être sur le même Wi-Fi. Vous aurez 60 secondes pour appuyer sur le bouton sous le hub.',
+      etapes: [
+        'Ouvrez Plus › Hubs et touchez « Connecter un hub ».',
+        'Touchez « Rechercher sur le réseau » et choisissez le hub, ou tapez son adresse : la box l\'affiche parmi les appareils connectés.',
+        'Pendant le compte à rebours, appuyez une fois, brièvement, sur le bouton sous le hub.',
+        'Attendez « Connecté » : lampes et prises apparaissent.',
+      ],
+      savoir: ['Réservez l\'adresse du hub dans la box.'],
+      voir: ['hub-dirigera-panne', 'hubs', 'secrets'], mots: ['ikea', 'appairer', 'appairage', 'bouton', 'tradfri', 'connexion', 'ajouter un hub', 'passerelle'] },
+    { id: 'panne', titre: 'Le hub DIRIGERA ne se connecte pas', depannage: true, erreurs: ['Bouton non appuyé', 'Hub inaccessible', 'certificat TLS', 'Configuration du hub illisible', 'Jeton refusé par le hub'], court: 'Vérifiez l\'adresse, le Wi-Fi et que le hub est sous tension, puis recommencez avec un seul appui bref sur le bouton.',
+      savoir: [
         'Recherche sans résultat : Android bloque parfois la recherche ; tapez l\'adresse.',
-        '« Configuration du hub illisible » : donnees/dirigera.json est abîmé et n\'est jamais réécrit ; serveur arrêté, restaurez-le depuis sauvegardes/ ou supprimez-le, puis connectez le hub.',
-      ] },
+        '« Jeton refusé » : touchez « Reconnecter », par exemple après une réinitialisation du hub.',
+        '« Erreur de certificat TLS » : l\'appareil à cette adresse n\'est pas un hub IKEA.',
+        '« Configuration du hub illisible » : serveur arrêté, restaurez donnees/dirigera.json depuis sauvegardes/ ou supprimez-le, puis connectez le hub.',
+      ],
+      voir: ['hub-dirigera-connecter', 'hubs-adresse'], mots: ['ikea', 'hors ligne', 'injoignable', 'refusé', 'bouton', 'connexion'] },
   ],
   appairage: { champs, verifier, appairer },
   async deconnecter(id) {

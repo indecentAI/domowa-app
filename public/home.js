@@ -123,6 +123,12 @@
   // (fenêtre de la carte : Retirer, Ajouter une carte, Modifier la pièce, Organiser) ; un toucher qui a fait défiler n'ouvre pas la carte (pas de click après un défilement).
   var ICON_CRAYON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   function mkRoom(x) {
+    // Étape ergonomie : pièce d'un hub en panne : gardée, grisée, sans bouton ni crayon ; toucher : le motif
+    if (x.panne) {
+      var wp = card(x.label, "Injoignable", function () { APP.banner(x.label + " : " + x.panne, "warn"); });
+      wp.className = "hwrap hsans hpanne"; wp.firstChild.className = "hcard hroom"; wp.firstChild.title = x.label + " : " + x.panne;
+      return wp;
+    }
     var w = card(x.label, nbApp(x.count), function () { APP.nav.list(x.key, null); }), bar, j, kd, c = w.firstChild, ed;
     c.className = "hcard hroom";
     if (x.key === "none") return w;
@@ -241,10 +247,33 @@
     return ws;
   }
 
+  // Étape ergonomie : première ouverture (aucun hub configuré) : une carte qui dit quoi faire, à la place des rubriques vides ; marques lues une fois (GET /api/hubs, aucune écrite ici)
+  var marques = null;
+  function carteHub() {
+    var c = el("div", "hbienvenue"), adm = APP.admin(), r = el("div", "hbienvenue-b"), b;
+    c.appendChild(el("div", "hbienvenue-t", "Connecter un hub"));
+    c.appendChild(el("p", "hbienvenue-p", "Domowa affiche et commande les lampes, prises et appareils de votre hub." + (marques ? " Hubs acceptés : " + marques + "." : "")));
+    if (!adm) { c.appendChild(el("p", "hbienvenue-p", "Demandez à un appareil Admin de connecter un hub.")); return c; }
+    b = el("button", "b-main hbienvenue-go", "Connecter un hub"); b.onclick = function () { APP.hubs.ouvrir(true); }; r.appendChild(b);
+    if (APP.ajout) { b = el("button", "b-small", "Appareil sans hub"); b.onclick = function () { APP.ajout.ouvrir(); }; r.appendChild(b); }
+    if (APP.guide) { b = el("button", "b-small", "Aide"); b.onclick = function () { APP.guide.ouvrir("hubs"); }; r.appendChild(b); }
+    c.appendChild(r);
+    return c;
+  }
+  function lireMarques() {
+    if (marques !== null) return;
+    marques = "";
+    APP.api("GET", "/api/hubs", null, function (err, d) {
+      if (err || !d || !d.types) { marques = null; return; }
+      marques = d.types.filter(function (t) { return !t.simule && t.champs; }).map(function (t) { return t.nom; }).join(", ");
+      APP.homeRafraichir();
+    });
+  }
+
   APP.renderHome = function () {
     var box = $("homeMain");
     if (!box || (APP.view || "home") !== "home") return;
-    var org = APP.accueilOrg, md = APP.nav.model(), sig = JSON.stringify(md) + "#" + scnSig() + "#" + (org ? org.sig() : ""), rooms = [], cats = [], act, inf = [], i;
+    var org = APP.accueilOrg, md = APP.nav.model(), sig = JSON.stringify(md) + "#" + scnSig() + "#" + (org ? org.sig() : "") + "#" + !!APP.sansHub + APP.admin(), rooms = [], cats = [], act, inf = [], i;
     if (org && org.glisse()) { last = ""; return; } // V1.9 revision 3 : carte tenue au doigt (mode Organiser) : reconstruction faite au lever
     if (sig === last && box.firstChild) { updatePower(); updateScn(); return; }
     last = sig; pw = {}; sb = []; lignes = [];
@@ -267,16 +296,18 @@
     // V1.9 revision 3 : rubriques dans l'ordre choisi ; rubrique masquee absente hors du mode Organiser (dans le mode : grisee, « Masquée »)
     // V2.6 etape accueil-scenario : ligne Infos absente tant qu'elle n'a aucune carte (ni Présence ni Météo)
     var rangs = { pieces: ["Pièces", rooms, "Aucune pièce."], actions: ["Scénario", act, ""], infos: ["Infos", inf, ""], categories: ["Catégories", cats, "Aucun appareil."] };
+    var seul = APP.sansHub && !(org && org.actif()) && !md.rooms.length && !md.cats.length && !md.ext.length; // rien d'autre à montrer : la carte remplace les rubriques vides
+    if (APP.sansHub) { lireMarques(); box.appendChild(carteHub()); }
     var ordreR = org ? org.rubriques() : [{ cle: "pieces" }, { cle: "actions" }, { cle: "infos" }, { cle: "categories" }], n = 0, r, x;
     for (i = 0; i < ordreR.length; i++) {
       x = ordreR[i]; r = rangs[x.cle];
-      if (!r || (x.masquee && !org.actif()) || (x.cle === "infos" && !inf.length)) continue;
+      if (!r || (x.masquee && !org.actif()) || (x.cle === "infos" && !inf.length) || (seul && x.cle !== "infos")) continue;
       var rw = row(r[0], r[1], r[2], x.cle);
       if (x.masquee) { rw.className += " horg-rmasq"; rw.firstChild.insertBefore(el("span", "horg-etat", "Masquée"), rw.firstChild.firstChild.nextSibling); }
       box.appendChild(rw);
       if (!(APP.tel && x.cle === "categories")) n++; // sur le telephone, Categories est dans l'onglet Appareils
     }
-    if (!n && org && !org.actif()) box.appendChild(org.vide());
+    if (!n && !APP.sansHub && org && !org.actif()) box.appendChild(org.vide());
     for (i = 0; i < lignes.length; i++) lignes[i].line.scrollLeft = positions[lignes[i].titre] || 0;
     updatePower();
     updateScn();

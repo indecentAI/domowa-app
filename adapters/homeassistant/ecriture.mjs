@@ -165,7 +165,13 @@ export function actionDe(element, cap, v, d, o) {
 export async function ecrire(element, cap, v, d, o) {
   const a = actionDe(element, cap, v, d, o);
   try { await envoyer(a.chemin, a.corps); }
-  catch (e) { if (!(a.chemin === '/api/services/update/install' && e && e.code === 'HA_DELAI')) throw e; }
+  catch (e) {
+    // Etape ergonomie : code tape refuse (Home Assistant : 400, donnees invalides) : dit en clair, jamais « code 400 » (lu comme le code de la porte)
+    const code = o && typeof o.code === 'string' && o.code !== '', ou = /\/lock\//.test(a.chemin) ? 'la serrure' : 'l\'alarme';
+    if (code && e && e.code === 'HA_REFUS' && e.statut === 400) throw new HttpError(422, 'Code refusé par ' + ou + ' : vérifiez-le.');
+    if (code && e && e.code === 'HA_REFUS') throw new HttpError(502, 'Commande refusée par ' + ou + ' : vérifiez le code, puis l\'appareil dans Home Assistant.');
+    if (!(a.chemin === '/api/services/update/install' && e && e.code === 'HA_DELAI')) throw e;
+  }
 }
 // Equipements rendus (index.mjs) : capacite declaree ecrivable par Home Assistant mais sans action dans T -> lecture seule (copie ; rien d'autre ne change)
 export function masquer(liste) {

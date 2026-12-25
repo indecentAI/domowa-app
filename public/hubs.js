@@ -2,7 +2,7 @@
 (function () {
   const el = APP.el;
   let root = null, body = null, vue = "main", etat = null, session = null, form = null, trouves = null, cherche = false, erreur = "", info = "", occupe = false;
-  let arme = null, armeT = null, relecture = null, suivi = null, tic = null, valeurs = {}, equip = [], systeme = [], distantEq = false, ecoute = false;
+  let relecture = null, suivi = null, tic = null, valeurs = {}, equip = [], systeme = [], distantEq = false, ecoute = false, aConnecter = false; // aConnecter : ouvert par la carte de première ouverture de l'accueil
   // form : {type, hub?, auto?, pour?} (auto, V2.0 : connexion transparente, type trouvé par la recherche ou par /api/hubs/identifier ; pour : adresse dont le type est connu) ; valeurs : champs non secrets saisis (le temps de la fenêtre) ; un champ secret n'est jamais gardé.
 
   // Commande du widget du hub (rechercher, installer, identifier) : équipement relu, fenêtre relue. Auditeur posé à la première ouverture
@@ -19,6 +19,7 @@
   function charger() {
     APP.api("GET", "/api/hubs", null, (err, d) => {
       if (!err && d) etat = d; else if (err) erreur = err;
+      if (aConnecter && root && vue === "main" && etat) { aConnecter = false; if (!etat.hubs.length) { ouvrirAuto(); return; } }
       if (root && vue === "main") rendre();
     });
     // V2.1 : équipement du hub connecté (famille « hub », vue Équipements) : même widget que la configuration du hub (APP.cartes.hub)
@@ -105,15 +106,18 @@
     const box = el("div", "");
     if (!etat) { box.appendChild(el("div", "hb-note", "Chargement…")); return box; }
     if (!etat.types.length) box.appendChild(el("div", "hb-note", "Aucun type de hub n'est déclaré par le serveur."));
-    // V2.0 : aucun type de hub affiché ; un type bloqué (un autre hub est utilisé, un hub à la fois) est masqué en entier.
+    // V2.0 : un type bloqué (un autre hub est utilisé, un hub à la fois) est masqué en entier.
     // Repli : si tous les types sont bloqués (deux jetons laissés par une version de travail), tous restent montrés, Déconnecter seul proposé.
     const libres = etat.types.filter((t) => !t.bloque);
     (libres.some((t) => !t.simule) ? libres : etat.types).forEach((t) => { // V2.3 : un type simulé (jamais bloqué) ne compte pas pour le repli
       if (t.panne) box.appendChild(el("div", "hb-err", "Lecture impossible : " + t.panne));
       etat.hubs.filter((h) => h.type === t.type).forEach((h) => {
         const b = el("div", "hb-bloc"), x = TEXTE_ETAT[h.etat] || TEXTE_ETAT.erreur;
-        // V2.3 étape simu-connecte : hub simulé = même bloc qu'un hub connecté, son nom et la puce « Simulé » ; ni Reconnecter ni Déconnecter (fenêtre « Simulateur »)
-        if (h.simule) { const n = el("div", "hb-simnom", h.nom); n.appendChild(el("span", "eq-puce eq-simu", "Simulé")); b.appendChild(n); }
+        // V2.3 étape simu-connecte : hub simulé = même bloc qu'un hub connecté, avec la puce « Simulé » ; ni Reconnecter ni Déconnecter (fenêtre « Simulateur »)
+        const n = el("div", "hb-nom", h.nom || t.nom); // étape ergonomie : chaque hub nommé (nom donné par le hub, sinon son type)
+        if (h.simule) n.appendChild(el("span", "eq-puce eq-simu", "Simulé"));
+        b.appendChild(n);
+        if (t.nom && h.nom && !h.simule && h.nom.indexOf(t.nom) < 0) ligne(b, "Marque", t.nom);
         ligne(b, "État", x[0], x[1]);
         if (h.adresse) ligne(b, "Adresse", h.adresse);
         if (h.motif) b.appendChild(el("div", "hb-motif", h.motif));
@@ -122,12 +126,12 @@
         if (t.champs && !t.bloque) r.appendChild(bouton("b-small", "Changer de hub", () => ouvrirForm(t, h)));
         if (r.childNodes.length) b.appendChild(r);
         if (h.etat !== "deconnecte" && !h.simule) {
-          const conf = arme === h.id;
-          b.appendChild(bouton("hb-deco" + (conf ? " arme" : ""), conf ? "Confirmer la déconnexion" : "Déconnecter", () => {
-            if (!conf) { arme = h.id; clearTimeout(armeT); armeT = setTimeout(() => { arme = null; if (root) rendre(); }, 5000); rendre(); return; }
-            arme = null; clearTimeout(armeT);
-            poster("/api/hubs/" + encodeURIComponent(h.id) + "/deconnexion", { confirm: true }, (d) => { etat = d; info = "Hub déconnecté."; APP.refresh(); });
+          const nom = h.nom || t.nom;
+          const dc = bouton("hb-deco", "Déconnecter", () => APP.confirmer({ titre: "Déconnecter « " + nom + " » ?", danger: true, ok: "Déconnecter",
+            texte: "Ses appareils disparaissent de l'application. Pour les retrouver, il faudra connecter de nouveau ce hub." }, () => {
+            if (root) poster("/api/hubs/" + encodeURIComponent(h.id) + "/deconnexion", { confirm: true }, (d) => { etat = d; info = "« " + nom + " » déconnecté."; APP.refresh(); });
           }));
+          dc.setAttribute("aria-label", "Déconnecter " + nom); b.appendChild(dc);
         }
         box.appendChild(b);
         // Hub connecté : logiciel, soleil et heure, localisation, code d'appairage, options (widget commun de equipements-carte-hub.js ; équipement de cet adaptateur)
@@ -231,11 +235,26 @@
         if (u.champs.every((c) => c.type === "adresse" || ch2[c.cle] || c.court)) { appairer(u, ch2); return; }
         info = "Complétez les champs, puis Connecter.";
       };
+      form.doute = null;
       if (vu) { suite(vu.type); rendre(); return; }
-      poster("/api/hubs/identifier", { adresse: adr }, (d) => suite(d.type));
+      if (occupe) return;
+      occupe = true; erreur = ""; info = ""; rendre();
+      APP.api("POST", "/api/hubs/identifier", { adresse: adr }, (err, d) => {
+        occupe = false;
+        if (!root || vue !== "form" || !form) return;
+        if (err) { erreur = err; if (/^Aucun hub reconnu/.test(err)) form.doute = suite; } else suite(d.type);
+        rendre();
+      });
     }));
     r.appendChild(bouton("b-small", "Annuler", () => { form = null; trouves = null; erreur = ""; vue = "main"; rendre(); }));
     f.appendChild(r);
+    // Étape ergonomie : rien n'a répondu à l'adresse tapée : corriger l'adresse, ou choisir soi-même la marque (port changé, hub qui démarre)
+    if (form.doute && !t) {
+      f.appendChild(el("div", "hb-note", "L'adresse est la bonne ? Choisissez la marque du hub :"));
+      const m = el("div", "hb-rang hb-marques");
+      etat.types.filter((x) => !x.bloque && x.champs && x.nb < x.max).forEach((x) => m.appendChild(bouton("b-small", x.nom, () => { const s = form.doute; form.doute = null; erreur = ""; s(x.type); rendre(); })));
+      f.appendChild(m);
+    }
     box.appendChild(f);
     return box;
   }
@@ -280,17 +299,17 @@
   }
   function fermer() {
     if (!root) return;
-    clearTimeout(armeT); clearTimeout(suivi); clearInterval(relecture); clearInterval(tic);
-    arme = null; erreur = ""; info = ""; form = null; trouves = null; valeurs = {}; session = null; vue = "main";
+    clearTimeout(suivi); clearInterval(relecture); clearInterval(tic);
+    erreur = ""; info = ""; form = null; trouves = null; valeurs = {}; session = null; vue = "main";
     root.remove(); root = null; body = null;
     if (APP.cartes) APP.cartes.effacerCode(); // code d'appairage jamais gardé à la fermeture
   }
   // Ouverture : relit les hubs et reprend une session en cours (fenêtre refermée pendant un appairage) ; relue toutes les 15 s (vue principale).
-  function ouvrir() {
+  function ouvrir(connecter) {
     if (root) return;
     ecouter();
     ({ root, body } = APP.cadre({ id: "hubsFenetre", ecran: { nom: "Plus", vue: "plus" }, titre: "Hubs", fermer, aide: () => { vue = vue === "aide" ? (form ? "form" : "main") : "aide"; rendre(); } })); // étape fenetres-cadre : cadre unique (APP.cadre de fenetres.js)
-    vue = "main"; rendre();
+    vue = "main"; aConnecter = connecter === true; rendre();
     charger();
     suivre();
     relecture = setInterval(() => { if (root && (vue === "main" || vue === "systeme") && !occupe) charger(); }, 15000);
@@ -303,6 +322,6 @@
   st.onclick = ouvrirSiAdmin;
   st.tabIndex = 0; // V1.6 : focus au clavier, Entrée ou Espace ouvrent la fenêtre comme un appui
   st.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrirSiAdmin(); } };
-  APP.hubs = { ouvrir: ouvrir };
+  APP.hubs = { ouvrir: (connecter) => ouvrir(connecter) };
 })();
 // FIN

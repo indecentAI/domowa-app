@@ -15,7 +15,7 @@ export {
   PRIORITE, cadenceDe, CADENCE_MIN, cadenceEffective, envoyer,
 } from './file-service.mjs';
 export {
-  pannes, uniques, listerEtat, poserSourceMasques, elementsDe, masquable, masques, estMasque, pieceMasquee, lister, pannesReelles, trouver, appliquer,
+  pannes, piecesEnPanne, etatHubs, uniques, listerEtat, poserSourceMasques, elementsDe, masquable, masques, estMasque, pieceMasquee, lister, pannesReelles, trouver, appliquer,
   relire, peutAnimer, animer, pieceNative, piece, gestionsPieces, pieces,
 } from './liste-appareils.mjs';
 export {

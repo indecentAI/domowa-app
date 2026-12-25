@@ -1,6 +1,6 @@
 // @zone fenetres | Cadre unique des fenêtres (règle « Écrans et fenêtres » de .claude/rules/ui-client.md) : APP.cadre(o) -> {root, panel, head, titre, body, ics, fermer}
 // (voile hb-scrim : toucher du fond, Retour d'Android et Échap ferment par o.fermer ; « × » en haut ; plein écran sur le smartphone, sauf o.petit) ; confirmation :
-// APP.confirmer({titre, texte, ok, danger?}, fn) : petite fenêtre centrée, jamais confirm(), prompt() ni alert() du navigateur.
+// APP.confirmer({titre, texte, ok, danger?, non?: {texte, fn}}, fn) : petite fenêtre centrée, jamais confirm(), prompt() ni alert() du navigateur.
 // Bouton retour (étape bouton-retour, demande du 23/12) : flèche seule, UNE par écran, dans la tête, à gauche du titre, même effet que le Retour d'Android. Un sous-écran la demande en ajoutant
 // APP.retour(fn) à son corps (repère invisible, rien à défaire : corps refait sans repère = plus de sous-écran) ; APP.fleche(fn) : la flèche elle-même, hors d'un cadre ; APP.croix(fn, nom?, cls?) : la croix de fermeture, même dessin.
 (function () {
@@ -105,15 +105,15 @@
     siModifie(!!(e && e.modifie && e.modifie()), () => { fermerEcrans(); fn(); });
   };
 
-  // Petite fenêtre de confirmation : texte, puis Annuler et le bouton d'action ; focus sur l'action (Annuler si danger), rendu à l'élément d'avant à la fermeture
+  // Petite fenêtre de confirmation : texte, puis Annuler (ou le second choix o.non ; « × » et Retour ne font alors rien) et le bouton d'action ; focus sur l'action (Annuler si danger), rendu à l'élément d'avant à la fermeture
   function confirmer(o, fn) {
     const avant = document.activeElement;
     let f = null;
     const fermer = () => { if (!f) return; f.root.remove(); f = null; if (avant && avant.focus && document.contains(avant)) avant.focus(); };
     f = cadre({ titre: o.titre, petit: true, fermer, fermerCls: "fc-fermer", corps: "fc-corps" });
     if (o.texte) f.body.appendChild(el("p", "fc-texte", o.texte));
-    const pied = el("div", "fc-pied"), non = el("button", "b-small fc-non", "Annuler"), oui = el("button", (o.danger ? "b-warn" : "b-main") + " fc-oui", o.ok || "OK");
-    non.onclick = fermer;
+    const pied = el("div", "fc-pied"), non = el("button", "b-small fc-non", o.non ? o.non.texte : "Annuler"), oui = el("button", (o.danger ? "b-warn" : "b-main") + " fc-oui", o.ok || "OK");
+    non.onclick = () => { fermer(); if (o.non) o.non.fn(); };
     oui.onclick = () => { fermer(); fn(); };
     pied.appendChild(non); pied.appendChild(oui);
     f.body.appendChild(pied);

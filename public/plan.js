@@ -241,30 +241,75 @@
     APP.render();
   }
 
+  // Étape ergonomie : placer sans glisser : toucher une forme la choisit (choisie), toucher ensuite sa place sur le plan l'y pose ; au clavier, les flèches la déplacent de 10 px
+  // (id gardé jusqu'à la sortie du mode, au changement de pièce ou à un second appui sur la même forme)
+  var choisie = null, surForme = false;
+  function placer(room, id, x, y) {
+    var pos = posList(room), r = (pos[id] || {}).r;
+    pos[id] = { x: Math.round(Math.max(7, Math.min(93, x)) * 10) / 10, y: Math.round(Math.max(10, Math.min(90, y)) * 10) / 10 };
+    if (r) pos[id].r = r;
+    APP.layout[room] = pos;
+    saveRoom(room, pos);
+  }
+  function auClavier(w, id) {
+    var b = w.querySelector(".bubble") || w;
+    b.tabIndex = 0; b.setAttribute("aria-pressed", choisie === id ? "true" : "false");
+    b.onkeydown = function (e) {
+      var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], r, p, f;
+      if (e.key === "Enter" || e.key === " ") d = [0, 0];
+      if (!d) return;
+      e.preventDefault(); e.stopPropagation();
+      if (d[0] || d[1]) {
+        choisie = id; r = $("tiles").getBoundingClientRect(); p = posList(APP.room)[id];
+        placer(APP.room, id, p.x + d[0] * 1000 / r.width, p.y + d[1] * 1000 / r.height);
+      } else choisie = choisie === id ? null : id;
+      APP.render();
+      f = $("tiles").querySelector('.bub[data-place="' + CSS.escape(id) + '"]'); // forme reconstruite : le focus y revient
+      if (f) (f.querySelector(".bubble") || f).focus({ preventScroll: true });
+    };
+  }
+  $("tiles").addEventListener("pointerdown", function (e) { surForme = !!(e.target.closest && e.target.closest(".bub")); });
+  $("tiles").addEventListener("click", function (e) {
+    if (!choisie || surForme || !APP.organize || !$("tiles").classList.contains("org")) return;
+    var r = $("tiles").getBoundingClientRect(), id = choisie;
+    choisie = null;
+    placer(APP.room, id, (e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100);
+    APP.render();
+  });
+  function aidePlan(org, v) {
+    var a = $("plAide"), x = null, i;
+    if (!org || !APP.admin()) choisie = null;
+    for (i = 0; choisie && i < v.length; i++) if (v[i].id === choisie) x = v[i];
+    if (!x) choisie = null;
+    a.style.display = org ? "" : "none";
+    var t = x ? "« " + nomDe(x) + " » : touchez sa nouvelle place sur le plan." : "Glissez une forme, ou touchez-la puis touchez sa nouvelle place. ✓ : terminer.";
+    if (org && a.textContent !== t) a.textContent = t;
+  }
+
   function attachDrag(w, id) {
+    w.setAttribute("data-place", id);
+    if (choisie === id) w.classList.add("choisie");
+    auClavier(w, id);
     w.onpointerdown = function (e) {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       if (e.target && e.target.closest && e.target.closest(".brot")) return; // bouton pivoter
-      var room = APP.room, r = $("tiles").getBoundingClientRect(), moved = false, nx = 0, ny = 0;
+      var room = APP.room, r = $("tiles").getBoundingClientRect(), moved = false, nx = 0, ny = 0, x0 = e.clientX, y0 = e.clientY;
       APP.dragging = true;
       w.className += " drag";
       try { w.setPointerCapture(e.pointerId); } catch (x) {}
       w.onpointermove = function (ev) {
+        if (!moved && Math.abs(ev.clientX - x0) < 6 && Math.abs(ev.clientY - y0) < 6) return; // doigt posé : un appui, pas un glisser
         var G = 10, px = Math.round((ev.clientX - r.left) / G) * G, py = Math.round((ev.clientY - r.top) / G) * G;
         nx = Math.max(7, Math.min(93, px / r.width * 100));
         ny = Math.max(10, Math.min(90, py / r.height * 100));
         w.style.left = nx + "%"; w.style.top = ny + "%"; moved = true;
       };
-      w.onpointerup = w.onpointercancel = function () {
+      w.onpointerup = w.onpointercancel = function (ev) {
         w.onpointermove = null; w.onpointerup = null; w.onpointercancel = null;
         APP.dragging = false;
         if (moved) {
-          var pos = posList(room);
-          pos[id] = { x: Math.round(nx * 10) / 10, y: Math.round(ny * 10) / 10 };
-          if ((APP.layout[room] || {})[id] && APP.layout[room][id].r) pos[id].r = APP.layout[room][id].r;
-          APP.layout[room] = pos;
-          saveRoom(room, pos);
-        }
+          choisie = null; placer(room, id, nx, ny);
+        } else if (ev && ev.type === "pointerup") choisie = choisie === id ? null : id;
         APP.render();
       };
       if (e.preventDefault) e.preventDefault();
@@ -302,6 +347,7 @@
     $("orgBtn").setAttribute("aria-label", org ? "Terminer l'organisation du plan" : "Organiser le plan");
     $("orgBtn").setAttribute("aria-pressed", org ? "true" : "false");
     $("orgReset").style.display = org ? "" : "none";
+    if (boutonAide) boutonAide.style.display = org ? "" : "none";
     if (org && !dimsPiece) remplirDims(); // champs remplis à l'entrée du mode (jamais pendant la saisie)
     dimsPiece = org ? APP.room : null;
     $("plDims").style.display = org ? "" : "none";
@@ -315,6 +361,7 @@
     bar.style.display = v.length || !flow ? "" : "none";
     bar.classList.toggle("pl-vide", !v.length);
     majBarre(flow, liste, org, v.length > 0);
+    aidePlan(org, v);
     if (!v.length) {
       // Pièce sans aucun appareil : pas de plan vide
       if (!flow) box.className = "tiles flow";
@@ -490,8 +537,7 @@
   $("plLarg").onkeydown = $("plHaut").onkeydown = function (e) { if (e.key === "Enter") envoyerDims(false); };
   $("orgBtn").onclick = function () {
     APP.organize = !APP.organize;
-    if (APP.organize) APP.banner("Mode Organiser : faites glisser les bulles où vous voulez, puis touchez la coche ✓ du titre « Plan ».", "ok");
-    else APP.banner("", "");
+    APP.banner("", ""); // consigne : ligne #plAide (aidePlan), jamais un bandeau par-dessus le plan
     APP.render();
   };
   // Étape appui-long (demande du 10/12) : appui long (0,6 s, annulé au-delà de 10 px) sur une zone vide du plan d'une pièce = mode Organiser (Admin), comme le crayon
@@ -509,6 +555,9 @@
     box.addEventListener("contextmenu", function (e) { if (fait || vide(e)) e.preventDefault(); });
     box.addEventListener("click", function (e) { if (fait) { fait = false; e.stopPropagation(); e.preventDefault(); } }, true);
   })();
+  // Mode Organiser : aide « ? » du plan (étape guide-clair)
+  var boutonAide = APP.guide ? APP.guide.point("piece-plan", "hb-ic adm") : null;
+  if (boutonAide) { boutonAide.style.display = "none"; $("plCmd").appendChild(boutonAide); }
   $("orgReset").onclick = function () {
     var piece = APP.room;
     APP.confirmer({ titre: "Disposition automatique", texte: "Remettre les bulles de cette pièce en disposition automatique ?", ok: "Remettre" }, function () {

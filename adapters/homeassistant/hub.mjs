@@ -1,4 +1,5 @@
 // @zone homeassistant hubs | Contrat hub de l'adaptateur Home Assistant (contrat « Hubs » de .claude/rules/hubs.md) : un hub (id homeassistant-1), utilise (jeton present), etat (sonde GET /api/config, 4 s), adresses, deconnexion, recherche mDNS _home-assistant._tcp, appairage par jeton d'acces longue duree (champ secret), aide de la fenetre. Sans secret.
+import net from 'node:net';
 import { texte } from '../../core/outils.mjs';
 import { HttpError } from '../../core/http.mjs';
 import { privee, rechercherMdns, ADRESSE_REFUSEE } from '../../core/reseau.mjs';
@@ -8,6 +9,20 @@ const ID = 'homeassistant-1';
 
 // Recherche : annonce mDNS de Home Assistant (_home-assistant._tcp ; rechercherMdns de core/reseau.mjs : IPv4 privees, 5 s).
 const rechercher = ({ signal }) => rechercherMdns('home-assistant', { signal });
+
+// Reconnaissance d'une adresse (contrat identifier, etape ergonomie) : le port de Home Assistant s'ouvre-t-il ? Connexion TCP seule, fermee aussitot, sans requete ni jeton
+// (Home Assistant peut noter, voire bannir, une adresse apres des echecs d'authentification) ; port deja enregistre, puis 8123. L'appairage verifie ensuite que c'est bien lui.
+const ouvre = (host, port, signal) => new Promise((ok) => {
+  const s = net.connect({ host, port }), fin = (v) => { s.destroy(); ok(v); };
+  s.setTimeout(3000, () => fin(false));
+  s.once('connect', () => fin(true)); s.once('error', () => fin(false));
+  if (signal) signal.addEventListener('abort', () => fin(false), { once: true });
+});
+async function identifier(adresse, { signal } = {}) {
+  if (!privee(adresse)) return false;
+  const c = lire(), ports = new Set([PORT_DEFAUT, ...(portValide(c.port) ? [c.port] : [])]);
+  return (await Promise.all([...ports].map((p) => ouvre(adresse, p, signal)))).includes(true);
+}
 
 const champs = [
   { cle: 'adresse', libelle: 'Adresse du hub', type: 'adresse' }, // V2.0 : libelle neutre (aucun type de hub nomme)
@@ -38,7 +53,8 @@ async function appairer({ adresse, port, jeton }, { etape, signal }) {
 export const hub = {
   nom: 'Home Assistant',
   max: 1,
-  priorite: 1, // V2.0 : propose avant DIRIGERA ; pas de sonde identifier : jamais de requete sans jeton valide (Home Assistant peut noter, voire bannir, une adresse apres des echecs d'authentification)
+  priorite: 1, // V2.0 : propose avant DIRIGERA
+  identifier,
   utilise: () => jetonPresent(),
   adresses() { const a = lire().adresse; return a ? [a] : []; },
   async etat() {
@@ -62,29 +78,37 @@ export const hub = {
   // Aide de la fenetre « Hubs » (a tenir a jour avec ce fichier et les routes /api/hubs/*).
   // Aide (étape guide-reglages) : rubriques du guide, chapitre Hubs (ou Dépannage si depannage), court = texte de l'aide « ? » de l'écran Hubs si essentiel.
   aide: [
-    { titre: 'Connecter Home Assistant', essentiel: true,
-      court: 'Créez un jeton d\'accès longue durée dans votre profil Home Assistant, puis « Connecter un hub » ici et collez-le.',
-      lignes: [
-        'Dans Home Assistant : profil (en bas à gauche), onglet Sécurité, « Jetons d\'accès longue durée », Créer un jeton. Copiez-le : il ne sera plus affiché.',
-        'Ici : « Rechercher sur le réseau » propose Home Assistant ; sinon tapez son adresse. Port vide = 8123. Collez le jeton, puis Connecter.',
-      ] },
-    { titre: 'Ce que Home Assistant apporte', court: 'Lumières et prises dans la vue Lumières (ON, OFF, luminosité, couleur), les autres entités dans la vue Appareils.',
-      lignes: [
-        'Les groupes de lumières ne sont pas repris ; une prise est un interrupteur de classe « outlet ».',
-        'Entités que l\'application ne sait pas commander : en lecture seule.',
-        'Chaque commande est envoyée une seule fois : sans réponse, l\'état est relu, jamais renvoyé.',
-        'Les zones de Home Assistant deviennent les pièces de la vue Appareils.',
-      ] },
-    { titre: 'Sécurité de Home Assistant', court: 'Liaison en HTTP sur le réseau local : le jeton circule sans chiffrement sur le Wi-Fi de la maison. Il reste sur cet appareil, jamais affiché.',
-      lignes: ['Pour retirer l\'accès : Déconnecter ici, puis supprimez le jeton dans votre profil Home Assistant.'] },
-    { titre: 'Home Assistant ne se connecte pas', depannage: true, erreurs: ['Jeton refusé', 'Jeton absent', 'injoignable', 'Redirection refusée', 'Réponse illisible', 'Port refusé', 'Configuration de Home Assistant illisible'], court: 'Vérifiez l\'adresse, le port et le Wi-Fi ; « Jeton refusé » : créez un nouveau jeton et collez-le en entier.',
-      lignes: [
-        '« Redirection refusée » ou « Réponse illisible » : l\'adresse ne mène pas à Home Assistant (mauvais port, ou HTTPS seulement).',
+    { id: 'connecter', titre: 'Connecter Home Assistant', essentiel: true, court: 'Il faut un jeton d\'accès longue durée, créé dans votre profil Home Assistant. Prenez de préférence un compte administrateur.',
+      etapes: [
+        'Dans Home Assistant, ouvrez votre profil (en bas à gauche), onglet Sécurité.',
+        'Dans « Jetons d\'accès longue durée », créez un jeton et copiez-le : il ne sera plus affiché.',
+        'Dans Domowa, ouvrez Plus › Hubs et touchez « Connecter un hub ».',
+        'Touchez « Rechercher sur le réseau », ou tapez l\'adresse. Port vide = 8123.',
+        'Collez le jeton, puis touchez Connecter.',
+      ],
+      savoir: [
+        'Lampes, prises et autres entités apparaissent dans Appareils ; les zones deviennent des pièces.',
+        'Une entité que Domowa ne sait pas commander est en lecture seule. Les groupes de lumières ne sont pas repris.',
+        'Sans administrateur, vous ne pourrez ni gérer les pièces, ni renommer, ni créer de scène dans le hub.',
+      ],
+      voir: ['hub-homeassistant-panne', 'hubs', 'hub-homeassistant-liaison'], mots: ['jeton', 'token', 'ha', 'hass', 'connexion', 'ajouter un hub', 'entités', 'administrateur'] },
+    { id: 'liaison', titre: 'La liaison avec Home Assistant est-elle protégée ?', securite: true, court: 'Non chiffrée : le jeton circule en HTTP sur le Wi-Fi de la maison. Il reste sur cet appareil, jamais affiché.',
+      savoir: ['Pour retirer l\'accès : « Déconnecter » ici, puis supprimez le jeton dans votre profil Home Assistant.'],
+      voir: ['hub-homeassistant-connecter', 'secrets'], mots: ['sécurité', 'chiffré', 'http', 'https', 'jeton'] },
+    { id: 'panne', titre: 'Home Assistant ne se connecte pas', depannage: true, erreurs: ['Jeton refusé', 'Jeton absent', 'injoignable', 'Redirection refusée', 'Réponse illisible', 'Port refusé', 'Configuration de Home Assistant illisible'], court: 'Vérifiez l\'adresse, le port et le Wi-Fi. « Jeton refusé » : créez un nouveau jeton et collez-le en entier.',
+      savoir: [
         'Recherche sans résultat : Android bloque parfois la recherche ; tapez l\'adresse.',
-        '« Configuration de Home Assistant illisible » : donnees/homeassistant.json est abîmé et n\'est jamais réécrit ; serveur arrêté, restaurez-le depuis sauvegardes/ ou supprimez-le, puis connectez Home Assistant.',
-      ] },
-    { titre: 'Un appareil Home Assistant est mal lu', depannage: true, court: 'Dans Home Assistant, Outils de développement › Modèle : collez scripts/homeassistant-diagnostic.txt et transmettez le résultat, sans nom ni valeur.',
-      lignes: [] },
+        '« Redirection refusée » ou « Réponse illisible » : l\'adresse ne mène pas à Home Assistant (mauvais port, ou HTTPS seulement).',
+        '« Configuration de Home Assistant illisible » : serveur arrêté, restaurez donnees/homeassistant.json depuis sauvegardes/ ou supprimez-le, puis connectez Home Assistant.',
+      ],
+      voir: ['hub-homeassistant-connecter', 'hubs-adresse'], mots: ['hors ligne', 'connexion', 'token', '8123', 'port'] },
+    { id: 'modele', titre: 'Un appareil Home Assistant est mal lu', depannage: true, court: 'Un court diagnostic, sans nom ni valeur, aide à le corriger.',
+      etapes: [
+        'Dans Home Assistant, ouvrez Outils de développement › Modèle.',
+        'Collez le contenu de scripts/homeassistant-diagnostic.txt.',
+        'Joignez le résultat à un signalement.',
+      ],
+      voir: ['signaler', 'eq-categorie'], mots: ['diagnostic', 'mauvaise valeur', 'entité', 'manquant', 'type'] },
   ],
   appairage: { champs, verifier, appairer },
   async deconnecter(id) {

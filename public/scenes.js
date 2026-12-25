@@ -392,6 +392,7 @@
   }
 
   // V2.4 étape scenes-editeur : « + Nouvelle scène » ouvre l'éditeur (scenes-editeur.js), appareils sélectionnés déjà choisis
+  if (APP.guide) $("saveScene").after(APP.guide.point(function () { return APP.scenes.length || APP.scenesHub.length ? "scene-lancer" : "scene-creer"; }, "hb-ic sc-point"));
   $("saveScene").onclick = function () { APP.sceneEditeur.ouvrir(null, APP.selIds()); };
 })();
 // FIN

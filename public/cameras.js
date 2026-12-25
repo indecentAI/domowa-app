@@ -422,6 +422,7 @@
     b.innerHTML = SV + '<path d="M12 5v14M5 12h14"/></svg>';
     b.setAttribute("aria-label", "Ajouter ou g\u00e9rer les cam\u00e9ras");
     b.onclick = function () { if (APP.camerasOpen) APP.camerasOpen(); };
+    if (APP.guide) h.appendChild(APP.guide.point("camera-voir", "cj-plus"));
     h.appendChild(b);
     return h;
   }

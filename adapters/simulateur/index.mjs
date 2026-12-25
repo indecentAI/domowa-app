@@ -68,7 +68,6 @@ export const hub = {
   utilise: () => { const r = reglage().sources; return SOURCES.some((s) => r[s.id]); },
   adresses: () => [],
   etat: async () => actifs().map(([id, h]) => ({ id: 'simulateur-' + id, nom: SOURCES.find((s) => s.id === id).nom, etat: h.joignable() ? 'connecte' : 'erreur', motif: h.joignable() ? null : 'Hub simulé injoignable (fenêtre « Simulateur »).', equipement: EQUIP_HUB[id] || null })),
-  aide: [{ titre: 'Hubs simulés', court: 'Un hub simulé actif apparaît ici, marqué « Simulé ». Il remplace le vrai hub pendant la simulation (« En pause ») et ne bloque jamais sa connexion.', lignes: ['Il s\'active, se désactive et se met hors ligne dans Plus › Simulateur.'] }],
 };
 export const rangement = { nom: 'Simulé', appareils: () => actifs().flatMap(([, h]) => h.rangeables()) };
 export async function relire(d) { const x = hubDe(d.id); if (!x) throw absent(); return x[1].relire(d.id, await salles([d.id])); }

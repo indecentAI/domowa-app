@@ -110,17 +110,30 @@
     };
     suite(0);
   }
+  // Étape ergonomie : choix non envoyés d'un équipement ; quitter sa configuration pose la question (APP.cartes.siApplique), jamais d'abandon en silence
+  const formDe = (eq) => ({ liste: caps(eq).filter((c) => ORDRE_CLIMAT[c.cap] !== undefined && expose(c)), maj: () => {} });
+  const enAttente = (eq) => (eq && !eq.brouillon && !appliques[eq.id] ? aEnvoyer(eq, formDe(eq).liste, brouillons) : []);
+  function siApplique(eq, fn) {
+    const l = enAttente(eq);
+    if (!l.length) { fn(); return; }
+    if (document.querySelector(".eq-question")) return; // déjà posée
+    const dit = (x) => (x.valeur && typeof x.valeur === "object" ? plage({ ...x.c, valeur: x.valeur }) : typeof x.valeur === "number" ? degres({ ...x.c, valeur: x.valeur }) : option(x.c, x.valeur));
+    const v = APP.confirmer({ titre: "Réglage non appliqué", texte: "« " + eq.nom + " » : " + l.map(dit).join(", ") + ". Rien n'a encore été envoyé à l'appareil.", ok: "Appliquer",
+      non: { texte: "Ne pas appliquer", fn: () => { l.forEach((x) => delete brouillons[cleCap(eq, x.c)]); fn(); } } },
+    () => { appliquer(eq, formDe(eq)); fn(); });
+    v.classList.add("eq-question");
+  }
   function boutonsClimat(eq, f) {
-    const r = el("div", "eq-valider"), ann = el("button", "b-small", "Annuler"), app = el("button", "b-main eq-aller", "Appliquer");
+    const r = el("div", "eq-valider"), na = el("span", "eq-nonappl", "Non appliqué"), ann = el("button", "b-small", "Annuler"), app = el("button", "b-main eq-aller", "Appliquer");
     f.maj = () => {
       const n = aEnvoyer(eq, f.liste, brouillons).length, enCours = !!appliques[eq.id];
-      ann.hidden = !n || enCours; app.disabled = !n && !enCours;
+      ann.hidden = na.hidden = !n || enCours; r.classList.toggle("attente", !!n && !enCours); app.disabled = !n && !enCours;
       if (enCours) { app.setAttribute("aria-busy", "true"); app.innerHTML = '<span class="b-anneau" aria-hidden="true"></span><span>Chargement…</span>'; }
       else if (app.hasAttribute("aria-busy")) { app.removeAttribute("aria-busy"); app.textContent = "Appliquer"; }
     };
     ann.onclick = (e) => { if (e) e.stopPropagation(); f.liste.forEach((c) => delete brouillons[cleCap(eq, c)]); diffuser(eq, eq.id); };
     app.onclick = (e) => { if (e) e.stopPropagation(); appliquer(eq, f); };
-    r.appendChild(ann); r.appendChild(app); f.maj();
+    r.appendChild(na); r.appendChild(ann); r.appendChild(app); f.maj();
     return r;
   }
   // Plage (pure, essais unitaires) : curseur i (0 Mini, 1 Maxi) posé à x, sur la grille et dans les bornes, jamais au-delà de l'autre (écart d'un pas)
@@ -249,7 +262,7 @@
   }
 
   Object.assign(APP.cartes, {
-    chaud, chauffage, degres, plage, ACTIVITE, halo, echelle, teinte, aEnvoyer, avecPlage, bornerPlage,
+    chaud, chauffage, degres, plage, ACTIVITE, halo, echelle, teinte, aEnvoyer, avecPlage, bornerPlage, siApplique,
   });
 })();
 // FIN

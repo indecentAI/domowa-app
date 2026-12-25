@@ -100,7 +100,7 @@
     l.essai.setAttribute("aria-label", "Tester le son de l'alerte sur cet appareil");
     l.essai.onclick = () => { const c = audio(); if (!c) { APP.banner("Son indisponible dans ce navigateur.", "err"); return; } c.resume().then(() => { sonner("pleurs"); peindre(); }, () => {}); };
     g.appendChild(el("div", "bb-nom", "Surveillance bébé")); g.appendChild(l.txt); g.appendChild(l.essai);
-    l.root.appendChild(g); l.root.appendChild(l.inter);
+    l.root.appendChild(g); if (APP.guide) l.root.appendChild(APP.guide.point("bebe", "hb-ic bb-aide")); l.root.appendChild(l.inter);
     lignes.push(l); peindre(); setTimeout(() => { l.neuve = false; }, 1000);
     return l.root;
   }

@@ -26,10 +26,10 @@
 
   function ouvrir() {
     if (f) return;
-    let aide = false, d = null, erreur = null, envoi = false;
+    let d = null, erreur = null, envoi = false;
     const coche = {};
     const fermer = () => { if (envoi || !f) return; f.root.remove(); f = null; };
-    f = APP.cadre({ id: "avFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Appareils visibles", corps: "av-corps", fermer, aide: () => { aide = !aide; rendre(); } });
+    f = APP.cadre({ id: "avFenetre", ecran: { nom: "Réglages", vue: "reglages" }, titre: "Appareils visibles", corps: "av-corps", fermer, aide: () => APP.guide.ouvrir("visibles") });
     const pied = el("div", "fc-pied av-pied"), tout = el("button", "b-small av-tout", "Tout cocher"), ok = el("button", "b-main av-ok", "Enregistrer");
     pied.appendChild(tout); pied.appendChild(ok);
     f.panel.appendChild(pied);
@@ -48,11 +48,7 @@
       if (!f) return;
       const y = f.body.scrollTop;
       f.body.replaceChildren();
-      pied.hidden = aide || !d;
-      if (aide) {
-        APP.guide.aide(f.body, "visibles", () => { aide = false; rendre(); });
-        return;
-      }
+      pied.hidden = !d;
       if (!d) { f.body.appendChild(el("div", erreur ? "hb-err" : "hb-note", erreur || "Lecture des appareils…")); return; }
       f.body.appendChild(el("div", "av-entete", "Appareils connectés, visibles dans l'application :"));
       if (!d.equipements.length && !(d.invisibles || []).length) f.body.appendChild(el("div", "hb-note", "Aucun appareil : connectez un hub (Plus › Hubs)."));

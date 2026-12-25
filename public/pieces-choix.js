@@ -99,7 +99,7 @@
   function ouvrir(l) {
     if (root) return;
     ids = [].concat(l); choix = undefined; erreur = ""; envoi = false; desarmer();
-    ({ root, body } = APP.pieces.cadre({ id: "pcFenetre", panneau: "pc-panel", corps: "pc-body", titre: "Ranger", fermer })); // cadre commun (pieces.js)
+    ({ root, body } = APP.pieces.cadre({ id: "pcFenetre", panneau: "pc-panel", corps: "pc-body", titre: "Ranger", fermer, aide: () => APP.guide.ouvrir("pieces-ranger") })); // cadre commun (pieces.js)
     body.appendChild(el("div", "hb-note", "Lecture des pièces…"));
     charger();
   }
@@ -124,7 +124,7 @@
       tete.appendChild(el("span", "pc-desc", t[1] + " · " + a.origine));
     } else tete.appendChild(el("span", "pc-desc", aps.filter((a) => a.hub).length + " du hub, " + aps.filter((a) => !a.hub).length + " indépendant" + s(aps.filter((a) => !a.hub).length)));
     body.appendChild(tete);
-    if (!aps.length) { body.appendChild(el("div", "hb-err", "Appareil introuvable : la liste a changé.")); return; }
+    if (!aps.length) { body.appendChild(APP.guide.echec("Appareil introuvable : la liste a changé.", "hb-err", "pieces-gestion")); return; }
     if (c && c.panne) body.appendChild(el("div", "hb-note", "Hub injoignable : ses pièces ne sont pas proposées."));
     const actuelle = aps.every((a) => a.piece === aps[0].piece) ? aps[0].piece : undefined;
     if (choix === undefined) choix = actuelle === undefined ? null : actuelle;
@@ -149,7 +149,7 @@
     grille.appendChild(nv);
     body.appendChild(grille);
     if (hubDansPiece) body.appendChild(el("div", "hb-note", "« Autres » : pièce par défaut des appareils sans pièce. Un appareil du hub déjà rangé se range seulement dans une autre pièce."));
-    if (erreur) body.appendChild(el("div", "hb-err", erreur));
+    if (erreur) body.appendChild(APP.guide.echec(erreur, "hb-err", "pieces-gestion"));
     const p = ps.find((x) => x.id === choix), promo = p && p.locale && aps.some((a) => a.hub), jointe = promo && jumelle(p);
     const b = el("button", "b-main hb-large pc-ok" + (arme ? " arme" : ""), "");
     const nomC = choix === null ? AUTRES : p ? p.nom : "";

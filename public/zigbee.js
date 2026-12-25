@@ -33,16 +33,16 @@
     const b = Z.body, e = Z.e;
     b.replaceChildren();
     if (Z.aide) { APP.guide.aide(b, "zigbee", () => { Z.aide = false; rendre(); }); return; }
-    if (!e) { b.appendChild(el("div", "hb-note", "Lecture…")); if (Z.erreur) b.appendChild(el("div", "hb-err", Z.erreur)); return; }
+    if (!e) { b.appendChild(el("div", "hb-note", "Lecture…")); if (Z.erreur) b.appendChild(APP.guide.echec(Z.erreur, "hb-err", "zigbee")); return; }
     if (!e.actif) {
       b.appendChild(el("div", "hb-note", APP.lieu("Zigbee est désactivé. Il faut un coordinateur Zigbee réseau, et Zigbee2MQTT avec Mosquitto qui tournent sur cet appareil (aide « ? »).")));
-      if (e.lisible === false) b.appendChild(el("div", "hb-err", "Réglage Zigbee illisible : rien ne peut être enregistré."));
-      if (Z.erreur) b.appendChild(el("div", "hb-err", Z.erreur));
+      if (e.lisible === false) b.appendChild(APP.guide.echec("Réglage Zigbee illisible : rien ne peut être enregistré.", "hb-err", "zigbee"));
+      if (Z.erreur) b.appendChild(APP.guide.echec(Z.erreur, "hb-err", "zigbee"));
       b.appendChild(bouton("b-main hb-large aj-z-activer", Z.occupe ? "Activation…" : "Activer Zigbee", () => poster("/api/zigbee/reglage", { actif: true })));
       return;
     }
     if (e.etat === "pret") b.appendChild(el("div", "hb-ok", "Zigbee2MQTT prêt : " + e.appareils + (e.appareils > 1 ? " appareils." : " appareil.")));
-    else { const x = ETATS[e.etat] || ETATS.connexion; b.appendChild(el("div", x[0], APP.lieu(x[1]))); }
+    else { const x = ETATS[e.etat] || ETATS.connexion; b.appendChild(x[0] === "hb-err" ? APP.guide.echec(APP.lieu(x[1]), x[0], "zigbee") : el("div", x[0], APP.lieu(x[1]))); }
     const fin = e.appairage_fin ? Date.parse(e.appairage_fin) : 0, reste = Math.max(0, Math.round((fin - Date.now()) / 1000));
     if (e.etat === "pret") {
       if (reste > 0) {
@@ -62,7 +62,7 @@
         b.appendChild(r);
       });
     }
-    if (Z.erreur) b.appendChild(el("div", "hb-err", Z.erreur));
+    if (Z.erreur) b.appendChild(APP.guide.echec(Z.erreur, "hb-err", "zigbee"));
     b.appendChild(bouton("b-small aj-z-desactiver", "Désactiver Zigbee", () => poster("/api/zigbee/reglage", { actif: false })));
   }
   if (APP.ajout && APP.ajout.fenetre) APP.ajout.fenetre("zigbee", { titre: "Zigbee", sous: "Appairage par Zigbee2MQTT", ouvrir });

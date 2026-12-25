@@ -299,6 +299,7 @@
   function affichage() {
     if (fen || !APP.stCompte || !APP.stCompte.fenetre) return;
     fen = APP.stCompte.fenetre("Affichage de l'accueil", () => { fen = null; focus(".horg-affb"); });
+    APP.guide.poser(fen.corps, "accueil-affichage");
     fen.corps.classList.add("horg-fen");
     remplir();
   }
@@ -387,6 +388,7 @@
     if (!x) return;
     menu = APP.stCompte.fenetre(x.nom, () => { menu = null; });
     menu.corps.classList.add("horg-menu");
+    APP.guide.poser(menu.corps, "accueil-affichage");
     rendreMenu({ rub, cle, nom: x.nom, edite });
   }
   const main = $("homeMain");

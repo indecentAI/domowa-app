@@ -106,6 +106,11 @@
 .au-band::after{content:"\00d7";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:20px;opacity:.7}
 .au-btxt{flex:1;min-width:0}
 .au-bheure{flex:none;font-size:13px;font-weight:400;color:var(--texte-70)}
+/* Étape ergonomie : petit smartphone en paysage : une carte par ligne (à deux, les boutons débordaient sur la carte voisine) */
+@media (orientation:landscape) and (max-width:860px){
+  .au-liste{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  .au-liste .au-carte{width:auto;margin:0}
+}
 /* Portrait (demande du 18/12 : mise en page rangée), smartphone et tablette.
    Liste : bloc ON / OFF général et lieu en tête sur toute la largeur, puis + Nouvelle automatisation sur toute la largeur, puis Modèle Climat, Historique et ? sur une ligne ; cartes en grille.
    Éditeur : tête fixée en haut de la vue (Enregistrer toujours à portée), une carte par section dans l'ordre Si, Pendant, Alors, Sinon, Options ; la vue défile d'un bloc. */

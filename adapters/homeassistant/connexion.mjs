@@ -166,7 +166,7 @@ export function erreur(e) {
   if (code === 'HA_RESEAU') return [502, 'Home Assistant injoignable (adresse, port, Wi-Fi ?).'];
   if (code === 'HA_REDIRECTION') return [502, 'Home Assistant a répondu par une redirection (refusée).'];
   if (code === 'HA_HTTP') return [502, 'Réponse inattendue de Home Assistant (code ' + e.statut + ').'];
-  if (code === 'HA_REFUS') return [502, e.statut ? 'Home Assistant a refusé la commande (code ' + e.statut + ').' : 'Home Assistant a refusé la commande.'];
+  if (code === 'HA_REFUS') return [502, e.statut ? 'Home Assistant a refusé la commande (erreur ' + e.statut + ').' : 'Home Assistant a refusé la commande.'];
   // V2.5 etape scenes-ha-nom : renommer une scene (registre.mjs, renommerEntite)
   if (code === 'HA_HORS_REGISTRE') return [409, 'Cette scène n\'a pas d\'identifiant unique dans Home Assistant : renommez-la dans Home Assistant.'];
   if (code === 'HA_APPAREIL_ABSENT') return [404, 'Appareil introuvable dans le registre de Home Assistant.'];

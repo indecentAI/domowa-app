@@ -225,7 +225,7 @@
     envoi = true; signature = ""; APP.render(); rendreFen();
     APP.api("POST", "/api/pieces-vues", { piece: piece, blocs: blocs }, (err, d) => {
       envoi = false; signature = "";
-      if (err) { APP.banner("Widgets non enregistrés : " + err, "err"); lire(); APP.render(); rendreFen(); return; }
+      if (err) { APP.banner("Widgets non enregistrés : " + err, "err", { texte: "Que faire ?", fn: () => APP.guide.ouvrir("widgets-echec") }); lire(); APP.render(); rendreFen(); return; }
       if (d && d.pieces) vues = d.pieces;
       if (ok) ok();
       APP.render(); rendreFen();
@@ -622,6 +622,7 @@
     t.appendChild(el("div", "pv-titre", "Widgets"));
     if (admin) {
       if (!o && lisible) { const pl = bouton("pl-crayon pv-plus", "", "Ajouter un widget à la pièce", ouvrirFen); pl.innerHTML = ICON_PLUS; pl.title = "Ajouter un widget"; pl.disabled = envoi || L.length >= max; t.appendChild(pl); }
+      if (o) t.appendChild(APP.guide.point("widgets-ranger", "pl-crayon")); // aide du mode Ranger (étape guide-clair)
       const cr = bouton("pl-crayon pv-crayon" + (o ? " sel" : ""), "", o ? "Terminer le rangement des widgets" : "Ranger les widgets", basculer);
       cr.innerHTML = o ? ICON_OK : ICON_CRAYON; cr.title = o ? "Terminer" : "Ranger les widgets"; cr.setAttribute("aria-pressed", o ? "true" : "false");
       t.appendChild(cr);

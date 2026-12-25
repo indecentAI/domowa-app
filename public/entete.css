@@ -3,6 +3,7 @@
 .hl{display:flex;align-items:center;flex:1;min-width:0}
 h1{margin:0 14px 0 0;font-size:24px;font-weight:600}
 .status.ok{background:var(--succes-49-a18);color:var(--succes-69-b)}
+.status.warn{background:var(--alerte-64-a35);color:var(--alerte-77)}
 .status.bad{background:var(--danger-68-a20);color:var(--danger-80)}
 .scrim.open{display:block}
 .mcount{color:var(--muted);font-size:15px}

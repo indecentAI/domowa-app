@@ -180,10 +180,10 @@
       inPort = champ(body, "Port RTSP (facultatif)", "text", "554");
     }
     body.appendChild(el("div", "cj-hint", APP.lieu("Ce sont les identifiants du compte cr\u00e9\u00e9 dans l'application du fabricant pour la cam\u00e9ra, pas ceux de votre compte personnel. Ils restent sur cet appareil et ne sont jamais r\u00e9affich\u00e9s.")));
-    err = el("div", "cj-err hidden", "");
+    err = el("div", "hidden", "");
     go = el("button", "b-main cj-go", "Tester et ajouter");
     body.appendChild(err); body.appendChild(go);
-    function erreur(t) { err.textContent = t; err.className = "cj-err"; }
+    function erreur(t) { err.replaceChildren(APP.guide.echec(t, "cj-err", "cameras")); err.className = ""; }
     go.onclick = function () {
       var req, ip = manual ? inIp.value.replace(/\s/g, "") : dev.ip, port, titre;
       if (manual && !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { erreur("Adresse IP invalide."); return; }
@@ -198,7 +198,7 @@
         if (dev.onvifPort) req.onvifPort = dev.onvifPort;
         if (dev.rtspPort) req.rtspPort = dev.rtspPort;
       }
-      err.className = "cj-err hidden"; go.disabled = true; go.textContent = "Test en cours (jusqu'\u00e0 1 minute)...";
+      err.className = "hidden"; go.disabled = true; go.textContent = "Test en cours (jusqu'\u00e0 1 minute)...";
       APP.api("POST", "/api/cameras/add", req, function (e, d) {
         req.pwd = "";
         if (!root) return;
@@ -222,7 +222,7 @@
   function openModal() {
     var f;
     if (root) return;
-    f = APP.cadre({ titre: "Cam\u00e9ras", reperes: "cj", ecran: { nom: "Plus", vue: "plus" }, fermer: closeModal, fermerCls: "cj-x" }); // étape fenetres-cadre : cadre unique (fenetres.js)
+    f = APP.cadre({ titre: "Cam\u00e9ras", reperes: "cj", ecran: { nom: "Plus", vue: "plus" }, fermer: closeModal, fermerCls: "cj-x", aide: function () { APP.guide.ouvrir("camera-ajouter"); } }); // étape fenetres-cadre : cadre unique (fenetres.js)
     root = f.root; body = f.body;
     S.view = "main"; S.msg = ""; S.renaming = null;
     renderMain(); loadMine();
