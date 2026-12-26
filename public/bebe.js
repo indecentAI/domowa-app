@@ -1,7 +1,7 @@
 // @zone cameras | Surveillance bébé (demande du 22/12 ; règle « Surveillance bébé » de .claude/rules/cameras.md ; préfixe bb-, bebe.css) : ligne ON / OFF sous chaque caméra (cameras.js), et alerte visuelle et sonore sur tout appareil où Domowa est ouvert : pleurs entendus, surveillance interrompue (caméra, flux, analyse), ou serveur injoignable depuis 30 s alors qu'une surveillance était en cours. L'analyse se fait sur le serveur (adapters/cameras/surveillance.mjs) ; ici, seulement l'affichage et le son. Chargé avant cameras.js. Expose APP.bebe {ligne(id, nom), charger}.
 (function () {
   const el = APP.el, PERDU_MS = 30000, PAS_MS = 5000, REPOS_PAS = 6, SONNE_MS = 3000; // aucune surveillance : relecture toutes les 30 s
-  let etat = { cameras: [], alertes: [] }, lecture = false, luLe = Date.now(), tour = 0, perduVu = false, lignes = [], boite = null, cleAffichee = "", retourA = null, sonnerie = null, ctx = null, attente = {};
+  let etat = { cameras: [], alertes: [] }, lecture = false, luLe = Date.now(), pasLe = luLe, repriseLe = 0, tour = 0, perduVu = false, lignes = [], boite = null, cleAffichee = "", retourA = null, sonnerie = null, ctx = null, attente = {};
 
   // ---------- son (Web Audio : aucun fichier) ; le navigateur l'autorise après un premier appui dans la page ----------
   function audio() {
@@ -34,7 +34,13 @@
     if (perdu() && !perduVu) l.unshift({ id: "serveur", type: "coupure", titre: "Surveillance bébé interrompue", detail: "Serveur injoignable depuis " + heure(luLe) + ". Nouvel essai en cours." });
     return l.sort((a, b) => (a.type === "pleurs" ? 0 : 1) - (b.type === "pleurs" ? 0 : 1));
   }
-  const perdu = () => etat.cameras.length > 0 && Date.now() - luLe > PERDU_MS;
+  const perdu = () => etat.cameras.length > 0 && Date.now() - Math.max(luLe, repriseLe) > PERDU_MS;
+  // Page figée par Android (application en arrière-plan) : le temps figé n'est pas une perte du serveur, les 30 s repartent du réveil. Page cachée : le navigateur espace ses minuteries jusqu'à 1 min, ce n'est pas un gel. Une alerte affichée n'est jamais coupée.
+  function reveil() {
+    const t = Date.now(), trou = t - pasLe;
+    pasLe = t;
+    if (trou > (document.hidden ? 90000 : 3 * PAS_MS) && !cleAffichee) repriseLe = t;
+  }
   function vu(a) {
     if (a.id === "serveur") { perduVu = true; rendre(); return; }
     etat.alertes = etat.alertes.filter((x) => x.id !== a.id); rendre();
@@ -71,6 +77,17 @@
   document.addEventListener("fullscreenchange", () => placer(cleAffichee !== ""));
 
   // ---------- ligne d'une caméra ----------
+  // Application Android (étape ecoute-verrouille) : une surveillance ON alors que ce téléphone ne sonnerait pas verrouillé est dite sous la caméra ; l'appui ouvre « Notifications ».
+  let suivi = false;
+  function verrou() {
+    const N = APP.apk && APP.apk.notif;
+    if (!N || !N.capable) return "";
+    if (!suivi) { suivi = true; N.surEtat(peindre); N.demander("etat"); }
+    const e = N.etat();
+    if (!e) return "";
+    if (!e.actif || !e.permise || e.urgentCoupe || e.coupes.indexOf("pleurs") >= 0) return "Verrouillé, cet appareil ne sonnera pas : activer";
+    return e.batterie && e.serveur ? "" : "Verrouillé, cet appareil peut manquer une alerte : régler";
+  }
   const TEXTES = { demarrage: "Démarrage…", ecoute: "À l'écoute", pleurs: "Pleurs entendus", interrompue: "Interrompue" };
   function peindre() {
     lignes = lignes.filter((l) => l.neuve || l.root.isConnected);
@@ -84,11 +101,13 @@
       l.inter.classList.toggle("on", on); l.inter.setAttribute("aria-checked", on ? "true" : "false");
       l.txt.textContent = t; l.txt.className = "bb-etat" + (s ? " bb-e-" + (perdu() || s.muet ? "interrompue" : s.etat) : "");
       l.essai.classList.toggle("hidden", !on);
+      const v = on ? verrou() : "";
+      l.verrou.textContent = v; l.verrou.classList.toggle("hidden", !v);
       l.essai.textContent = on && bloque() ? "Activer le son ici" : "Tester le son";
     });
   }
   function ligne(id, nom) {
-    const l = { id: id, neuve: true, root: el("div", "bb-ligne"), txt: el("div", "bb-etat"), inter: el("button", "tl-inter bb-inter", ""), essai: el("button", "bb-essai hidden", "Tester le son") }, g = el("div", "bb-gauche");
+    const l = { id: id, neuve: true, root: el("div", "bb-ligne"), txt: el("div", "bb-etat"), inter: el("button", "tl-inter bb-inter", ""), essai: el("button", "bb-essai hidden", "Tester le son"), verrou: el("button", "bb-verrou hidden", "") }, g = el("div", "bb-gauche");
     l.inter.innerHTML = '<span class="tl-bille"></span>';
     l.inter.setAttribute("role", "switch"); l.inter.setAttribute("aria-label", "Surveillance bébé : " + nom);
     l.inter.onclick = () => {
@@ -100,7 +119,8 @@
     l.essai.setAttribute("aria-label", "Tester le son de l'alerte sur cet appareil");
     l.essai.onclick = () => { const c = audio(); if (!c) { APP.banner("Son indisponible dans ce navigateur.", "err"); return; } c.resume().then(() => { sonner("pleurs"); peindre(); }, () => {}); };
     g.appendChild(el("div", "bb-nom", "Surveillance bébé")); g.appendChild(l.txt); g.appendChild(l.essai);
-    l.root.appendChild(g); if (APP.guide) l.root.appendChild(APP.guide.point("bebe", "hb-ic bb-aide")); l.root.appendChild(l.inter);
+    l.verrou.onclick = () => APP.notifications.ouvrir();
+    l.root.appendChild(g); if (APP.guide) l.root.appendChild(APP.guide.point("bebe", "hb-ic bb-aide")); l.root.appendChild(l.inter); l.root.appendChild(l.verrou);
     lignes.push(l); peindre(); setTimeout(() => { l.neuve = false; }, 1000);
     return l.root;
   }
@@ -115,12 +135,12 @@
     if (lecture) return;
     lecture = true;
     const rev = Object.keys(attente).length;
-    APP.api("GET", "/api/cameras/surveillance", null, (err, d) => { lecture = false; if (err || rev || Object.keys(attente).length) { peindre(); rendre(); } else adopter(d); });
+    APP.api("GET", "/api/cameras/surveillance", null, (err, d) => { reveil(); lecture = false; if (err || rev || Object.keys(attente).length) { peindre(); rendre(); } else adopter(d); });
   }
   boite = el("div", "bb-alertes"); boite.id = "bbAlertes"; boite.setAttribute("popover", "manual"); boite.setAttribute("role", "region"); boite.setAttribute("aria-label", "Alertes de la surveillance bébé"); boite.setAttribute("aria-live", "assertive");
   document.body.appendChild(boite);
-  setInterval(() => { tour++; if (etat.cameras.length || tour % REPOS_PAS === 0) charger(); if (etat.cameras.length) { peindre(); rendre(); } }, PAS_MS);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) charger(); });
+  setInterval(() => { reveil(); tour++; if (etat.cameras.length || tour % REPOS_PAS === 0) charger(); if (etat.cameras.length) { peindre(); rendre(); } }, PAS_MS);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { reveil(); charger(); } });
   charger();
   APP.bebe = { ligne: ligne, charger: charger };
 })();

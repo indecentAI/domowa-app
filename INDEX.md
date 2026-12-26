@@ -184,7 +184,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/presence.js (voir equipements-vue)
 - public/transports.js 11.4k : Transports en commun (étape transports-widget, demande du 20/12... E: APP.transports L: suivis@18 minutes@19 quand@20 etatTr@22 pastille@24 iconeTr@32 heureDepart@41 clair@49 choixAccueil@50 resume@56 fabrique@64 choisir@95 charger@99 fermer@116 ouvrir@122 rendre@130 rendreDetail@138 plus@193 cartePlan@194 lireReglage@238 mo@247 travail@249 poster@255 champ@265 rendreReglage@272 autourDeMoi@400 localiser@425 suiviReglage@448 arrivee@478 resultats@514 suggerer@523 chercherVers@536 chercherReseaux@550 chercherArret@563
 
-## cameras (~43.4k tok)
+## cameras (~43.9k tok)
 - adapters/cameras/cameras.mjs 4.2k : flux des caméras RTSP (Tapo) converti par ffmpeg en MP4 fragmenté H.264 + AAC, lu par une balise <video>. R: GET /cameras /cameras/:id/stream /cameras/surveillance ; POST /cameras/surveillance/vu /cameras/:id/surveillance /cameras/:id/move E: cameras cheminHd routes nomDe I: ../../core/http.mjs ../../core/modele.mjs ../../core/outils.mjs cameras-gestion.mjs sonde.mjs diffusion.mjs mp4.mjs ../../core/alertes.mjs surveillance.mjs onvif.mjs
 - adapters/cameras/diffusion.mjs 3.7k : Flux partagé d'une caméra (V1.9) : un seul ffmpeg (une seule session RTSP) par caméra... E: MAX_APPAREILS RETARD_MAX RETARD_FIN_MS creerDiffusions I: ../../core/http.mjs mp4.mjs
 - adapters/cameras/index.mjs 346 : Adaptateur cameras IP : chaque camera de donnees/cameras.json devient un appareil de type camera... E: lister rangement appliquer routes I: cameras.mjs sonde.mjs
@@ -195,8 +195,8 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - adapters/cameras/pleurs-modele.mjs 2.9k : Reconnaissance d'un pleur de bébé (surveillance bébé), entièrement sur l'appareil : modèle YAMNet (Google... E: FREQ FENETRE CLASSES creerModele
 - adapters/cameras/sonde.mjs 1.2k : Joignabilite des cameras (V1.7) : connexion TCP seule au port RTSP (2 s au plus ; aucune requete RTSP... E: DELAI MOTIFS connecter creerSonde sonde I: ../../core/reseau.mjs ../../core/outils.mjs
 - adapters/cameras/surveillance.mjs 3.2k : Surveillance bébé (demande du 22/12) : écoute en permanence le son des caméras choisies... E: FICHIER ILLISIBLE FENETRES COUPURE_MS REPOS_MS creerAnalyseur creerSurveillance I: ../../core/http.mjs pleurs-modele.mjs
-- public/bebe.css 513 : Surveillance bébé (bebe.js, préfixe bb-) : ligne ON / OFF sous chaque caméra, alertes au-dessus de tout...
-- public/bebe.js 2.8k : Surveillance bébé (demande du 22/12 ; règle « Surveillance bébé » de .claude/rules/cameras.md... E: APP.bebe
+- public/bebe.css 591 : Surveillance bébé (bebe.js, préfixe bb-) : ligne ON / OFF sous chaque caméra, alertes au-dessus de tout...
+- public/bebe.js 3.2k : Surveillance bébé (demande du 22/12 ; règle « Surveillance bébé » de .claude/rules/cameras.md... E: APP.bebe
 - public/cameras-attente.js 762 : Fond d'attente du lecteur d'une caméra (étape cam-halos, demande du 23/12)... E: APP.camAttente
 - public/cameras-direct.js 4.2k : Lecture d'un flux de caméra par MediaSource (étape cam-mse)... E: APP.camDirect
 - public/cameras-zoom.js 1.5k : Zoom à deux doigts dans l'image d'une caméra (étape cam-zoom)... E: APP.camZoom
@@ -249,11 +249,11 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/maj.css 806 : fenêtre « Mises à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs...
 - public/maj.js 5.1k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique)... E: APP.maj
 
-## apk (~6.6k tok)
+## apk (~6.8k tok)
 - modules/notifications.mjs 378 : Notifications de l'application Android (étape notifications)... R: GET /notifications E: routes I: ../core/alertes.mjs ../core/routeur.mjs
 - public/apk.js 4.4k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur)... E: APP.apk
 - public/notifications.css 367 : Fenêtre « Notifications » (étape notifications, préfixe nt-, cadre hb- de hubs.css...
-- public/notifications.js 1.5k : Fenêtre « Notifications » (étape notifications, préfixe nt-, notifications.css)... E: APP.notifications
+- public/notifications.js 1.6k : Fenêtre « Notifications » (étape notifications, préfixe nt-, notifications.css)... E: APP.notifications
 
 ## themes (~9.9k tok)
 - modules/themes.mjs 2.2k : Thèmes personnalisés (V2.2 étape 10) : donnees/themes.json {v: 1, themes: [{id, base, nom?... R: GET /themes ; POST /themes /themes/supprimer E: CLES POLICES MAX VERROUILLE vide analyser valider routes I: ../core/http.mjs ../core/outils.mjs
@@ -275,7 +275,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - scripts/sauvegardes.mjs 3.7k : Sauvegardes des donnees (V2.4 etape serveur-sauvegardes) : liste des archives de sauvegardes/... E: LISTE NOM_RE lister MANUELLE etiquetteDe lireEtiquettes normEtiquette etiquetteParDefaut jourLocal noterEtiquette supprimer chemin controler COPIE restaurer GARDES CONNEXIONS resteAEffacer reinitialiser I: ../core/outils.mjs
 
 ## guide (~42.1k tok)
-- public/guide-textes.js 33.1k : Textes du guide (étapes guide-socle, guide-clair ; règle « Guide » de .claude/rules/guide.md)... E: APP.GUIDE_TEXTES
+- public/guide-textes.js 33.2k : Textes du guide (étapes guide-socle, guide-clair ; règle « Guide » de .claude/rules/guide.md)... E: APP.GUIDE_TEXTES
 - public/guide.css 1.4k : guide de l'application (étape guide-socle, guide.js, préfixe gd-) : écran ou fenêtre du guide (recherche...
 - public/guide.js 7.6k : Guide de l'application (étape guide-socle ; règle « Guide » de .claude/rules/guide.md)... E: APP.guide L: sansAccent@15 racine@16 normaliser@17 corps@21 indexer@23 ecart@33 proches@46 variantes@55 chercher@64 copier@88 commande@97 trouver@107 marquer@113 remplir@124 visible@125 depuisHubs@140 pret@149 charger@159 trouverId@181 rubriques@182 chapitres@183 nomChap@184 tel@189 accordeon@192 fermer@195 etat@196 aller@198 bouton@199 morceaux@200 entree@205 sansResultat@214 rendreZone@222 construire@277 ecran@304 ouvrir@305 point@313 poser@321 aide@327 rubriqueDe@363 echec@370
 

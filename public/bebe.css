@@ -1,5 +1,5 @@
 /* @zone cameras | Surveillance bébé (bebe.js, préfixe bb-) : ligne ON / OFF sous chaque caméra, alertes au-dessus de tout (popover, couche du dessus du navigateur) */
-.bb-ligne{display:flex;align-items:center;gap:4px;padding:10px 6px 10px 16px;border-top:1px solid var(--line)}
+.bb-ligne{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:10px 6px 10px 16px;border-top:1px solid var(--line)}
 .bb-gauche{flex:1;min-width:0}
 .bb-nom{white-space:nowrap;font-size:14px;font-weight:500}
 .bb-etat{font-size:13px;line-height:1.35;color:var(--muted)}
@@ -8,6 +8,8 @@
 .bb-etat.bb-e-pleurs,.bb-etat.bb-e-interrompue{color:var(--danger-85)}
 .bb-inter{width:60px;min-height:44px;padding:0;border-radius:var(--r-bouton)}
 .bb-essai{min-height:44px;margin:0 0 -10px;padding:0;border:0;background:none;color:var(--text);font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.bb-verrou{flex:0 0 100%;min-height:44px;margin:0;padding:4px 0 0;border:0;background:none;text-align:left;color:var(--alerte);font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.bb-verrou.hidden{display:none}
 .ccard.cvign .bb-ligne,.ccard:fullscreen .bb-ligne{display:none}
 .bb-alertes{position:fixed;inset:calc(12px + max(env(safe-area-inset-top),var(--barre-etat,0px))) auto auto 50%;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:0;padding:0;overflow-y:auto;border:0;background:transparent;color:var(--danger-94)}
 .bb-alerte{display:flex;align-items:center;gap:14px;margin-bottom:8px;padding:14px 16px;border:1px solid var(--danger-71);border-radius:var(--r-bouton);background:var(--danger-22)}

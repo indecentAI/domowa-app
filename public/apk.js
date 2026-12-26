@@ -51,6 +51,7 @@
   const LIENS = ["arret", "connexion", "relie", "perdu", "refuse", "ancien"];
   function notifRecu(r) {
     notifEtat = { actif: r.actif === true, permise: r.permise === true, urgentCoupe: r.urgentCoupe === true, batterie: r.batterie === true,
+      serveur: r.serveur !== false, // étape ecoute-verrouille : false = serveur sur cet appareil, Termux soumis à l'économie de batterie (application plus ancienne : inconnu, rien signalé)
       lien: LIENS.indexOf(r.lien) >= 0 ? r.lien : "arret", coupes: Array.isArray(r.coupes) ? r.coupes.filter((x) => typeof x === "string") : [] };
     notifFns.forEach((f) => { try { f(notifEtat); } catch (x) { console.error(x); } });
   }
@@ -58,7 +59,7 @@
     capable: notifOk,
     auto: notifAuto,
     etat: () => notifEtat,
-    // quoi : etat | actif {on} | type {type, on} | essai | android (réglages d'Android) | batterie (exclusion de l'économie de batterie)
+    // quoi : etat | actif {on} | type {type, on} | essai | android (réglages d'Android) | batterie (exclusion de l'économie de batterie) | termux (réglages d'Android de Termux)
     demander(quoi, args) { if (notifOk) envoyer("notif", Object.assign({ quoi }, args || {})); },
     surEtat(fn) { if (typeof fn === "function") notifFns.push(fn); }
   };

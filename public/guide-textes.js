@@ -127,8 +127,8 @@ APP.GUIDE_TEXTES = {
       voir: ["camera-voir", "camera-refus", "secrets"], mots: ["caméra", "ajouter", "rtsp", "onvif", "tapo", "reolink", "identifiant", "renommer", "supprimer", "installer", "webcam"] },
     { id: "bebe", chap: "cameras", titre: "Être averti quand bébé pleure", fenetres: ["cameras"],
       court: "Domowa écoute le micro d'une caméra et sonne quand un bébé pleure. C'est une aide : elle ne remplace pas votre présence.",
-      etapes: ["Sous la caméra, passez « Surveillance bébé » sur ON.", "Touchez « Tester le son » avant la nuit.", "Sur un téléphone Android, passez ses notifications sur ON pour être averti écran verrouillé.", "À l'alerte, touchez « OK ». Si les pleurs durent, elle sonne de nouveau après 2 minutes."],
-      savoir: ["Un pleur faible ou lointain peut être manqué ; un chat peut tromper l'analyse.", "Une alerte prévient aussi si l'écoute s'interrompt.", "Deux caméras surveillées au plus. Le son n'est ni enregistré ni envoyé sur Internet."],
+      etapes: ["Sous la caméra, passez « Surveillance bébé » sur ON.", "Touchez « Tester le son » avant la nuit.", "Sur un téléphone Android, passez ses notifications sur ON pour être averti écran verrouillé.", "Touchez « OK », sinon l'alerte sonne encore à l'ouverture. Si les pleurs durent, elle revient après 2 minutes."],
+      savoir: ["Un pleur faible ou lointain peut être manqué ; un chat peut tromper l'analyse.", "Téléphone verrouillé : l'image et le son du direct s'arrêtent, l'écoute continue sur le serveur. Une alerte prévient si elle s'interrompt.", "Deux caméras surveillées au plus. Le son n'est ni enregistré ni envoyé sur Internet."],
       voir: ["notifications", "camera-ajouter"], mots: ["bébé", "pleurs", "pleure", "enfant", "babyphone", "écoute", "micro", "nuit", "alerte", "surveillance"] },
 
     // Pièces
@@ -425,7 +425,7 @@ APP.GUIDE_TEXTES = {
     { id: "notifications", chap: "personnaliser", titre: "Recevoir les alertes sur mon téléphone", essentiel: true, si: "apk",
       court: "L'application Android fait sonner le téléphone même verrouillé. C'est une aide : gardez vos détecteurs de fumée.",
       etapes: ["Ouvrez Plus › Réglages › Notifications.", "Passez « Recevoir les alertes » sur ON.", "Autorisez les notifications et l'arrière-plan.", "Touchez « Essayer une alerte »."],
-      savoir: ["Seulement sur le Wi-Fi de la maison. Une alerte en retard : dans les réglages de batterie du téléphone, autorisez Domowa sans restriction.", "Les alertes urgentes suivent le volume des alarmes. Ouvrez le volet des notifications pour couper le son.", "Pendant une surveillance bébé, le téléphone sonne aussi s'il perd le serveur 30 secondes. Sinon, seule la notification permanente l'indique."],
+      savoir: ["Seulement sur le Wi-Fi de la maison. Une alerte en retard : dans les réglages de batterie du téléphone, passez Domowa sur « Non restreinte », et Termux aussi si le serveur est sur ce téléphone.", "Les alertes urgentes suivent le volume des alarmes. Ouvrez le volet des notifications pour couper le son.", "Pendant une surveillance bébé, le téléphone sonne aussi s'il perd le serveur 30 secondes. Sinon, seule la notification permanente l'indique."],
       voir: ["auto-actions", "bebe"], mots: ["alerte", "notification", "sonner", "verrouillé", "batterie", "arrière-plan", "fuite", "fumée", "téléphone", "prévenir", "son"] },
     { id: "barre-etat", chap: "personnaliser", titre: "Afficher ou masquer l'heure et la batterie", si: "apk",
       court: "Plus › « Barre d'état (portrait) » : sur OFF, l'heure, le réseau et la batterie d'Android disparaissent en portrait.",

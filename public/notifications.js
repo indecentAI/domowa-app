@@ -41,6 +41,7 @@
     if ((e.actif || demande) && !e.permise) body.appendChild(avis("Android bloque les notifications de Domowa.", "Autoriser", "android"));
     else if (e.actif && e.urgentCoupe) body.appendChild(avis("Les alertes urgentes sont coupées dans Android.", "Réglages", "android"));
     if (e.actif && !e.batterie) body.appendChild(avis("Android peut couper les alertes écran éteint.", "Autoriser en arrière-plan", "batterie"));
+    if (e.actif && !e.serveur) body.appendChild(avis("Android peut arrêter le serveur écran éteint. Termux › Batterie : « Non restreinte ».", "Ouvrir Termux", "termux"));
     body.appendChild(el("div", "nt-sec", "Urgentes : sonnent comme une alarme, sans s'arrêter"));
     const g = el("div", "nt-grille");
     URGENTES.forEach((x) => g.appendChild(inter(x[0], x[1], e.coupes.indexOf(x[0]) < 0, regler(x[0]), !e.actif)));

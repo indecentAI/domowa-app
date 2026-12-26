@@ -1,6 +1,9 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V3.0 - Temps réel, alertes et pièces du hub
+- Révision 4 (26/12/2026) : application Android : les alertes n'attendent plus quand le téléphone est verrouillé, tant que le serveur répond (un peu plus de batterie) ; la surveillance bébé est suivie dès que l'un de ses deux types d'alerte est ON.
+- Révision 4 : sous une caméra surveillée, une ligne orange prévient si ce téléphone ne sonnera pas verrouillé ; « Notifications » signale quand Android peut arrêter le serveur (Termux) et ouvre ses réglages.
+- Révision 4 : plus de fausse alerte « Serveur injoignable » en rouvrant l'application après une mise en veille.
 - Révision 3 (25/12/2026) : guide réécrit en étapes courtes ; le « ? » d'un écran ou d'un appareil ouvre la rubrique qui le concerne, « Que faire ? » apparaît après une erreur ; la recherche comprend les synonymes et les fautes de frappe.
 - Révision 3 : premiers pas : carte « Connecter un hub » sur un accueil neuf ; adresse sans réponse : « Aucun hub reconnu » et marque au choix ; « Déconnecter » un hub demande confirmation ; « Nouvelle pièce » en un seul appui.
 - Révision 3 : un hub en panne sur deux : « 1 hub sur 2 », ses pièces restent affichées, grisées. Chauffage : « Non appliqué » visible, question avant de quitter. Serrure et alarme : code refusé dit près du champ.
