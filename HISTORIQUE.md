@@ -1,6 +1,10 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V3.0 - Temps réel, alertes et pièces du hub
+- Révision 5 (28/12/2026) : une pièce s'ouvre en volume, avec son sol, ses murs et chaque appareil à sa place ; une lampe ON éclaire le sol de sa couleur. Vos placements sont repris.
+- Révision 5 : deux boutons au bout du titre « Plan » : le cube oriente la vue en glissant le doigt, jusqu'à la vue de dessus ; la flèche ronde tourne la pièce d'un quart de tour. Chaque pièce garde sa vue, sur cet appareil.
+- Révision 5 : crayon du plan : longueur, largeur et hauteur de la pièce se tapent en mètres. « Autres » montre ses appareils à la suite.
+- Révision 5 : écran Plus : une icône à chaque ligne de Gestion ; « Tous les appareils » : joignables, puis injoignables, puis absents, par ordre alphabétique.
 - Révision 4 (26/12/2026) : application Android : les alertes n'attendent plus quand le téléphone est verrouillé, tant que le serveur répond (un peu plus de batterie) ; la surveillance bébé est suivie dès que l'un de ses deux types d'alerte est ON.
 - Révision 4 : sous une caméra surveillée, une ligne orange prévient si ce téléphone ne sonnera pas verrouillé ; « Notifications » signale quand Android peut arrêter le serveur (Termux) et ouvre ses réglages.
 - Révision 4 : plus de fausse alerte « Serveur injoignable » en rouvrant l'application après une mise en veille.
@@ -20,7 +24,7 @@
 - Scènes : création possible dans Home Assistant ou DIRIGERA ; interrupteur « Scènes du hub » pour les masquer. Capteurs de présence : historique de 24 heures ; état « Clair » ou « Sombre » comme condition d'une automatisation.
 - Allure : une seule flèche « ← » par écran, confirmation avant de quitter des changements non enregistrés, boutons à plat, écrans Appareils et Pièces par ordre alphabétique, barre d'état Android visible en portrait.
 - Accueil et caméras : aperçu d'une carte ou d'un widget avant de l'ajouter ; ciel actuel sur la carte Météo ; widget météo « compact heures » ; zoom à deux doigts dans une caméra ; Serveur › Cache : « Vider le cache ».
-Bibliothèque DIRIGERA 2.2.1. Les versions d'essai v2.6-9-essai1 à essai6 sont remplacées par cette version. Révision 3, technique : code rationalisé sans changement de comportement (core/appareils.mjs et cartes des équipements découpés, registre commun des appareils ajoutés, registre des pièces dans core/), recherche de caméras par node:dgram (node-ssdp et le paquet ip vulnérable retirés) ; remplace l'essai v3.0-3-essai1.
+Bibliothèque DIRIGERA 2.2.1. Les versions d'essai v2.6-9-essai1 à essai6 sont remplacées par cette version. Révision 3, technique : code rationalisé sans changement de comportement (core/appareils.mjs et cartes des équipements découpés, registre commun des appareils ajoutés, registre des pièces dans core/), recherche de caméras par node:dgram (node-ssdp et le paquet ip vulnérable retirés) ; remplace l'essai v3.0-3-essai1. Révision 5, technique : dessin SVG sans bibliothèque (public/volume.js), dimensions dans donnees/pieces-volume.json (plans.json gardé pour un retour en arrière) ; remplace l'essai v3.0-5-essai1.
 
 ## V2.6 - Météo et automatisations
 - Météo : carte « Météo » de l'accueil et détail (mesures avec leur source, 12 heures, 3 jours), à partir des capteurs de la maison et, si vous l'activez, d'Internet (Open-Meteo, seule la position arrondie à 1 km part) ; position prise sur cet appareil (navigateur) ou sur le hub.
