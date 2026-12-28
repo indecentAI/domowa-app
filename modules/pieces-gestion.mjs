@@ -48,14 +48,16 @@ function oublierPlan(id) {
   delete j[id];
   ecrireJson('layout.json', j);
 }
-// V2.4 etape plan-dimensions : dimensions de la piece retirees (plans.json) ; fichier illisible jamais reecrit
+// Dimensions de la piece retirees : pieces-volume.json (etape piece-volume) et plans.json (rapport d'une version precedente) ; fichier illisible jamais reecrit
 function oublierDimensions(id) {
-  const r = lireStrict('plans.json'), j = r.valeur;
-  if (r.etat === 'absent') return;
-  if (r.etat !== 'ok' || !j || typeof j !== 'object' || !j.pieces || typeof j.pieces !== 'object') { signalerIllisible('plans.json'); return; }
-  if (!Object.prototype.hasOwnProperty.call(j.pieces, id)) return;
-  delete j.pieces[id];
-  ecrireJson('plans.json', j);
+  for (const fichier of ['pieces-volume.json', 'plans.json']) {
+    const r = lireStrict(fichier), j = r.valeur;
+    if (r.etat === 'absent') continue;
+    if (r.etat !== 'ok' || !j || typeof j !== 'object' || !j.pieces || typeof j.pieces !== 'object') { signalerIllisible(fichier); continue; }
+    if (!Object.prototype.hasOwnProperty.call(j.pieces, id)) continue;
+    delete j.pieces[id];
+    ecrireJson(fichier, j);
+  }
 }
 
 // Rangement complet des appareils independants d'une piece (registre) : « locaux » = liste voulue ; les autres de la piece redeviennent sans piece,
@@ -122,7 +124,7 @@ function reprendre(ancien, nouveau) {
     delete o[ancien];
     ecrireJson(fichier, r.valeur);
   };
-  for (const [quoi, fn] of /** @type {[string, () => unknown][]} */ ([['plan', () => cleDans('layout.json', (j) => j)], ['dimensions', () => cleDans('plans.json', (j) => j && j.pieces)],
+  for (const [quoi, fn] of /** @type {[string, () => unknown][]} */ ([['plan', () => cleDans('layout.json', (j) => j)], ['dimensions', () => cleDans('pieces-volume.json', (j) => j && j.pieces)], ['rapport', () => cleDans('plans.json', (j) => j && j.pieces)],
     ['accueil', () => remplacerAccueil(ancien, nouveau)], ['automatisations', () => moteur().remplacerPiece(ancien, nouveau)], ['raccourcis', () => deplacerVue(ancien, nouveau)]])) {
     try { fn(); } catch (e) { log('pieces :', quoi, 'non repris sous l\'identifiant du hub', raison(e)); }
   }

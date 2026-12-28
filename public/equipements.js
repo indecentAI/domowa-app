@@ -745,9 +745,7 @@
     if (filtre === "nouveaux") return liste.filter((e) => e.nouveau || (e.id === neufOuvert && e.id === selId && (selOuvert || !feuille())));
     if (filtre === "absents") return liste.filter((e) => e.absent);
     if (estCat(filtre)) return liste.filter((e) => "cat:" + categorie(e) === filtre);
-    // « Tous » : groupées par catégorie, dans l'ordre des catégories (ordre de la liste gardé dans chacune), absents à la fin
-    const ordre = C.toutes().map((x) => x.cle), rang = (e) => { const k = ordre.indexOf(categorie(e)); return k < 0 ? ordre.length : k; };
-    return liste.filter((e) => !e.absent).map((e, i) => [rang(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]).concat(liste.filter((e) => e.absent));
+    return C.trierTous(liste); // « Tous » (demande du 28/12) : joignables, puis injoignables, puis absents, par ordre alphabétique
   }
   // Ouverture de la vue sur une catégorie (V2.3 étape categories-vue ; accueil et menu : étape suivante) : cle de CATEGORIES, « tous » ou rien = Tous
   function ouvrirCategorie(cle) {
@@ -806,13 +804,20 @@
       if (d > 1) { n.classList.add("eq-defile"); n.style.setProperty("--defil", d + "px"); n.style.setProperty("--duree", (3 + d / 25).toFixed(1) + "s"); } });
     const h = ts.map((t) => Math.max(1, Math.ceil((t.getBoundingClientRect().height + ecart) / 2)));
     if (!grille.classList.contains("eq-parcol") || nb < 2) { ts.forEach((t, i) => { t.style.gridColumn = ""; t.style.gridRowStart = ""; t.style.gridRowEnd = "span " + h[i]; }); return; }
-    // « Tous » (demande du 05/12) : tuiles triées par catégorie (visibles()), colonne après colonne, de haut en bas ; découpage dans l'ordre qui rend
-    // la plus haute colonne la plus basse possible (recherche de la capacité, remplissage glouton)
-    const cols = (cap) => { let c = 0, y = 0; h.forEach((x) => { if (y && y + x > cap) { c++; y = 0; } y += x; }); return c + 1; };
-    let bas = Math.max.apply(null, h), haut = h.reduce((a, x) => a + x, 0);
-    while (bas < haut) { const m = Math.floor((bas + haut) / 2); if (cols(m) <= nb) haut = m; else bas = m + 1; }
-    let c = 0, y = 0;
-    ts.forEach((t, i) => { if (y && y + h[i] > bas) { c++; y = 0; } t.style.gridColumn = String(c + 1); t.style.gridRowStart = String(y + 1); t.style.gridRowEnd = "span " + h[i]; y += h[i]; });
+    // « Tous » (demandes du 05/12 et du 28/12) : tuiles dans l'ordre de visibles(), colonne après colonne, de haut en bas, en deux blocs l'un sous l'autre : joignables,
+    // puis injoignables et absents (.hs) ; dans un bloc, découpage dans l'ordre qui rend la plus haute colonne la plus basse possible (recherche de la capacité, remplissage glouton)
+    let base = 0;
+    const bloc = (is) => {
+      if (!is.length) return;
+      const cols = (cap) => { let c = 0, y = 0; is.forEach((i) => { if (y && y + h[i] > cap) { c++; y = 0; } y += h[i]; }); return c + 1; };
+      let bas = Math.max.apply(null, is.map((i) => h[i])), haut = is.reduce((a, i) => a + h[i], 0);
+      while (bas < haut) { const m = Math.floor((bas + haut) / 2); if (cols(m) <= nb) haut = m; else bas = m + 1; }
+      let c = 0, y = 0;
+      is.forEach((i) => { const t = ts[i]; if (y && y + h[i] > bas) { c++; y = 0; } t.style.gridColumn = String(c + 1); t.style.gridRowStart = String(base + y + 1); t.style.gridRowEnd = "span " + h[i]; y += h[i]; });
+      base += bas;
+    };
+    const hors = (i) => ts[i].classList.contains("hs"), rangs = ts.map((t, i) => i);
+    bloc(rangs.filter((i) => !hors(i))); bloc(rangs.filter(hors));
   }
   // Configuration reconstruite ; relecture (auto) : jamais pendant un geste (doigt posé dans la configuration : curseur, appui long) ni un envoi différé des réglages (reprise ensuite)
   function rendreDetail(auto) {

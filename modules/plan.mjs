@@ -1,10 +1,10 @@
-// @zone plan | Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %) : GET et POST /api/layout ; dimensions (plans.json, ratio) : GET et POST /api/plans ; expose lireLayout (ordre d'envoi des commandes groupees), nettoyer, CORPS_LAYOUT, ratioDe, RATIO_MIN, RATIO_MAX.
+// @zone plan | Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %) : GET et POST /api/layout ; dimensions en metres (pieces-volume.json) : GET et POST /api/volumes ; expose lireLayout (ordre d'envoi des commandes groupees), nettoyer, CORPS_LAYOUT, dimensions, depuisRapport, VOLUME_BORNES, VOLUME_DEFAUT.
 import { HttpError } from '../core/http.mjs';
 import { lireStrict, signalerIllisible, ecrireJson } from '../core/outils.mjs';
 import { ID_RE } from '../core/modele.mjs';
 
 // V2.4 etape piece-plan : tout le materiel d'une piece sur son plan. Cle : identifiant d'appareil (ID_RE : lampe, prise, appareil independant) ou d'equipement
-// (EQ_RE, « adaptateur:idNatif » comme modules/equipements.mjs) ; r : 90 pour une forme rectangulaire pivotee (absent = 0). MAX_POSITIONS par piece ;
+// (EQ_RE, « adaptateur:idNatif » comme modules/equipements.mjs) ; r : 90 ecrit par une version precedente (rectangle pivote du plan a plat), garde tel quel. MAX_POSITIONS par piece ;
 // corps de POST borne par CORPS_LAYOUT (pire cas : MAX_POSITIONS cles d'equipement de 201 caracteres, verifie par banc/unitaires/plan.test.mjs).
 // Une version precedente lit x et y et ignore r (elle le perd seulement si elle reecrit la piece).
 export const EQ_RE = /^[a-z0-9_-]{1,40}:[A-Za-z0-9_.:-]{1,160}$/;
@@ -37,27 +37,42 @@ function lireFichier() {
 }
 export const lireLayout = () => lireFichier().layout;
 
-// V2.4 etape plan-dimensions (demande du 04/12) : dimensions d'une piece = deux valeurs sans unite (largeur : gauche-droite du plan, hauteur : haut-bas), seul leur
-// rapport est garde (largeur / hauteur, 2 decimales, borne a RATIO_MIN..RATIO_MAX : une piece de 55 x 11 est enregistree 5). donnees/plans.json
-// {v: 1, pieces: {piece: {ratio}}} : fichier a part (une version precedente qui reecrit layout.json ne le perd pas, et l'ignore) ; absent = plan sans ratio
-// (toute la place) ; illisible : jamais reecrit, POST refuse (409) ; 50 pieces au plus ; entree retiree a la suppression de la piece (pieces-gestion.mjs).
-export const RATIO_MIN = 1 / 6, RATIO_MAX = 6;
-export function ratioDe(l, h) {
-  if (typeof l !== 'number' || typeof h !== 'number' || !Number.isFinite(l) || !Number.isFinite(h) || l <= 0 || h <= 0 || l > 1e6 || h > 1e6) throw new HttpError(400, 'Dimensions invalides : deux nombres plus grands que 0.');
-  return Math.round(Math.min(RATIO_MAX, Math.max(RATIO_MIN, l / h)) * 100) / 100;
+// Etape piece-volume (demande du 28/12) : piece en volume. Dimensions en metres : l (longueur, axe x du plan), p (largeur, axe y), h (hauteur) ; les positions de layout.json restent
+// des % de la longueur et de la largeur. donnees/pieces-volume.json {v: 1, pieces: {piece: {l, p, h}}} : fichier a part (une version precedente l'ignore et garde layout.json et
+// plans.json) ; illisible : jamais reecrit, POST refuse (409) ; 50 pieces au plus ; cle inconnue d'une piece gardee a la reecriture (version suivante) ; entree retiree a la
+// suppression de la piece (pieces-gestion.mjs). Piece sans dimensions : DEFAUT, ou la meme surface au rapport de plans.json (rapport largeur / hauteur d'une version precedente, lu seulement).
+export const VOLUME_BORNES = { l: [1, 20], p: [1, 20], h: [1.8, 6] };
+export const VOLUME_DEFAUT = { l: 5, p: 4, h: 2.5 };
+const cm = (v) => Math.round(v * 100) / 100;
+/** Dimensions lues d'une valeur quelconque : {l, p, h} au centimetre, null si l'une manque ou sort des bornes. */
+export function dimensions(v) {
+  if (!v || typeof v !== 'object') return null;
+  const o = /** @type {Record<string, number>} */ ({});
+  for (const [k, [min, max]] of Object.entries(VOLUME_BORNES)) { if (typeof v[k] !== 'number' || !(v[k] >= min && v[k] <= max)) return null; o[k] = cm(v[k]); }
+  return { l: o.l, p: o.p, h: o.h };
 }
-const PLANS_ILLISIBLE = 'Dimensions des pièces illisibles sur le serveur (plans.json) : rien n\'a été enregistré.';
-function lirePlans() {
-  const r = lireStrict('plans.json');
+/** Rapport largeur / hauteur d'une version precedente -> dimensions de meme surface que VOLUME_DEFAUT, dans les bornes. */
+export function depuisRapport(ratio) {
+  const [min, max] = VOLUME_BORNES.l, s = VOLUME_DEFAUT.l * VOLUME_DEFAUT.p, borne = (v) => cm(Math.min(max, Math.max(min, v)));
+  return { l: borne(Math.sqrt(s * ratio)), p: borne(Math.sqrt(s / ratio)), h: VOLUME_DEFAUT.h };
+}
+const VOLUMES_ILLISIBLE = 'Dimensions des pièces illisibles sur le serveur (pieces-volume.json) : rien n\'a été enregistré.';
+const objet = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const cleOk = (k) => ID_RE.test(k) && k !== '__proto__';
+function lireParPiece(fichier) { // {v: 1, pieces: {piece: objet}} : entrees brutes
+  const r = lireStrict(fichier);
   if (r.etat === 'absent') return { pieces: {}, lisible: true };
-  const v = r.valeur;
-  if (r.etat === 'ok' && v && typeof v === 'object' && !Array.isArray(v) && v.v === 1 && v.pieces && typeof v.pieces === 'object' && !Array.isArray(v.pieces)) {
-    const pieces = {};
-    for (const k of Object.keys(v.pieces)) { const e = v.pieces[k]; if (ID_RE.test(k) && k !== '__proto__' && e && typeof e.ratio === 'number' && e.ratio >= RATIO_MIN - 1e-9 && e.ratio <= RATIO_MAX) pieces[k] = { ratio: e.ratio }; }
-    return { pieces, lisible: true };
+  if (r.etat === 'ok' && objet(r.valeur) && r.valeur.v === 1 && objet(r.valeur.pieces)) {
+    return { pieces: Object.fromEntries(Object.entries(r.valeur.pieces).filter(([k, e]) => cleOk(k) && objet(e))), lisible: true };
   }
-  if (r.etat === 'ok') signalerIllisible('plans.json');
+  if (r.etat === 'ok') signalerIllisible(fichier);
   return { pieces: {}, lisible: false };
+}
+function volumes(brut) {
+  const o = {}, anciens = lireParPiece('plans.json').pieces;
+  for (const k of Object.keys(anciens)) { const r = anciens[k].ratio; if (typeof r === 'number' && r > 0 && r < 100) o[k] = depuisRapport(r); }
+  for (const k of Object.keys(brut)) { const d = dimensions(brut[k]); if (d) o[k] = d; }
+  return o;
 }
 
 export const routes = [
@@ -77,21 +92,18 @@ export const routes = [
     ecrireJson('layout.json', layout);
     return { layout };
   }, { droit: 'admin', corps: CORPS_LAYOUT }],
-  ['GET', '/api/plans', async () => { const f = lirePlans(); return f.lisible ? { plans: f.pieces } : { plans: {}, lisible: false, motif: PLANS_ILLISIBLE }; }],
-  // {room, largeur, hauteur} : ratio enregistre ; {room, largeur: null} : dimensions retirees (plan sur toute la place)
-  ['POST', '/api/plans', async (c) => {
-    const body = await c.corps(), room = body.room;
-    if (typeof room !== 'string' || !ID_RE.test(room) || room === '__proto__') throw new HttpError(400, 'Pièce invalide.');
-    const retirer = body.largeur === null, ratio = retirer ? null : ratioDe(body.largeur, body.hauteur);
-    const f = lirePlans();
-    if (!f.lisible) throw new HttpError(409, PLANS_ILLISIBLE);
-    if (retirer) delete f.pieces[room];
-    else {
-      if (!f.pieces[room] && Object.keys(f.pieces).length >= 50) throw new HttpError(400, 'Trop de pièces.');
-      f.pieces[room] = { ratio };
-    }
-    ecrireJson('plans.json', { v: 1, pieces: f.pieces });
-    return { plans: f.pieces, ratio };
+  ['GET', '/api/volumes', async () => { const f = lireParPiece('pieces-volume.json'), r = { volumes: volumes(f.pieces), defaut: VOLUME_DEFAUT, bornes: VOLUME_BORNES }; return f.lisible ? r : { ...r, lisible: false, motif: VOLUMES_ILLISIBLE }; }],
+  // {room, l, p, h} (metres) : dimensions de la piece
+  ['POST', '/api/volumes', async (c) => {
+    const body = await c.corps(), room = body.room, d = dimensions(body);
+    if (typeof room !== 'string' || !cleOk(room)) throw new HttpError(400, 'Pièce invalide.');
+    if (!d) throw new HttpError(400, 'Dimensions invalides : longueur et largeur de 1 à 20 m, hauteur de 1,8 à 6 m.');
+    const f = lireParPiece('pieces-volume.json');
+    if (!f.lisible) throw new HttpError(409, VOLUMES_ILLISIBLE);
+    if (!Object.hasOwn(f.pieces, room) && Object.keys(f.pieces).length >= 50) throw new HttpError(400, 'Trop de pièces.');
+    f.pieces[room] = { ...f.pieces[room], ...d };
+    ecrireJson('pieces-volume.json', { v: 1, pieces: f.pieces });
+    return { volumes: volumes(f.pieces) };
   }, { droit: 'admin' }],
 ];
 // FIN

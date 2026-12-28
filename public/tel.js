@@ -16,7 +16,12 @@
     cat: '<path d="M4 6h16M4 12h16M4 18h10"/>',
     cameras: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>', // étape barre-onglets : rubriques principales Caméras et Pièces
     pieces: '<path d="M3 10l9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M12 21v-6M12 15h7"/>',
-    reglages: '<path d="M18.9 10.6L21.4 10.8L21.4 13.2L18.9 13.4L17.8 15.9L19.5 17.8L17.8 19.5L15.9 17.8L13.4 18.9L13.2 21.4L10.8 21.4L10.6 18.9L8.1 17.8L6.2 19.5L4.5 17.8L6.2 15.9L5.1 13.4L2.6 13.2L2.6 10.8L5.1 10.6L6.2 8.1L4.5 6.2L6.2 4.5L8.1 6.2L10.6 5.1L10.8 2.6L13.2 2.6L13.4 5.1L15.9 6.2L17.8 4.5L19.5 6.2L17.8 8.1z"/><circle cx="12" cy="12" r="3"/>' // étape plus-reglages : roue crantée (8 dents), ligne « Réglages » en tête de l'écran Plus
+    reglages: '<path d="M18.9 10.6L21.4 10.8L21.4 13.2L18.9 13.4L17.8 15.9L19.5 17.8L17.8 19.5L15.9 17.8L13.4 18.9L13.2 21.4L10.8 21.4L10.6 18.9L8.1 17.8L6.2 19.5L4.5 17.8L6.2 15.9L5.1 13.4L2.6 13.2L2.6 10.8L5.1 10.6L6.2 8.1L4.5 6.2L6.2 4.5L8.1 6.2L10.6 5.1L10.8 2.6L13.2 2.6L13.4 5.1L15.9 6.2L17.8 4.5L19.5 6.2L17.8 8.1z"/><circle cx="12" cy="12" r="3"/>', // étape plus-reglages : roue crantée (8 dents), ligne « Réglages » en tête de l'écran Plus
+    // Étape plus-icones (demande du 28/12) : lignes de Plus › Gestion (Caméras : IC.cameras, comme l'onglet)
+    ajout: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+    hubs: '<rect x="3" y="14" width="18" height="6.5" rx="2"/><path d="M7 17.25h.01M10.5 17.25h.01M12 14v-3"/><path d="M9.2 8.4a4 4 0 0 1 5.6 0M6.4 5.6a8 8 0 0 1 11.2 0"/>',
+    meteo: '<circle cx="8" cy="8" r="3"/><path d="M8 2v1.5M2 8h1.5M3.8 3.8l1 1M12.2 3.8l-1 1"/><path d="M9 20h9a3.5 3.5 0 0 0 .4-7A5.5 5.5 0 0 0 8 13.5 3.3 3.3 0 0 0 9 20z"/>', // éclaircie de meteo.js
+    transports: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8.5 14h.01M15.5 14h.01M8 17l-2 4M16 17l2 4"/>'
   };
   // V2.3 étape onglets : onglets personnalisables, réglage propre à cet appareil (localStorage « onglets » : {v: 1, liste: [clés]}, comme Affichage et Thème ; aucune route ni fichier dans donnees/).
   // Clés : home, appareils, scenes, animations (onglets d'origine), cameras, pieces (étape barre-onglets : rubriques principales Caméras et Pièces), equip (Tous les appareils, vue Équipements),
@@ -173,6 +178,8 @@
     if (nb !== null && nb !== undefined) b.appendChild(el("span", "tf-nb", String(nb)));
     b.onclick = fn; return b;
   };
+  // Étape plus-icones : ligne de l'écran Plus avec son icône avant le nom (Réglages, raccourcis, Gestion)
+  const avecIcone = (b, ic) => { b.classList.add("tf-avecic"); b.insertBefore(icone(ic), b.firstChild); return b; };
   // Règle « Ordre alphabétique » (.claude/rules/telephone.md) : tri du français, majuscules et accents ignorés (« Éclairage » à E, « À propos » à A)
   const nomLigne = (x) => x.querySelector(".tf-nom").textContent;
   const parNom = (L) => L.sort((a, b) => nomLigne(a).localeCompare(nomLigne(b), "fr", { sensitivity: "base" }));
@@ -275,19 +282,20 @@
     const lr = lignesReglages(adm);
     if (lr.length) {
       const b = ligne("Réglages", lr.some((x) => x.classList.contains("tf-maj") && /●/.test(x.textContent)) ? "●" : null, () => APP.nav.vue("reglages"), "tf-reglages");
-      b.insertBefore(icone(IC.reglages), b.firstChild); l.appendChild(b);
+      l.appendChild(avecIcone(b, IC.reglages));
     }
     // Étape plus-raccourcis (demande de l'utilisateur) : en tête, sans titre, les rubriques principales absentes de la barre (manquants())
     const c = candidats();
-    manquants().forEach((k) => { const b = ligne(c[k].nom, null, c[k].aller, "tf-racc"); b.insertBefore(icone(c[k].ic), b.firstChild); l.appendChild(b); }); // icône de l'onglet : distinct de la ligne « Pièces » de Gestion
+    manquants().forEach((k) => l.appendChild(avecIcone(ligne(c[k].nom, null, c[k].aller, "tf-racc"), c[k].ic))); // icône de l'onglet
     l.appendChild(el("div", "tf-sec", "Gestion"));
     // Étape plus-ecrans : plus de ligne « Pièces » ici (doublon) : un seul écran Pièces (onglet, ou raccourci en tête de cet écran), crayon de chaque pièce = fenêtre « Pièces »
-    // Étape plus-ordre (demande du 18/12) : lignes de chaque rubrique (Gestion, Écran) par ordre alphabétique
-    if (adm && APP.ajout) l.appendChild(ligne("Ajouter un appareil", null, () => APP.ajout.ouvrir(), "tf-ajout-plus")); // étape ajout-socle
-    if (adm && APP.camerasOpen) l.appendChild(ligne("Caméras", null, () => APP.camerasOpen()));
-    if (adm && APP.hubs) l.appendChild(ligne("Hubs", null, () => APP.hubs.ouvrir()));
-    if (adm && APP.meteo) l.appendChild(ligne("Météo", null, () => APP.meteo.reglages(), "tf-meteo")); // étape meteo-gestion (demande du 18/12 : sortie de Réglages) : sources, villes et favoris (Admin)
-    if (adm && APP.transports) l.appendChild(ligne("Transports", null, () => APP.transports.reglages(), "tf-transports")); // étape transports-widget : réseaux et arrêts suivis (Admin)
+    // Étape plus-ordre (demande du 18/12) : lignes de chaque rubrique (Gestion, Écran) par ordre alphabétique ; étape plus-icones (demande du 28/12) : une icône à chaque ligne de Gestion
+    const gestion = (nom, ic, fn, cls) => l.appendChild(avecIcone(ligne(nom, null, fn, cls), ic));
+    if (adm && APP.ajout) gestion("Ajouter un appareil", IC.ajout, () => APP.ajout.ouvrir(), "tf-ajout-plus"); // étape ajout-socle
+    if (adm && APP.camerasOpen) gestion("Caméras", IC.cameras, () => APP.camerasOpen());
+    if (adm && APP.hubs) gestion("Hubs", IC.hubs, () => APP.hubs.ouvrir());
+    if (adm && APP.meteo) gestion("Météo", IC.meteo, () => APP.meteo.reglages(), "tf-meteo"); // étape meteo-gestion (demande du 18/12 : sortie de Réglages) : sources, villes et favoris (Admin)
+    if (adm && APP.transports) gestion("Transports", IC.transports, () => APP.transports.reglages(), "tf-transports"); // étape transports-widget : réseaux et arrêts suivis (Admin)
     l.appendChild(el("div", "tf-sec", "Écran"));
     // Étape barre-etat (demande du 22/12) : heure, réseau et batterie d'Android en portrait ; APK qui sait le faire seulement, réglage propre à cet appareil, tout rôle
     if (APP.apk && APP.apk.barre && APP.apk.barre.capable) {
@@ -321,7 +329,7 @@
   const CRAYON = SV('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>');
   const CORBEILLE = SV('<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>');
   const AJOUT = SV('<path d="M12 5v14M5 12h14"/>');
-  function icone(ic) { const s = el("span", "tf-slot-ic", ""); s.innerHTML = SVG + ic + "</svg>"; return s; }
+  function icone(ic) { const s = el("span", "tf-slot-ic", ""); s.setAttribute("aria-hidden", "true"); s.innerHTML = SVG + ic + "</svg>"; return s; }
   function petit(html, titre, cle, cls, fn) {
     const b = el("button", "tf-slot-b " + cls, "");
     b.innerHTML = html; b.setAttribute("aria-label", titre); b.setAttribute("data-cle", cle); b.onclick = fn;

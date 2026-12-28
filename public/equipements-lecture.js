@@ -152,6 +152,11 @@
     if (!eq || eq.absent) return null;
     return typeof eq.categorie === "string" && toutes().some((k) => k.cle === eq.categorie) ? eq.categorie : categorieAuto(eq);
   }
+  // « Tous les appareils » (étape joignables-ordre, demande du 28/12) : joignables, puis injoignables, puis absents du hub ; chaque groupe par ordre alphabétique (français, sans casse ni accent)
+  function trierTous(liste) {
+    const rang = (e) => (e.absent ? 2 : e.joignable === false ? 1 : 0);
+    return liste.slice().sort((a, b) => rang(a) - rang(b) || String(a.nom).localeCompare(String(b.nom), "fr", { sensitivity: "base" }) || String(a.id).localeCompare(String(b.id)));
+  }
   // Nombre d'équipements présents par catégorie : [{cle, libelle, nombre}], catégories vides retirées, ordre de toutes() (intégrées puis personnalisées)
   function categories(liste) {
     const n = {}, nv = {};
@@ -171,7 +176,7 @@
   }
 
   APP.cartes = {
-    ALERTES, famille, CATEGORIES, categorie, categorieAuto, categories, poserPerso, perso, toutes, libelleCategorie, SEUILS, MOT, nb, mille, unite, option, texte, date,
+    ALERTES, famille, CATEGORIES, categorie, categorieAuto, categories, trierTous, poserPerso, perso, toutes, libelleCategorie, SEUILS, MOT, nb, mille, unite, option, texte, date,
     heure, pluriel, depuis, vu, quand, dernier, caps, de, num, qualite, pire, raisonAir, logiciel, ETATS,
     // employés par les autres fichiers de cartes
     deux,

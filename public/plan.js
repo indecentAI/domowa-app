@@ -1,4 +1,4 @@
-// @zone plan | Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), plan par piece (layout, glisser en mode Organiser), selection (Tout selectionner, Aucune, compteur).
+// @zone plan | Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), piece en volume (volume.js : places de layout.json, vue orientee ou tournee, glisser en mode Organiser), selection (Tout selectionner, Aucune, compteur).
 (function () {
   var $ = APP.$, el = APP.el, roomKey = APP.roomKey;
   function visible() {
@@ -25,9 +25,7 @@
 
   // V2.4 étape piece-plan (demande du 04/12) : le plan est l'interface principale d'une pièce. Chaque matériel rangé dans la pièce y a sa forme : lampes et prises
   // (APP.devices, sélection APP.sel, réglages communs), autres équipements (GET /api/equipements, sélection APP.selEq : ceux qui ont un réglage), appareils indépendants
-  // (GET /api/pieces/liste : caméra, lave-linge… ; appui = leur vue). Types « plats » (PLATS : chauffage, multimédia, store) : rectangle 1x2 aux coins à peine arrondis,
-  // pivotable d'un quart de tour en mode Organiser (r: 90 dans layout.json). Rien d'autre dans la vue Pièce (ni raccourcis ni « Dans la pièce »).
-  var PLATS = ["chauffage", "store"]; // familles d'équipement plates (liste validée le 04/12) ; lecteur : seulement une télé déclarée (classe tv)
+  // (GET /api/pieces/liste : caméra, lave-linge… ; appui = leur vue). Étape piece-volume (demande du 28/12) : le plan est la pièce en volume (volume.js), chaque forme une bulle.
   APP.selEq = {};
   var equip = [], equipLues = false, eqTimer = null, eqRev = 0;
   function lireEquip() {
@@ -83,11 +81,6 @@
     independantsDe(room).forEach(function (a) { o.push({ id: a.id, type: "i", a: a }); });
     return o;
   }
-  function plat(x) {
-    if (x.type !== "e") return false;
-    var f = famille(x.eq);
-    return PLATS.indexOf(f) >= 0 || (f === "enceinte" && (x.eq.capacites || []).some(function (c) { return c.classe === "tv"; }));
-  }
   function cleGenre(a) { return APP.piecesChoix && APP.piecesChoix.cleGenre ? APP.piecesChoix.cleGenre(a.genre) : "appareil"; }
   function nomDe(x) { return x.type === "e" ? x.eq.nom : x.type === "i" ? x.a.nom : x.d.name; }
   // Valeur courte sous la forme : consigne d'un chauffage, position d'un store, sinon la première valeur lisible (rang)
@@ -99,7 +92,7 @@
 
   function tile(x) {
     if (x.type === "e") return tileEq(x);
-    if (x.type === "i") return tileInd(x.a, plat(x));
+    if (x.type === "i") return tileInd(x.a);
     var d = x.d;
     var isLight = d.kind === "light";
     var on = d.isOn === true;
@@ -126,11 +119,11 @@
     if (d.reachable) b.onclick = function () { APP.sel[d.id] = !APP.sel[d.id]; APP.render(); };
     return w;
   }
-  // Équipement : bulle (ou rectangle), sélectionnable ; le panneau montre ses commandes, ou ses données s'il n'a rien à régler (capteur)
+  // Équipement : bulle, sélectionnable ; le panneau montre ses commandes, ou ses données s'il n'a rien à régler (capteur)
   function tileEq(x) {
     var eq = x.eq, ok = APP.equipements && APP.equipements.configurable(eq), sel = ok && !!APP.selEq[eq.id], hs = eq.joignable === false;
     var on = (eq.capacites || []).some(function (c) { return c.cap === "onoff" && c.valeur === true; });
-    var w = el("div", "bub beq" + (plat(x) ? " brect" : "") + (on ? " on" : "") + (sel ? " sel" : "") + (hs ? " unreach" : "") + (ok ? "" : " blecture"));
+    var w = el("div", "bub beq" + (on ? " on" : "") + (sel ? " sel" : "") + (hs ? " unreach" : "") + (ok ? "" : " blecture"));
     w.setAttribute("data-id", eq.id); w.setAttribute("data-famille", famille(eq));
     w.appendChild(el("div", "bname", eq.nom));
     var b = el(ok ? "button" : "div", "bubble");
@@ -142,14 +135,13 @@
     b.appendChild(el("div", "bfill"));
     b.appendChild(el("div", "bgloss"));
     var k = el("div", "bkind"); k.innerHTML = APP.equipements ? APP.equipements.dessin(eq) : ""; b.appendChild(k);
-    if (plat(x)) { var f = el("div", "bforme"); f.appendChild(b); w.appendChild(f); } // rectangle : forme et bouton pivoter (mode Organiser) dans un cadre commun
-    else w.appendChild(b);
+    w.appendChild(b);
     if (v) w.appendChild(el("div", "bpiece bval", v));
     return w;
   }
   // Appareil indépendant (caméra, lave-linge, famille SmartThings) : appui = sa vue habituelle
-  function tileInd(a, rect) {
-    var w = el("div", "bub bind" + (rect ? " brect" : "")), b = el("button", "bubble");
+  function tileInd(a) {
+    var w = el("div", "bub bind"), b = el("button", "bubble");
     w.setAttribute("data-id", a.id);
     w.appendChild(el("div", "bname", a.nom));
     b.type = "button";
@@ -158,11 +150,11 @@
     var k = el("div", "bkind"); if (APP.piecesChoix) k.innerHTML = APP.piecesChoix.type(cleGenre(a)); b.appendChild(k);
     if (a.vue) b.onclick = function () { if (a.vue === "home") APP.nav.home(); else APP.nav.vue(a.vue); };
     else b.disabled = true;
-    if (rect) { var f = el("div", "bforme"); f.appendChild(b); w.appendChild(f); } else w.appendChild(b);
+    w.appendChild(b);
     return w;
   }
 
-  APP.layout = {}; APP.plans = {};
+  APP.layout = {}; APP.volumes = {};
   APP.organize = false;
   var motifVu = false;
 
@@ -170,110 +162,132 @@
     APP.api("GET", "/api/layout", null, function (err, d) {
       if (!err && d && d.layout) { APP.layout = d.layout; APP.render(); }
     });
-    // V2.4 étape plan-dimensions : ratio largeur / hauteur de chaque pièce (plans.json), posé dans la fenêtre « Pièces » (pieces-gestion.js)
-    APP.api("GET", "/api/plans", null, function (err, d) {
-      if (!err && d && d.plans) { APP.plans = d.plans; APP.render(); }
-      if (!err && d && d.lisible === false && !motifVu) { motifVu = true; APP.banner(String(d.motif || "Plan des pièces illisible sur le serveur."), "warn"); } // V2.3 étape donnees-durables : une fois par chargement
+    // Étape piece-volume : dimensions de chaque pièce en mètres (pieces-volume.json), et celles d'office
+    APP.api("GET", "/api/volumes", null, function (err, d) {
+      if (!err && d && d.volumes) { APP.volumes = d.volumes; if (d.defaut) DEFAUT = d.defaut; if (d.bornes) BORNES = d.bornes; APP.render(); }
+      if (!err && d && d.lisible === false && !motifVu) { motifVu = true; APP.banner(String(d.motif || "Dimensions des pièces illisibles sur le serveur."), "warn"); } // V2.3 étape donnees-durables : une fois par chargement
     });
   }
-  // Place par défaut (aucune position enregistrée) : grille automatique ; V2.4 étape piece-plan :
-  // un nouvel appareil de la pièce prend la première case libre (aucune forme enregistrée à moins de 9 % en largeur et 12 % en hauteur), les positions enregistrées
-  // (mode Organiser) ne sont jamais déplacées.
-  // Mesures du plan prises panneau fermé (le panneau qui s'ouvre ne déplace pas la grille automatique ; en portrait, le plan garde sa hauteur et la colonne défile)
-  // Grille automatique calculée pour le plan panneau ouvert (largeur fermée moins le panneau : rien ne bouge quand il s'ouvre) : colonnes de 100 px au moins,
-  // rangs de 105 px (nom, forme, valeur) ; trop d'appareils pour la hauteur : le plan s'allonge et la colonne défile. Portrait : hauteur gardée, panneau ouvert compris.
-  var planL = 0, planH = 0, haut = 0, nCols = 5, largeur = 0;
-  function ratioPiece(room) { var e = APP.plans && Object.prototype.hasOwnProperty.call(APP.plans, room) ? APP.plans[room] : null; return e && typeof e.ratio === "number" && e.ratio > 0 ? e.ratio : 0; }
-  function mesurer(box, n) {
-    var portrait = window.matchMedia && window.matchMedia("(orientation: portrait)").matches, ouvert = $("viewLights").classList.contains("q-ouvert"), r;
-    var cadre = $("plCadre"), ratio = ratioPiece(APP.room);
-    cadre.classList.toggle("pl-ratio", !!ratio);
-    if (!ouvert || !planL) { r = (ratio ? cadre : box).getBoundingClientRect(); if (r.width) { planL = r.width; planH = r.height; } }
-    // V2.4 étape piece-tuiles : tuiles à droite du plan (classe pv-cote) : le panneau de commande glisse à leur place, de même largeur : le plan ne change pas
-    var utile = portrait || $("viewLights").classList.contains("pv-cote") ? planL : planL - (APP.tel ? planL * 0.46 : 374);
-    if (ratio && utile > 0 && planH > 0) {
-      // V2.4 étape plan-dimensions : pièce aux dimensions choisies : le plus grand rectangle de ce rapport dans la place (largeur panneau ouvert en paysage :
-      // l'ouverture du panneau ne le change pas), calé à gauche, jamais tourné ; trop petit pour une case de 100 x 105 px par appareil : agrandi en gardant
-      // le rapport, et l'on fait défiler le plan dans son cadre (#plCadre, deux sens) ; la colonne ne défile pas pour lui
-      var fw = utile, fh = planH, k = 1, w, h, c, rg;
-      if (fw / fh > ratio) fw = fh * ratio; else fh = fw / ratio;
-      do { w = Math.round(fw * k); h = Math.round(fh * k); c = Math.max(1, Math.floor(w / 100)); rg = Math.max(1, Math.floor((h - 10) / 105)); k *= 1.1; } while (c * rg < n && k < 60);
-      nCols = c; haut = h; largeur = w;
-      box.style.width = w + "px"; box.style.height = h + "px"; box.style.minHeight = "0";
-      if (portrait) { cadre.style.height = planH + "px"; cadre.style.flexShrink = "0"; }
-      return;
-    }
-    largeur = planL;
-    nCols = Math.max(2, Math.min(8, Math.floor(utile / 100)));
-    haut = Math.max(planH, Math.ceil(n / nCols) * 105 + 10);
-    if (portrait) { box.style.height = haut + "px"; box.style.flexShrink = "0"; }
-    else if (haut > planH) box.style.minHeight = haut + "px";
+
+  // ---------- pièce en volume (étape piece-volume, demande du 28/12) ----------
+  const VOL = APP.volume, ECART = 50; // px au moins entre deux formes hors du mode Organiser (cible de 44 px)
+  let DEFAUT = { l: 5, p: 4, h: 2.5 }, BORNES = { l: [1, 20], p: [1, 20], h: [1.8, 6] };
+  const dimsDe = (room) => (Object.prototype.hasOwnProperty.call(APP.volumes, room) ? APP.volumes[room] : DEFAUT);
+  // Vue de chaque pièce [azimut, élévation], propre à cet appareil (localStorage « vues-pieces »)
+  let vues = {}, orienter = false, rotation = 0;
+  try { vues = JSON.parse(localStorage.getItem("vues-pieces")) || {}; } catch (e) { vues = {}; }
+  if (typeof vues !== "object" || Array.isArray(vues)) vues = {};
+  const vueDe = (room) => VOL.normer(Object.prototype.hasOwnProperty.call(vues, room) ? vues[room] : null);
+  function garderVue(room, v, ecrire) {
+    vues[room] = VOL.normer(v);
+    if (ecrire) try { localStorage.setItem("vues-pieces", JSON.stringify(vues)); } catch (e) { /* stockage indisponible : vue gardée jusqu'au rechargement */ }
   }
-  // Case n de la grille automatique, au centre de la case
-  function autoPos(i) {
-    var rang = haut ? 10500 / haut : 24;
-    return { x: Math.round(1000 * (i % nCols + 0.5) / nCols) / 10, y: Math.min(95, Math.round(10 * rang * (Math.floor(i / nCols) + 0.5)) / 10) };
+  function familleVolume(x) {
+    if (x.type === "d") return x.d.kind === "light" ? "lampe" : "prise";
+    return x.type === "e" ? famille(x.eq) : cleGenre(x.a);
   }
-  function posList(room, liste) {
-    var out = {}, saved = APP.layout[room] || {}, pris = [], cell = 0, i, id, p;
-    liste = liste || elements(room);
-    for (i = 0; i < liste.length; i++) { id = liste[i].id; if (saved[id]) { out[id] = { x: saved[id].x, y: saved[id].y }; if (saved[id].r) out[id].r = saved[id].r; pris.push(out[id]); } }
-    var dx = largeur ? 80 * 100 / largeur : 9, dy = haut ? 80 * 100 / haut : 12; // moins de 80 px d'une forme enregistrée : case prise
-    function libre(q) { for (var j = 0; j < pris.length; j++) if (Math.abs(pris[j].x - q.x) < dx && Math.abs(pris[j].y - q.y) < dy) return false; return true; }
-    for (i = 0; i < liste.length; i++) {
-      id = liste[i].id;
-      if (out[id]) continue;
-      do { p = autoPos(cell++); } while (!libre(p) && cell < 200);
-      out[id] = p; pris.push(p);
-    }
-    return out;
+  // Places en mètres : celles de layout.json (% de la longueur et de la largeur), sinon une place d'office (jamais enregistrée tant qu'un Admin ne déplace rien) ; hauteur d'après la famille
+  let officeCle = "", office = {};
+  function places(room, liste) {
+    const P = dimsDe(room), garde = APP.layout[room] || {}, out = {}, reste = [];
+    liste.forEach((x) => {
+      const f = familleVolume(x), g = garde[x.id];
+      if (g) out[x.id] = { x: g.x * P.l / 100, y: g.y * P.p / 100, z: VOL.hauteur(P, f) }; else reste.push({ id: x.id, famille: f });
+    });
+    const cle = JSON.stringify([P, reste, out]);
+    if (cle !== officeCle) { officeCle = cle; office = VOL.placer(P, reste, Object.keys(out).map((k) => out[k])); }
+    return Object.assign(out, office);
   }
+  // Panneau de commande ouvert ou non, la pièce ne bouge pas : place mesurée panneau fermé, largeur calculée panneau ouvert (paysage : moins le panneau, sauf s'il glisse à la place des
+  // widgets) ; trop d'appareils pour cette place : la pièce grandit et l'on fait défiler son cadre (#plCadre). Portrait : pas plus haute que large.
+  let planL = 0, planH = 0, scene = null;
+  function mesurer(n) {
+    const portrait = window.matchMedia("(orientation: portrait)").matches, vue = $("viewLights"), cadre = $("plCadre");
+    if (!vue.classList.contains("q-ouvert") || !planL) { const r = cadre.getBoundingClientRect(); if (r.width) { planL = r.width; planH = r.height; } }
+    let w = portrait || vue.classList.contains("pv-cote") ? planL : planL - (APP.tel ? planL * 0.46 : 374), h = portrait ? Math.min(planH, w * 1.02) : planH;
+    if (portrait) { cadre.style.height = Math.round(h) + "px"; cadre.style.flex = "none"; }
+    const f = Math.sqrt(Math.max(1, n * ECART * ECART * 1.5 / (w * h * 0.5)));
+    return { w: Math.round(w * f), h: Math.floor(h * f) };
+  }
+  function rendreVolume(box, v, org) {
+    const t = mesurer(v.length), P = dimsDe(APP.room), pl = places(APP.room, v);
+    box.style.width = t.w + "px"; box.style.height = t.h + "px";
+    scene = { room: APP.room, P, org, w: t.w, h: t.h, cam: null, formes: v.map((x) => ({ x, id: x.id, el: tile(x), q: pl[x.id] })) };
+    scene.formes.forEach((f) => { if (org) attachDrag(f.el, f); box.appendChild(f.el); });
+    // tailles des textes mesurées une fois : la vue tourne ensuite sans aucune mesure
+    const zone = document.createRange();
+    scene.formes.forEach((f) => { f.textes = [".bname", ".bpiece"].map((c) => { const e = f.el.querySelector(c); if (!e) return null; zone.selectNodeContents(e); const r = zone.getBoundingClientRect(); return { e, w: r.width, h: r.height, nom: c === ".bname" }; }).filter(Boolean); });
+    poser();
+  }
+  const choisi = (id) => !!(APP.sel[id] || APP.selEq[id] || choisie === id);
+  // Pose la pièce et ses formes d'après la vue : bulles, puis noms et valeurs, cachés quand ils toucheraient une forme ou un texte déjà posé (jamais le nom d'une forme choisie), puis dessin
+  function poser() {
+    const S = scene, box = $("tiles"), cam = S.cam = VOL.camera(S.P, vueDe(S.room), S.w, S.h), F = S.formes, rangs = F.map((f, i) => i);
+    let pts = F.map((f) => cam.p(f.q.x, f.q.y, f.q.z));
+    if (!S.org) pts = VOL.ecarter(pts, ECART, S.w, S.h); // mode Organiser : chaque forme à sa vraie place
+    rangs.slice().sort((a, b) => cam.prof(F[a].q.x, F[a].q.y) - cam.prof(F[b].q.x, F[b].q.y)).forEach((i, n) => { const y = F[i].el.style; y.left = pts[i][0].toFixed(1) + "px"; y.top = pts[i][1].toFixed(1) + "px"; y.zIndex = n + 1 + (choisi(F[i].id) ? F.length : 0); }); // la plus proche devant, une forme choisie au-dessus de toutes
+    const poses = [], touche = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], rond = pts.map((p) => [p[0] - 22, p[1] - 22, p[0] + 22, p[1] + 22]);
+    const bas = pts.map((p) => p[1]), ordre = rangs.sort((a, b) => choisi(F[b].id) - choisi(F[a].id));
+    for (const nom of [true, false]) ordre.forEach((i) => F[i].textes.filter((t) => t.nom === nom).forEach((t) => {
+      const p = pts[i], g = Math.max(2, Math.min(S.w - t.w - 2, p[0] - t.w / 2)), y = nom ? p[1] - 25 - t.h : p[1] + 23, r = [g, y, g + t.w, y + t.h];
+      const cache = !(nom && choisi(F[i].id)) && (y < 0 || y + t.h > S.h || rond.some((k, j) => j !== i && touche(r, k)) || poses.some((k) => touche(r, k)));
+      t.e.style.visibility = cache ? "hidden" : ""; t.e.style.transform = "translateX(" + (g + t.w / 2 - p[0]).toFixed(1) + "px)";
+      if (!cache) { poses.push(r); if (!nom) bas[i] = y + t.h + 2; }
+    }));
+    const halos = F.filter((f) => f.x.type === "d" && f.x.d.kind === "light" && f.x.d.isOn === true && f.x.d.reachable).map((f) => { const d = f.x.d; return { x: f.q.x, y: f.q.y, z: f.q.z, couleur: APP.colorOf(true, d.colorMode, d.hue, d.sat, d.temp), force: 0.35 + 0.65 * (d.level === null || d.level === undefined ? 100 : d.level) / 100 }; });
+    // trait du pied : de la forme, ou du bas de sa valeur affichée, jusqu'au sol
+    const fils = F.map((f, i) => { const a = cam.p(f.q.x, f.q.y, 0), b = pts[i], u = bas[i] > b[1] ? Math.min(1, (bas[i] - b[1]) / Math.max(1, a[1] - b[1])) : 0; return { id: f.id, x: f.q.x, y: f.q.y, z: f.q.z, bout: [b[0] + (a[0] - b[0]) * u, b[1] + (a[1] - b[1]) * u], sel: choisi(f.id), couvert: bas[i] > b[1] && a[1] > b[1] && a[1] < bas[i] + 2 }; });
+    const svg = VOL.dessin(S.P, cam, { halos, cotes: S.org, fils }), vieux = box.querySelector(".vo-svg");
+    if (vieux) vieux.replaceWith(svg); else box.prepend(svg);
+  }
+  // Forme déplacée (doigt, clavier) : elle seule et son pied suivent
+  function suivreForme(f) {
+    const p = scene.cam.p(f.q.x, f.q.y, f.q.z), g = $("tiles").querySelector('[data-fil="' + CSS.escape(f.id) + '"]');
+    f.el.style.left = p[0].toFixed(1) + "px"; f.el.style.top = p[1].toFixed(1) + "px";
+    if (g) VOL.tendre(g, scene.cam, f.q);
+  }
+  // Point de l'écran -> place (m) à la hauteur de la forme, gardée dans la pièce ; collée au mur s'il est tout près (sauf au clavier : un pas de 10 px ne quitterait jamais le mur)
+  function viser(f, px, py, libre) { const q = scene.cam.inv(px, py, f.q.z), c = VOL.caler(scene.P, q[0], q[1], libre); f.q = { x: c[0], y: c[1], z: f.q.z }; }
+
   function saveRoom(room, pos) {
     APP.api("POST", "/api/layout", { room: room, positions: pos }, function (err) {
       if (err) APP.banner("Positions non enregistrées : " + err, "err");
     });
   }
-  function pivoter(room, id) {
-    var pos = posList(room);
-    if (pos[id].r) delete pos[id].r; else pos[id].r = 90;
-    APP.layout[room] = pos;
-    saveRoom(room, pos);
-    APP.render();
-  }
-
   // Étape ergonomie : placer sans glisser : toucher une forme la choisit (choisie), toucher ensuite sa place sur le plan l'y pose ; au clavier, les flèches la déplacent de 10 px
   // (id gardé jusqu'à la sortie du mode, au changement de pièce ou à un second appui sur la même forme)
   var choisie = null, surForme = false;
-  function placer(room, id, x, y) {
-    var pos = posList(room), r = (pos[id] || {}).r;
-    pos[id] = { x: Math.round(Math.max(7, Math.min(93, x)) * 10) / 10, y: Math.round(Math.max(10, Math.min(90, y)) * 10) / 10 };
-    if (r) pos[id].r = r;
-    APP.layout[room] = pos;
-    saveRoom(room, pos);
+  // Places de toutes les formes affichées enregistrées (celles d'office comprises : elles ne bougent plus) ; appareils absents en ce moment et ancien « r » gardés, 80 au plus (serveur)
+  function enregistrerPlaces() {
+    const S = scene, avant = APP.layout[S.room] || {}, pos = {}, pc = (v, n) => Math.round(Math.max(0, Math.min(100, v / n * 100)) * 10) / 10;
+    S.formes.slice(0, 80).forEach((f) => { pos[f.id] = { x: pc(f.q.x, S.P.l), y: pc(f.q.y, S.P.p) }; if (avant[f.id] && avant[f.id].r) pos[f.id].r = avant[f.id].r; });
+    Object.keys(avant).forEach((k) => { if (!pos[k] && Object.keys(pos).length < 80) pos[k] = avant[k]; });
+    APP.layout[S.room] = pos;
+    saveRoom(S.room, pos);
   }
-  function auClavier(w, id) {
-    var b = w.querySelector(".bubble") || w;
+  function auClavier(w, f) {
+    var id = f.id, b = w.querySelector(".bubble") || w;
     b.tabIndex = 0; b.setAttribute("aria-pressed", choisie === id ? "true" : "false");
     b.onkeydown = function (e) {
-      var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], r, p, f;
+      var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], p, n;
       if (e.key === "Enter" || e.key === " ") d = [0, 0];
       if (!d) return;
       e.preventDefault(); e.stopPropagation();
       if (d[0] || d[1]) {
-        choisie = id; r = $("tiles").getBoundingClientRect(); p = posList(APP.room)[id];
-        placer(APP.room, id, p.x + d[0] * 1000 / r.width, p.y + d[1] * 1000 / r.height);
+        choisie = id; p = scene.cam.p(f.q.x, f.q.y, f.q.z);
+        viser(f, p[0] + d[0] * 10, p[1] + d[1] * 10, true); enregistrerPlaces();
       } else choisie = choisie === id ? null : id;
       APP.render();
-      f = $("tiles").querySelector('.bub[data-place="' + CSS.escape(id) + '"]'); // forme reconstruite : le focus y revient
-      if (f) (f.querySelector(".bubble") || f).focus({ preventScroll: true });
+      n = $("tiles").querySelector('.bub[data-place="' + CSS.escape(id) + '"]'); // forme reconstruite : le focus y revient
+      if (n) (n.querySelector(".bubble") || n).focus({ preventScroll: true });
     };
   }
   $("tiles").addEventListener("pointerdown", function (e) { surForme = !!(e.target.closest && e.target.closest(".bub")); });
   $("tiles").addEventListener("click", function (e) {
-    if (!choisie || surForme || !APP.organize || !$("tiles").classList.contains("org")) return;
-    var r = $("tiles").getBoundingClientRect(), id = choisie;
+    if (!choisie || surForme || vueBougee || !APP.organize || !$("tiles").classList.contains("org")) return;
+    const r = $("tiles").getBoundingClientRect(), f = scene.formes.filter((x) => x.id === choisie)[0];
     choisie = null;
-    placer(APP.room, id, (e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100);
+    if (f) { viser(f, e.clientX - r.left, e.clientY - r.top); enregistrerPlaces(); }
     APP.render();
   });
   function aidePlan(org, v) {
@@ -281,46 +295,85 @@
     if (!org || !APP.admin()) choisie = null;
     for (i = 0; choisie && i < v.length; i++) if (v[i].id === choisie) x = v[i];
     if (!x) choisie = null;
-    a.style.display = org ? "" : "none";
-    var t = x ? "« " + nomDe(x) + " » : touchez sa nouvelle place sur le plan." : "Glissez une forme, ou touchez-la puis touchez sa nouvelle place. ✓ : terminer.";
-    if (org && a.textContent !== t) a.textContent = t;
+    a.style.display = org || orienter ? "" : "none";
+    var t = orienter ? "Glissez le doigt sur la pièce pour l'orienter. Cube : terminer." : x ? "« " + nomDe(x) + " » : touchez sa nouvelle place sur le plan." : "Glissez une forme, ou touchez-la puis touchez sa nouvelle place. ✓ : terminer.";
+    if (a.textContent !== t) a.textContent = t;
   }
 
-  function attachDrag(w, id) {
+  function attachDrag(w, f) {
+    const id = f.id;
     w.setAttribute("data-place", id);
     if (choisie === id) w.classList.add("choisie");
-    auClavier(w, id);
+    auClavier(w, f);
     w.onpointerdown = function (e) {
       if (e.pointerType === "mouse" && e.button !== 0) return;
-      if (e.target && e.target.closest && e.target.closest(".brot")) return; // bouton pivoter
-      var room = APP.room, r = $("tiles").getBoundingClientRect(), moved = false, nx = 0, ny = 0, x0 = e.clientX, y0 = e.clientY;
+      const p = scene.cam.p(f.q.x, f.q.y, f.q.z), x0 = e.clientX, y0 = e.clientY;
+      let moved = false;
       APP.dragging = true;
-      w.className += " drag";
+      w.classList.add("drag");
       try { w.setPointerCapture(e.pointerId); } catch (x) {}
       w.onpointermove = function (ev) {
-        if (!moved && Math.abs(ev.clientX - x0) < 6 && Math.abs(ev.clientY - y0) < 6) return; // doigt posé : un appui, pas un glisser
-        var G = 10, px = Math.round((ev.clientX - r.left) / G) * G, py = Math.round((ev.clientY - r.top) / G) * G;
-        nx = Math.max(7, Math.min(93, px / r.width * 100));
-        ny = Math.max(10, Math.min(90, py / r.height * 100));
-        w.style.left = nx + "%"; w.style.top = ny + "%"; moved = true;
+        const dx = ev.clientX - x0, dy = ev.clientY - y0;
+        if (!moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return; // doigt posé : un appui, pas un glisser
+        moved = true; viser(f, p[0] + dx, p[1] + dy); suivreForme(f);
       };
       w.onpointerup = w.onpointercancel = function (ev) {
         w.onpointermove = null; w.onpointerup = null; w.onpointercancel = null;
         APP.dragging = false;
-        if (moved) {
-          choisie = null; placer(room, id, nx, ny);
-        } else if (ev && ev.type === "pointerup") choisie = choisie === id ? null : id;
+        if (moved) { choisie = null; enregistrerPlaces(); }
+        else if (ev && ev.type === "pointerup") choisie = choisie === id ? null : id;
         APP.render();
       };
       if (e.preventDefault) e.preventDefault();
     };
   }
-  var ICON_PIVOT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
+  // Vue de la pièce (demande du 28/12) : « Orienter » (cube) : le doigt glissé sur la pièce la fait tourner et l'incline, un appui choisit toujours une forme ; « Tourner » : un quart de tour.
+  // Vue gardée par pièce sur cet appareil ; aucun rôle exigé (affichage seul). Quitté : même bouton, autre pièce, liste.
+  let vueBougee = false;
+  function vueDirecte() { if (scene && scene.room === APP.room && $("tiles").classList.contains("vol")) poser(); }
+  function majOrienter(actif) {
+    orienter = actif;
+    $("plOrienter").classList.toggle("sel", orienter); $("plOrienter").setAttribute("aria-pressed", orienter ? "true" : "false");
+    $("tiles").classList.toggle("oriente", orienter);
+  }
+  $("plOrienter").onclick = function () { majOrienter(!orienter); APP.render(); };
+  $("plOrienter").onkeydown = function (e) {
+    const d = { ArrowLeft: [5, 0], ArrowRight: [-5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key], v = vueDe(APP.room);
+    if (!orienter || !d) return;
+    e.preventDefault(); garderVue(APP.room, [v[0] + d[0], v[1] + d[1]], true); vueDirecte();
+  };
+  $("plTourner").onclick = function () {
+    if (rotation) return;
+    const room = APP.room, v = vueDe(room), t0 = performance.now(), duree = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320;
+    (function pas() {
+      const u = duree ? Math.min(1, (performance.now() - t0) / duree) : 1, fini = u >= 1 || APP.room !== room;
+      garderVue(room, [v[0] + 90 * (fini ? 1 : u * u * (3 - 2 * u)), v[1]], fini); vueDirecte();
+      rotation = fini ? 0 : requestAnimationFrame(pas);
+    })();
+  };
+  (function () {
+    const box = $("tiles"); let g = null, image = 0;
+    box.addEventListener("pointerdown", function (e) {
+      vueBougee = false;
+      if (!orienter || g || !box.classList.contains("vol") || (e.pointerType === "mouse" && e.button !== 0) || (APP.organize && e.target.closest(".bub"))) return;
+      g = { id: e.pointerId, x: e.clientX, y: e.clientY, v: vueDe(APP.room), room: APP.room };
+    });
+    box.addEventListener("pointermove", function (e) {
+      if (!g || g.id !== e.pointerId) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      if (!vueBougee && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (!vueBougee) { vueBougee = true; APP.dragging = true; try { box.setPointerCapture(e.pointerId); } catch (x) { /* pointeur déjà levé */ } }
+      garderVue(g.room, [g.v[0] - dx * 0.4, g.v[1] + dy * 0.3], false);
+      if (!image) image = requestAnimationFrame(function () { image = 0; vueDirecte(); });
+    });
+    function fin(e) { if (!g || g.id !== e.pointerId) return; if (vueBougee) { APP.dragging = false; garderVue(g.room, vueDe(g.room), true); } g = null; }
+    box.addEventListener("pointerup", fin); box.addEventListener("pointercancel", fin);
+  })();
 
   // Sélection quittée en changeant de pièce, de catégorie ou de vue (le panneau suit la sélection)
   var lieu = "";
   // V2.4 étape plan-defilement (demande du 05/12) : le plan est reconstruit à chaque rendu (appui sur une forme, relecture) : la position de défilement du cadre
-  // (pièce à dimensions) et de la colonne est relevée avant et rendue après, dans la même pièce ; changer de pièce, de catégorie ou de vue repart du haut
+  // (pièce agrandie) et de la colonne est relevée avant et rendue après, dans la même pièce ; changer de pièce, de catégorie ou de vue repart du haut
   var defile = { ici: "", cx: 0, cy: 0, col: 0 };
   function renderTiles() {
     var cadre = $("plCadre"), col = cadre.parentNode, ici0 = APP.view + "|" + APP.room + "|" + (APP.cat || "");
@@ -330,17 +383,18 @@
     if (garde) { cadre.scrollLeft = garde.cx; cadre.scrollTop = garde.cy; col.scrollTop = garde.col; }
   }
   function renderTiles0() {
-    var box = $("tiles"); box.replaceChildren(); box.style.height = ""; box.style.minHeight = ""; box.style.flexShrink = ""; box.style.width = ""; box.style.flex = ""; $("plCadre").style.height = ""; $("plCadre").style.flexShrink = ""; $("plCadre").classList.remove("pl-ratio");
+    var box = $("tiles"); box.replaceChildren(); box.style.height = ""; box.style.width = ""; $("plCadre").style.height = ""; $("plCadre").style.flex = ""; $("plCadre").classList.remove("pl-vol"); scene = null;
     var ici = APP.view + "|" + APP.room + "|" + (APP.cat || "");
-    if (ici !== lieu) { if (lieu) APP.selVider(); lieu = ici; }
+    if (ici !== lieu) { if (lieu) APP.selVider(); lieu = ici; if (orienter) majOrienter(false); }
     suivre(pieceAffichee());
-    var flow = (APP.room === "all" || !!APP.cat), v = elements(APP.room), i, w, bb, pos, p, org = APP.organize && !flow;
+    var flow = (APP.room === "all" || !!APP.cat), v = elements(APP.room), i, bb, org = APP.organize && !flow;
     // Étape piece-entete (demande du 10/12) : ligne du haut flèche de retour, « Widgets » (pieces-tuiles.js), affichage Plan | Liste (deux segments, tablette
     // comme smartphone) ; titre « Plan » (plan choisi) avec le crayon au bout de la ligne, pour le plan seulement ; commandes du plan sous ce titre (#plCmd) :
     // Tout sélectionner, Aucune, compteur ; en mode Organiser : dimensions et Réinitialiser à leur place. Liste : commandes de la sélection multiple seulement.
-    var piece = !flow, liste = flow ? !!APP.tel : !APP.telPlan;
-    if (liste || !piece) org = false;
-    box.className = "tiles " + (flow ? "flow" : "abs") + (org ? " org" : "");
+    // Étape piece-volume : « Autres » n'est pas une pièce : ses appareils en vrac (bulles à la suite), sans volume, ni titre, ni mode Organiser
+    var piece = !flow, liste = flow ? !!APP.tel : !APP.telPlan, volume = piece && APP.room !== "none";
+    if (liste || !volume) { org = false; if (orienter) majOrienter(false); }
+    box.className = "tiles " + (volume ? "abs vol" : "flow") + (org ? " org" : "") + (orienter ? " oriente" : "");
     $("orgBtn").innerHTML = org ? ICON_OK : ICON_CRAYON;
     $("orgBtn").classList.toggle("sel", !!org);
     $("orgBtn").title = org ? "Terminer" : "Organiser le plan";
@@ -351,8 +405,7 @@
     if (org && !dimsPiece) remplirDims(); // champs remplis à l'entrée du mode (jamais pendant la saisie)
     dimsPiece = org ? APP.room : null;
     $("plDims").style.display = org ? "" : "none";
-    $("plDimLibre").style.display = ratioPiece(APP.room) ? "" : "none";
-    $("plTete").style.display = piece && v.length && !liste ? "" : "none";
+    $("plTete").style.display = volume && v.length && !liste ? "" : "none";
     $("plTete").classList.toggle("pl-org", !!org);
     // Étape piece-retour (demande du 06/12) : flèche de retour (écran précédent de la pile, comme le Retour d'Android, sinon l'accueil) ; la barre reste montrée
     // dans une pièce sans appareil, réduite à ce bouton et à « Widgets » (classe pl-vide)
@@ -369,27 +422,10 @@
       return;
     }
     if (liste) { box.className = "tiles tl-liste"; listeTel(box, flow ? visible() : v); return; }
-    if (!flow) mesurer(box, v.length);
-    pos = flow ? null : posList(APP.room, v);
-    for (i = 0; i < v.length; i++) {
-      w = tile(v[i]);
-      if (!flow) {
-        p = pos[v[i].id]; w.style.left = p.x + "%"; w.style.top = p.y + "%";
-        if (p.r && plat(v[i])) w.classList.add("brot90");
-      }
-      if (org && APP.admin()) {
-        bb = w.querySelector(".bubble"); if (bb) { bb.onclick = null; bb.disabled = false; }
-        if (plat(v[i])) {
-          var rb = el("button", "brot", ""), id = v[i].id;
-          rb.type = "button"; rb.innerHTML = ICON_PIVOT; rb.title = "Pivoter";
-          rb.setAttribute("aria-label", "Pivoter " + nomDe(v[i]));
-          rb.onclick = (function (k) { return function (e) { e.stopPropagation(); pivoter(APP.room, k); }; })(id);
-          w.querySelector(".bforme").appendChild(rb);
-        }
-        attachDrag(w, v[i].id);
-      }
-      box.appendChild(w);
-    }
+    if (!volume) { for (i = 0; i < v.length; i++) box.appendChild(tile(v[i])); return; }
+    $("plCadre").classList.add("pl-vol");
+    rendreVolume(box, v, org && APP.admin());
+    if (org && APP.admin()) for (i = 0; i < scene.formes.length; i++) { bb = scene.formes[i].el.querySelector(".bubble"); if (bb) { bb.onclick = null; bb.disabled = false; } }
   }
 
   // V1.6, smartphone (APP.tel) : liste des appareils par défaut (une ligne de 56 px : type, nom, état, interrupteur ON/OFF à droite) ; bouton Liste / Plan
@@ -512,29 +548,28 @@
   $("plVuePlan").onclick = function () { choisirVue(true); };
   $("plVueListe").onclick = function () { choisirVue(false); };
 
-  // V2.4 étape plan-dimensions : dimensions de la pièce dans le titre du plan, en mode Organiser : deux valeurs sans unité (largeur × hauteur), seul leur
-  // rapport est gardé par le serveur (POST /api/plans, Admin ; 55 × 11 revient en 5 × 1) ; « Libre » : plan sur toute la place
-  var dimsPiece = null, dimsEnvoi = false;
-  function nb(x) { return String(Math.round(x * 100) / 100).replace(".", ","); }
-  function lireNb(t) { var v = Number(String(t).trim().replace(",", ".")); return String(t).trim() && isFinite(v) && v > 0 ? v : null; }
-  function remplirDims() { var r = ratioPiece(APP.room); $("plLarg").value = r ? (r >= 1 ? nb(r) : "1") : ""; $("plHaut").value = r ? (r >= 1 ? "1" : nb(1 / r)) : ""; }
-  function envoyerDims(libre) {
-    var room = APP.room, l = lireNb($("plLarg").value), h = lireNb($("plHaut").value);
-    if (dimsEnvoi) return;
-    if (!libre && (l === null || h === null)) { APP.banner("Dimensions : deux nombres plus grands que 0 (largeur × hauteur, dans l'unité de votre choix).", "warn"); return; }
+  // Dimensions de la pièce en mètres (longueur × largeur × hauteur), sous le titre du plan en mode Organiser : enregistrées dès qu'un champ est quitté ou validé (POST /api/volumes, Admin)
+  var dimsPiece = null, dimsEnvoi = false, dimsEncore = false, CHAMPS = { l: "plLong", p: "plLarg", h: "plHaut" };
+  const nb = (x) => String(Math.round(x * 100) / 100).replace(".", ",");
+  const lireNb = (t) => { const v = Number(String(t).trim().replace(",", ".")); return String(t).trim() && isFinite(v) ? v : null; };
+  function remplirDims() { const P = dimsDe(APP.room); for (const k in CHAMPS) $(CHAMPS[k]).value = nb(P[k]); }
+  function envoyerDims() {
+    const room = APP.room, avant = dimsDe(room), d = {};
+    let faux = "";
+    for (const k in CHAMPS) { d[k] = lireNb($(CHAMPS[k]).value); if (d[k] === null || d[k] < BORNES[k][0] || d[k] > BORNES[k][1]) faux = faux || k; }
+    if (dimsEnvoi) { dimsEncore = true; return; } // champs relus à la réponse : un second changement n'est jamais perdu
+    if (faux) { remplirDims(); APP.banner({ l: "Longueur", p: "Largeur", h: "Hauteur" }[faux] + " de la pièce : de " + nb(BORNES[faux][0]) + " à " + nb(BORNES[faux][1]) + " m.", "warn"); return; }
+    if (["l", "p", "h"].every((k) => d[k] === avant[k])) return;
     dimsEnvoi = true;
-    APP.api("POST", "/api/plans", { room: room, largeur: libre ? null : l, hauteur: libre ? null : h }, function (err, d) {
-      dimsEnvoi = false;
-      if (err || !d || !d.plans) { APP.banner("Dimensions non enregistrées : " + (err || "réponse illisible."), "err"); return; }
-      APP.plans = d.plans; planL = 0;
-      if (APP.room === room) remplirDims();
-      APP.banner((libre ? "Plan sur toute la place." : "Plan au rapport " + $("plLarg").value + " × " + $("plHaut").value + (Math.abs(d.ratio - l / h) > 0.01 ? " (le plus allongé possible)." : ".")) + " Formes mal placées : « Réinitialiser ».", "ok");
-      APP.render();
+    APP.api("POST", "/api/volumes", { room: room, l: d.l, p: d.p, h: d.h }, function (err, r) {
+      const encore = dimsEncore && APP.room === room; dimsEnvoi = dimsEncore = false;
+      if (err || !r || !r.volumes) { APP.banner("Dimensions non enregistrées : " + (err || "réponse illisible."), "err"); return; }
+      APP.volumes = r.volumes; APP.render();
+      if (encore) envoyerDims();
+      else if (APP.room === room && !Object.keys(CHAMPS).some((k) => document.activeElement === $(CHAMPS[k]))) remplirDims();
     });
   }
-  $("plDimOk").onclick = function () { envoyerDims(false); };
-  $("plDimLibre").onclick = function () { envoyerDims(true); };
-  $("plLarg").onkeydown = $("plHaut").onkeydown = function (e) { if (e.key === "Enter") envoyerDims(false); };
+  Object.keys(CHAMPS).forEach((k) => { $(CHAMPS[k]).onchange = envoyerDims; });
   $("orgBtn").onclick = function () {
     APP.organize = !APP.organize;
     APP.banner("", ""); // consigne : ligne #plAide (aidePlan), jamais un bandeau par-dessus le plan
@@ -544,7 +579,7 @@
   (function () {
     var box = $("tiles"), t = null, x0 = 0, y0 = 0, fait = false;
     function stop() { clearTimeout(t); t = null; }
-    function vide(e) { return !APP.organize && APP.admin() && box.classList.contains("abs") && !box.classList.contains("org") && !(e.target.closest && e.target.closest(".bub")); }
+    function vide(e) { return !APP.organize && APP.admin() && box.classList.contains("vol") && !box.classList.contains("org") && !orienter && !(e.target.closest && e.target.closest(".bub")); }
     box.addEventListener("pointerdown", function (e) {
       fait = false; stop(); if (!vide(e) || (e.button && e.button !== 0)) return;
       x0 = e.clientX; y0 = e.clientY;
@@ -560,7 +595,7 @@
   if (boutonAide) { boutonAide.style.display = "none"; $("plCmd").appendChild(boutonAide); }
   $("orgReset").onclick = function () {
     var piece = APP.room;
-    APP.confirmer({ titre: "Disposition automatique", texte: "Remettre les bulles de cette pièce en disposition automatique ?", ok: "Remettre" }, function () {
+    APP.confirmer({ titre: "Disposition automatique", texte: "Remettre les appareils de cette pièce à leur place automatique ?", ok: "Remettre" }, function () {
       delete APP.layout[piece];
       saveRoom(piece, {});
       APP.render();
