@@ -1,15 +1,15 @@
-// @zone plan | Portes et fenêtres de la pièce en volume (étape ouvertures, demande du 28/12) : place le long d'un mur, dessin SVG et vignettes, sans état (APP.baies) ; édition : meubles-edition.js.
-// Ouverture {t, m, x, l, h} : t porte | fenetre, m mur 0 à 3 (volume.js), x en % de la place LIBRE du mur (0 et 100 : dans un angle, elle y reste quand la pièce ou l'ouverture change),
-// l largeur et h hauteur en mètres. Porte : posée au sol ; fenêtre : haut à 2,15 m, donc porte-fenêtre dès 2,15 m de hauteur. Mur du premier plan (pas dessiné) : son seuil, au sol.
+// @zone plan | Portes et fenêtres de la pièce en volume (étapes ouvertures et porte-fenetre, demandes des 28 et 29/12) : place le long d'un mur, dessin SVG et vignettes, sans état (APP.baies) ; édition : meubles-edition.js.
+// Ouverture {t, m, x, l, h} : t porte | portefenetre | fenetre, m mur 0 à 3 (volume.js), x en % de la place LIBRE du mur (0 et 100 : dans un angle, elle y reste quand la pièce ou l'ouverture change),
+// l largeur et h hauteur en mètres. Porte et porte-fenêtre : posées au sol ; fenêtre : haut à 2,15 m, donc jusqu'au sol dès 2,15 m de hauteur. Mur du premier plan (pas dessiné) : son seuil, au sol.
 (function () {
   "use strict";
   const V = APP.volume, borne = (v, a, b) => Math.max(a, Math.min(b, v)), CENT = 100, HAUT = 2.15, MARGE = 0.05;
-  const CATALOGUE = { porte: { nom: "Porte", l: 0.9, h: 2.05 }, fenetre: { nom: "Fenêtre", l: 1.4, h: 1.25 } };
+  const CATALOGUE = { porte: { nom: "Porte", l: 0.9, h: 2.05, sol: true }, portefenetre: { nom: "Porte-fenêtre", l: 1.4, h: 2.15, sol: true }, fenetre: { nom: "Fenêtre", l: 1.4, h: 1.25 } };
   const type = (o) => (Object.prototype.hasOwnProperty.call(CATALOGUE, o.t) ? CATALOGUE[o.t] : null);
 
   // Telle qu'elle tient dans le mur : a à b le long du mur, z0 à z1 en hauteur
   function place(P, o) {
-    const n = V.longueur(P, o.m), l = Math.min(o.l, n), a = (n - l) * o.x / CENT, max = P.h - MARGE, h = Math.min(o.h, max), z1 = o.t === "porte" ? h : Math.min(max, Math.max(HAUT, h));
+    const n = V.longueur(P, o.m), l = Math.min(o.l, n), a = (n - l) * o.x / CENT, max = P.h - MARGE, h = Math.min(o.h, max), z1 = (type(o) || {}).sol ? h : Math.min(max, Math.max(HAUT, h));
     return { a, b: a + l, z0: z1 - h, z1 };
   }
   const pc = (P, o, c) => { const l = Math.min(o.l, V.longueur(P, o.m)), j = V.longueur(P, o.m) - l; return j < 0.01 ? 50 : Math.round(borne(c - l / 2, 0, j) / j * 1e4) / CENT; }; // milieu voulu (m) -> x
@@ -50,13 +50,14 @@
     const pt = (o, t, z) => cam.p(...V.surMur(P, o.m, t, z)), xy = (q) => q.map((v) => v.toFixed(1)).join(",");
     const g = liste.map((o, i) => {
       if (!type(o)) return null;
-      const k = place(P, o), f = [], fen = o.t === "fenetre";
+      const k = place(P, o), f = [], fen = o.t !== "porte", pf = o.t === "portefenetre";
       if (cam.fond(o.m)) {
         f.push(V.svg("polygon", { class: fen ? "vo-vitre" : "vo-battant", points: [[k.a, k.z0], [k.b, k.z0], [k.b, k.z1], [k.a, k.z1]].map((q) => xy(pt(o, q[0], q[1]))).join(" ") }));
         const n = Math.max(1, Math.round((k.b - k.a) / 0.7)); let d = "";
         for (let j = 1; fen && j < n; j++) { const t = k.a + (k.b - k.a) * j / n; d += "M" + xy(pt(o, t, k.z0)) + "L" + xy(pt(o, t, k.z1)); }
+        if (pf) { const z = Math.min(0.4, k.z1 / 4); d += "M" + xy(pt(o, k.a, z)) + "L" + xy(pt(o, k.b, z)); } // traverse basse : une porte vitrée, pas une fenêtre
         if (d) f.push(V.svg("path", { class: "vo-croisee", d }));
-        if (!fen) { const c = pt(o, k.b - Math.min(0.12, (k.b - k.a) / 4), Math.min(1, k.z1 / 2)); f.push(V.svg("circle", { class: "vo-poignee", cx: c[0].toFixed(1), cy: c[1].toFixed(1), r: 2 })); }
+        if (!fen || pf) { const c = pt(o, (pf && n > 1 ? k.a + (k.b - k.a) * Math.ceil(n / 2) / n : k.b) - Math.min(0.12, (k.b - k.a) / 4), Math.min(1, k.z1 / 2)); f.push(V.svg("circle", { class: "vo-poignee", cx: c[0].toFixed(1), cy: c[1].toFixed(1), r: 2 })); }
       } else f.push(V.svg("path", { class: "vo-seuil" + (fen ? " vo-seuil-f" : ""), d: "M" + xy(pt(o, k.a, 0)) + "L" + xy(pt(o, k.b, 0)) }));
       return V.svg("g", { class: "vo-ouverture" + (i === choisi ? " vo-choisi" : ""), "data-ouverture": i }, f);
     }).filter(Boolean);

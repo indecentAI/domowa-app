@@ -107,6 +107,11 @@
     }
     return q;
   }
+  // Vue 3D presque de dessus : places q [{x, y, z (m)}] à moins de min mètres écartées une fois pour toutes dans la pièce (vue de dessus de référence), puis rendues à l'écran : elles tournent avec elle, sans glisser
+  function ecarterDessus(P, cam, q, min) {
+    const ref = camera(P, [0, 90], cam.w, cam.h), l = ecarter(q.map((c) => ref.p(c.x, c.y, 0)), min * ref.k, cam.w, cam.h);
+    return l.map((c, i) => { const v = ref.inv(c[0], c[1], 0); return cam.p(v[0], v[1], q[i].z); });
+  }
   // Vue 2D (étape vue-2d) : formes dégagées avec leurs textes. boites : [gauche, haut, droite, bas] px pris autour de chaque point ; une forme que rien ne touche reste à sa place, les autres vont
   // l'une après l'autre à la place libre la plus proche de la leur, dans w x h (plus de place : la forme seule, sans ses textes) ; de plusieurs ordres, celui qui déplace le moins.
   // Place libre la plus proche : toujours au bord d'une forme déjà posée (ou sur place) : seuls ces bords sont essayés, du plus près au plus loin. Dernier résultat gardé (rendu sans changement).
@@ -145,6 +150,6 @@
   const nb = (x) => String(Math.round(x * 100) / 100).replace(".", ",");
   const lireNb = (t) => { const v = Number(String(t).trim().replace(",", ".")); return String(t).trim() && isFinite(v) ? v : null; }; // virgule admise ; vide ou illisible : null
 
-  APP.volume = { nb, lireNb, svg, VUE, camera, longueur, surMur, dessin, tendre, placer, ecarter, degager, caler, hauteur, mural, normer, dessus, MARGES_2D };
+  APP.volume = { nb, lireNb, svg, VUE, camera, longueur, surMur, dessin, tendre, placer, ecarter, ecarterDessus, degager, caler, hauteur, mural, normer, dessus, MARGES_2D };
 })();
 // FIN

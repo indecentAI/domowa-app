@@ -19,23 +19,31 @@
   const points = (l) => l.map((q) => f1(q[0]) + "," + f1(q[1])).join(" "), poly = (cls, l) => '<polygon class="fo-' + cls + '" points="' + points(l) + '"/>';
   const matiere = (m, g) => '<g class="fo-' + m + '">' + g + "</g>"; // --m : couleur de la matière (formes.css)
 
+  // Vu de dos (étape pieces-fixes, demande du 29/12 : un appareil reste fixe dans la pièce quand la vue tourne) : les volumes, dessinés du fond vers l'avant pour une vue de face, sont rendus par fin() dans leur ordre
+  // vu de derrière (APP.mobilier.ordonner, en cm) ; un dessin à plat de la face avant ne se voit plus, dos(g) dessine celui de l'arrière.
   // Crayon : cam (volume.js) ; o : {x, y, z (m), r (quart de tour), s (échelle), pose (posé sur quelque chose : ombre)}
   let serie = 0;
   function crayon(cam, o) {
     const s = o.s / 100, k = cam.k * s, S = cam.aplat;
     const pt = (x, y, z) => { const q = tourner(x * s, y * s, o.r); return cam.p(o.x + q[0], o.y + q[1], o.z + z * s); }, vers = (x, y) => { const q = tourner(x, y, o.r); return cam.vers(q[0], q[1]); };
+    const verso = vers(0, 1) < -1e-6, fonds = [], pieces = [], INF = 1e3;
+    const piece = (b, t) => { if (!verso) return t; if (b) pieces.push({ b, t }); else fonds.push(t); return ""; }; // b : boîte [x0, y0, z0, x1, y1, z1] ; sans boîte (ombre, lueur) : dessous
+    const boite = (l, q) => { const o2 = []; for (const f of [Math.min, Math.max]) for (const i of [0, 1, 2]) o2.push(f(...l.map((v) => v[i])) + (f === Math.min ? -1 : 1) * (q || 0)); return o2; };
     const P3 = (l) => l.map((q) => pt(q[0], q[1], q[2])), rayon = (r) => f1(r * k), ellipse = (cls, q, r, a) => '<ellipse class="' + cls + '"' + (a || "") + ' cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" rx="' + rayon(r) + '" ry="' + rayon(r * S) + '"/>';
     const plat = (o2, a, b, g) => '<g transform="matrix(' + [a[0] - o2[0], a[1] - o2[1], b[0] - o2[0], b[1] - o2[1], o2[0], o2[1]].map((v) => v.toFixed(5)).join(" ") + ')">' + g + "</g>";
     const degrade = (forme, u) => { const id = "fol" + (serie = (serie + 1) % 1e6); return ["<" + forme + 'Gradient id="' + id + '"' + u + '<stop offset="0" class="fo-st" stop-opacity="', '"/><stop offset="1" class="fo-st" stop-opacity="0"/></' + forme + "Gradient>", ' fill="url(#' + id + ')"/>']; };
     const face = (y, g) => plat(pt(0, y, 0), pt(1, y, 0), pt(0, y, -1), g); // dessin à plat (cm) sur la face avant : x à droite, y vers le bas
     return {
-      pt, k, face,
+      pt, k, verso,
+      face: (y, g, deux) => (!verso ? face(y, g) : deux ? piece([-INF, y, -INF, INF, y, INF], face(y, g)) : ""), // deux : se voit des deux côtés
+      dos: (g) => (verso ? piece([-INF, -0.05, -INF, INF, -0.05, INF], '<g class="fo-dos">' + face(-0.05, g) + "</g>") : ""),
+      fin: (t) => fonds.join("") + (pieces.length ? APP.mobilier.ordonner(pieces, vers(1, 0) >= 0 ? 1 : -1, -1).map((q) => q.t).join("") : "") + t,
       box: (x, y, z, l, p, h, m) => { const X = vers(1, 0) >= 0 ? x + l : x, Y = vers(0, 1) >= 0 ? y + p : y;
-        return matiere(m, poly("f1", P3([[x, Y, z], [x + l, Y, z], [x + l, Y, z + h], [x, Y, z + h]])) + poly("f2", P3([[X, y, z], [X, y + p, z], [X, y + p, z + h], [X, y, z + h]])) + poly("f0", P3([[x, y, z + h], [x + l, y, z + h], [x + l, y + p, z + h], [x, y + p, z + h]]))); },
+        return piece([x, y, z, x + l, y + p, z + h], matiere(m, poly("f1", P3([[x, Y, z], [x + l, Y, z], [x + l, Y, z + h], [x, Y, z + h]])) + poly("f2", P3([[X, y, z], [X, y + p, z], [X, y + p, z + h], [X, y, z + h]])) + poly("f0", P3([[x, y, z + h], [x + l, y, z + h], [x + l, y + p, z + h], [x, y + p, z + h]])))); },
       // volume de profil convexe : bloc (profil x, z ; de y0 à y1, face avant vue), dalle (profil x, y ; de z0 à z1, dessus vu), tube (profil y, z ; de x0 à x1)
-      bloc: (l, y0, y1, m) => matiere(m, poly("fc", enveloppe(P3(l.map((q) => [q[0], y0, q[1]])).concat(P3(l.map((q) => [q[0], y1, q[1]]))))) + poly("f1", P3(l.map((q) => [q[0], y1, q[1]])))),
-      dalle: (l, z0, z1, m) => matiere(m, poly("fc", enveloppe(P3(l.map((q) => [q[0], q[1], z0])).concat(P3(l.map((q) => [q[0], q[1], z1]))))) + poly("f0", P3(l.map((q) => [q[0], q[1], z1])))),
-      tube: (l, x0, x1, m) => matiere(m, poly("fc", enveloppe(P3(l.map((q) => [x0, q[0], q[1]])).concat(P3(l.map((q) => [x1, q[0], q[1]]))))) + poly("f2", P3(l.map((q) => [vers(1, 0) >= 0 ? x1 : x0, q[0], q[1]])))),
+      bloc: (l, y0, y1, m) => piece(boite(l.map((q) => [q[0], y0, q[1]]).concat(l.map((q) => [q[0], y1, q[1]]))), matiere(m, poly("fc", enveloppe(P3(l.map((q) => [q[0], y0, q[1]])).concat(P3(l.map((q) => [q[0], y1, q[1]]))))) + poly("f1", P3(l.map((q) => [q[0], verso ? y0 : y1, q[1]]))))),
+      dalle: (l, z0, z1, m) => piece(boite(l.map((q) => [q[0], q[1], z0]).concat(l.map((q) => [q[0], q[1], z1]))), matiere(m, poly("fc", enveloppe(P3(l.map((q) => [q[0], q[1], z0])).concat(P3(l.map((q) => [q[0], q[1], z1]))))) + poly("f0", P3(l.map((q) => [q[0], q[1], z1]))))),
+      tube: (l, x0, x1, m) => piece(boite(l.map((q) => [x0, q[0], q[1]]).concat(l.map((q) => [x1, q[0], q[1]]))), matiere(m, poly("fc", enveloppe(P3(l.map((q) => [x0, q[0], q[1]])).concat(P3(l.map((q) => [x1, q[0], q[1]]))))) + poly("f2", P3(l.map((q) => [vers(1, 0) >= 0 ? x1 : x0, q[0], q[1]]))))),
       // volume de révolution, axe vertical : [[z, rayon], …] du bas vers le haut
       tour: (x, y, l, m) => {
         let g = ""; const F = m === "lumiere" ? "" : ' fill="url(#fog-' + m + ')"', cls = m === "lumiere" ? "fo-f0" : "fo-ft";
@@ -45,17 +53,17 @@
           const n = (rh - rb) / D, c = Math.sqrt(1 - n * n), T = (q, r, g2) => f1(q[0] + g2 * r * c) + " " + f1(q[1] + r * n * S), arc = (r) => "A" + f1(r) + " " + f1(r * S) + " 0 ";
           g += '<path class="' + cls + '"' + F + ' d="M' + T(h, rh, 1) + "L" + T(b, rb, 1) + arc(rb) + (n < 0 ? 1 : 0) + " 1 " + T(b, rb, -1) + "L" + T(h, rh, -1) + arc(rh) + (n > 0 ? 1 : 0) + " 1 " + T(h, rh, 1) + 'Z"/>';
         }
-        const e = l[l.length - 1];
-        return matiere(m, g + ellipse("fo-f0", pt(x, y, e[0]), e[1]));
+        const e = l[l.length - 1], R = Math.max(...l.map((q) => q[1]));
+        return piece([x - R, y - R, l[0][0], x + R, y + R, e[0]], matiere(m, g + ellipse("fo-f0", pt(x, y, e[0]), e[1])));
       },
-      boule: (x, y, z, r, m) => { const q = pt(x, y, z); return matiere(m, '<circle class="' + (m === "lumiere" ? "fo-f0" : 'fo-ft" fill="url(#fob-' + m + ")") + '" cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="' + rayon(r) + '"/>'); },
-      ligne: (l, w, m) => matiere(m, '<polyline class="fo-li" points="' + points(P3(l)) + '" stroke-width="' + f1(Math.max(1, w * k)) + '"/>'),
-      plan: (l, cls) => poly(cls, P3(l)),
+      boule: (x, y, z, r, m) => { const q = pt(x, y, z); return piece(boite([[x, y, z]], r), matiere(m, '<circle class="' + (m === "lumiere" ? "fo-f0" : 'fo-ft" fill="url(#fob-' + m + ")") + '" cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="' + rayon(r) + '"/>')); },
+      ligne: (l, w, m) => piece(boite(l), matiere(m, '<polyline class="fo-li" points="' + points(P3(l)) + '" stroke-width="' + f1(Math.max(1, w * k)) + '"/>')),
+      plan: (l, cls) => piece(boite(l), poly(cls, P3(l))),
       // lueur ronde (halo) ou montante (lueur, sur la face avant) : couleur de la lampe, ou d'une matière (m)
-      halo: (x, y, z, r, a, m) => { const q = pt(x, y, z), d = degrade("radial", ">"); return '<g class="fo-lueur' + (m ? " fo-" + m : "") + '">' + d[0] + (a || 0.55) + d[1] + '<circle cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="' + rayon(r) + '"' + d[2] + "</g>"; },
-      lueur: (y, x0, y0, l, h) => { const d = degrade("linear", ' x1="0" y1="1" x2="0" y2="0">'); return '<g class="fo-lueur">' + d[0] + 0.75 + d[1] + face(y, '<rect x="' + x0 + '" y="' + y0 + '" width="' + l + '" height="' + h + '"' + d[2]) + "</g>"; },
-      ombre: (x, y, r) => (o.pose ? ellipse("fo-ombre", pt(x, y, 0), r) : ""),
-      dessus: (z, g) => plat(pt(0, 0, z), pt(1, 0, z), pt(0, 1, z), g)
+      halo: (x, y, z, r, a, m) => { const q = pt(x, y, z), d = degrade("radial", ">"); return piece(null, '<g class="fo-lueur' + (m ? " fo-" + m : "") + '">' + d[0] + (a || 0.55) + d[1] + '<circle cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="' + rayon(r) + '"' + d[2] + "</g>"); },
+      lueur: (y, x0, y0, l, h) => { const d = degrade("linear", ' x1="0" y1="1" x2="0" y2="0">'); return piece(null, '<g class="fo-lueur">' + d[0] + 0.75 + d[1] + face(y, '<rect x="' + x0 + '" y="' + y0 + '" width="' + l + '" height="' + h + '"' + d[2]) + "</g>"); },
+      ombre: (x, y, r) => (o.pose ? piece(null, ellipse("fo-ombre", pt(x, y, 0), r)) : ""),
+      dessus: (z, g) => piece([-INF, -INF, z, INF, INF, z], plat(pt(0, 0, z), pt(1, 0, z), pt(0, 1, z), g))
     };
   }
   // Dégradés des volumes ronds, un par matière, et l'écran d'une télévision : posés une fois dans la page
@@ -82,24 +90,20 @@
     if (m.bas !== undefined) return cm(borne(m.bas + demi, 0, Math.max(demi, P.h - demi)));
     return Math.min(P.h, m.z === undefined ? V.hauteur(P, m.type) : m.z);
   }
-  /** Place d'un modèle en q {x, y, z (m)} : {o (repère du crayon), b (boîte [x0, y0, z0, x1, y1, z1]), c (milieu), pied [x, y] (q sans ce qui sortirait du mur ou de la pièce), voile (grand, sur un mur du premier plan), tablette, flotte, tige (m jusqu'au plafond)} */
+  /** Place d'un modèle en q {x, y, z (m)} : {o (repère du crayon), b (boîte [x0, y0, z0, x1, y1, z1]), c (milieu), pied [x, y] (q sans ce qui sortirait du mur ou de la pièce), voile (grand, sur un mur du premier plan : translucide, seule chose qui dépende de la vue), tablette, flotte, tige (m jusqu'au plafond)} */
   function placer(P, cam, m, q, K, appui) {
     const s = echelle(m, K), L = m.l * s / 100, D = m.p * s / 100, H = m.h * s / 100, mural = m.pose === "mur";
     const d = [q.y, P.l - q.x, P.p - q.y, q.x]; let n = 0; for (let i = 1; i < 4; i++) if (d[i] < d[n] - 1e-6) n = i;
-    const contre = m.pose !== "plafond" && d[n] <= Math.max(PRES, m.p / 200 + 0.03), voit = (r) => { const f = tourner(0, 1, r); return cam.vers(f[0], f[1]); };
-    let r = n * 90; if (!contre) { r = 0; for (const a of [90, 180, 270]) if (voit(a) > voit(r) + 1e-6) r = a; }
-    const devant = contre && voit(r) < -1e-6, travers = r % 180 !== 0, lx = travers ? D : L, ly = travers ? L : D;
+    const contre = m.pose !== "plafond" && d[n] <= Math.max(PRES, m.p / 200 + 0.03);
+    const r = n * 90, f = tourner(0, 1, r), devant = contre && cam.vers(f[0], f[1]) < -1e-6, travers = r % 180 !== 0, lx = travers ? D : L, ly = travers ? L : D;
     let x = borne(q.x, Math.min(P.l, lx) / 2, P.l - Math.min(P.l, lx) / 2), y = borne(q.y, Math.min(P.p, ly) / 2, P.p - Math.min(P.p, ly) / 2);
     const pied = !contre ? [x, y] : travers ? [q.x, y] : [x, q.y];
     if (contre) { if (n === 0) y = ly / 2; else if (n === 2) y = P.p - ly / 2; else if (n === 1) x = P.l - lx / 2; else x = lx / 2; }
-    const bas = borne(auMilieu(m) ? q.z - H / 2 : q.z, 0, Math.max(0, P.h - H)), f = tourner(0, 1, r), haut = m.pose === "plafond" && q.z + m.h / 200 >= P.h - 0.02 ? Math.max(0, P.h - H) : bas;
-    const tenu = haut < 0.02 || (!!appui && Math.abs(haut - appui) < 0.02), tablette = m.pose === "dessus" && contre && !devant && !tenu; // en hauteur contre un mur du fond : posé sur une tablette
-    const o = { x, y, z: haut + (m.zc || 0) * s / 100, r: devant ? (r + 180) % 360 : r, s, pose: m.pose !== "mur" && (tenu || tablette) };
-    let b = [x - lx / 2, y - ly / 2, haut, x + lx / 2, y + ly / 2, haut + H];
-    if (mural) { // dos sur le mur ; au premier plan, on voit l'appareil retourné, à plat sur le mur
-      o.x = x - f[0] * D / 2; o.y = y - f[1] * D / 2;
-      if (devant) { const e = 0.01, X = [o.x, o.x + f[0] * e], Y = [o.y, o.y + f[1] * e]; b = travers ? [Math.min(...X), b[1], haut, Math.max(...X), b[4], haut + H] : [b[0], Math.min(...Y), haut, b[3], Math.max(...Y), haut + H]; }
-    }
+    const bas = borne(auMilieu(m) ? q.z - H / 2 : q.z, 0, Math.max(0, P.h - H)), haut = m.pose === "plafond" && q.z + m.h / 200 >= P.h - 0.02 ? Math.max(0, P.h - H) : bas;
+    const tenu = haut < 0.02 || (!!appui && Math.abs(haut - appui) < 0.02), tablette = m.pose === "dessus" && contre && !tenu; // en hauteur contre un mur : posé sur une tablette
+    const o = { x, y, z: haut + (m.zc || 0) * s / 100, r, s, pose: m.pose !== "mur" && (tenu || tablette) };
+    const b = [x - lx / 2, y - ly / 2, haut, x + lx / 2, y + ly / 2, haut + H];
+    if (mural) { o.x = x - f[0] * D / 2; o.y = y - f[1] * D / 2; } // son repère part de son dos
     return { o, b, pied, c: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, haut + H / 2], voile: devant && mural && L > 0.7, tablette, flotte: m.pose !== "plafond" && !o.pose && !(contre && mural), tige: m.pose === "plafond" ? Math.max(0, P.h - haut - H) : 0 };
   }
   const coins = (b) => { const l = []; for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) l.push([x, y, z]); return l; };
@@ -109,7 +113,7 @@
   /** Dessin (texte SVG) d'un modèle m à sa place g (placer), dans l'état e */
   function dessin(cam, m, g, e) {
     const d = crayon(cam, g.o), t = g.tige > 0.02 ? d.ligne([[0, 0, m.h - 1], [0, 0, m.h + g.tige * 100 / g.o.s]], 0.8, "gris") : "", l = Math.max(m.l, 14);
-    return t + (g.tablette ? d.box(-l * 0.6, -m.p / 2, -1.4, l * 1.2, m.p, 1.4, "bois") : "") + m.dessin(d, e);
+    return d.fin(t + (g.tablette ? d.box(-l * 0.6, -m.p / 2, -1.4, l * 1.2, m.p, 1.4, "bois") : "") + m.dessin(d, e));
   }
   /** Petit dessin d'un modèle, sur un pan de mur, un bout de sol ou sous le plafond : élément SVG de w x h */
   function vignette(m, w, h, e) {

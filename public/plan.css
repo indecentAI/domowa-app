@@ -14,7 +14,7 @@
 .tel .pl-vue .q-seg{padding:0 13px} /* 3D | 2D | Liste : la ligne du haut tient dans 360 px */
 .selbar.pl-vide>:not(.pl-retour):not(.pl-widgets){display:none}
 /* Commandes du plan, sous son titre (#plCmd) : Tout sélectionner, Aucune, compteur ; mode Organiser : dimensions et Réinitialiser ; liste : sélection multiple */
-.pl-cmd{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:44px;margin:0 4px 6px}
+.pl-cmd{flex:none;display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px;min-height:44px;margin:0 4px 6px}
 .pl-cmd .b-small{margin:0}
 .tl-astuce::after{content:"Appui long : sélection multiple";margin-left:auto;font-size:13px;color:var(--muted)}
 .tiles{display:flex;flex-wrap:wrap}
@@ -89,11 +89,13 @@ body.busy .tiles{pointer-events:none}
 .mb-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}
 .mb-choix{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;min-height:44px;padding:6px 2px;border-radius:var(--r-tuile);background:var(--carte-fond);border:1px solid var(--carte-bord);color:var(--text);font-weight:400}
 .vo-vignette{max-width:100%;height:auto}
+@media (max-width:480px){#mbFenetre .vo-vignette{width:auto;height:46px}} /* smartphone en portrait : les 25 types tiennent sans défiler */
 .mb-nom{font-size:13px;line-height:1.15;text-align:center}
 .mb-dim{font-size:12px;color:var(--muted)}
 /* Étape placer (demandes des 28 et 29/12) : appareil choisi en mode Organiser (#haBarre : hauteur) ; carte « Hors de la pièce » (#plHors) : à droite de la pièce en paysage sans widgets, dans la place
    où glisse le panneau de commande (cachée quand il est ouvert ; la pièce garde la même largeur), sinon sous la pièce */
 .pl-dims .pl-pas{display:flex;align-items:center;justify-content:center;width:44px;padding:0;font-size:20px;line-height:1}
+.pl-pas-dim svg,.pl-pas-place span{display:none} /* − et + pour une dimension, flèches bas et haut pour une position (hauteur d'un appareil) */
 .pl-dims .pl-corb{color:var(--danger-68)}
 .pl-remise{display:inline-flex;align-items:center;gap:8px}
 .pl-hors{flex:none;box-sizing:border-box;margin:10px 4px 0;padding:12px 14px 14px;border-radius:var(--r-carte);background:var(--carte-fond);border:1px solid var(--carte-bord)}
@@ -190,6 +192,10 @@ body.busy .tiles{pointer-events:none}
 .pl-dims{display:flex;align-items:center;gap:6px}
 .pl-dim{width:60px;height:44px;padding:0 10px;border-radius:12px;border:1px solid var(--trait-18);background:var(--surface-7);color:var(--text);font-size:15px}
 .pl-fois{color:var(--muted);font-size:15px}
+/* Légende sous chaque champ (étape fleches-hauteur, demande du 29/12) : hors de la ligne, champs et boutons restent alignés */
+.pl-champs{margin-bottom:17px}
+.pl-champ{position:relative;display:block}
+.pl-legende{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:2px;font-size:12px;line-height:15px;white-space:nowrap;color:var(--muted);-webkit-user-select:none;user-select:none}
 .pl-dim.sel{border-color:var(--sel);box-shadow:var(--sel-anneau)} /* champ réglé par − et + (mesures.js) */
 /* smartphone : dimensions, − +, Réinitialiser (icône) sur une seule ligne dès 360 px de large (la pièce ne descend pas en mode Organiser) */
 .tel .pl-cmd{gap:6px;margin:0 0 6px}

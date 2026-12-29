@@ -49,6 +49,7 @@
 .fo-ob{fill:var(--fo-objectif)}
 .fo-bl{fill:var(--fo-blanc)}
 .fo-vi{fill:var(--fo-vitre)}
+.fo-dos .fo-vi{fill-opacity:.5} /* de dos : le store se voit à travers la vitre */
 .fo-ec{fill:var(--fo-nuit)}
 .fo-opl{fill:var(--fo-creme)}
 .fo-tis{fill:var(--fo-tissu)}

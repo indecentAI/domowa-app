@@ -263,8 +263,9 @@
   function poser() {
     const S = scene, box = $("tiles"), cam = S.cam = VOL.camera(S.P, vueAffichee(S.room), S.w, S.h, est2d(S.room) ? VOL.MARGES_2D : null), F = S.formes, rangs = F.map((f, i) => i);
     const vrais = F.map(situer); let pts = vrais;
+    // 3D : toujours à leur vraie place, elles ne glissent pas l'une par rapport à l'autre quand la pièce tourne (étape pieces-fixes) ; presque de dessus : bulles écartées dans la pièce, pas à l'écran.
     // 2D : écartées avec leurs textes, un trait mène à leur vraie place ; mode Organiser : chaque forme à sa vraie place, sauf deux formes l'une sur l'autre en 2D (même mur, deux hauteurs)
-    if (S.org) { if (est2d(S.room)) pts = VOL.ecarter(pts, 44, S.w, S.h); } else pts = est2d(S.room) ? VOL.degager(pts, F.map((f) => { const l = Math.max(22, ...f.textes.map((t) => t.w / 2)) + 3, t = (nom) => f.textes.filter((x) => x.nom === nom).reduce((s, x) => s + x.h + 1, 0); return [l, 25 + t(true), l, 24 + t(false)]; }), S.w, S.h) : VOL.ecarter(pts, ECART, S.w, S.h);
+    if (S.org) { if (est2d(S.room)) pts = VOL.ecarter(pts, 44, S.w, S.h); } else pts = est2d(S.room) ? VOL.degager(pts, F.map((f) => { const l = Math.max(22, ...f.textes.map((t) => t.w / 2)) + 3, t = (nom) => f.textes.filter((x) => x.nom === nom).reduce((s, x) => s + x.h + 1, 0); return [l, 25 + t(true), l, 24 + t(false)]; }), S.w, S.h) : cam.aplat >= 0.96 ? VOL.ecarterDessus(S.P, cam, F.map((f) => f.q), ECART / S.K) : pts;
     const large = (f) => (f.f3 ? Math.round(f.t[0] * f.t[1] / 300) : 0);
     F.forEach((f, i) => { f.d = [pts[i][0] - vrais[i][0], pts[i][1] - vrais[i][1]]; });
     rangs.slice().sort((a, b) => large(F[b]) - large(F[a]) || cam.prof(F[a].q.x, F[a].q.y) - cam.prof(F[b].q.x, F[b].q.y)).forEach((i, n) => { const y = F[i].el.style; y.left = pts[i][0].toFixed(1) + "px"; y.top = pts[i][1].toFixed(1) + "px"; y.zIndex = n + 1 + (choisi(F[i].id) ? F.length : 0); }); // les petites sur les grandes, puis la plus proche devant, une forme choisie au-dessus de toutes
@@ -285,6 +286,12 @@
     const svg = VOL.dessin(S.P, cam, { halos, murs, meubles, cotes: S.org, fils }), vieux = box.querySelector(".vo-svg");
     if (vieux) vieux.replaceWith(svg); else box.prepend(svg);
   }
+  // 3D : formes à leur vraie place, dont l'une peut couvrir l'autre : l'appui va, parmi celles qui sont sous le doigt, à celle dont le milieu est le plus proche ; chacune reste donc touchable
+  $("tiles").addEventListener("click", function (e) {
+    const S = scene, w = e.detail && S && !S.org && e.target.closest ? e.target.closest(".bub.fo") : null; if (!w) return;
+    const sous = S.formes.filter((f) => f.f3).map((f) => { const b = f.el.querySelector(".bubble"), r = b && b.getBoundingClientRect(); return r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom ? { b, el: f.el, d: Math.hypot(e.clientX - (r.left + r.right) / 2, e.clientY - (r.top + r.bottom) / 2) } : null; }).filter(Boolean).sort((a, b) => a.d - b.d);
+    const ici = sous.filter((x) => x.el === w)[0]; if (ici && sous[0].d < ici.d - 1) { e.stopPropagation(); e.preventDefault(); sous[0].b.click(); }
+  }, true);
   // Forme déplacée (doigt, clavier) : elle seule et son pied suivent
   function suivreForme(f) {
     const p = situer(f), g = $("tiles").querySelector('[data-fil="' + CSS.escape(f.id) + '"]');
@@ -491,13 +498,14 @@
   let remis = null;
   function renderTiles() {
     var cadre = $("plCadre"), col = cadre.parentNode, ici0 = APP.view + "|" + APP.room + "|" + (APP.cat || "");
-    var foyer = document.activeElement, prise = foyer && foyer.getAttribute("data-prise"); // meuble au clavier : le focus revient à sa prise, reconstruite (flèches, relecture)
+    var foyer = document.activeElement, prise = foyer && foyer.getAttribute("data-prise"), bulle = APP.organize && foyer && foyer.closest ? foyer.closest("#tiles .bub[data-place]") : null; // meuble ou forme au clavier : le focus revient à sa prise ou à sa forme, reconstruite (flèches, relecture)
     // Forme, meuble ou vue tenus au doigt : la pièce n'est jamais reconstruite sous le doigt (une lecture arrivée pendant le geste le faisait perdre) ; redessinée ensuite
     if (APP.dragging && defile.ici === ici0) { clearTimeout(remis); remis = setTimeout(APP.render, 500); return; }
     var garde = defile.ici === ici0 ? { cx: cadre.scrollLeft, cy: cadre.scrollTop, col: col.scrollTop } : null;
     renderTiles0();
     defile.ici = ici0;
     if (prise) { foyer = $("tiles").querySelector('[data-prise="' + prise + '"]'); if (foyer) foyer.focus({ preventScroll: true }); }
+    if (bulle) { foyer = $("tiles").querySelector('.bub[data-place="' + CSS.escape(bulle.getAttribute("data-place")) + '"]'); if (foyer) (foyer.querySelector(".bubble") || foyer).focus({ preventScroll: true }); }
     if (garde) { cadre.scrollLeft = garde.cx; cadre.scrollTop = garde.cy; col.scrollTop = garde.col; }
   }
   function renderTiles0() {
@@ -533,8 +541,8 @@
     if (org && !dimsPiece) remplirDims(); // champs remplis à l'entrée du mode (jamais pendant la saisie)
     dimsPiece = org ? APP.room : null;
     $("plDims").style.display = org && !surMeuble ? "" : "none";
-    // − et + communs (mesures.js) : grisés tant qu'un champ n'est pas touché
-    APP.mesures.suivre(!edit ? "" : vise ? (PL.hors(APP.room, vise.id) ? "" : "a|" + vise.id) : APP.room + "|" + ME.choisi("m") + "|" + ME.choisi("o"));
+    // − et + communs (mesures.js) : grisés tant qu'un champ n'est pas touché ; hauteur d'un appareil, une position : flèches bas et haut
+    APP.mesures.suivre(!edit ? "" : vise ? (PL.hors(APP.room, vise.id) ? "" : "a|" + vise.id) : APP.room + "|" + ME.choisi("m") + "|" + ME.choisi("o"), !!vise);
     $("plTete").style.display = volume && v.length && !liste ? "" : "none";
     // Étape piece-retour (demande du 06/12) : flèche de retour (écran précédent de la pile, comme le Retour d'Android, sinon l'accueil) ; la barre reste montrée
     // dans une pièce sans appareil, réduite à ce bouton et à « Widgets » (classe pl-vide)

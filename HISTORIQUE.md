@@ -1,6 +1,10 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V3.0 - Temps réel, alertes et pièces du hub
+- Révision 8 (29/12/2026) : pièce en 3D : quand la vue tourne, chaque appareil reste à sa place et garde son orientation ; accroché au mur de devant, il se voit de dos. Deux appareils superposés : l'appui choisit celui dont le centre est le plus proche du doigt.
+- Révision 8 : porte-fenêtre dans « + Ajouter » (crayon de la pièce) : 1,4 × 2,15 m, posée au sol, réglable comme les portes et les fenêtres.
+- Révision 8 : crayon de la pièce : la hauteur d'un appareil se règle par deux flèches, bas et haut ; une petite légende sous chaque champ dit ce qu'il règle (longueur, largeur, profondeur, hauteur).
+- Révision 8 : corrigé : un meuble glissé ne reste plus sur place quand la pièce est relue à cet instant.
 - Révision 7 (29/12/2026) : dans une pièce en 3D, chaque appareil a sa forme (lampe, prise, store, radiateur, enceinte, caméra…) et son état réel. Crayon, l'appareil, puis « Modèle 3D » : 59 modèles au choix, dont deux ballons d'eau chaude.
 - Révision 7 : l'écran change dès l'appui, sans attendre l'appareil. S'il ne suit pas (10 secondes ; plus pour une serrure, un robot ou un volet) ou rend autre chose, un bandeau orange le nomme et son état réel revient.
 - Révision 7 : réglages de la pièce plus compacts : dans le volet de droite en paysage, sur une ligne en portrait ; un seul « − » et « + » pour toutes les dimensions, corbeille rouge pour retirer.

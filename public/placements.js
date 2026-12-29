@@ -25,7 +25,7 @@
   // Hauteur (m) d'un appareil : la sienne, sinon auto, celle de son modèle 3D (formes.js) : de son milieu au mur et au plafond, de son bas sur le sol ou un meuble
   const choisie = (room, id) => lu(room, id).z !== undefined, hauteur = (P, room, id, auto) => { const z = lu(room, id).z; return z === undefined ? auto : Math.min(P.h, z); };
 
-  // Barre de l'appareil choisi, à la place des dimensions de la pièce : hauteur (− + : mesures.js), Auto, Sortir ; appareil de la carte « Hors de la pièce » : Remettre. c : {room, id, nom, P, auto (hauteur d'office), fixer(), sortir(), rentrer()} ou null
+  // Barre de l'appareil choisi, à la place des dimensions de la pièce : hauteur (flèches bas et haut : mesures.js), Auto, Sortir ; appareil de la carte « Hors de la pièce » : Remettre. c : {room, id, nom, P, auto (hauteur d'office), fixer(), sortir(), rentrer()} ou null
   function barre(c) {
     const hors = !!c && lu(c.room, c.id).hors === true, z = c ? hauteur(c.P, c.room, c.id, c.auto) : 0, cle = c ? c.room + "|" + c.id + "|" + z : "";
     courant = c;

@@ -80,8 +80,10 @@
     // Glisser : meuble : projection parallèle, donc un simple décalage de son dessin ; porte ou fenêtre : les ouvertures redessinées ; pièce redessinée au lâcher
     box.addEventListener("pointermove", function (e) {
       if (!g || g.id !== e.pointerId) return;
-      const dx = e.clientX - g.x, dy = e.clientY - g.y, S = g.S;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
       if (!g.n && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (!g.n && g.S !== scene) { const o = scene && scene.org && scene.room === g.S.room ? scene[SORTES[g.s].champ][g.i] : null; if (!o || o.t !== g.o.t) { g = null; return; } g.S = scene; g.o = o; } // pièce relue entre l'appui et le premier déplacement : le geste continue dans la nouvelle
+      const S = g.S;
       if (!g.n) { glisse = true; APP.dragging = true; try { box.setPointerCapture(e.pointerId); } catch (x) { /* pointeur déjà levé */ } }
       g.n = Object.assign({}, g.o, SORTES[g.s].vise(S, g.o, dx, dy, false));
       const l = S[SORTES[g.s].champ].slice(); l[g.i] = g.n;
@@ -98,6 +100,7 @@
       else if (e.type === "pointerup" && !(APP.planChoisie && APP.planChoisie())) { basculer(q.s, q.i); APP.render(); } // appareil choisi d'abord : ce point est sa destination (plan.js)
     }
     box.addEventListener("pointerup", fin); box.addEventListener("pointercancel", fin);
+    box.addEventListener("dragstart", (e) => { if (scene && scene.org) e.preventDefault(); }); // à la souris, un texte sélectionné faisait glisser ce texte : geste annulé (pointercancel)
   })();
   // Élément choisi puis pièce touchée : son milieu y vient (appelé par plan.js, qui reçoit l'appui) ; vrai si un élément a bougé
   function poserIci(px, py) {
@@ -120,7 +123,7 @@
     return o ? nom(choisi.s, o) : "";
   }
   const CHAMPS = ["mbLarg", "mbProf"];
-  function remplir(o) { SORTES[choisi.s].tailles.forEach((t, k) => { const c = $(CHAMPS[k]); c.value = V.nb(o[t[0]]); c.setAttribute("aria-label", nom(choisi.s, o) + " : " + t[1].toLowerCase() + ", en mètres"); }); $("mbPivoter").setAttribute("aria-label", nom(choisi.s, o) + " : pivoter d'un quart de tour"); $("mbRetirer").setAttribute("aria-label", nom(choisi.s, o) + " : retirer de la pièce"); }
+  function remplir(o) { SORTES[choisi.s].tailles.forEach((t, k) => { const c = $(CHAMPS[k]); c.value = V.nb(o[t[0]]); c.nextElementSibling.textContent = t[1]; c.setAttribute("aria-label", nom(choisi.s, o) + " : " + t[1].toLowerCase() + ", en mètres"); }); $("mbPivoter").setAttribute("aria-label", nom(choisi.s, o) + " : pivoter d'un quart de tour"); $("mbRetirer").setAttribute("aria-label", nom(choisi.s, o) + " : retirer de la pièce"); }
   function taille() {
     const o = ici(); if (!o) return;
     const T = SORTES[choisi.s], n = {}; let faux = "";
