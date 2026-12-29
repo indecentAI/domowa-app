@@ -37,12 +37,26 @@
   function dessin(P, cam, o) {
     const pts = (l) => l.map((q) => cam.p(q[0], q[1], q[2]).map(f1).join(",")).join(" "), trace = (q) => cam.p(q[0], q[1], q[2]).map(f1).join(" ");
     const sol = [[0, 0, 0], [P.l, 0, 0], [P.l, P.p, 0], [0, P.p, 0]], g = [], defs = [], id = "vo" + (serie++ % 1000);
+    // Repères du haut et du bas (demande du 29/12) : ombre légère sous le sol, halo léger au-dessus des murs du fond ; traits superposés, sans flou (la pièce tourne sous le doigt sur une tablette ancienne) ; rien en vue de dessus
+    const debout = cam.aplat < 0.96, fonds = [0, 1, 2, 3].filter((m) => cam.fond(m)), couches = (cls, a, l) => svg("g", { class: cls }, l.map((w) => svg(a.points ? "polygon" : "path", Object.assign({ "stroke-width": w }, a))));
+    if (debout) g.push(couches("vo-ombre", { points: pts(sol), transform: "translate(0 " + f1(9 * (1 - cam.aplat) + 3) + ")" }, [3, 6, 9, 12, 15, 18, 21, 24, 27, 30]));
+    const haut = fonds.map((m) => "M" + trace(surMur(P, m, 0, P.h)) + "L" + trace(surMur(P, m, longueur(P, m), P.h))).join("");
+    if (debout) g.push(couches("vo-halo", { d: haut }, [4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48]));
     g.push(svg("polygon", { class: "vo-sol", points: pts(sol) }));
     let d = "", v;
     for (v = 1; v < P.l; v++) d += "M" + trace([v, 0, 0]) + "L" + trace([v, P.p, 0]);
     for (v = 1; v < P.p; v++) d += "M" + trace([0, v, 0]) + "L" + trace([P.l, v, 0]);
     g.push(svg("path", { class: "vo-grille", d }));
-    for (let m = 0; m < 4; m++) if (cam.fond(m)) { const n = longueur(P, m); g.push(svg("polygon", { class: m % 2 ? "vo-mur vo-mur-b" : "vo-mur", points: pts([surMur(P, m, 0, 0), surMur(P, m, n, 0), surMur(P, m, n, P.h), surMur(P, m, 0, P.h)]) })); }
+    for (const m of fonds) { const n = longueur(P, m); g.push(svg("polygon", { class: m % 2 ? "vo-mur vo-mur-b" : "vo-mur", points: pts([surMur(P, m, 0, 0), surMur(P, m, n, 0), surMur(P, m, n, P.h), surMur(P, m, 0, P.h)]) })); }
+    if (debout) { // murs éclairés en haut, dans l'ombre en bas : dégradé vertical, le même à tous les angles (hauteur d'un mur à l'écran : H px)
+      const H = cam.p(0, 0, 0)[1] - cam.p(0, 0, P.h)[1];
+      fonds.forEach((m) => { const n = longueur(P, m), a = cam.p(...surMur(P, m, 0, P.h)), b = cam.p(...surMur(P, m, n, P.h)), k = id + "m" + m;
+        // axe : perpendiculaire au faîte incliné, pour que les bandes suivent le mur
+        const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * H / (dx * dx + dy * dy || 1);
+        defs.push(svg("linearGradient", { id: k, gradientUnits: "userSpaceOnUse", x1: f1(a[0]), y1: f1(a[1]), x2: f1(a[0] - dy * q), y2: f1(a[1] + dx * q) }, [["vo-g-haut", 0, 0.15], ["vo-g-haut", 0.4, 0], ["vo-g-bas", 0.55, 0], ["vo-g-bas", 1, 0.38]].map((s) => svg("stop", { class: s[0], offset: s[1], "stop-opacity": s[2] }))));
+        g.push(svg("polygon", { fill: "url(#" + k + ")", points: pts([surMur(P, m, 0, 0), surMur(P, m, n, 0), surMur(P, m, n, P.h), surMur(P, m, 0, P.h)]) })); });
+      g.push(svg("path", { class: "vo-faite", d: haut }));
+    }
     if (o.murs) g.push(o.murs);
     if (o.halos && o.halos.length) {
       defs.push(svg("clipPath", { id: id + "s" }, [svg("polygon", { points: pts(sol) })]));

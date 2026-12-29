@@ -16,6 +16,7 @@
 .fo-opale{--m:var(--fo-opale)}
 .fo-chaud{--m:var(--fo-chaud)}
 .fo-air{--m:var(--fo-air)}
+.fo-pain{--m:color-mix(in srgb,var(--fo-bois) 60%,var(--fo-ambre))}
 .fo-lumiere{--m:var(--l,var(--fo-ambre))}
 .fo-f0,.fo-f1,.fo-f2,.fo-fc,.fo-ft{stroke:var(--fo-nuit);stroke-width:.6;stroke-opacity:.45}
 .fo-f0{fill:var(--m)}
@@ -41,6 +42,10 @@
 .fo-contour{fill:none;stroke:var(--sel);stroke-width:1.6}
 .mb-choix.sel{border-color:var(--sel);box-shadow:var(--sel-anneau)}
 .fo-rub{margin:16px 0 8px}
+.hb-panel.fo-panel{height:92%} /* même hauteur quel que soit le nombre de modèles trouvés : le champ ne bouge pas pendant la saisie */
+.fo-cherche{display:block;flex:none;padding:0 18px 4px}
+.tel .fo-cherche{padding:0 14px 4px}
+.fo-liste .hidden{display:none}
 /* À plat : pleins */
 .fo-cr{fill:var(--fo-creme)}
 .fo-nr{fill:var(--fo-encre)}
@@ -63,6 +68,7 @@
 .fo-pl{fill:var(--fo-nuit);fill-opacity:.2}
 .fo-tr2{fill:var(--fo-nuit);fill-opacity:.2}
 .fo-ch{fill:var(--fo-braise)}
+.fo-fo{fill:var(--fo-ambre);fill-opacity:.62} /* four ou micro-ondes en marche */
 .fo-tc{fill:var(--fo-gris)}
 .fo-tc2{fill:var(--fo-gris)}
 .fo-tv0{fill:var(--fo-nuit)}

@@ -97,7 +97,7 @@
   function fermer() { if (fen) { fen.root.remove(); fen = null; } }
   function ouvrir(x, famille, nom, rendre) {
     if (fen || !APP.admin()) return;
-    fen = APP.cadre({ id: "foFenetre", panneau: "mb-panel", titre: "Modèle 3D : " + nom, fermer: () => { fermer(); if (rendre) rendre(); } });
+    fen = APP.cadre({ id: "foFenetre", panneau: "mb-panel fo-panel", titre: "Modèle 3D : " + nom, fermer: () => { fermer(); if (rendre) rendre(); } });
     if (APP.guide) fen.ics.insertBefore(APP.guide.point("piece-modele"), fen.ics.firstChild);
     const actuel = choix(x.id) && F.modele(choix(x.id)) ? choix(x.id) : null, mien = type(x, famille).split(".")[0];
     const bouton = (grille, m, texte, cle) => {
@@ -106,6 +106,19 @@
       b.onclick = () => { fermer(); if (actuel !== cle) poser(x.id, cle); if (rendre) rendre(); };
       grille.appendChild(b);
     };
+    // Recherche (demande du 29/12), hors de la partie qui défile ; jamais de focus d'office (le clavier du smartphone couvrirait la bibliothèque)
+    const cherche = el("search", "fo-cherche"), champ = el("input", "pv-filtre"), rien = el("p", "hb-note hidden", "");
+    champ.type = "search"; champ.id = "foCherche"; champ.placeholder = "Chercher un modèle"; champ.setAttribute("aria-label", "Chercher un modèle"); champ.maxLength = 40; champ.autocomplete = "off"; champ.spellcheck = false; champ.setAttribute("autocapitalize", "none"); champ.setAttribute("enterkeyhint", "done");
+    champ.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) champ.blur(); }; // referme le clavier du smartphone
+    champ.oninput = () => {
+      const cles = F.chercher(champ.value);
+      fen.body.querySelectorAll(".mb-grille").forEach((g) => {
+        let n = 0; g.querySelectorAll(".mb-choix").forEach((b) => { const vu = !cles || cles.indexOf(b.getAttribute("data-forme")) >= 0; b.classList.toggle("hidden", !vu); if (vu) n++; });
+        g.classList.toggle("hidden", !n); g.previousElementSibling.classList.toggle("hidden", !n);
+      });
+      rien.classList.toggle("hidden", !cles || cles.length > 0); rien.textContent = cles && !cles.length ? "Aucun modèle pour « " + champ.value.trim() + " »." : ""; fen.body.scrollTop = 0;
+    };
+    rien.setAttribute("role", "status"); cherche.appendChild(champ); fen.panel.insertBefore(cherche, fen.body); fen.body.classList.add("fo-liste"); fen.body.appendChild(rien);
     const rubrique = (titre) => { fen.body.appendChild(el("h3", "pl-titre fo-rub", titre)); return fen.body.appendChild(el("div", "mb-grille")); };
     const T = F.TYPES.filter((t) => t.cle === mien)[0], g = rubrique(T.nom);
     bouton(g, office(x, famille), "D'office", null);

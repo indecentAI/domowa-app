@@ -53,6 +53,7 @@ var APP = window.APP = {
     var suites = requetes.lancer({ methode: method, url: url, corps: body });
     xhr(method, url, body, function (err, d) { suites(err, d); cb(err, d); });
   };
+  var PERDU = "Serveur injoignable. Est-il démarré, et cet appareil sur le même réseau ?"; // mode distant : aucune réponse du serveur
   function xhr(method, url, body, cb) {
     var x = new XMLHttpRequest();
     x.open(method, url, true);
@@ -67,7 +68,7 @@ var APP = window.APP = {
       if ((x.status >= 200 && x.status < 300) || x.status === 207) cb(null, d);
       else cb((d && d.error) || ("Erreur " + x.status), d);
     };
-    x.onerror = function () { cb(APP.distant ? "Serveur injoignable. Est-il démarré, et cet appareil sur le même réseau ?" : "Serveur local injoignable. Termux est-il lancé ?", null); };
+    x.onerror = function () { cb(APP.distant ? PERDU : "Serveur local injoignable. Termux est-il lancé ?", null); };
     x.ontimeout = function () { cb("Délai dépassé.", null); };
     x.send(body ? JSON.stringify(body) : null);
   }
@@ -210,7 +211,8 @@ var APP = window.APP = {
         var neuf = /^Aucun hub configuré/.test(err || "");
         APP.connErr = true; setStatus(false, neuf ? "Aucun hub" : "Hors ligne");
         if (neuf !== APP.sansHub) { APP.sansHub = neuf; APP.render(); }
-        if (!neuf) APP.banner(err || "Réponse inattendue du serveur.", "err");
+        // Étape changer-serveur : serveur perdu, dans l'APK : recherche sur le Wi-Fi depuis le bandeau (le serveur enregistré est gardé)
+        if (!neuf) APP.banner(err || "Réponse inattendue du serveur.", "err", err === PERDU && APP.apk && APP.apk.present ? { texte: "Rechercher le serveur", fn: function () { APP.apk.changer(true); } } : null);
         return;
       }
       APP.sansHub = false;

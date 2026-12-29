@@ -2,7 +2,7 @@
 Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe ((dyn) : import() a l'appel), L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).
 Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones demandees.
 
-## socle (~60.0k tok)
+## socle (~60.1k tok)
 - config.mjs 84 : Constantes LOCAL_HOST, LOCAL_PORT. L'adresse du hub DIRIGERA... E: LOCAL_HOST LOCAL_PORT
 - core/alertes.mjs 1.5k : Alertes importantes (étape notifications) : registre des sources... E: ATTENTE_MAX creerAlertes declarerAlertes signalerAlertes attendreAlertes I: outils.mjs
 - core/file.mjs 2.0k : File d'ecritures commune (qualite 2026-11-12, socle de la proposition P2)... E: creerFile
@@ -13,7 +13,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - core/reseau.mjs 1.1k : Adresses IPv4 du reseau local : estIPv4, privee (10/8, 172.16/12, 192.168/16... E: reseaux adresseLocale ADRESSE_REFUSEE rechercherMdns estIPv4 vers depuis privee I: appareils.mjs http.mjs ipv4.mjs
 - core/routeur.mjs 2.4k : Registre de routes : charge modules/*.mjs puis les routes apportees par les adaptateurs... E: REFUS_DROIT droitDeclare roleDemande tailleCorps defaut enregistrer preparer inventaire droits droitPour cheminJournal repondre api I: outils.mjs http.mjs appareils.mjs
 - maj.sh 4.9k : Mise a jour depuis le depot : etapes ou version affichees puis confirmees, avance seule...
-- public/app.js 5.0k : Objet global APP : $, el, api (XHR ; crochets APP.surRequete), bandeau, statut, setBusy, distant et lieu... E: APP.el APP.lieu APP.admin APP.lireRole APP.api APP.banner APP.setBusy APP.colorOf APP.find APP.lights APP.selIds APP.roomKey APP.refresh APP.actualiserTout APP.render APP.showTab APP.distant APP.REFUS APP.role APP.surRequete APP.bannerMsg APP.sansHub APP.piecesPanne APP.pannesMsg APP.surRole APP.surActualisation APP.surTirer APP.onRender APP.surVue
+- public/app.js 5.1k : Objet global APP : $, el, api (XHR ; crochets APP.surRequete), bandeau, statut, setBusy, distant et lieu... E: APP.el APP.lieu APP.admin APP.lireRole APP.api APP.banner APP.setBusy APP.colorOf APP.find APP.lights APP.selIds APP.roomKey APP.refresh APP.actualiserTout APP.render APP.showTab APP.distant APP.REFUS APP.role APP.surRequete APP.bannerMsg APP.sansHub APP.piecesPanne APP.pannesMsg APP.surRole APP.surActualisation APP.surTirer APP.onRender APP.surVue
 - public/base.css 3.2k : variables, polices, page figée, boutons génériques, bandeau, vues. Charger en premier.
 - public/commandes.js 255 : Réglage de lampes et prises : APP.applyLights(ids, st, msgOk, fin) (POST /api/lights/apply... E: APP.applyLights
 - public/entete.css 1.3k : en-tête (portrait ; règles du téléphone, communes depuis la V2.3 étape onglets-tablette), boutons ronds...
@@ -153,21 +153,22 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/panneau.css 3.5k : colonne droite (panneau de réglage, préfixe q-). Construit par panel.js.
 - public/reglages.js 7.4k : Reglages d'une lumiere (prefixe q-, panneau.css), composant partage (V1.5) : APP.reglages(opts) -> {root... E: APP.reglages APP.reglagesRetirer L: clamp@25 svgEl@26 stepBtn@31 renderAll@40 exitDel@41 addCustom@42 delCustom@48 loadCustom@56
 
-## plan (~65.9k tok)
+## plan (~70.0k tok)
 - modules/formes.mjs 958 : Modeles 3D choisis pour les appareils (vue d'une piece en volume) : formes-3d.json {v: 1... R: GET /formes ; POST /formes E: FORME_RE FORMES_MAX analyserFormes routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs plan.mjs
 - modules/plan.mjs 4.6k : Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %)... R: GET /layout /volumes ; POST /layout /volumes /meubles /ouvertures /plan-appareils E: EQ_RE MAX_POSITIONS CORPS_LAYOUT nettoyer lireLayout VOLUME_BORNES VOLUME_DEFAUT dimensions depuisRapport MEUBLES_MAX MEUBLE_BORNES nettoyerMeubles OUVERTURES_MAX OUVERTURE_BORNES nettoyerOuvertures HAUTEUR_BORNES nettoyerPlacements routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs
-- public/formes-choix.js 3.2k : Modèle 3D d'un appareil de la pièce en volume (étape formes-3d, demande du 29/12... E: APP.formesChoix
-- public/formes-modeles.js 8.3k : Bibliothèque des modèles 3D d'appareils (étape formes-3d, demandes du 29/12... L: c@10 seg@13 L@24 ferme@25 vitre@28 cadre@29 passage@31 baie@32 socle@33 pied@34 connu@123 modele@125
-- public/formes.css 1.4k : appareils en 3D (formes.js, formes-modeles.js) : une matière pose --m (couleurs --fo-* de themes.css...
+- public/formes-choix.js 3.7k : Modèle 3D d'un appareil de la pièce en volume (étape formes-3d, demande du 29/12... E: APP.formesChoix
+- public/formes-modeles.js 9.8k : Bibliothèque des modèles 3D d'appareils (étape formes-3d, demandes du 29/12... L: c@10 seg@13 L@24 ferme@25 vitre@28 cadre@29 passage@31 baie@32 socle@33 pied@34 connu@130 modele@132 mots@138 chercher@141
+- public/formes.css 1.6k : appareils en 3D (formes.js, formes-modeles.js) : une matière pose --m (couleurs --fo-* de themes.css...
 - public/formes.js 4.6k : Appareils en 3D dans la pièce en volume (étape formes-3d, demandes du 29/12) : crayon... E: APP.formes
 - public/mesures.js 723 : Dimensions en mètres du mode Organiser (étape barre-piece, demande du 29/12)... E: APP.mesures
-- public/meubles-edition.js 4.1k : Meubles, portes et fenêtres d'une pièce en mode Organiser (étapes meubles et ouvertures) : « + Ajouter »... E: APP.meublesEdition APP.meubles
+- public/meubles-edition.js 4.2k : Meubles, portes et fenêtres d'une pièce en mode Organiser (étapes meubles et ouvertures) : « + Ajouter »... E: APP.meublesEdition APP.meubles
 - public/meubles.js 5.5k : Meubles de la pièce en volume (étapes meubles, chevets et commandes-immediates (poêle, cheminée)... E: APP.mobilier
 - public/ouvertures.js 2.0k : Portes et fenêtres de la pièce en volume (étapes ouvertures et porte-fenetre, demandes des 28 et 29/12)... E: APP.baies
 - public/placements.js 1.4k : Placement d'un appareil dans la pièce en volume (étape placer, demandes des 28 et 29/12)... E: APP.placement
-- public/plan.css 5.6k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
-- public/plan.js 19.1k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), piece en volume (volume.js... E: APP.planEquip APP.planRelire APP.piecesAutresEquip APP.selEqIds APP.selEquipements APP.selVider APP.planChoisie APP.planOublier APP.selEq APP.layout APP.organize APP.telPlan L: visible@4 renderRooms@10 lireEquip@31 pieceAffichee@38 relireLave@44 suivre@45 ecouter@52 famille@61 dansPiece@63 autresDe@65 independantsDe@70 elements@85 cleGenre@93 nomDe@94 etatEq@96 tile@102 tileEq@132 tileInd@152 loadLayout@172 dimsDe@186 vueDe@191 est2d@192 vueAffichee@193 garderVue@194 familleVolume@198 modeleDe@203 hauteurEn@205 places@208 hauteurAuto@222 mesurer@224 rendreVolume@232 choisi@244 situer@246 dessiner3d@254 noeud3d@258 poser@263 suivreForme@296 viser@304 saveRoom@313 enregistrerPlaces@322 auClavier@329 verifierChoix@359 attachDrag@361 dansHors@392 sortir@393 rentrer@395 rangerVolet@404 deplacer@410 rendreHors@417 puceHors@428 vueDirecte@453 majOrienter@454 renderTiles@499 renderTiles0@511 etatTel@577 ligneTel@582 ligneEq@622 ligneInd@653 listeTel@665 majBarre@672 choisirVue@692 remplirDims@706 envoyerDims@707
-- public/volume.js 4.3k : Pièce en volume (étape piece-volume, demande du 28/12)... E: APP.volume
+- public/plan-doigt.js 920 : Ce que le doigt touche dans la pièce en mode Organiser (étape modeles-cuisine, demande du 29/12... E: APP.doigt
+- public/plan.css 5.7k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
+- public/plan.js 19.4k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), piece en volume (volume.js... E: APP.planEquip APP.planRelire APP.piecesAutresEquip APP.selEqIds APP.selEquipements APP.selVider APP.planOublier APP.selEq APP.layout APP.organize APP.telPlan L: visible@4 renderRooms@10 lireEquip@31 pieceAffichee@38 relireLave@44 suivre@45 ecouter@52 famille@61 dansPiece@63 autresDe@65 independantsDe@70 elements@85 cleGenre@93 nomDe@94 etatEq@96 tile@102 tileEq@132 tileInd@152 loadLayout@172 dimsDe@186 vueDe@191 est2d@192 vueAffichee@193 garderVue@194 familleVolume@198 modeleDe@203 hauteurEn@205 places@208 hauteurAuto@222 mesurer@224 rendreVolume@232 choisi@244 situer@246 dessiner3d@254 noeud3d@258 poser@263 suivreForme@296 viser@304 saveRoom@313 enregistrerPlaces@322 auClavier@329 verifierChoix@373 attachDrag@375 saisir@382 dansHors@406 sortir@407 rentrer@409 rangerVolet@418 deplacer@424 rendreHors@431 puceHors@442 vueDirecte@467 majOrienter@468 renderTiles@513 renderTiles0@525 etatTel@591 ligneTel@596 ligneEq@636 ligneInd@667 listeTel@679 majBarre@686 choisirVue@706 remplirDims@720 envoyerDims@721
+- public/volume.js 4.9k : Pièce en volume (étape piece-volume, demande du 28/12)... E: APP.volume
 
 ## scenarios (~37.1k tok)
 - adapters/homeassistant/scenes.mjs (voir homeassistant)
@@ -234,19 +235,19 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/st-familles.js 3.5k : Familles SmartThings generiques, LECTURE SEULE : capteurs, interrupteurs, audio, autres appareils...
 - scripts/smartthings.mjs 4.2k : configuration (config, autoriser) et diagnostic (liste, machine, lecture seule) du cloud SmartThings...
 
-## telephone (~14.9k tok)
+## telephone (~15.0k tok)
 - public/tel.css 2.7k : barre d'onglets et écrans « Appareils » et « Plus » (tel.js)...
-- public/tel.js 12.2k : Barre d'onglets commune aux deux versions (V1.6 smartphone... E: APP.onglets APP.telFeuille L: cleValide@35 sansFin@36 normaliser@37 lireReglage@49 estPlus@58 enregistrer@59 candidats@73 actif@92 bouton@113 construire@127 placerStatut@160 majOnglets@167 ligne@174 avecIcone@182 nomLigne@184 parNom@185 rendreAppareils@187 estApp@206 rendrePieces@207 rendreScenario@230 lignesReglages@245 rendreReglages@260 manquants@270 rendrePlus@277 SV@329 icone@333 petit@334 poser@339 remplir@345 ouvrirChoix@381 ouvrirReglage@409 fermerFeuille@422 ouvrirFeuille@423
+- public/tel.js 12.3k : Barre d'onglets commune aux deux versions (V1.6 smartphone... E: APP.onglets APP.telFeuille L: cleValide@35 sansFin@36 normaliser@37 lireReglage@49 estPlus@58 enregistrer@59 candidats@73 actif@92 bouton@113 construire@127 placerStatut@160 majOnglets@167 ligne@174 avecIcone@182 nomLigne@184 parNom@185 rendreAppareils@187 estApp@206 rendrePieces@207 rendreScenario@230 lignesReglages@245 rendreReglages@261 manquants@271 rendrePlus@278 SV@330 icone@334 petit@335 poser@340 remplir@346 ouvrirChoix@382 ouvrirReglage@410 fermerFeuille@423 ouvrirFeuille@424
 
-## distant (~27.7k tok)
+## distant (~28.1k tok)
 - core/acces.mjs 3.7k : Appareils autorises a joindre l'ecoute reseau (V1.8, mode distant) : code d'appairage (8 chiffres... E: COOKIE MAX_CLIENTS ROLES roleDe nomValide jetonDe cookie cookieEfface creerAcces acces I: outils.mjs http.mjs
 - core/annonce.mjs 1.3k : V1.9 : annonce mDNS du serveur en mode distant (pour la recherche de l'APK)... E: SERVICE INSTANCE HOTE SERVICES reponse annonce demarrer I: outils.mjs
 - core/portier.mjs (voir socle)
 - core/serveur.mjs 5.7k : Mode du serveur (V1.8) : donnees/serveur.json {v: 1, mode: local | distant, adresse (IPv4 privee), port}... E: PORT_DEFAUT portValide valider lireConfig ecrireConfig adressesMachine certificat empreinteDe REESSAI_RESEAU motifEcoute ouvrirEcouteReseau motifChangement changerEcoute etat privee I: outils.mjs ipv4.mjs
 - modules/appairage.mjs 2.0k : Routes du mode distant (V1.8) : POST /api/appairage {code, nom} (ecoute reseau, sans jeton... R: POST /appairage /appairage/code /serveur/mode /clients/:id/revoquer /clients/:id/role ; GET /clients E: routes I: ../core/http.mjs ../core/acces.mjs ../core/serveur.mjs ../core/outils.mjs ../core/routeur.mjs
-- public/appairage.css 834 : page d'appairage (V1.8, préfixe ap-, autonome : seules themes.css et version.js (V2.2 étape 8...
-- public/appairage.html 594 : Page d'appairage (V1.8, autonome : seule page servie par l'écoute réseau à un appareil sans jeton...
-- public/appairage.js 1.3k : Page d'appairage (V1.8, autonome, sans APP) : saisie du code à 8 chiffres...
+- public/appairage.css 947 : page d'appairage (V1.8, préfixe ap-, autonome : seules themes.css et version.js (V2.2 étape 8...
+- public/appairage.html 648 : Page d'appairage (V1.8, autonome : seule page servie par l'écoute réseau à un appareil sans jeton...
+- public/appairage.js 1.5k : Page d'appairage (V1.8, autonome, sans APP) : saisie du code à 8 chiffres...
 - public/clients.css 1.1k : fenêtre « Clients autorisés » (V1.8, préfixe ca-, construite par clients.js ; cadre et éléments communs...
 - public/clients.js 6.9k : Fenêtre « Clients autorisés » (V1.8, préfixe ca-, cadre hb- de hubs.css) : mode du serveur... E: APP.clients L: date@10 empreinte@11 stop@12 desarmer@13 fermer@14 lire@15 ouvrir@18 rubrique@34 echec@35 ligne@41 bouton@42 demander@45 finCode@62 majCompte@63 revoquer@68 changerRole@77 nomRole@85 vueRoles@114 choixRole@125 versMode@139 changerMode@140 vueMode@152 serveur@206 vueCode@230 liste@240 rendre@271
 - scripts/appairage.mjs 906 : Code d'appairage en terminal (V1.8, machine sans ecran), serveur demarre en mode distant... I: ../config.mjs
@@ -260,9 +261,9 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/maj.css 806 : fenêtre « Mises à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs...
 - public/maj.js 5.1k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique)... E: APP.maj
 
-## apk (~6.8k tok)
+## apk (~7.0k tok)
 - modules/notifications.mjs 378 : Notifications de l'application Android (étape notifications)... R: GET /notifications E: routes I: ../core/alertes.mjs ../core/routeur.mjs
-- public/apk.js 4.4k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur)... E: APP.apk
+- public/apk.js 4.6k : Lien avec l'application Android (V1.9) : sans effet hors de l'APK (APP.apk.present faux, aucun écouteur)... E: APP.apk
 - public/notifications.css 367 : Fenêtre « Notifications » (étape notifications, préfixe nt-, cadre hb- de hubs.css...
 - public/notifications.js 1.6k : Fenêtre « Notifications » (étape notifications, préfixe nt-, notifications.css)... E: APP.notifications
 
@@ -285,8 +286,8 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/serveur.js 10.9k : Fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, cadre hb- de hubs.css, serveur.css... E: APP.serveur L: fermer@30 armer@31 ouvrir@32 lire@39 virg@47 taille@48 duree@53 ligne@60 bouton@61 colEtat@63 colActions@85 redemarrer@117 suivre@125 rendre@147 lireSauv@173 quand@176 sauvegarder@180 supprimer@188 restaurer@196 rendreSauv@206 reinitialiser@257 rendreUsine@267 lireJourn@294 copier@297 rendreJourn@306 lireSources@348 regler@351 pas@359 rendreSources@367 ecranVoulu@407 garderEcran@408 lacherEcran@412 lireDem@417 inter@420 blocInter@427 rendreDem@433 poids@461 lireCache@462 viderCache@465 rendreCache@474
 - scripts/sauvegardes.mjs 3.7k : Sauvegardes des donnees (V2.4 etape serveur-sauvegardes) : liste des archives de sauvegardes/... E: LISTE NOM_RE lister MANUELLE etiquetteDe lireEtiquettes normEtiquette etiquetteParDefaut jourLocal noterEtiquette supprimer chemin controler COPIE restaurer GARDES CONNEXIONS resteAEffacer reinitialiser I: ../core/outils.mjs
 
-## guide (~43.8k tok)
-- public/guide-textes.js 34.8k : Textes du guide (étapes guide-socle, guide-clair ; règle « Guide » de .claude/rules/guide.md)... E: APP.GUIDE_TEXTES
+## guide (~44.1k tok)
+- public/guide-textes.js 35.2k : Textes du guide (étapes guide-socle, guide-clair ; règle « Guide » de .claude/rules/guide.md)... E: APP.GUIDE_TEXTES
 - public/guide.css 1.4k : guide de l'application (étape guide-socle, guide.js, préfixe gd-) : écran ou fenêtre du guide (recherche...
 - public/guide.js 7.6k : Guide de l'application (étape guide-socle ; règle « Guide » de .claude/rules/guide.md)... E: APP.guide L: sansAccent@15 racine@16 normaliser@17 corps@21 indexer@23 ecart@33 proches@46 variantes@55 chercher@64 copier@88 commande@97 trouver@107 marquer@113 remplir@124 visible@125 depuisHubs@140 pret@149 charger@159 trouverId@181 rubriques@182 chapitres@183 nomChap@184 tel@189 accordeon@192 fermer@195 etat@196 aller@198 bouton@199 morceaux@200 entree@205 sansResultat@214 rendreZone@222 construire@277 ecran@304 ouvrir@305 point@313 poser@321 aide@327 rubriqueDe@363 echec@370
 

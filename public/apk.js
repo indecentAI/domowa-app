@@ -15,6 +15,7 @@
   // Étape notifications : « notif », l'APK reçoit les alertes en arrière-plan (fenêtre « Notifications », notifications.js)
   const notifOk = present && /Domowa-APK\/\S+ \([^)]*\bnotif\b[^)]*\)/.test(navigator.userAgent || "");
   const notifAuto = notifOk && /Domowa-APK\/\S+ \([^)]*\bauto\b[^)]*\)/.test(navigator.userAgent || ""); // étape notif-auto : « auto », l'APK montre aussi les notifications des automatisations
+  const changerOk = present && /Domowa-APK\/\S+ \([^)]*\bchanger\b[^)]*\)/.test(navigator.userAgent || ""); // étape changer-serveur : « changer », l'APK ouvre « Changer de serveur » ou la recherche à la demande de la page
   // Nom d'une étiquette vX.Y-N (« 2.3 », « 2.3 révision 2 »), comme Version.nom de l'APK ; version du User-Agent : « 2.3-2 » (nomApk) ou un nom d'essai
   const ETIQ = /^v([0-9]{1,2})\.([0-9]{1,2})-([0-9]{1,2})$/;
   // Noms affichés comme ceux du serveur (« V2.3 », « V2.3 révision 2 »)
@@ -29,7 +30,7 @@
     return /^[0-9][0-9A-Za-z.-]{0,24}$/.test(v) ? v : null;
   })();
   const majVide = { present: false, capable: false, version: null, rang: 0, rangDe: rang, etat() { return null; }, verifier() {}, telecharger() {}, surEtat() {} };
-  if (!present) { APP.apk = { present: false, geo: false, mail: false, pos: false, maj: majVide, barre: { capable: false, affichee() { return false; }, regler() {} }, notif: { capable: false, etat: () => null, demander() {}, surEtat() {} }, reglages() {}, retour() {}, video() {} }; return; }
+  if (!present) { APP.apk = { present: false, geo: false, mail: false, pos: false, maj: majVide, barre: { capable: false, affichee() { return false; }, regler() {} }, notif: { capable: false, etat: () => null, demander() {}, surEtat() {} }, reglages() {}, changer() {}, retour() {}, video() {} }; return; }
   let majEtat = null, majAttente = false, majT = null; const majFns = [];
   const ETATS = ["a_jour", "disponible", "aucune", "injoignable"];
   function majRecu(r) {
@@ -149,6 +150,8 @@
       // GET /api/clients et non /api/status, qui répond 409 tant qu'aucun hub n'est configuré (serveur neuf)
       APP.api("GET", "/api/clients", null, (err, d) => fin(!err && d && d.serveur ? d.serveur.version : null));
     },
+    // Étape changer-serveur : écran « Changer de serveur » de l'application, ou la recherche sur le Wi-Fi d'emblée (recherche === true : serveur perdu) ; rien n'est oublié ; ancien APK : « À propos », qui porte « Changer de serveur »
+    changer(recherche) { if (changerOk) envoyer("changer", { recherche: recherche === true, theme: theme() }); else APP.apk.reglages(); },
     retour(peut) { peut = !!peut; if (peut === dernier) return; dernier = peut; envoyer("retour", { peut }); },
     video(e) {
       const v = { joue: !!(e && e.joue), l: null, h: null };

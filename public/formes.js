@@ -109,7 +109,7 @@
   const coins = (b) => { const l = []; for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) l.push([x, y, z]); return l; };
   /** Demi-largeur et demi-hauteur à l'écran (px) de sa boîte */
   function demi(cam, b) { const c = coins(b).map((q) => cam.p(q[0], q[1], q[2])), X = c.map((q) => q[0]), Y = c.map((q) => q[1]); return [(Math.max(...X) - Math.min(...X)) / 2, (Math.max(...Y) - Math.min(...Y)) / 2]; }
-  const contour = (cam, b) => points(enveloppe(coins(b).map((q) => cam.p(q[0], q[1], q[2]))));
+  const coque = (cam, b) => enveloppe(coins(b).map((q) => cam.p(q[0], q[1], q[2]))), contour = (cam, b) => points(coque(cam, b));
   /** Dessin (texte SVG) d'un modèle m à sa place g (placer), dans l'état e */
   function dessin(cam, m, g, e) {
     const d = crayon(cam, g.o), t = g.tige > 0.02 ? d.ligne([[0, 0, m.h - 1], [0, 0, m.h + g.tige * 100 / g.o.s]], 0.8, "gris") : "", l = Math.max(m.l, 14);
@@ -123,6 +123,6 @@
     degrades(); n.innerHTML = (fond ? '<polygon class="' + (mur ? "vo-mur" : "vo-sol") + '" points="' + p(fond) + '"/>' : "") + m.dessin(crayon(cam, o), e);
     return n;
   }
-  APP.formes = { rond, rr, reference, hauteur, placer, demi, contour, dessin, vignette, degrades, auMilieu, echelle, PRES };
+  APP.formes = { rond, rr, reference, hauteur, placer, demi, coque, contour, dessin, vignette, degrades, auMilieu, echelle, PRES };
 })();
 // FIN

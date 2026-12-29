@@ -1,8 +1,8 @@
-// @zone plan | Bibliothèque des modèles 3D d'appareils (étape formes-3d, demandes du 29/12 : « je valide la conception de tous les appareils ») : 19 types, 59 modèles dessinés par le crayon de formes.js, sans état (APP.formes.TYPES, modele, OFFICE).
+// @zone plan | Bibliothèque des modèles 3D d'appareils (étape formes-3d, demandes du 29/12 : « je valide la conception de tous les appareils ») : 20 types, 64 modèles dessinés par le crayon de formes.js, recherche par nom, sans état (APP.formes.TYPES, modele, OFFICE, chercher).
 // Un type : {cle, cat (rubrique), nom, mod: [modèle]} ; une ligne de modèle : [clé, nom, pose (mur, sol, dessus = sur un meuble, plafond), largeur, profondeur, hauteur en cm (encombrement), dessin(d, e), {zc?, z?, bas?}] (formes.js) ; dessins du fond vers l'avant pour une vue de face (de dos, formes.js les remet dans l'ordre ; d.dos : ce qui se voit alors sur l'arrière).
 // e : état réel : on (ON, ouvert, en alerte, en marche…), nul (état inconnu : voyant neutre), pos (0 ouvert à 1 fermé), t, h (température, humidité), cons (consigne), reste (temps restant), q (qualité de l'air : bon | moyen | mauvais), froid (refroidit) ;
 // un chiffre d'écran n'est dessiné que si sa valeur existe, en segments (décor : la même valeur est écrite en texte sous l'appareil).
-// Nouveau modèle : une ligne ici ; sa clé « type.modele » est enregistrée (modules/formes.mjs) : ne jamais la renommer.
+// Nouveau modèle : une ligne ici ; sa clé « type.modele » est enregistrée (modules/formes.mjs) : ne jamais la renommer. Autres noms sous lesquels on le cherche : MOTS.
 (function () {
   "use strict";
   const F = APP.formes, PI = Math.PI, rond = F.rond, rr = F.rr;
@@ -107,6 +107,13 @@
     { cle: "lave", cat: "Électroménager", nom: "Lave-linge et appareils à cycle", mod: [
       ["linge", "Lave-linge", "sol", 72, 72, 92, (d, e) => d.ombre(4, 4, 42) + d.box(-30, -30, 0, 60, 60, 85, "blanc") + d.face(30.05, p("M-30 -70H30", "tn", 0.7) + r(-26, -81, 17, 7, 1, "tr2") + c(-2, -77.5, 3.4, "mt") + r(8, -81, 18, 7, 1.4, "ec") + (e.on ? seg(17, -75, e.reste, 5, "sx") : "") + c(0, -39, 21, "mt") + c(0, -39, 16.5, "nr") + (e.on ? p("M-13 -36q6.5 -5 13 0t13 0a16 16 0 0 1 -26 0Z", "ea2") + c(0, -39, 13, "fl") : c(-5, -45, 5, "rf")))],
       ["vaisselle", "Lave-vaisselle", "sol", 72, 72, 92, (d, e) => d.ombre(4, 4, 42) + d.box(-30, -30, 0, 60, 60, 85, "gris") + d.face(30.05, r(-30, -85, 60, 10, 0, "nr") + (e.on ? seg(18, -77.4, e.reste, 5, "sx") : "") + c(-22, -80, 1.4, led(e.on)) + r(-22, -70, 44, 3, 1.5, "mt") + p("M-30 -10H30", "tn", 0.7))] ] },
+    // Étape modeles-cuisine (demande du 29/12) : souvent branchés sur une prise connectée : ON = l'appareil est sous tension
+    { cle: "cuisine", cat: "Électroménager", nom: "Appareils de cuisine", mod: [
+      ["frigo", "Réfrigérateur", "sol", 72, 78, 188, (d, e) => d.ombre(4, 4, 42) + d.box(-30, -32, 0, 60, 64, 180, "metal") + d.face(32.05, r(-30, -5, 60, 5, 0, "nr") + p("M-30 -62H30", "tn", 1.6) + r(22, -128, 3, 58, 1.5, "nr") + r(22, -56, 3, 32, 1.5, "nr") + r(-20, -146, 20, 26, 1.5, "ec") + (e.t ? seg(-10, -130.5, e.t, 4.6, "sg") : "") + c(-10, -124.5, 1.4, led(e.on)))],
+      ["congelateur", "Congélateur", "sol", 106, 76, 92, (d, e) => d.ombre(4, 4, 56) + d.box(-45, -30, 0, 90, 60, 76, "blanc") + d.box(-46.5, -31.5, 77.5, 93, 63, 7, "blanc") + d.face(31.55, r(-9, -82.6, 18, 2.6, 1.2, "mt")) + d.face(30.05, r(-45, -5, 90, 5, 0, "nr") + [0, 60, 120].map((a) => { const x = 11 * Math.cos(a * PI / 180), y = 11 * Math.sin(a * PI / 180); return p("M" + (-22 - x).toFixed(1) + " " + (-42 - y).toFixed(1) + "L" + (-22 + x).toFixed(1) + " " + (-42 + y).toFixed(1), e.on ? "ao1" : "ta", 2.2); }).join("") + r(16, -26, 22, 13, 1.5, "ec") + (e.t ? seg(28, -16.5, e.t, 5.5, "sg") : "") + c(19.5, -19.5, 1.3, led(e.on)))],
+      ["four", "Four", "sol", 72, 74, 96, (d, e) => d.ombre(4, 4, 42) + d.box(-30, -30, 0, 60, 60, 86, "gris") + d.box(-30, -30, 86, 60, 60, 2, "noir") + d.dessus(88.05, [[-14, -13, 9], [14, -13, 7], [-14, 14, 7], [14, 14, 9]].map((q) => c(q[0], q[1], q[2], "ta", ' stroke-width="1"')).join("")) + d.face(30.05, r(-30, -86, 60, 13, 0, "nr") + [-23, -14, 14, 23].map((x) => c(x, -79.5, 3, "mt")).join("") + r(-8, -83, 16, 7, 1, "ec") + (e.on && e.reste ? seg(0, -77.4, e.reste, 4, "sx") : c(0, -79.5, 1.2, led(e.on))) + r(-24, -69, 48, 3, 1.5, "mt") + r(-23, -60, 46, 38, 2, "nr") + (e.on ? r(-20, -57, 40, 32, 1.5, "fo") : "") + p("M-20 -46H20M-20 -36H20", "gr", 1) + p("M-30 -14H30", "tn", 1))],
+      ["microondes", "Micro-ondes", "dessus", 56, 44, 34, (d, e) => d.ombre(0, 0, 27) + d.box(-25, -18, 1.5, 50, 36, 28, "gris") + d.face(18.05, r(-22.5, -27, 33, 23, 1.5, "nr") + (e.on ? r(-20.5, -25, 29, 19, 1.2, "fo") + p("M-15 -8.5H3", "sf", 1.4) : "") + r(11.5, -27, 1.8, 23, 0.9, "mt") + r(14.5, -27, 9, 6.5, 0.8, "ec") + (e.on && e.reste ? seg(19, -22, e.reste, 3.4, "sx") : c(19, -23.7, 0.9, led(e.on))) + [0, 1, 2].map((j) => [16.4, 19, 21.6].map((x) => c(x, -17.5 + j * 3, 0.9, "nr")).join("")).join("") + r(15.5, -7.5, 7, 3, 1, "mt")), { z: 0.9 }],
+      ["grillepain", "Grille-pain", "dessus", 38, 24, 26, (d, e) => d.ombre(0, 0, 17) + d.dalle(rr(-14.5, -8.5, 14.5, 8.5, 4), 0, 2, "noir") + d.dalle(rr(-14.5, -8.5, 14.5, 8.5, 4), 2, 18, "metal") + d.dessus(18.05, [-5.2, 2].map((y) => r(-10.5, y, 21, 3.2, 1.2, e.on ? "ch" : "nr")).join("")) + (e.on ? d.box(-8.5, -4.6, 18.1, 17, 2, 4, "pain") + d.box(-8.5, 2.6, 18.1, 17, 2, 4, "pain") : "") + d.box(14.5, -2, e.on ? 5 : 13, 3, 4, 2, "noir") + d.face(8.55, c(9, -6.5, 1.9, "nr") + c(9, -6.5, 0.6, led(e.on))), { z: 0.9 }] ] },
     { cle: "camera", cat: "Caméras", nom: "Caméra", mod: [
       ["socle", "Caméra sur socle", "dessus", 16, 16, 18, (d, e) => d.ombre(0, 0, 7) + d.tour(0, 0, [[0, 5], [1.6, 5], [4, 2.4], [6, 2]], "blanc") + d.boule(0, 0, 10, 5.4, "blanc") + d.face(4.6, c(0, -9.2, 3.5, "nr") + c(0, -9.2, 1.7, "ob") + c(-0.5, -9.8, 0.5, "bl") + c(2.4, -9.2, 0.5, e.on ? "lv" : "lo"))],
       ["dome", "Dôme de plafond", "plafond", 18, 18, 11, (d, e) => d.tour(0, 0, [[0, 1.5], [1.2, 3.6], [3, 5], [5.5, 5.6]], "noir") + d.tour(0, 0, [[5.5, 7], [8.5, 7]], "blanc") + (e.on ? d.boule(3.4, 3.4, 3, 0.7, "vert") : "")],
@@ -118,11 +125,23 @@
   const TYPES = BRUT.map((t) => ({ cle: t.cle, cat: t.cat, nom: t.nom, mod: t.mod.map(([cle, nom, pose, l, p2, h, dessin, a]) => Object.assign({ type: t.cle, cle, nom, pose, l, p: p2, h, dessin }, a)) }));
   // Modèle d'office de chaque type (proposé et validé le 29/12)
   const OFFICE = { lampe: "suspension", prise: "murale", store: "enrouleur", ouverture: "contact", serrure: "verrou", vanne: "motorisee", chauffage: "radiateur", air: "ecran", purificateur: "tour", mouvement: "angle", alarme: "fumee", centrale: "clavier", sirene: "ronde",
-    enceinte: "cylindre", robot: "aspirateur", telecommande: "allongee", lave: "linge", camera: "socle", repli: "boitier" };
+    enceinte: "cylindre", robot: "aspirateur", telecommande: "allongee", lave: "linge", cuisine: "frigo", camera: "socle", repli: "boitier" };
   const PAR = {}; TYPES.forEach((t) => t.mod.forEach((m) => { PAR[t.cle + "." + m.cle] = m; }));
   const connu = (k) => (typeof k === "string" && Object.prototype.hasOwnProperty.call(PAR, k) ? PAR[k] : null);
   /** « type.modele » -> modèle, null s'il est inconnu (version suivante) ; type seul : son modèle d'office (type inconnu : boîtier neutre) */
   const modele = (k) => connu(k) || (String(k).indexOf(".") < 0 ? connu(k + "." + OFFICE[k]) || connu("repli.boitier") : null);
-  Object.assign(F, { TYPES, OFFICE, modele });
+  // Recherche (demande du 29/12) : chaque mot tapé commence un mot du nom du modèle, de son type, de sa rubrique ou de MOTS (autres noms courants : par type, ou par modèle) ; ni accents, ni majuscules, ni pluriel
+  const MOTS = { lampe: "lumiere ampoule luminaire", prise: "electrique branchement", "prise.multiprise": "rallonge", store: "volets", serrure: "cle", vanne: "eau robinet", "chauffage.split": "clim", "chauffage.ballon": "chauffe-eau cumulus", "chauffage.ballonsol": "chauffe-eau cumulus", "chauffage.thermostat": "temperature",
+    air: "capteur sonde thermometre humidite pollution meteo", purificateur: "air", mouvement: "capteur presence", alarme: "capteur incendie inondation gaz", centrale: "code", sirene: "alarme", enceinte: "audio musique son haut-parleur", "enceinte.tv": "tv tele ecran",
+    robot: "menage", "robot.tondeuse": "jardin gazon", telecommande: "bouton interrupteur", "lave.linge": "machine a laver", cuisine: "electromenager", "cuisine.frigo": "frigo frigidaire", "cuisine.congelateur": "freezer", "cuisine.four": "cuisiniere gaziniere plaque cuisson", "cuisine.microondes": "microondes",
+    "cuisine.grillepain": "grillepain toaster", camera: "surveillance video" };
+  const mots = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").split(/[^a-z0-9]+/).filter(Boolean);
+  const INDEX = {}; TYPES.forEach((t) => t.mod.forEach((m) => { const k = t.cle + "." + m.cle; INDEX[k] = mots([m.nom, t.nom, t.cat, MOTS[t.cle] || "", MOTS[k] || ""].join(" ")); }));
+  /** Texte tapé -> clés des modèles trouvés, null si rien n'est tapé */
+  function chercher(texte) {
+    const q = mots(texte).map((m) => (m.length > 3 ? m.replace(/[sx]$/, "") : m)); if (!q.length) return null;
+    return Object.keys(INDEX).filter((k) => q.every((m) => INDEX[k].some((x) => x.indexOf(m) === 0)));
+  }
+  Object.assign(F, { TYPES, OFFICE, modele, chercher });
 })();
 // FIN

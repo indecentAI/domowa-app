@@ -240,11 +240,12 @@
 
   // Écran « Plus » : gestion et réglages (contenu de l'ancien menu « ⋯ », plus les fenêtres de gestion ; seul accès des deux versions depuis la V2.3 étape onglets-tablette)
   // Étape retour-fenetres (demande de l'utilisateur) : réglages de l'application et du serveur regroupés dans le sous-écran « Réglages » (vue reglages, rendue dans
-  // #viewPlus) : À propos (APK ; étape plus-reglages : ancien « Réglages de l'application »), Serveur (V2.4, Admin), Mises à jour, Appareils visibles (V2.5, Admin), Clients autorisés (étape plus-reglages : ancien « Appareils autorisés »), Compte SmartThings, Simulateur (Météo : Plus › Gestion depuis l'étape meteo-gestion), Guide (étape guide-socle), Signaler un problème ; « ← Plus » en haut (écran précédent, comme le Retour d'Android).
+  // #viewPlus) : À propos (APK ; étape plus-reglages : ancien « Réglages de l'application »), Changer de serveur (APK ; étape changer-serveur), Serveur (V2.4, Admin), Mises à jour, Appareils visibles (V2.5, Admin), Clients autorisés (étape plus-reglages : ancien « Appareils autorisés »), Compte SmartThings, Simulateur (Météo : Plus › Gestion depuis l'étape meteo-gestion), Guide (étape guide-socle), Signaler un problème ; « ← Plus » en haut (écran précédent, comme le Retour d'Android).
   // Étape plus-reglages (demande du 21/12) : lignes par ordre alphabétique (tri du français, majuscules et accents ignorés : « À propos » en tête)
   function lignesReglages(adm) {
     const L = [];
     if (APP.apk && APP.apk.present) L.push(ligne("À propos", null, () => APP.apk.reglages(), "tf-apk")); // V1.9 : APK seulement (réglages de l'application, caractéristiques en tête)
+    if (APP.apk && APP.apk.present) L.push(ligne("Changer de serveur", null, () => APP.apk.changer(false), "tf-changer")); // étape changer-serveur : APK seulement, tout rôle (réglage de cet appareil)
     if (adm && APP.serveur) L.push(ligne("Serveur", null, () => APP.serveur.ouvrir(), "tf-serveur")); // V2.4 étape serveur-etat : état, redémarrage, raccourcis (Admin)
     // V2.3 révision 3 (maj-unique) : « Mises à jour », serveur et application au même endroit ; appareil Usage : dans l'APK seulement (son application), serveur en lecture
     if (APP.maj && (adm || (APP.apk && APP.apk.present))) L.push(ligne("Mises à jour", APP.maj.dispo() ? "●" : null, () => APP.maj.ouvrir(), "tf-maj"));

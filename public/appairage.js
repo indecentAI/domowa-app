@@ -1,4 +1,4 @@
-// @zone distant | Page d'appairage (V1.8, autonome, sans APP) : saisie du code à 8 chiffres (espace toléré) et du nom de l'appareil, un seul POST /api/appairage {code, nom} (le serveur pose le cookie « domowa », HttpOnly : jamais lu ni gardé ici), puis ouverture de l'application. Le code n'est gardé nulle part.
+// @zone distant | Page d'appairage (V1.8, autonome, sans APP) : saisie du code à 8 chiffres (espace toléré) et du nom de l'appareil, un seul POST /api/appairage {code, nom} (le serveur pose le cookie « domowa », HttpOnly : jamais lu ni gardé ici), puis ouverture de l'application. Le code n'est gardé nulle part. Dans l'APK : « Changer de serveur » (étape changer-serveur).
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
@@ -22,7 +22,14 @@
   function etat() { ok.disabled = envoi || chiffres().length !== 8 || !nom.value.trim(); }
   // Nom proposé d'après le navigateur (modifiable) : aucune donnée de l'appareil n'est envoyée en dehors de ce nom
   var ua = navigator.userAgent || "";
-  if (/Domowa-APK\//.test(ua)) $("apEtape").hidden = false; // V1.9 : page ouverte par l'assistant de l'application Android (étape 3 sur 4)
+  if (/Domowa-APK\//.test(ua)) {
+    $("apEtape").hidden = false; // V1.9 : page ouverte par l'assistant de l'application Android (étape 3 sur 4)
+    // Étape changer-serveur : appareil révoqué, ou mauvais serveur choisi : cette page est la seule que l'application ouvre ; « Changer de serveur » par le canal
+    // de l'application (dernier reçu, comme apk.js ; sans canal : pas de bouton), op changer, ou reglages (« À propos ») pour un APK plus ancien
+    var canal = null, op = /Domowa-APK\/\S+ \([^)]*\bchanger\b[^)]*\)/.test(ua) ? "changer" : "reglages";
+    window.addEventListener("message", function (e) { if (e.data === "domowa-pont" && e.ports && e.ports[0]) { canal = e.ports[0]; $("apChanger").hidden = false; } });
+    $("apChanger").addEventListener("click", function () { canal.postMessage(JSON.stringify({ id: "w1", op: op, args: {} })); });
+  }
   nom.value = /Android/.test(ua) ? (/Mobile/.test(ua) ? "Smartphone" : "Tablette") : /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : "Ordinateur";
   code.addEventListener("input", function () { var c = chiffres(); code.value = c.length > 4 ? c.slice(0, 4) + " " + c.slice(4) : c; etat(); });
   nom.addEventListener("input", etat);

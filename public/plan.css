@@ -49,6 +49,12 @@ body.busy .tiles{pointer-events:none}
 .vo-grille{fill:none;stroke:var(--vo-grille);stroke-width:1}
 .vo-mur{fill:var(--vo-mur);stroke:var(--vo-trait);stroke-width:1.2}
 .vo-mur.vo-mur-b{fill:var(--vo-mur-b)}
+/* Haut et bas de la pièce (demande du 29/12) : halo au-dessus des murs du fond, ombre sous le sol, murs éclairés en haut et sombres en bas */
+.vo-halo{fill:none;stroke:var(--vo-halo);stroke-opacity:.022}
+.vo-faite{fill:none;stroke:var(--vo-halo);stroke-opacity:.55;stroke-width:1.4}
+.vo-ombre{fill:none;stroke:var(--vo-ombre);stroke-opacity:.07}
+.vo-g-haut{stop-color:var(--vo-halo)}
+.vo-g-bas{stop-color:var(--vo-ombre)}
 .vo-fil{stroke:var(--vo-fil);fill:var(--vo-fil)}
 .vo-fil line{stroke-width:1.2;stroke-dasharray:3 4}
 .vo-fil ellipse{stroke:none}

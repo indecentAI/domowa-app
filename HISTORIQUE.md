@@ -1,6 +1,10 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V3.0 - Temps réel, alertes et pièces du hub
+- Révision 9 (29/12/2026) : application Android : serveur perdu, « Rechercher le serveur » relance la recherche sur le Wi-Fi ; Plus › Réglages › « Changer de serveur » à tout moment. Le serveur actuel reste enregistré tant qu'un autre n'est pas validé.
+- Révision 9 : page « Autoriser cet appareil » : bouton « Changer de serveur » ; un appareil révoqué ou un mauvais choix de serveur ne bloque plus l'application.
+- Révision 9 : crayon de la pièce : un meuble, une porte ou une fenêtre caché par un appareil se choisit d'un second appui au même endroit, puis se glisse ou se retire.
+- Révision 9 : modèles 3D : réfrigérateur, congélateur, four, micro-ondes et grille-pain, et un champ de recherche en haut de la bibliothèque. Pièce en 3D : halo léger en haut des murs, ombre légère sous le sol.
 - Révision 8 (29/12/2026) : pièce en 3D : quand la vue tourne, chaque appareil reste à sa place et garde son orientation ; accroché au mur de devant, il se voit de dos. Deux appareils superposés : l'appui choisit celui dont le centre est le plus proche du doigt.
 - Révision 8 : porte-fenêtre dans « + Ajouter » (crayon de la pièce) : 1,4 × 2,15 m, posée au sol, réglable comme les portes et les fenêtres.
 - Révision 8 : crayon de la pièce : la hauteur d'un appareil se règle par deux flèches, bas et haut ; une petite légende sous chaque champ dit ce qu'il règle (longueur, largeur, profondeur, hauteur).

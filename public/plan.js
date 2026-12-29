@@ -344,9 +344,23 @@
     };
   }
   // Appareil et meuble (étape meubles) : un seul choisi à la fois ; appareil choisi, meuble touché : c'est la destination de l'appareil
-  APP.planChoisie = function () { return choisie; };
   APP.planOublier = function () { choisie = null; };
-  $("tiles").addEventListener("pointerdown", function (e) { surForme = !!(e.target.closest && (e.target.closest(".bub") || (!choisie && e.target.closest(ME.SEL)))); });
+  // Étape modeles-cuisine (demande du 29/12) : un seul endroit décide de ce que le doigt prend (plan-doigt.js) : glissé, l'élément choisi s'il est dessous, sinon le premier ; appui : le premier, encore un appui au même endroit : celui qu'il cache
+  let dernier = null; // dernier appui {x, y}
+  $("tiles").addEventListener("pointerdown", function (e) {
+    const S = scene; if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+    surForme = false; if (!S || !S.org || !$("tiles").classList.contains("org")) return;
+    const r = $("tiles").getBoundingClientRect(), D = APP.doigt, x = e.clientX, y = e.clientY, encore = !!dernier && Math.hypot(x - dernier.x, y - dernier.y) <= 24;
+    const t = D.suite(D.ordre(D.formes(S, x - r.left, y - r.top), ME.sous(x, y)), choisie ? { s: "f", k: choisie } : ME.courant(), encore), q = t.glisse;
+    surForme = !t.ici; dernier = null;
+    const appui = function () {
+      if (t.ici) return; // destination de l'élément choisi : l'appui (click) l'y pose
+      choisie = null; ME.oublier(); dernier = { x, y };
+      if (t.appui) { if (t.appui.s === "f") choisie = t.appui.k; else ME.choisir(t.appui.s, t.appui.k); }
+      APP.render();
+    };
+    if (q) { if (q.s === "f") saisir(S.formes.filter((f) => f.id === q.k)[0], e, appui); else ME.saisir(e, q.s, q.k, appui); }
+  });
   $("tiles").addEventListener("click", function (e) {
     if (surForme || vueBougee || ME.glisse() || !APP.organize || !scene || !$("tiles").classList.contains("org")) return;
     const r = $("tiles").getBoundingClientRect(), f = scene.formes.filter((x) => x.id === choisie)[0];
@@ -363,29 +377,29 @@
     w.setAttribute("data-place", id);
     if (choisie === id) w.classList.add("choisie");
     auClavier(w, f);
-    w.onpointerdown = function (e) {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-      const p = [parseFloat(w.style.left), parseFloat(w.style.top)], x0 = e.clientX, y0 = e.clientY; // d'où elle s'affiche : elle suit le doigt
-      let moved = false;
-      APP.dragging = true;
-      w.classList.add("drag");
-      try { w.setPointerCapture(e.pointerId); } catch (x) {}
-      w.onpointermove = function (ev) {
-        const dx = ev.clientX - x0, dy = ev.clientY - y0;
-        if (!moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return; // doigt posé : un appui, pas un glisser
-        moved = true; viser(f, p[0] + dx, p[1] + dy); suivreForme(f); HORS.classList.toggle("pl-cible", dansHors(ev));
-      };
-      w.onpointerup = w.onpointercancel = function (ev) {
-        w.onpointermove = null; w.onpointerup = null; w.onpointercancel = null;
-        APP.dragging = false;
-        HORS.classList.remove("pl-cible");
-        if (moved && ev.type === "pointerup" && dansHors(ev)) sortir(id); // sa place dans la pièce est gardée
-        else if (moved) { choisie = null; enregistrerPlaces(); }
-        else if (ev && ev.type === "pointerup") choisie = choisie === id ? null : id;
-        APP.render();
-      };
-      if (e.preventDefault) e.preventDefault();
+  }
+  // Forme prise par le doigt ; appui : à faire s'il se lève sans avoir bougé
+  function saisir(f, e, appui) {
+    const id = f.id, w = f.el, p = [parseFloat(w.style.left), parseFloat(w.style.top)], x0 = e.clientX, y0 = e.clientY; // d'où elle s'affiche : elle suit le doigt
+    let moved = false;
+    APP.dragging = true;
+    w.classList.add("drag");
+    try { w.setPointerCapture(e.pointerId); } catch (x) {}
+    w.onpointermove = function (ev) {
+      const dx = ev.clientX - x0, dy = ev.clientY - y0;
+      if (!moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return; // doigt posé : un appui, pas un glisser
+      moved = true; viser(f, p[0] + dx, p[1] + dy); suivreForme(f); HORS.classList.toggle("pl-cible", dansHors(ev));
     };
+    w.onpointerup = w.onpointercancel = function (ev) {
+      w.onpointermove = null; w.onpointerup = null; w.onpointercancel = null;
+      APP.dragging = false;
+      HORS.classList.remove("pl-cible");
+      if (moved && ev.type === "pointerup" && dansHors(ev)) sortir(id); // sa place dans la pièce est gardée
+      else if (moved) { choisie = null; enregistrerPlaces(); }
+      else if (ev.type === "pointerup") { w.classList.remove("drag"); appui(); return; }
+      APP.render();
+    };
+    e.preventDefault();
   }
   // Carte « Hors de la pièce » (demande du 29/12 : « des capteurs inutiles à placer dans la pièce (météo par exemple) ») : appareils de la pièce sans place dans le volume, avec leur valeur ; choisis
   // comme les autres. Mode Organiser : y glisser une forme, ou la toucher puis toucher la carte ; en ressortir de même. Paysage sans widgets : à droite de la pièce, là où glisse le panneau ; sinon sous elle.

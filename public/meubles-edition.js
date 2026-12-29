@@ -64,19 +64,20 @@
     e.preventDefault(); e.stopPropagation(); APP.render(); // focus gardé par renderTiles (plan.js)
   }
 
-  // Élément sous le doigt : sa face dessinée la plus en avant, sinon la prise touchée -> [sorte, rang]
-  function sous(e) {
-    for (const x of document.elementsFromPoint(e.clientX, e.clientY)) for (const s in SORTES) { const f = x.closest && x.closest("[" + SORTES[s].attr + "]"); if (f) return [s, Number(f.getAttribute(SORTES[s].attr))]; }
-    const p = e.target.closest(".vo-prise"), k = p && p.getAttribute("data-prise"); return k ? [k[0], Number(k.slice(1))] : null;
+  // Éléments sous le doigt, faces dessinées de l'avant vers le fond, puis prises : [{s (sorte), k (rang)}] (ordre des appuis : plan-doigt.js)
+  function sous(x, y) {
+    const faces = [], ronds = [], ajouter = (l, s, k) => { if (!faces.concat(ronds).some((q) => q.s === s && q.k === k) && scene[SORTES[s].champ][k]) l.push({ s, k }); };
+    const T = document.elementsFromPoint(x, y).filter((n) => n.closest);
+    T.forEach((n) => { for (const s in SORTES) { const f = n.closest("[" + SORTES[s].attr + "]"); if (f) ajouter(faces, s, Number(f.getAttribute(SORTES[s].attr))); } });
+    T.forEach((n) => { const p = n.closest(".vo-prise"), k = p && p.getAttribute("data-prise"); if (k) ajouter(ronds, k[0], Number(k.slice(1))); });
+    return faces.concat(ronds);
   }
+  // Élément pris par le doigt (plan.js) ; appui : à faire si le doigt se lève sans avoir bougé
+  let g = null;
+  function saisir(e, s, i, appui) { const o = scene[SORTES[s].champ][i]; if (!g && o) g = { id: e.pointerId, x: e.clientX, y: e.clientY, s, i, o, n: null, S: scene, appui }; }
   (function () {
-    const box = $("tiles"); let g = null;
-    box.addEventListener("pointerdown", function (e) {
-      glisse = false;
-      if (g || !scene || !scene.org || !box.classList.contains("org") || (e.pointerType === "mouse" && e.button !== 0) || !e.target.closest || !e.target.closest(SEL)) return;
-      const k = sous(e), o = k && scene[SORTES[k[0]].champ][k[1]]; if (!o) return;
-      g = { id: e.pointerId, x: e.clientX, y: e.clientY, s: k[0], i: k[1], o, n: null, S: scene };
-    });
+    const box = $("tiles");
+    box.addEventListener("pointerdown", () => { glisse = false; }, true);
     // Glisser : meuble : projection parallèle, donc un simple décalage de son dessin ; porte ou fenêtre : les ouvertures redessinées ; pièce redessinée au lâcher
     box.addEventListener("pointermove", function (e) {
       if (!g || g.id !== e.pointerId) return;
@@ -97,7 +98,7 @@
       const q = g; g = null;
       if (q.n && e.type === "pointerup") q.n = Object.assign({}, q.o, SORTES[q.s].vise(q.S, q.o, e.clientX - q.x, e.clientY - q.y, false)); // dernier point, même si son déplacement n'a pas été annoncé
       if (q.n) { APP.dragging = false; if (scene === q.S) { if (!est(q.s, q.i)) choisi = null; remplacer(q.s, q.i, q.n); } APP.render(); }
-      else if (e.type === "pointerup" && !(APP.planChoisie && APP.planChoisie())) { basculer(q.s, q.i); APP.render(); } // appareil choisi d'abord : ce point est sa destination (plan.js)
+      else if (e.type === "pointerup") q.appui();
     }
     box.addEventListener("pointerup", fin); box.addEventListener("pointercancel", fin);
     box.addEventListener("dragstart", (e) => { if (scene && scene.org) e.preventDefault(); }); // à la souris, un texte sélectionné faisait glisser ce texte : geste annulé (pointercancel)
@@ -161,7 +162,7 @@
   };
 
   APP.meublesEdition = {
-    SEL, prises, placer, barre, poserIci, de: (room) => ({ meubles: de("m", room), ouvertures: de("o", room) }),
+    SEL, prises, placer, barre, poserIci, sous, saisir, choisir, courant: () => choisi && { s: choisi.s, k: choisi.i }, de: (room) => ({ meubles: de("m", room), ouvertures: de("o", room) }),
     charger: function (d) {
       APP.meubles = d.meubles || {}; APP.ouvertures = d.ouvertures || {};
       if (d.meublesMax) SORTES.m.max = d.meublesMax; if (d.meubleBornes) SORTES.m.bornes = d.meubleBornes;
