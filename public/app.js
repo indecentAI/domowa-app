@@ -215,7 +215,7 @@ var APP = window.APP = {
       }
       APP.sansHub = false;
       APP.piecesPanne = Array.isArray(d.piecesPanne) ? d.piecesPanne : [];
-      APP.devices = d.devices;
+      APP.recevoir(d.devices); // prevision.js : les commandes pas encore confirmées restent affichées
       // V2.3 étape simu-hors-ligne : vrai hub injoignable, appareils simulés présents : « Hors ligne » et bandeau gardés, simulés affichés
       if (d.horsLigne) {
         APP.connErr = true; setStatus(false, "Hors ligne");

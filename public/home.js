@@ -97,18 +97,10 @@
     }
   }
   function roomPower(key, label, kd) {
-    if (APP.busy) return;
     var want = !anyOn(roomDevs(key, kd.kind));
-    APP.setBusy(true);
     APP.api("POST", "/api/rooms/" + encodeURIComponent(key) + "/power", { on: want, kind: kd.kind }, function (err, r) {
-      var k, names = [];
-      APP.setBusy(false);
       if (err && !(r && r.failed)) { APP.banner(err, "err"); APP.refresh(); return; }
-      if (r && r.devices) APP.devices = r.devices;
-      if (r && r.failed && r.failed.length) {
-        for (k = 0; k < r.failed.length; k++) names.push(r.failed[k].name + " (" + r.failed[k].reason + ")");
-        APP.banner("Non appliqué sur : " + names.join(", "), "warn");
-      } else APP.banner(label + " (" + kd.nom + ") : " + (want ? "ON." : "OFF."), "ok");
+      APP.bilan(r, label + " (" + kd.nom + ") : " + (want ? "ON." : "OFF."));
       APP.render();
     });
   }
@@ -164,14 +156,9 @@
   }
   // Un scénario est actif quand tous ses appareils joignables sont dans l'état enregistré (mêmes tolérances que la vérification des commandes).
   function sceneActive(s) {
-    var items = [], i, l, d;
     if (!s.lights) return false; // scène du hub
-    for (i = 0; i < s.lights.length; i++) {
-      l = s.lights[i]; d = APP.find(APP.devices, l.id);
-      if (!d || !d.reachable) continue;
-      items.push({ id: l.id, name: l.name, st: APP.etatDeScene(l) });
-    }
-    return items.length > 0 && APP.verify(APP.devices, items).length === 0;
+    var l = s.lights.map(function (x) { return { d: APP.find(APP.devices, x.id), st: APP.etatDeScene(x) }; }).filter(function (x) { return x.d && x.d.reachable; });
+    return l.length > 0 && l.every(function (x) { return APP.lampes.conforme(x.d, x.st); });
   }
   function updateScn() {
     var i, on;

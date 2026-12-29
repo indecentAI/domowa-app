@@ -1,6 +1,11 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V3.0 - Temps réel, alertes et pièces du hub
+- Révision 7 (29/12/2026) : dans une pièce en 3D, chaque appareil a sa forme (lampe, prise, store, radiateur, enceinte, caméra…) et son état réel. Crayon, l'appareil, puis « Modèle 3D » : 59 modèles au choix, dont deux ballons d'eau chaude.
+- Révision 7 : l'écran change dès l'appui, sans attendre l'appareil. S'il ne suit pas (10 secondes ; plus pour une serrure, un robot ou un volet) ou rend autre chose, un bandeau orange le nomme et son état réel revient.
+- Révision 7 : réglages de la pièce plus compacts : dans le volet de droite en paysage, sur une ligne en portrait ; un seul « − » et « + » pour toutes les dimensions, corbeille rouge pour retirer.
+- Révision 7 : poêle et cheminée parmi les meubles ; écran Pièces : l'icône de chaque pièce devant son nom.
+- Révision 7 : corrigé : un volet ou un chauffage commandé depuis sa pièce s'affiche tout de suite ; un élément glissé n'est plus lâché quand la pièce est relue.
 - Révision 6 (29/12/2026) : meublez vos pièces : crayon du plan, puis « + Ajouter » : portes, fenêtres et vingt meubles (lit, chevet, canapé, table, TV, cuisine, salle de bains…) à glisser à leur place ; un appui pour la taille, pivoter ou retirer.
 - Révision 6 : en haut d'une pièce, choix « 3D | 2D | Liste » : la 2D, vue de dessus, écarte les appareils trop proches pour que leurs noms se lisent. Chaque pièce garde son choix, sur cet appareil.
 - Révision 6 : crayon du plan : touchez un appareil pour régler sa hauteur en mètres (« Auto » rend celle de son type).

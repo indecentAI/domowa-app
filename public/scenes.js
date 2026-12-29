@@ -49,11 +49,9 @@
     APP.setBusy(true); b.setAttribute("aria-busy", "true");
     APP.api("POST", "/api/scenarios/retour", {}, function (err, r) {
       APP.setBusy(false);
-      if (r && r.devices) { APP.devices = r.devices; APP.render(); }
-      if (err && !(r && r.failed)) { APP.banner(err, "err"); retour = null; APP.renderScenes(); return; }
+      if (r && r.devices) { APP.recevoir(r.devices); APP.render(); }
       retour = null; APP.renderScenes();
-      if (r && r.failed && r.failed.length) APP.banner("Non remis sur : " + r.failed.map(function (f) { return f.name + " (" + f.reason + ")"; }).join(", "), "warn");
-      else APP.banner("Appareils remis comme avant la scène.", "ok");
+      if (err && !(r && r.failed)) APP.banner(err, "err"); else APP.bilan(r, "Appareils remis comme avant la scène.");
     });
   }
 
@@ -370,14 +368,8 @@
       APP.setBusy(false);
       if (bouton) { enCours = null; var b = document.querySelector("#sceneList .sapply[aria-busy]"); if (b) libelleAppliquer(b, false); }
       if (err && !(r && r.failed)) { APP.banner(err, "err"); APP.refresh(); return; }
-      if (r && r.devices) APP.devices = r.devices;
       if (r && r.retour !== undefined) { retour = r.retour; APP.renderScenes(); } // V2.4 étape scenes-retour
-      var items = [], i, l;
-      for (i = 0; i < s.lights.length; i++) {
-        l = s.lights[i];
-        items.push({ id: l.id, name: l.name, st: APP.etatDeScene(l) });
-      }
-      APP.report(r, items, "Scène « " + s.name + " » appliquée.");
+      APP.bilan(r, "Scène « " + s.name + " » appliquée.");
       APP.render();
     });
   }

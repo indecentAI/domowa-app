@@ -10,6 +10,7 @@
   const ICONES = { porte: "ouverture.porte", fenetre: "ouverture.fenetre", baie: "ouverture.fenetre", garage: "store.garage", portail: "store.garage", volet: "store.volet", store: "store.enrouleur", ampoule: "lampe.suspension", plafonnier: "lampe.plafonnier",
     lampadaire: "lampe.lampadaire", lampe_bureau: "lampe.poser", applique: "lampe.applique", guirlande: "lampe.guirlande", spot: "lampe.rail", ruban: "lampe.ruban", prise: "prise.murale", tv: "enceinte.tv", enceinte: "enceinte.cylindre", purificateur: "purificateur.tour",
     ventilateur: "purificateur.pied", radiateur: "chauffage.radiateur", lave_linge: "lave.linge", thermometre: "air.ecran", goutte: "alarme.fuite", mouvement: "mouvement.angle", telecommande: "telecommande.allongee", bouton: "telecommande.bouton", cadenas: "serrure.verrou" };
+  const CHAUFFE_EAU = ["electric", "gas", "heat_pump", "high_demand", "performance"]; // modes propres aux chauffe-eau de Home Assistant (domaine water_heater)
   const de = (eq, k) => (APP.cartes ? APP.cartes.de(eq, k) : null), val = (eq, k) => { const c = de(eq, k); return c ? c.valeur : undefined; };
   function type(x, famille) {
     if (x.type === "d") return x.d.kind === "light" ? "lampe" : "prise";
@@ -25,6 +26,7 @@
       if ((de(eq, "lecture") || {}).classe === "tv" || (de(eq, "onoff") || {}).classe === "tv") return F.modele("enceinte.tv");
       if (famille === "alarme" && de(eq, "fuite") && !de(eq, "fumee")) return F.modele("alarme.fuite");
       if (famille === "purificateur" && de(eq, "oscillation")) return F.modele("purificateur.pied");
+      if (famille === "chauffage" && m && (m.options || []).some((o) => CHAUFFE_EAU.indexOf(o.code) >= 0)) return F.modele("chauffage.ballon");
       if (famille === "chauffage" && m && (m.options || []).some((o) => o.code === "cool")) return F.modele("chauffage.split");
     }
     return F.modele(type(x, famille));
@@ -36,8 +38,15 @@
   // État réel dessiné (formes-modeles.js) ; une valeur absente n'est jamais inventée : voyant neutre, écran vide
   const OUVERTS = { open: 1, opening: 1, unlocked: 1, unlocking: 1, jammed: 1 }, FERMES = { closed: 1, closing: 1, locked: 1, locking: 1 }, REPOS = { off: 1, idle: 1, standby: 1, paused: 1, docked: 1, error: 1, disarmed: 1 };
   const etatDe = (v, oui, non) => (oui[v] ? { on: true } : non[v] ? { on: false } : { on: false, nul: true });
+  // Position dessinée d'un store : celle demandée tant que l'appareil ne l'a pas atteinte (equipements-prevision.js), sinon la sienne ; le texte, lui, dit toujours la position réelle
+  function visee(eq) {
+    const p = de(eq, "position"), o = de(eq, "ouverture");
+    if (p && p.prevu && typeof p.cible === "number") return p.cible;
+    if (p && typeof p.valeur === "number" && o && o.prevu) return /^(opening|up)$/.test(o.valeur) ? 0 : /^(closing|down)$/.test(o.valeur) ? 100 : p.valeur;
+    return p ? p.valeur : undefined;
+  }
   const FAMILLES = {
-    store: (eq) => { const p = val(eq, "position"), v = val(eq, "ouverture"), r = etatDe(v, OUVERTS, FERMES); return typeof p === "number" ? { on: p < 100, pos: p / 100 } : r.nul ? { on: false, nul: true, pos: 0.5 } : { on: r.on, pos: r.on ? 0 : 1 }; },
+    store: (eq) => { const p = visee(eq), v = val(eq, "ouverture"), r = etatDe(v, OUVERTS, FERMES); return typeof p === "number" ? { on: p < 100, pos: p / 100 } : r.nul ? { on: false, nul: true, pos: 0.5 } : { on: r.on, pos: r.on ? 0 : 1 }; },
     vanne: (eq) => { const v = val(eq, "ouverture"); return etatDe(v, OUVERTS, FERMES); },
     ouverture: (eq) => ({ on: val(eq, "ouvert") === true }), mouvement: (eq) => ({ on: val(eq, "presence") === true }), sirene: (eq) => ({ on: val(eq, "sirene") === true }),
     serrure: (eq) => etatDe(val(eq, "verrou"), OUVERTS, FERMES),

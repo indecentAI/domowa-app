@@ -1,9 +1,10 @@
-// @zone equipements-vue | Affichage immédiat des commandes d'équipement (V3.0 révision 2 étape affichage-immediat, demande du 23/12 ; règle « Affichage immédiat » de .claude/rules/equipements.md) : la valeur
-// demandée est posée sur une copie de l'équipement dès l'appui, avant la réponse ; elle y reste jusqu'à ce qu'une lecture montre un changement, sinon l'état lu revient (échec, ou rien après
-// CONFIRMER_MS). Mouvement, serrure, alarme : état de passage (« Ouverture… », « Verrouillage… »), jamais l'état final avant l'appareil. Chargé avant equipements-widgets.js (APP.cartes.ecrire).
+// @zone equipements-vue | Affichage immédiat des commandes d'équipement (règle « Affichage immédiat » de .claude/rules/equipements.md) : la valeur demandée est posée sur une copie de l'équipement dès l'appui, avant la
+// réponse ; elle y reste jusqu'à ce que l'appareil la rende. Sinon (rien après LIMITE_MS, ou un autre état qui dure) : alerte et état lu. Mouvement, serrure, alarme : état de passage (« Ouverture… »,
+// « Verrouillage… »), jamais l'état final avant l'appareil. Chargé avant equipements-widgets.js (APP.cartes.ecrire).
 (function () {
-  // Attente de confirmation après une réponse où rien n'a changé (appareil lent) : relectures sans cache, puis abandon
-  const RELIRE_MS = 2000, CONFIRMER_MS = 6000;
+  // Attente depuis l'envoi : relectures sans cache, puis abandon. Course d'un ouvrant, robot, moteur d'une serrure : plus longs que les autres ; un store qui bouge n'est jamais abandonné avant COURSE_MS.
+  // Autre état rendu : abandon s'il dure STABLE_MS (un appareil peut passer par un état intermédiaire)
+  const RELIRE_MS = 2000, LIMITE_MS = 10000, COURSE_MS = 120000, LIMITES = { ouverture: 45000, position: 45000, robot: 30000, verrou: 20000 }, STABLES = { ouverture: 10000, position: 10000 }, STABLE_MS = 3000;
   // Code envoyé -> état de passage montré (codes de DIRIGERA, Home Assistant, Zigbee) ; code absent : aucun état deviné (Suivant, Localiser…)
   const PASSAGES = {
     verrou: { lock: "locking", locked: "locking", unlock: "unlocking", unlocked: "unlocking", open: "opening" },
@@ -11,8 +12,15 @@
     lecture: { play: "playing", pause: "paused", stop: "idle", playbackPlaying: "playbackPlaying", playbackPaused: "playbackPaused" },
     robot: { start: "cleaning", start_mowing: "mowing", pause: "paused", stop: "idle", return_to_base: "returning", dock: "returning" },
   };
-  // Leur état ne dit pas toujours qu'une commande a été reçue (store déjà en butée) : abandon sans bandeau
-  const SANS_AVIS = ["ouverture", "position", "robot"];
+  // Code envoyé -> états rendus qui le confirment ; aussi un état de passage de l'appareil lui-même (EN_COURS)
+  const PLAY = /playing|buffering/i, PAUSE = /paus|idle|standby|off/i;
+  const ARRIVEES = {
+    verrou: { lock: /^locked$/, locked: /^locked$/, unlock: /^(unlocked|open)$/, unlocked: /^(unlocked|open)$/, open: /^(open|unlocked)$/ },
+    lecture: { play: PLAY, pause: PAUSE, stop: PAUSE, playbackPlaying: PLAY, playbackPaused: PAUSE },
+    robot: { start: /^cleaning$/, start_mowing: /^mowing$/, pause: /^(paused|idle)$/, stop: /^(idle|paused|docked)$/, return_to_base: /^(returning|docked)$/, dock: /^(returning|docked)$/ },
+  };
+  const EN_COURS = { verrou: /^(locking|unlocking|opening)$/, ouverture: /^(opening|closing|up|down)$/ };
+  const OUVRIR = /^(open|up)$/, FERMER = /^(close|down)$/;
   const passage = (cap, v) => (cap === "alarme" ? (v === "disarm" ? "disarming" : /^arm_/.test(v) ? "arming" : null) : (PASSAGES[cap] || {})[v] || null);
   const condition = (t) => { const m = /^(sunset|sunrise)([+-]\d+)?$/.exec(t); return m ? { time: m[1], offset: +(m[2] || 0) } : { time: t }; };
   const empreinte = (c) => (c ? JSON.stringify([c.valeur, c.cible, c.debut, c.fin, c.mesure]) : null);
@@ -37,7 +45,29 @@
     return Object.assign({}, eq, { capacites: eq.capacites.map((k) => (k === c ? n : k.element === c.element && autres[k.cap] ? Object.assign({}, k, autres[k.cap](k)) : k)) });
   }
 
-  // Commandes en attente par équipement : {lu (dernier état lu), l: [{element, cap, v, avant, envoi, limite}], t (relecture)}
+  // État rendu face à la commande x {element, cap, v, avant, retour} : "ok" (l'état demandé), "cours" (l'appareil y va), "autre" (changé, mais autrement), "rien" (pas bougé) (pure, essais unitaires)
+  function juger(eq, x) {
+    const c = trouver(eq, x);
+    if (!c) return "ok"; // capacité disparue : plus rien à comparer
+    const bouge = empreinte(c) !== x.avant, v = c.valeur, sinon = bouge ? "autre" : "rien";
+    if (x.cap === "position" || x.cap === "ouverture") {
+      const p = trouver(eq, { element: x.element, cap: "position" }), o = trouver(eq, { element: x.element, cap: "ouverture" }), etat = o ? o.valeur : null, mouvement = EN_COURS.ouverture.test(etat);
+      const ouvrir = OUVRIR.test(x.v), fermer = FERMER.test(x.v);
+      if (x.cap === "ouverture" && !ouvrir && !fermer) return mouvement ? "cours" : "ok"; // Stop
+      const cible = x.cap === "position" ? x.v : ouvrir === !!c.vanne ? 100 : 0; // 0 % = store remonté ; vanne : 100 % = ouverte
+      if (p && typeof p.valeur === "number") { if (Math.abs(p.valeur - cible) <= 3) return "ok"; } else if (x.cap === "ouverture" && etat === (ouvrir ? "open" : "closed")) return "ok";
+      return mouvement ? "cours" : sinon;
+    }
+    if (x.cap === "alarme") return (x.v === "disarm" ? /^disarm/ : /^(arming|pending|armed_)/).test(v) ? "ok" : sinon; // délai de sortie : l'appareil l'affiche lui-même
+    if (ARRIVEES[x.cap]) { const a = ARRIVEES[x.cap][x.v]; return !a || a.test(v) ? "ok" : EN_COURS[x.cap] && EN_COURS[x.cap].test(v) ? "cours" : sinon; }
+    if (x.retour && !bouge) return "ok";
+    if (c.type === "booleen" || c.type === "choix") return v === x.v ? "ok" : sinon;
+    if (c.type === "nombre" && typeof x.v === "number" && typeof v === "number") // arrondi au pas de l'appareil admis
+      return v === x.v || (bouge && Math.abs(v - x.v) <= Math.max(c.pas || 0, c.unite === "%" ? 4 : c.unite === "K" ? 100 : 0)) ? "ok" : sinon;
+    return bouge ? "ok" : "rien"; // texte, couleur, plage, date, horaire : l'appareil les rend souvent sous une autre écriture
+  }
+
+  // Commandes en attente par équipement : {lu (dernier état lu), l: [{element, cap, v, avant, envoi, depuis, vu, vuA}], t (relecture)}
   const attentes = {};
   function affiche(id) { const a = attentes[id]; return a.l.reduce((e, x) => prevoir(e, x, x.v) || e, a.lu); }
   function retirer(id, x) { const a = attentes[id]; if (!a) return; a.l = a.l.filter((y) => y !== x); if (!a.l.length) { clearTimeout(a.t); delete attentes[id]; } }
@@ -49,7 +79,7 @@
     const reste = a ? a.l.filter((y) => y.element !== c.element || !(y.cap === c.cap || (store(y.cap) && store(c.cap)))) : [];
     if (!change && (!a || reste.length === a.l.length)) return null;
     // retour : revient à l'état déjà lu (OFF juste après un ON non confirmé) : aucun changement à attendre
-    const x = { element: c.element, cap: c.cap, v, avant: empreinte(trouver(lu, c)), envoi: true, limite: 0, retour: !change, attend: !!attend };
+    const x = { element: c.element, cap: c.cap, v, avant: empreinte(trouver(lu, c)), envoi: true, depuis: Date.now(), retour: !change, attend: !!attend };
     if (a) a.l = reste.concat(x); else attentes[eq.id] = { lu, l: [x], t: null };
     return { eq: affiche(eq.id), x };
   }
@@ -57,27 +87,31 @@
   function partir(x, id) {
     const a = attentes[id];
     if (!x || !a) return;
-    x.attend = false; x.avant = empreinte(trouver(a.lu, x)); x.retour = !prevoir(a.lu, x, x.v);
+    x.attend = false; x.depuis = Date.now(); x.avant = empreinte(trouver(a.lu, x)); x.retour = !prevoir(a.lu, x, x.v);
   }
-  // Équipement lu -> équipement à afficher : commandes confirmées (état changé), disparues ou expirées retirées, les autres gardées à l'écran
+  // Équipement lu -> équipement à afficher : commandes confirmées ou abandonnées retirées, les autres gardées à l'écran
   function adopter(e) {
-    const a = e && attentes[e.id];
+    const a = e && attentes[e.id], t = Date.now();
     if (!a) return e;
     a.lu = e;
     a.l.slice().forEach((x) => {
-      if (x.attend) return;
-      const c = trouver(e, x), change = !c || empreinte(c) !== x.avant, perdu = !x.envoi && Date.now() >= x.limite;
-      if (!change && !perdu) return;
+      if (x.envoi || x.attend) return; // avant la réponse, une lecture peut dater d'avant la commande
+      const j = juger(e, x), c = trouver(e, x), n = empreinte(c), age = t - x.depuis;
+      if (n !== x.vu) { x.vu = n; x.vuA = t; }
+      if (j === "ok") { retirer(e.id, x); return; }
+      if (e.joignable !== false && (j === "cours" ? age < COURSE_MS : age < (LIMITES[x.cap] || LIMITE_MS) && (j === "rien" || t - x.vuA < (STABLES[x.cap] || STABLE_MS)))) return;
       retirer(e.id, x);
-      if (!change && !x.retour && SANS_AVIS.indexOf(x.cap) < 0) APP.banner(e.nom + " : commande non confirmée par l'appareil.", "warn");
+      if (j === "cours") return;
+      const p = x.cap === "ouverture" ? trouver(e, { element: x.element, cap: "position" }) : null, C = APP.cartes, valeur = C && C.texte && c.type !== "aucune" ? C.texte(p && typeof p.valeur === "number" ? p : c) : "";
+      APP.banner(e.nom + " : commande non appliquée" + (e.joignable === false ? " (injoignable)." : valeur && valeur !== "—" ? " (" + (j === "rien" ? "toujours " : "état rendu : ") + valeur + ")." : "."), "warn");
     });
     return attentes[e.id] ? affiche(e.id) : e;
   }
-  // Réponse reçue, équipement relu par le serveur : confirmé, ou relu encore jusqu'à CONFIRMER_MS ; diffuser(eq, id) redessine
+  // Réponse reçue, équipement relu par le serveur : confirmé, ou relu encore jusqu'à la limite ; diffuser(eq, id) redessine
   function repondre(x, id, e, diffuser) {
     if (!x) return e;
     if (!e) { retirer(id, x); return e; }
-    x.envoi = false; x.limite = x.retour ? 0 : Date.now() + CONFIRMER_MS;
+    x.envoi = false;
     const r = adopter(e);
     if (attentes[id] && attentes[id].l.some((y) => !y.envoi)) relire(id, diffuser);
     return r;
@@ -93,11 +127,11 @@
         diffuser(e, id);
         if (attentes[id] === a && a.l.some((x) => !x.envoi)) relire(id, diffuser);
       });
-    }, RELIRE_MS);
+    }, a.l.some((x) => Date.now() - x.depuis < LIMITE_MS) ? RELIRE_MS : 2 * RELIRE_MS);
   }
   // Commande en échec -> équipement à afficher (dernier état lu)
   function echouer(x, id) { const a = attentes[id]; if (!x || !a) return null; retirer(id, x); return attentes[id] ? affiche(id) : a.lu; }
 
-  APP.prevues = { prevoir, commencer, partir, adopter, repondre, echouer };
+  APP.prevues = { prevoir, juger, commencer, partir, adopter, repondre, echouer };
 })();
 // FIN

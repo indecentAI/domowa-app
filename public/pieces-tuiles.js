@@ -605,7 +605,7 @@
     const L = ouverte ? listeDe(APP.room) : [], eqs = equip(), x = eqs ? L.map(resoudre).filter((y) => !y.masque) : [], vus = x.filter((y) => !y.absent);
     // Bouton « Widgets » de la ligne du haut (Admin, dans une pièce ; classe adm)
     const bw = $("pvBouton");
-    if (bw) bw.style.display = pieceAffichee() ? "" : "none";
+    if (bw) bw.style.display = pieceAffichee() && !APP.organize ? "" : "none"; // mode Organiser : sa place va à « + Ajouter »
     // Zone montrée seulement s'il y a des widgets (Admin : même absents, pour les retirer) ; sinon le bouton « Widgets » suffit
     const montre = ouverte && (admin ? x.length > 0 || (!eqs && L.length > 0) : vus.length > 0);
     v.classList.toggle("pv-cote", montre && !sous);
@@ -695,14 +695,6 @@
     cartes.slice(1).forEach((c) => { if (c.children.length > 1 && [...c.children].filter((x) => !x.classList.contains("pv-cache")).length <= 1) c.classList.add("pv-cache"); });
   }
   APP.onRender(rendre, 29); // avant le plan (30) : la largeur du plan tient compte de la zone (plan.js, mesurer)
-  // Paysage : titre « Tuiles » à la hauteur du titre « Plan », une fois le plan dessiné (sa barre de sélection peut changer de hauteur)
-  APP.onRender(() => {
-    const z = $("pvTuiles"), plTete = $("plTete");
-    if (!z) return;
-    const aligne = cote === false && !z.classList.contains("hidden") && plTete && plTete.style.display !== "none";
-    const p = aligne ? Math.max(0, Math.round(plTete.getBoundingClientRect().top - z.getBoundingClientRect().top)) + "px" : "";
-    if (z.style.paddingTop !== p) z.style.paddingTop = p;
-  }, 31);
   // Changement d'orientation : zone replacée (côté ou dessous)
   window.addEventListener("resize", () => { if (ap) { apSig = ""; rendreApercu(); } if (pieceAffichee() && cote !== dessous()) APP.render(); });
   if ($("pvBouton")) $("pvBouton").onclick = ouvrirFen;

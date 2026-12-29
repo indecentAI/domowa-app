@@ -381,9 +381,8 @@
       montrerBarre();
       if (!B.id) return;
       APP.api("POST", "/api/scenarios/" + B.id + "/apply", null, (e2, r) => {
-        if (r && r.devices) { APP.devices = r.devices; APP.render(); }
         if (e2 && !(r && r.failed)) APP.banner(e2, "err");
-        else if (r && r.failed && r.failed.length) APP.banner("Non appliqué sur : " + r.failed.map((f) => f.name + " (" + f.reason + ")").join(", "), "warn");
+        APP.render(); // refus : bandeau de prevision.js
       });
     });
   }
@@ -405,11 +404,10 @@
     envoi = true;
     APP.api("POST", "/api/scenarios/jouer", direct.snap, (err, r) => {
       envoi = false;
-      if (r && r.devices) { APP.devices = r.devices; APP.render(); }
+      if (r && r.devices) { APP.recevoir(r.devices); APP.render(); }
       if (err && !(r && r.failed)) { APP.banner(err, "err"); return; } // la barre reste : réessayer
       finDirect();
-      if (r && r.failed && r.failed.length) APP.banner("Non remis sur : " + r.failed.map((f) => f.name + " (" + f.reason + ")").join(", "), "warn");
-      else APP.banner("Appareils remis comme avant.", "ok");
+      APP.bilan(r, "Appareils remis comme avant.");
     });
   }
 })();

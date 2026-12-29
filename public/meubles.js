@@ -1,4 +1,4 @@
-// @zone plan | Meubles de la pièce en volume (étapes meubles et chevets, demandes du 29/12) : catalogue, place, ordre de dessin et dessin SVG, sans état (APP.mobilier) ; édition : meubles-edition.js.
+// @zone plan | Meubles de la pièce en volume (étapes meubles, chevets et commandes-immediates (poêle, cheminée), demandes du 29/12) : catalogue, place, ordre de dessin et dessin SVG, sans état (APP.mobilier) ; édition : meubles-edition.js.
 // Meuble {t, x, y, r?, l, p} : t type, l largeur et p profondeur en mètres, r 0 | 90 | 180 | 270 (dos contre le mur r / 90), x et y en % de la place LIBRE de la pièce (0 = contre le mur 3 ou 0,
 // 100 = contre le mur 1 ou 2) : un meuble reste dans la pièce, et contre son mur, quelles que soient les dimensions de la pièce ou les siennes.
 (function () {
@@ -9,6 +9,7 @@
   const portes = (l, z0, z1) => { const n = Math.max(2, Math.round(l / 0.6)), o = []; for (let i = 0; i < n; i++) o.push([-l / 2 + l * i / n + 0.02, z0, -l / 2 + l * (i + 1) / n - 0.02, z1, "vo-porte"]); return o; };
   const casiers = (x0, x1, z0, z1, cols, rangs, cls) => { const o = [], w = (x1 - x0) / cols, h = (z1 - z0) / rangs; for (let i = 0; i < cols; i++) for (let j = 0; j < rangs; j++) o.push([x0 + w * i + 0.02, z0 + h * j + 0.015, x0 + w * (i + 1) - 0.02, z0 + h * (j + 1) - 0.015, cls]); return o; };
   const creux = (x, y, l, p, m, cls) => { const g = Math.min(m, l / 6, p / 6); return [[x + g, y + g, x + l - g, y + p - g, cls]]; }; // bord de m mètres autour d'un dessus
+  const buches = (l, z) => [[-0.5, 0, 0], [0.5 - 0.62, 0, 0], [-0.31, 1, 0]].map((q) => [l * q[0], z + q[1] * 0.08, l * (q[0] + 0.62), z + (q[1] + 1) * 0.08, "vo-buche"]);
   function siege(l, p) {
     const a = Math.min(0.18, l / 5), d = Math.min(0.22, p / 4), n = Math.max(1, Math.round((l - 2 * a) / 0.75)), c = (l - 2 * a) / n;
     const o = [[-l / 2, -p / 2, 0.06, l, p, 0.3, "tissu"], [-l / 2, -p / 2, 0.36, l, d, 0.44, "tissu"], [-l / 2, -p / 2 + d, 0.36, a, p - d, 0.24, "tissu"], [l / 2 - a, -p / 2 + d, 0.36, a, p - d, 0.24, "tissu"]];
@@ -38,6 +39,12 @@
       const c = Math.min(0.4, l / 3), e = 0.05;
       return [[-l / 2, -p / 2, 0, e, e, 0.7, "bois"], [-l / 2, p / 2 - e, 0, e, e, 0.7, "bois"], [l / 2 - c, -p / 2, 0, c, p, 0.7, "bois", casiers(l / 2 - c, l / 2, 0.05, 0.69, 1, 3, "vo-porte")], [-l / 2, -p / 2, 0.7, l, p, 0.05, "bois"]]; } },
     biblio: { nom: "Bibliothèque", l: 0.8, p: 0.3, h: 1.8, boites: (l, p, mural, haut) => { const h = Math.min(1.8, haut - 0.02); return [[-l / 2, -p / 2, 0, l, p, h, "bois", casiers(-l / 2, l / 2, 0.05, h - 0.02, Math.max(1, Math.round(l / 0.8)), 5, "vo-creux")]]; } },
+    poele: { nom: "Poêle", l: 0.6, p: 0.5, h: 1.7, boites: (l, p, mural, haut) => { // foyer éteint : décor, sans ON / OFF
+      const b = l / 2 - 0.05, c = Math.min(0.07, l / 5);
+      return [[-l * 0.44, -p * 0.44, 0, l * 0.88, p * 0.88, 0.08, "fonte"], [-l / 2, -p / 2, 0.08, l, p, 0.8, "fonte", [[-b, 0.34, b, 0.82, "vo-foyer"]].concat(buches(b * 1.5, 0.37), [[-b, 0.14, b, 0.28, "vo-porte"]])], [-c, -p / 4 - c, 0.88, 2 * c, 2 * c, Math.min(1.7, haut - 0.02) - 0.88, "fonte"]]; } },
+    cheminee: { nom: "Cheminée", l: 1.4, p: 0.5, h: 1.15, support: 1.15, boites: (l, p) => {
+      const b = l * 0.27;
+      return [[-l / 2, -p / 2, 0, l, p, 0.07, "linge"], [-l * 0.43, -p / 2, 0.07, l * 0.86, p * 0.7, 1, "linge", [[-b - 0.06, 0.07, b + 0.06, 0.82, "vo-porte"], [-b, 0.07, b, 0.76, "vo-foyer"]].concat(buches(b * 1.5, 0.1))], [-l * 0.48, -p / 2, 1.07, l * 0.96, p * 0.84, 0.08, "bois"]]; } },
     cuisine: { nom: "Plan de travail", l: 1.8, p: 0.6, h: 0.9, support: 0.9, boites: (l, p) => [[-l / 2, -p / 2, 0, l, p, 0.86, "bois", portes(l, 0.1, 0.83)], [-l / 2, -p / 2, 0.86, l, p, 0.04, "linge"]] },
     frigo: { nom: "Réfrigérateur", l: 0.6, p: 0.65, h: 1.8, boites: (l, p, mural, haut) => { const h = Math.min(1.8, haut - 0.02); return [[-l / 2, -p / 2, 0, l, p, h, "linge", [[-l / 2 + 0.02, 0.04, l / 2 - 0.02, h * 0.36, "vo-porte"], [-l / 2 + 0.02, h * 0.38, l / 2 - 0.02, h - 0.02, "vo-porte"]]]]; } },
     baignoire: { nom: "Baignoire", l: 1.7, p: 0.75, h: 0.55, boites: (l, p) => [[-l / 2, -p / 2, 0, l, p, 0.55, "linge", null, creux(-l / 2, -p / 2, l, p, 0.08, "vo-creux")]] },

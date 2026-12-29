@@ -74,14 +74,19 @@
   const HAUT = forme("M10 5.5 15 14.5H5z"), CARRE = forme("M6 6h8v8H6z"), BAS = forme("M10 14.5 5 5.5h10z");
 
   // ---------- commandes (lampe, prise : routes existantes de la vue Lumières) ----------
-  // Après une commande : APP.devices est à jour (réponse de POST /api/lights/apply) ; la liste des équipements est relue sans cache une fois la commande finie
-  function apres() { const t = setInterval(() => { if (APP.busy) return; clearInterval(t); if (vue) charger(true); }, 200); }
-  function commander(ids, st, msg) { APP.applyLights(ids, st, msg); rendreGrille(); apres(); }
+  // Montrée dès l'appui par prevision.js (APP.devices) ; réponse reçue : la liste des équipements est relue sans cache
+  function commander(ids, st, msg) { APP.applyLights(ids, st, msg, () => { if (vue) charger(true); }); }
+  // Lampe ou prise changée dans APP.devices (appui, réponse, commande abandonnée) : tuiles et configuration redessinées
+  let sigLampes = "";
+  APP.onRender(() => {
+    const s = JSON.stringify((APP.devices || []).map((d) => [d.id, d.isOn, d.level, d.colorMode, d.hue, d.sat, d.temp, d.reachable]));
+    if (s === sigLampes) return;
+    sigLampes = s; if (vue) rendre(true);
+  }, 37);
   function bascule(eq) {
     const d = appareil(eq);
-    if (!d || d.reachable === false || APP.busy) return;
+    if (!d || d.reachable === false) return;
     commander([d.id], { on: d.isOn !== true }, d.isOn === true ? "OFF." : "ON.");
-    rendreDetail(true); // configuration ouverte (la lampe, ou une télécommande qui la commande) : même état que la tuile, sans attendre
   }
 
   // ---------- tuile : trois lignes de taille fixe ----------
@@ -352,7 +357,7 @@
     else if (f === "ouverture") C.etat(eq, fin, de(eq, "ouvert"), "orange");
     else if (f === "alarme") C.etat(eq, fin, caps(eq).filter((x) => ALERTES[x.cap])[0], "rouge");
     else if (f === "mouvement") C.mouvement(eq, fin);
-    else if (f === "telecommande") C.telecommande(eq, fin, { basculer: (d) => { commander([d.id], { on: d.isOn !== true }, d.isOn === true ? "OFF." : "ON."); rendreDetail(true); }, ouvrirElement: ouvrirElement, rendre: () => rendreDetail() });
+    else if (f === "telecommande") C.telecommande(eq, fin, { basculer: (d) => { commander([d.id], { on: d.isOn !== true }, d.isOn === true ? "OFF." : "ON."); }, ouvrirElement: ouvrirElement, rendre: () => rendreDetail() });
     else configSimple(eq, f, fin);
     if (["lampe", "prise", "purificateur", "air", "ouverture", "alarme", "mouvement", "telecommande", "store", "serrure", "centrale", "vanne", "sirene", "robot"].indexOf(f) >= 0) { const o = C.options(eq); if (o) fin.appendChild(o); }
     if (f !== "hub" && f !== "repli") { const mi = C.majInstaller(eq); if (mi) fin.appendChild(mi); }

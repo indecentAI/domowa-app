@@ -136,24 +136,14 @@
   $("homeBtn").onclick = function () { closeMenu(); goHome(); };
 
   $("alloff").onclick = function () {
-    if (APP.busy) return;
     var n = 0, i;
     for (i = 0; i < APP.devices.length; i++) if (APP.devices[i].isOn === true) n++;
     if (!n) { APP.banner("Tout est déjà OFF.", "ok"); return; }
     APP.confirmer({ titre: "Tout OFF", texte: "Passer en OFF tous les appareils ON (" + n + ") ? Lumières et prises comprises.", ok: "Tout OFF" }, toutOff);
   };
   function toutOff() {
-    if (APP.busy) return;
-    APP.setBusy(true);
     APP.api("POST", "/api/actions/all-off", { confirm: true }, function (err, r) {
-      APP.setBusy(false);
-      if (r && r.devices) APP.devices = r.devices;
-      if (err && !(r && r.failed)) APP.banner(err, "err");
-      else if (r && r.failed && r.failed.length) {
-        var names = [], k;
-        for (k = 0; k < r.failed.length; k++) names.push(r.failed[k].name + " (" + r.failed[k].reason + ")");
-        APP.banner("OFF incomplet : " + names.join(", "), "warn");
-      } else APP.banner("Tout est OFF.", "ok");
+      if (err && !(r && r.failed)) APP.banner(err, "err"); else APP.bilan(r, "Tout est OFF.");
       APP.render();
     });
   }

@@ -106,21 +106,21 @@
     return true;
   }
 
-  // Barre de l'élément choisi, à la place des dimensions de la pièce : deux tailles, Pivoter (meuble), Retirer. Rend vrai si un élément est choisi.
+  // Barre de l'élément choisi, à la place des dimensions de la pièce : deux tailles (− + : mesures.js), Pivoter (meuble) et Retirer en icônes. Rend le nom de l'élément choisi, sinon "".
   function barre(org) {
     if (!org || salle !== APP.room) { choisi = null; scene = null; fermer(); }
     salle = APP.room;
     const o = org && choisi ? de(choisi.s, APP.room)[choisi.i] || null : null, cle = o ? APP.room + "|" + choisi.s + choisi.i : "";
     if (!o) choisi = null;
     $("mbAjouter").style.display = org ? "" : "none";
-    $("mbBarre").style.display = o ? "" : "none";
+    $("mbBarre").style.display = $("mbGestes").style.display = o ? "" : "none";
     $("mbPivoter").style.display = o && choisi.s === "m" ? "" : "none";
     if (o && cle !== champs) remplir(o); // champs remplis au choix de l'élément, jamais pendant la saisie
     champs = cle;
-    return !!o;
+    return o ? nom(choisi.s, o) : "";
   }
   const CHAMPS = ["mbLarg", "mbProf"];
-  function remplir(o) { SORTES[choisi.s].tailles.forEach((t, k) => { const c = $(CHAMPS[k]); c.value = V.nb(o[t[0]]); c.setAttribute("aria-label", nom(choisi.s, o) + " : " + t[1].toLowerCase() + ", en mètres"); }); }
+  function remplir(o) { SORTES[choisi.s].tailles.forEach((t, k) => { const c = $(CHAMPS[k]); c.value = V.nb(o[t[0]]); c.setAttribute("aria-label", nom(choisi.s, o) + " : " + t[1].toLowerCase() + ", en mètres"); }); $("mbPivoter").setAttribute("aria-label", nom(choisi.s, o) + " : pivoter d'un quart de tour"); $("mbRetirer").setAttribute("aria-label", nom(choisi.s, o) + " : retirer de la pièce"); }
   function taille() {
     const o = ici(); if (!o) return;
     const T = SORTES[choisi.s], n = {}; let faux = "";
@@ -129,6 +129,7 @@
     if (T.tailles.some((t) => n[t[0]] !== o[t[0]])) { remplacer(choisi.s, choisi.i, T.G.changer(scene.P, o, n)); APP.render(); }
   }
   $("mbLarg").onchange = $("mbProf").onchange = taille;
+  CHAMPS.forEach((k) => APP.mesures.champ(k, () => SORTES[choisi ? choisi.s : "m"].bornes));
   $("mbPivoter").onclick = function () { const o = ici(); if (o && choisi.s === "m") { remplacer("m", choisi.i, M.changer(scene.P, o, { r: ((o.r || 0) + 90) % 360 })); APP.render(); } };
   $("mbRetirer").onclick = function () { if (ici()) { remplacer(choisi.s, choisi.i, null); choisi = null; APP.render(); $("mbAjouter").focus(); } };
 
@@ -163,8 +164,7 @@
       if (d.meublesMax) SORTES.m.max = d.meublesMax; if (d.meubleBornes) SORTES.m.bornes = d.meubleBornes;
       if (d.ouverturesMax) SORTES.o.max = d.ouverturesMax; if (d.ouvertureBornes) SORTES.o.bornes = d.ouvertureBornes;
     },
-    choisi: (s) => (choisi && choisi.s === s ? choisi.i : null), oublier: function () { choisi = null; }, glisse: () => glisse,
-    aide: function () { const o = ici(); return o ? "« " + nom(choisi.s, o) + " » : " + (choisi.s === "o" ? "glissez-la le long des murs, ou touchez sa nouvelle place." : "glissez, ou touchez sa nouvelle place.") : ""; }
+    choisi: (s) => (choisi && choisi.s === s ? choisi.i : null), oublier: function () { choisi = null; }, glisse: () => glisse
   };
 })();
 // FIN
