@@ -1,0 +1,97 @@
+/* @zone plan */
+/* formes.css : appareils en 3D (formes.js, formes-modeles.js) : une matière pose --m (couleurs --fo-* de themes.css, les mêmes dans tous les thèmes : celles des objets), les faces en tirent leurs nuances ; dessins à plat (façades, voyants, écrans) en dessous. */
+.fo-lueur{--m:var(--l,var(--fo-ambre));opacity:var(--lf,1)} /* avant les matières : une lueur de matière (alerte, chauffage) prend la sienne ; --l : couleur et force réelles de la lampe (formes-choix.js) ; bibliothèque : ambre */
+.fo-blanc{--m:var(--fo-blanc)}
+.fo-gris{--m:var(--fo-gris)}
+.fo-noir{--m:var(--fo-noir)}
+.fo-metal{--m:var(--fo-metal)}
+.fo-bois{--m:var(--fo-bois)}
+.fo-tissu{--m:var(--fo-tissu)}
+.fo-cuivre{--m:var(--fo-cuivre)}
+.fo-rouge{--m:var(--fo-rouge)}
+.fo-rouge2{--m:var(--fo-rouge2)}
+.fo-ambre{--m:var(--fo-ambre)}
+.fo-vert{--m:var(--fo-vert)}
+.fo-accent{--m:var(--fo-accent)}
+.fo-opale{--m:var(--fo-opale)}
+.fo-chaud{--m:var(--fo-chaud)}
+.fo-air{--m:var(--fo-air)}
+.fo-lumiere{--m:var(--l,var(--fo-ambre))}
+.fo-f0,.fo-f1,.fo-f2,.fo-fc,.fo-ft{stroke:var(--fo-nuit);stroke-width:.6;stroke-opacity:.45}
+.fo-f0{fill:var(--m)}
+.fo-f1{fill:color-mix(in srgb,var(--m) 84%,var(--fo-nuit))}
+.fo-f2{fill:color-mix(in srgb,var(--m) 58%,var(--fo-nuit))}
+.fo-fc{fill:color-mix(in srgb,var(--m) 62%,var(--fo-nuit))}
+.fo-ft+.fo-f0{stroke-opacity:.2}
+.fo-li{fill:none;stroke:color-mix(in srgb,var(--m) 85%,var(--fo-nuit))}
+.fo-st{stop-color:var(--m)}
+.fo-n100{stop-color:var(--m)}
+.fo-n90{stop-color:color-mix(in srgb,var(--m) 90%,var(--fo-nuit))}
+.fo-n74{stop-color:color-mix(in srgb,var(--m) 74%,var(--fo-nuit))}
+.fo-n52{stop-color:color-mix(in srgb,var(--m) 52%,var(--fo-nuit))}
+.fo-n46{stop-color:color-mix(in srgb,var(--m) 46%,var(--fo-nuit))}
+.fo-te1{stop-color:var(--fo-ecran-1)}
+.fo-te2{stop-color:var(--fo-ecran-2)}
+.fo-te3{stop-color:var(--fo-ecran-3)}
+#foDegrades{position:absolute;width:0;height:0;overflow:hidden}
+.fo-ombre{fill:var(--fo-nuit);opacity:.34}
+.fo-voile{opacity:.45} /* grand appareil sur un mur du premier plan : la pièce se voit derrière */
+.fo-hs{opacity:.4} /* injoignable */
+.fo-fantome{opacity:.35} /* caché par un meuble : son dessin transparaît */
+.fo-contour{fill:none;stroke:var(--sel);stroke-width:1.6}
+.mb-choix.sel{border-color:var(--sel);box-shadow:var(--sel-anneau)}
+.fo-rub{margin:16px 0 8px}
+/* À plat : pleins */
+.fo-cr{fill:var(--fo-creme)}
+.fo-nr{fill:var(--fo-encre)}
+.fo-mt{fill:var(--fo-metal)}
+.fo-gt{fill:var(--fo-gris)}
+.fo-ob{fill:var(--fo-objectif)}
+.fo-bl{fill:var(--fo-blanc)}
+.fo-vi{fill:var(--fo-vitre)}
+.fo-ec{fill:var(--fo-nuit)}
+.fo-opl{fill:var(--fo-creme)}
+.fo-tis{fill:var(--fo-tissu)}
+.fo-pa{fill:var(--fo-creme)}
+.fo-pb{fill:var(--fo-creme);fill-opacity:.45}
+.fo-fl{fill:var(--fo-air);fill-opacity:.2}
+.fo-eau{fill:var(--fo-accent);fill-opacity:.6}
+.fo-ea2{fill:var(--fo-accent);fill-opacity:.75}
+.fo-rf{fill:var(--fo-blanc);fill-opacity:.14}
+.fo-gv{fill:var(--fo-nuit);fill-opacity:.55}
+.fo-pl{fill:var(--fo-nuit);fill-opacity:.2}
+.fo-tr2{fill:var(--fo-nuit);fill-opacity:.2}
+.fo-ch{fill:var(--fo-braise)}
+.fo-tc{fill:var(--fo-gris)}
+.fo-tc2{fill:var(--fo-gris)}
+.fo-tv0{fill:var(--fo-nuit)}
+.fo-tv1{fill:url(#fog-tv)}
+.fo-bt{fill:var(--fo-bois);stroke:var(--fo-nuit);stroke-opacity:.4;stroke-width:.6}
+.fo-vb{fill:var(--fo-vitre);fill-opacity:.55;stroke:var(--fo-blanc);stroke-width:2.4}
+/* Voyants : ON, repos, orange, rouge, vert */
+.fo-le{fill:var(--fo-accent)}
+.fo-lo{fill:var(--fo-voyant)}
+.fo-la{fill:var(--fo-ambre)}
+.fo-lr{fill:var(--fo-rouge)}
+.fo-lv{fill:var(--fo-vert)}
+.fo-ro{fill:var(--fo-rouge)}
+.fo-ao0{fill:none;stroke:var(--fo-gris);stroke-opacity:.35}
+.fo-ao1{fill:none;stroke:var(--fo-accent)}
+.fo-aa1{fill:none;stroke:var(--fo-ambre)}
+.fo-av1{fill:none;stroke:var(--fo-vert)}
+.fo-ar1{fill:none;stroke:var(--fo-rouge)}
+/* Traits : arc d'un thermostat, croisillon, joints, souffle, chiffres des écrans (clair, bleuté, foncé) */
+.fo-ta{fill:none;stroke:var(--fo-voyant)}
+.fo-tch{fill:none;stroke:var(--fo-braise)}
+.fo-tb{fill:none;stroke:var(--fo-blanc)}
+.fo-tn{fill:none;stroke:var(--fo-nuit);stroke-opacity:.38}
+.fo-tr{fill:none;stroke:var(--fo-nuit);stroke-opacity:.32;stroke-width:1.6}
+.fo-tair{fill:none;stroke:var(--fo-air)}
+.fo-gr{fill:none;stroke:var(--fo-gris);stroke-width:.5}
+.fo-gr2{fill:none;stroke:var(--fo-blanc);stroke-opacity:.6;stroke-width:.6}
+.fo-gr3{fill:none;stroke:var(--fo-nuit);stroke-opacity:.45;stroke-width:.6}
+.fo-sx{fill:none;stroke:var(--fo-blanc)}
+.fo-sg{fill:none;stroke:var(--fo-air)}
+.fo-sf{fill:none;stroke:var(--fo-encre)}
+.fo-bu{fill:var(--card);stroke:var(--fo-voyant)}
+.fo-bi{fill:none;stroke:var(--text);stroke-width:1.8}

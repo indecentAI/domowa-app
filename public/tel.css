@@ -20,8 +20,9 @@
 .tf-sec{margin:12px 6px 2px;text-transform:uppercase;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
 .tf-ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:56px;padding:0 18px;border-radius:16px;background:var(--bouton);border:1px solid transparent;color:var(--text);font-size:17px;font-weight:500;text-align:left}
 .tf-ligne:active{border-color:var(--sel)}
-.tf-avecic{justify-content:flex-start} /* ligne avec icône : icône, puis le nom (Réglages, raccourcis ; étape plus-icones : Gestion) */
-.tf-reglages .tf-nb{margin-left:auto} /* étape plus-reglages : point de mise à jour de la ligne « Réglages » (avec icône) à droite */
+.tf-avecic{justify-content:flex-start} /* ligne avec icône : icône, puis le nom (Réglages, raccourcis ; étape plus-icones : Gestion ; étape pieces-icones : écran Pièces) */
+.tf-avecic .tf-nb{margin-left:auto} /* nombre, ou point de mise à jour de « Réglages », à droite */
+.tf-avecic svg{width:24px;height:24px} /* dessins d'une autre taille d'origine (« Autres » de pieces-choix.js) */
 /* Étape barre-etat : ligne à interrupteur « Barre d'état (portrait) » (APK) : toute la ligne se touche, dessin de l'interrupteur commun (.tl-inter, plan.css) */
 .tf-barre .tl-inter{min-height:0;margin-right:-14px}
 .tf-prang{display:flex;align-items:stretch;gap:8px} /* étape plus-ecrans : ligne d'une pièce et son crayon (Admin) dans l'écran Pièces */

@@ -37,6 +37,12 @@ body.busy .tiles{pointer-events:none}
 .tiles.vol .bname,.tiles.vol .bpiece{position:absolute;left:0;right:0;margin:0;text-align:center;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;pointer-events:none}
 .tiles.vol .bname{bottom:25px;color:var(--text)}
 .tiles.vol .bpiece{top:23px;color:var(--text)} /* jamais atténuée : elle se lit aussi sur un meuble */
+/* Étape formes-3d (demande du 29/12) : modèle 3D dessiné dans le volume (formes.js) ; le bouton, transparent, est posé sur lui (--bl, --bh : demi-largeur et demi-hauteur, 22 à 60 px ; --dh : demi-hauteur du modèle) */
+.tiles.vol .bub.fo .bubble{left:calc(48px - var(--bl));top:calc(-1*var(--bh));width:calc(2*var(--bl));height:calc(2*var(--bh));border-color:transparent;border-radius:12px;background:none;box-shadow:none;opacity:1}
+.tiles.vol .bub.fo .bubble::after{inset:0;border-radius:12px}
+.bub.fo .bubble>*{display:none}
+.tiles.vol .bub.fo .bname{bottom:calc(var(--dh) + 3px)}
+.tiles.vol .bub.fo .bpiece{top:calc(var(--dh) + 1px)}
 .vo-svg{position:absolute;left:0;top:0;pointer-events:none;stroke-linejoin:round;stroke-linecap:round}
 .vo-sol{fill:var(--vo-sol);stroke:var(--vo-trait);stroke-width:1.2}
 .plat .vo-sol{stroke-width:3} /* vue 2D (étape vue-2d) : les murs sont le contour */
@@ -75,7 +81,7 @@ body.busy .tiles{pointer-events:none}
 .vo-choisi{stroke:var(--sel);stroke-width:1.4}
 .tiles.org .vo-meuble,.tiles.org .vo-ouverture{pointer-events:auto;cursor:move;touch-action:none}
 .vo-prise{position:absolute;width:44px;height:44px;min-height:0;margin:-22px 0 0 -22px;padding:0;border:0;border-radius:50%;background:none;cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
-.pl-tete #mbAjouter{flex:none;margin:0}
+.pl-tete #mbAjouter,.pl-tete #foModele{flex:none;margin:0}
 .pl-org .pl-titre{flex:none}
 .pl-org .pl-aide{flex:1}
 .pl-dims .b-small{margin:0}

@@ -454,7 +454,7 @@
   });
 
   // Lecture : a l'ouverture puis toutes les 15 s ; au demarrage, une seule fois pour savoir si la categorie existe (route absente : jamais affichee).
-  function charger() {
+  function charger(piece) {
     if (APP.busy) return;
     var r = ++rev;
     APP.api("GET", "/api/washers", null, function (err, d) {
@@ -468,7 +468,7 @@
       washers = d.washers; panne = d.panne || null; if (APP.stCompte) APP.stCompte.majCloud(d.cloud); existe = true;
       if (APP.stCompte) APP.stCompte.majTous();
       afficher();
-      if (avant !== existe + ":" + washers.length) APP.render(); // menu et accueil
+      if (avant !== existe + ":" + washers.length || piece === true) APP.render(); // menu et accueil ; piece affichee
     });
   }
   function ouvrir() {
@@ -505,6 +505,9 @@
     return { id: w.id, nom: w.name, etat: ETATS[w.etat] || "Autre état", ton: TONS[w.etat] || "neutre", detail: p.length ? p.join(" - ") : null,
       progression: actif && typeof w.progression === "number" ? w.progression : null, perime: w.perime };
   }
+  // Etape formes-3d : etat connu d'un lave-linge range dans une piece (id de l'appareil independant), ou null ; relire : lecture du cache du serveur, demandee par la piece affichee (plan.js)
+  APP.laveEtat = function (id) { var w = washers.filter(function (x) { return "st-" + x.id === id || x.id === id; })[0]; return w ? { etat: w.etat, libelle: ETATS[w.etat] || "Autre état", restantMin: w.etat === "en_cours" || w.etat === "pause" ? w.restantMin : null } : null; };
+  APP.laveRelire = function () { charger(true); };
   // Actualisation manuelle (icone de la carte SmartThings) : lecture fraiche du cloud, sans attendre la cadence.
   function actualiser(cb) {
     rev++; // une lecture deja partie ne doit pas ecraser la reponse

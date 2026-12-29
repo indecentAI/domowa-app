@@ -147,6 +147,7 @@
     equipement: (id) => parEq[id] || null,
     // Dessin choisi d'un élément (lampe de la vue Lumières), ou null (icône du type)
     element: (id, taille) => (parElement[id] ? svg(parElement[id], taille || 20) : null),
+    nomElement: (id) => parElement[id] || null, // son nom (modèle 3D d'office de la pièce, formes-choix.js)
     lu: () => lu,
   };
   APP.surActualisation(() => { if (!lu) charger(); }, 55);

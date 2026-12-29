@@ -63,11 +63,16 @@
     const c = centre(P, m), n = Object.assign({}, m, quoi), v = viser(P, n, c[0], c[1], true), garde = (k) => m[k] === 0 || m[k] === CENT;
     return Object.assign(n, { x: garde("x") ? m.x : v.x, y: garde("y") ? m.y : v.y });
   }
+  // Dessus du plus haut meuble à support sous un point, en m, ou null : une TV ou un appareil (formes.js) s'y pose
+  function support(P, liste, x, y) {
+    const s = liste.filter((o) => { const t = type(o), e = t && t.support && emprise(P, o); return e && x > e.x && x < e.x + e.w && y > e.y && y < e.y + e.d; }).map((o) => type(o).support);
+    return s.length ? Math.max(...s) : null;
+  }
   // TV : posée sur le meuble bas ou la table sous son centre, accrochée à 0,9 m si son dos touche un mur, sinon au sol
   function appui(P, liste, m) {
     if (m.t !== "tv") return { z: 0, mural: false };
-    const c = centre(P, m), s = liste.filter((o) => { const t = type(o), e = t && t.support && emprise(P, o); return e && c[0] > e.x && c[0] < e.x + e.w && c[1] > e.y && c[1] < e.y + e.d; }).map((o) => type(o).support);
-    if (s.length) return { z: Math.max(...s), mural: false };
+    const c = centre(P, m), s = support(P, liste, c[0], c[1]);
+    if (s !== null) return { z: s, mural: false };
     const dos = [m.y === 0, m.x === CENT, m.y === CENT, m.x === 0][(m.r || 0) / 90];
     return dos ? { z: borne(P.h - emprise(P, m).l * 0.57 - 0.1, 0, 0.9), mural: true } : { z: 0, mural: false };
   }
@@ -120,12 +125,16 @@
     return sortie;
   }
   let memoire = { cle: "", l: [] };
-  /** Meubles dessinés : un <g class="vo-meuble" data-meuble=rang> par boîte, du fond vers l'avant ; choisi : rang du meuble choisi (mode Organiser) */
-  function dessiner(P, cam, liste, choisi) {
-    const sx = cam.vers(1, 0) >= 0 ? 1 : -1, sy = cam.vers(0, 1) >= 0 ? 1 : -1, cle = JSON.stringify([P, liste, sx, sy]);
-    if (memoire.cle !== cle) memoire = { cle, l: ordonner(parties(P, liste), sx, sy) };
+  /** Meubles dessinés : un <g class="vo-meuble" data-meuble=rang> par boîte, du fond vers l'avant ; choisi : rang du meuble choisi (mode Organiser) ; autres (étape formes-3d) : appareils en 3D
+      [{b (boîte), noeud (élément SVG)}] dessinés à leur rang parmi les meubles ; couvert : posé sur ceux dont un meuble cache le milieu */
+  function dessiner(P, cam, liste, choisi, autres) {
+    const sx = cam.vers(1, 0) >= 0 ? 1 : -1, sy = cam.vers(0, 1) >= 0 ? 1 : -1, A = autres || [], cle = JSON.stringify([P, liste, sx, sy, A.map((a) => a.b)]);
+    if (memoire.cle !== cle) memoire = { cle, l: ordonner(parties(P, liste).concat(A.map((a, i) => ({ autre: i, b: a.b }))), sx, sy) };
     const pts = (l) => l.map((q) => cam.p(q[0], q[1], q[2]).map((v) => v.toFixed(1)).join(",")).join(" "), face = (cls, l) => V.svg("polygon", { class: cls, points: pts(l) });
+    const passes = [], cadre = (b) => { const X = [], Y = []; for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) { const q = cam.p(x, y, z); X.push(q[0]); Y.push(q[1]); } return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
     return memoire.l.map((k) => {
+      if (k.autre !== undefined) { const a = A[k.autre], c = cadre(a.b); a.couvert = false; passes.push([a, (c[0] + c[2]) / 2, (c[1] + c[3]) / 2]); return a.noeud; }
+      if (passes.length) { const c = cadre(k.b); passes.forEach((q) => { if (q[1] > c[0] && q[1] < c[2] && q[2] > c[1] && q[2] < c[3]) q[0].couvert = true; }); }
       const [x0, y0, z0, x1, y1, z1] = k.b, y = sy > 0 ? y1 : y0, x = sx > 0 ? x1 : x0, f = [];
       if (z1 - z0 > 0.015) {
         if (Math.abs(cam.vers(0, 1)) > 0.01) f.push(face("vo-f1", [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]));
@@ -143,6 +152,6 @@
     const l = dessiner(Object.assign({}, P, { h: 2.5 }), cam, [{ t, x: 50, y: 50, r: 0, l: T.l, p: T.p }], null); memoire = garde;
     return V.svg("svg", { class: "vo-vignette", width: w, height: h, viewBox: "0 0 " + w + " " + h, "aria-hidden": "true" }, l);
   }
-  APP.mobilier = { CATALOGUE, type, emprise, centre, viser, changer, appui, nouveau, parties, ordonner, dessiner, vignette };
+  APP.mobilier = { CATALOGUE, type, emprise, centre, viser, changer, support, appui, nouveau, parties, ordonner, dessiner, vignette };
 })();
 // FIN

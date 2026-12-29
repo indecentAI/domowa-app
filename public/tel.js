@@ -178,7 +178,7 @@
     if (nb !== null && nb !== undefined) b.appendChild(el("span", "tf-nb", String(nb)));
     b.onclick = fn; return b;
   };
-  // Étape plus-icones : ligne de l'écran Plus avec son icône avant le nom (Réglages, raccourcis, Gestion)
+  // Étape plus-icones : ligne avec son icône avant le nom (écran Plus : Réglages, raccourcis, Gestion ; écran Pièces) ; ic : chemins de IC, ou dessin <svg> entier
   const avecIcone = (b, ic) => { b.classList.add("tf-avecic"); b.insertBefore(icone(ic), b.firstChild); return b; };
   // Règle « Ordre alphabétique » (.claude/rules/telephone.md) : tri du français, majuscules et accents ignorés (« Éclairage » à E, « À propos » à A)
   const nomLigne = (x) => x.querySelector(".tf-nom").textContent;
@@ -211,9 +211,10 @@
     l.appendChild(el("div", "tf-sec", "Pièces"));
     // Étape plus-ecrans (un seul écran « Pièces », plus de fenêtre « Pièces » à part) : crayon de chaque pièce (Admin, adm) -> fenêtre « Pièces » sur cette pièce (APP.homeEdite)
     // Étape pieces-ordre (demande du 23/12) : pièces par ordre alphabétique, « Autres » (clé none : appareils sans pièce) en dernier
+    // Étape pieces-icones (demande du 29/12) : icône de chaque pièce, celle que change son crayon (perdue avec la fenêtre « Pièces » de l'écran Plus, étape plus-ecrans)
     const rang = (x) => (x.key === "none" ? 1 : 0);
     md.rooms.slice().sort((a, b) => rang(a) - rang(b) || a.label.localeCompare(b.label, "fr", { sensitivity: "base" })).forEach((x) => {
-      const li = ligne(x.label, x.panne ? "Injoignable" : x.count, () => (x.panne ? APP.banner(x.label + " : " + x.panne, "warn") : APP.nav.list(x.key, null)), "tf-piece" + (x.panne ? " tf-panne" : ""));
+      const li = avecIcone(ligne(x.label, x.panne ? "Injoignable" : x.count, () => (x.panne ? APP.banner(x.label + " : " + x.panne, "warn") : APP.nav.list(x.key, null)), "tf-piece" + (x.panne ? " tf-panne" : "")), APP.piecesChoix ? APP.piecesChoix.icone(x.key, 24) : IC.piece);
       if (x.key === "none" || !APP.homeEdite) { l.appendChild(li); return; }
       const r = el("div", "tf-prang"), ed = el("button", "tf-pmod adm", "");
       ed.innerHTML = CRAYON; ed.setAttribute("aria-label", "Modifier la pièce " + x.label); ed.title = "Modifier"; ed.setAttribute("data-piece", x.key);
@@ -329,7 +330,7 @@
   const CRAYON = SV('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>');
   const CORBEILLE = SV('<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>');
   const AJOUT = SV('<path d="M12 5v14M5 12h14"/>');
-  function icone(ic) { const s = el("span", "tf-slot-ic", ""); s.setAttribute("aria-hidden", "true"); s.innerHTML = SVG + ic + "</svg>"; return s; }
+  function icone(ic) { const s = el("span", "tf-slot-ic", ""); s.setAttribute("aria-hidden", "true"); s.innerHTML = /^<svg/.test(ic) ? ic : SVG + ic + "</svg>"; return s; }
   function petit(html, titre, cle, cls, fn) {
     const b = el("button", "tf-slot-b " + cls, "");
     b.innerHTML = html; b.setAttribute("aria-label", titre); b.setAttribute("data-cle", cle); b.onclick = fn;

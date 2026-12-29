@@ -32,6 +32,8 @@
     for (const p of liste) if (p.independants.some((a) => a.id === id)) return { id: p.id, nom: p.nom, icone: p.icone };
     return { id: null, nom: AUTRES, icone: null };
   }
+  // Étape pieces-icones (demande du 29/12) : icône d'une pièce par son identifiant (écran Pièces, tel.js) ; « Autres » ou icône du hub sans dessin : boîte, comme dans « Ranger »
+  const icone = (id, t) => dessin(((APP.piecesListe || []).find((x) => x.id === id) || {}).icone, t);
   // Type d'un appareil : lumière ou prise (appareils ON/OFF), sinon genre déclaré par son adaptateur (GET /api/pieces/liste)
   function genreDe(id) {
     const d = APP.find(APP.devices || [], id);
@@ -206,7 +208,7 @@
     const id = eq && !eq.absent && Array.isArray(eq.elements) ? eq.elements[0] : null;
     return id && rangeable(id) ? pastille([id], eq.nom, eq.piece || null) : null;
   }
-  APP.piecesChoix = { pastilleEq: pastilleEq, pieceDe: pieceDe, genreDe: genreDe, etiquette: etiquette, pastille: pastille, ouvrir: ouvrir, type: (g) => typeDe(g)[0], cleGenre: cleGenre }; // V2.4 étape piece-plan : cleGenre(genre libre de l'adaptateur) -> clé de TYPES (formes du plan)
+  APP.piecesChoix = { pastilleEq: pastilleEq, pieceDe: pieceDe, icone: icone, genreDe: genreDe, etiquette: etiquette, pastille: pastille, ouvrir: ouvrir, type: (g) => typeDe(g)[0], cleGenre: cleGenre }; // V2.4 étape piece-plan : cleGenre(genre libre de l'adaptateur) -> clé de TYPES (formes du plan)
 
   // Panneau des commandes (lumières, prises) : type et nom si un seul appareil, pièce à toucher (ranger)
   function panneau() {

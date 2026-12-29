@@ -71,18 +71,19 @@
 
   // Accroche et hauteur d'office d'un appareil d'après sa famille : [mur | sol, hauteur en m] ; hauteur négative : sous le plafond
   const ACCROCHES = { lampe: ["sol", -0.25], prise: ["mur", 0.35], chauffage: ["mur", 0.45], store: ["mur", 1.7], ouverture: ["mur", 2.05], serrure: ["mur", 1.1], enceinte: ["mur", 1], air: ["mur", 1.4], mouvement: ["mur", 2.2],
-    camera: ["mur", 2.2], centrale: ["mur", 1.5], sirene: ["mur", 2.2], alarme: ["sol", -0.1], vanne: ["mur", 0.3], telecommande: ["sol", 0.75], purificateur: ["sol", 0.4], robot: ["sol", 0.1], repli: ["sol", 0.6] };
+    camera: ["mur", 2.2], centrale: ["mur", 1.5], sirene: ["mur", 2.2], alarme: ["sol", -0.1], vanne: ["mur", 0.3], telecommande: ["sol", 0.75], purificateur: ["sol", 0.4], robot: ["sol", 0.1], repli: ["sol", 0.6], lave: ["mur", 0] };
+  const mural = (famille) => (ACCROCHES[famille] || ACCROCHES.repli)[0] === "mur";
   function hauteur(P, famille) { const z = (ACCROCHES[famille] || ACCROCHES.repli)[1]; return z < 0 ? P.h + z : Math.min(P.h, z); }
   const BORD = 0.05; // m : centre d'un appareil posé contre un mur
 
-  // Places d'office : pour chaque appareil {id, famille, z} sans place, le point de son accroche le plus loin de ceux déjà placés, vu par une caméra de référence (mêmes places sur tous les
+  // Places d'office : pour chaque appareil {id, famille, z?, mur? (contre un mur : sinon d'après sa famille)} sans place, le point de son accroche le plus loin de ceux déjà placés, vu par une caméra de référence (mêmes places sur tous les
   // écrans, quelle que soit la vue choisie). pris : [{x, y, z}] -> {id: {x, y, z}}
   function placer(P, liste, pris) {
     const cam = camera(P, VUE, 900, 700), vus = pris.map((q) => cam.p(q.x, q.y, q.z)), out = {};
     const pas = Math.max(0.25, (P.l + P.p) / 40);
     liste.forEach((a) => {
-      const acc = ACCROCHES[a.famille] || ACCROCHES.repli, z = a.z === undefined ? hauteur(P, a.famille) : a.z, l = [];
-      if (acc[0] === "mur") { for (const m of [0, 3]) { const n = longueur(P, m); for (let t = 0.3; t <= n - 0.29; t += pas) { const q = surMur(P, m, t, z); l.push([Math.max(BORD, q[0]), Math.max(BORD, q[1])]); } } }
+      const z = a.z === undefined ? hauteur(P, a.famille) : a.z, l = [];
+      if (a.mur === undefined ? mural(a.famille) : a.mur) { for (const m of [0, 3]) { const n = longueur(P, m); for (let t = 0.3; t <= n - 0.29; t += pas) { const q = surMur(P, m, t, z); l.push([Math.max(BORD, q[0]), Math.max(BORD, q[1])]); } } }
       else for (let x = 0.5; x <= P.l - 0.49; x += pas) for (let y = 0.5; y <= P.p - 0.49; y += pas) l.push([x, y]);
       let mieux = [P.l / 2, P.p / 2], note = -1;
       l.forEach((c) => { const q = cam.p(c[0], c[1], z); let d = 420; vus.forEach((v) => { d = Math.min(d, Math.hypot((v[0] - q[0]) * 0.8, v[1] - q[1])); }); if (d > note + 0.5) { note = d; mieux = c; } });
@@ -144,6 +145,6 @@
   const nb = (x) => String(Math.round(x * 100) / 100).replace(".", ",");
   const lireNb = (t) => { const v = Number(String(t).trim().replace(",", ".")); return String(t).trim() && isFinite(v) ? v : null; }; // virgule admise ; vide ou illisible : null
 
-  APP.volume = { nb, lireNb, svg, VUE, camera, longueur, surMur, dessin, tendre, placer, ecarter, degager, caler, hauteur, normer, dessus, MARGES_2D };
+  APP.volume = { nb, lireNb, svg, VUE, camera, longueur, surMur, dessin, tendre, placer, ecarter, degager, caler, hauteur, mural, normer, dessus, MARGES_2D };
 })();
 // FIN

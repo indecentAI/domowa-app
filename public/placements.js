@@ -22,12 +22,12 @@
   }
   const avec = (room, id, quoi) => { const n = Object.assign({}, lu(room, id), quoi); for (const k in n) if (n[k] === undefined) delete n[k]; return { [id]: Object.keys(n).length ? n : null }; };
 
-  // Hauteur (m) d'un appareil : la sienne, sinon celle de son type
-  const hauteur = (P, room, id, famille) => { const z = lu(room, id).z; return z === undefined ? V.hauteur(P, famille) : Math.min(P.h, z); };
+  // Hauteur (m) d'un appareil : la sienne, sinon auto, celle de son modèle 3D (formes.js) : de son milieu au mur et au plafond, de son bas sur le sol ou un meuble
+  const choisie = (room, id) => lu(room, id).z !== undefined, hauteur = (P, room, id, auto) => { const z = lu(room, id).z; return z === undefined ? auto : Math.min(P.h, z); };
 
-  // Barre de l'appareil choisi, à la place des dimensions de la pièce : − hauteur +, Auto, Sortir ; appareil de la carte « Hors de la pièce » : Remettre. c : {room, id, nom, P, famille, fixer(), sortir(), rentrer()} ou null
+  // Barre de l'appareil choisi, à la place des dimensions de la pièce : − hauteur +, Auto, Sortir ; appareil de la carte « Hors de la pièce » : Remettre. c : {room, id, nom, P, auto (hauteur d'office), fixer(), sortir(), rentrer()} ou null
   function barre(c) {
-    const hors = !!c && lu(c.room, c.id).hors === true, z = c ? hauteur(c.P, c.room, c.id, c.famille) : 0, cle = c ? c.room + "|" + c.id + "|" + z : "";
+    const hors = !!c && lu(c.room, c.id).hors === true, z = c ? hauteur(c.P, c.room, c.id, c.auto) : 0, cle = c ? c.room + "|" + c.id + "|" + z : "";
     courant = c;
     $("haBarre").style.display = c ? "" : "none";
     ["haMoins", "haHaut", "haM", "haPlus"].forEach((k) => { $(k).style.display = hors ? "none" : ""; });
@@ -39,11 +39,11 @@
     if (cle !== champs) { champs = cle; $("haHaut").value = V.nb(z); } // champ rempli au choix de l'appareil et à chaque changement, jamais pendant la saisie
   }
   function fixer(z) { const c = courant; if (!c) return; c.fixer(); changer(c.room, avec(c.room, c.id, { z })); APP.render(); }
-  const pas = (s) => () => { const c = courant; if (c) fixer(Math.max(0, Math.min(c.P.h, Math.round((hauteur(c.P, c.room, c.id, c.famille) + s * PAS) * 10) / 10))); };
+  const pas = (s) => () => { const c = courant; if (c) fixer(Math.max(0, Math.min(c.P.h, Math.round((hauteur(c.P, c.room, c.id, c.auto) + s * PAS) * 10) / 10))); };
   $("haMoins").onclick = pas(-1); $("haPlus").onclick = pas(1);
   $("haHaut").onchange = function () {
     const c = courant, z = V.lireNb(this.value); if (!c) return;
-    if (z === null || z < 0 || z > c.P.h) { this.value = V.nb(hauteur(c.P, c.room, c.id, c.famille)); APP.banner("Hauteur de l'appareil : de 0 à " + V.nb(c.P.h) + " m.", "warn"); return; }
+    if (z === null || z < 0 || z > c.P.h) { this.value = V.nb(hauteur(c.P, c.room, c.id, c.auto)); APP.banner("Hauteur de l'appareil : de 0 à " + V.nb(c.P.h) + " m.", "warn"); return; }
     fixer(z);
   };
   $("haAuto").onclick = function () { fixer(undefined); };
@@ -51,7 +51,7 @@
 
   APP.placement = {
     charger: function (d) { table = d.appareils || {}; for (const room in attente) { const t = attente[room]; attente[room] = {}; changer(room, t); } },
-    hors: (room, id) => lu(room, id).hors === true, hauteur, barre,
+    hors: (room, id) => lu(room, id).hors === true, hauteur, choisie, barre,
     sortir: (room, id) => changer(room, avec(room, id, { hors: true })), rentrer: (room, id) => changer(room, avec(room, id, { hors: undefined })),
     // Réinitialiser : hauteurs d'office ; les appareils hors de la pièce y restent
     oublier: function (room) { const t = {}; for (const id in de(room)) if (de(room)[id].z !== undefined) Object.assign(t, avec(room, id, { z: undefined })); if (Object.keys(t).length) changer(room, t); }
