@@ -1,8 +1,8 @@
-// @zone distant | Mode du serveur (V1.8), serveur arrete : node scripts/serveur.mjs (etat) | distant [adresse] [port] (ouvre l'acces aux appareils du reseau local : HTTPS, appairage par code) | local (referme : 127.0.0.1 seulement). Ecrit donnees/serveur.json (sans secret) ; les appareils autorises (donnees/clients.json) sont gardes.
+// @zone distant | Mode du serveur (V1.8), serveur arrete : node scripts/serveur.mjs (etat) | distant [adresse] [port] (ouvre l'acces aux appareils du reseau local : HTTPS, appairage par code) | local (referme : 127.0.0.1 seulement) | auto [adresse] [port] (application Home Assistant, domo-wa/lancer.sh : adresse donnee, sinon celle de la route par defaut ; fichier ecrit seulement s'il change ; sortie 0, 1 pas encore d'adresse, 2 option refusee). Ecrit donnees/serveur.json (sans secret) ; les appareils autorises (donnees/clients.json) sont gardes.
 import net from 'node:net';
 import readline from 'node:readline';
 import { LOCAL_HOST, LOCAL_PORT } from '../config.mjs';
-import { lireConfig, ecrireConfig, adressesMachine, privee, portValide, empreinteDe, PORT_DEFAUT } from '../core/serveur.mjs';
+import { lireConfig, ecrireConfig, adressesMachine, adresseParDefaut, privee, portValide, empreinteDe, PORT_DEFAUT } from '../core/serveur.mjs';
 
 const fin = (m) => { console.log(m); process.exit(1); };
 const enMarche = () => new Promise((ok) => {
@@ -49,5 +49,15 @@ else if (cmd === 'local' || cmd === 'distant') {
   }
   afficher(lireConfig());
   console.log('Démarrer le serveur : bash start.sh (ou le service).');
-} else fin('Usage : node scripts/serveur.mjs [etat | distant [adresse] [port] | local]');
+} else if (cmd === 'auto') {
+  const refus = (m) => { console.log(m); process.exit(2); };
+  if (a1 && !privee(a1)) refus('Option « adresse » refusée : il faut l\'adresse IPv4 privée de Home Assistant sur le réseau local (exemple : 192.168.1.20), ou rien.');
+  const port = a2 ? Number(a2) : PORT_DEFAUT;
+  if (!portValide(port)) refus('Option « port » refusée : entier de 1024 à 65535 (défaut ' + PORT_DEFAUT + ').');
+  const adresse = a1 || adresseParDefaut();
+  if (!adresse) fin('Pas encore d\'adresse sur le réseau local.');
+  const c = lireConfig();
+  if (c.mode !== 'distant' || c.adresse !== adresse || c.port !== port) ecrireConfig({ mode: 'distant', adresse, port });
+  if (c.mode === 'distant' && c.adresse !== adresse) console.log('L\'adresse de cette machine a changé : autoriser de nouveau les appareils (option « code_admin » pour le premier), et réserver l\'adresse dans la box pour que cela n\'arrive plus.');
+} else fin('Usage : node scripts/serveur.mjs [etat | distant [adresse] [port] | local | auto [adresse] [port]]');
 // FIN

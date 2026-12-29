@@ -357,7 +357,7 @@ function nomsVersion(liste) {
 // courriel, identifiant d'appareil (UUID) ni adresse materielle (MAC) ; le README ne decrit plus la cle de deploiement (inutile au lecteur du depot public).
 const IP_EXEMPLE = new Set(['192.168.1.20']); // exemple affiche dans les champs d'adresse (hubs.js, cameras-ajout.js, appairage.mjs)
 const COURRIEL_PUBLIC = new Set(['domowa.support@gmail.com']); // V2.3 revision 8 (signaler) : adresse de support dediee, choisie par l'utilisateur (signaler.js, README) ; seule exception
-const PUBLIC_EN_PLUS = ['distribution', 'domo-wa']; // dossiers publies en entier (cle publique de signature, app Home Assistant) ; et repository.yaml
+const PUBLIC_EN_PLUS = ['distribution', 'domo-wa']; // dossiers publies en entier : cle publique de signature ; modele de l'application Home Assistant, lu a l'etiquette publiee par outils/publier-ha.mjs (jamais de repository.yaml ici : Home Assistant lit la branche home-assistant)
 const GITIGNORE_PUBLIC = '# Depot public de distribution : donnees, sauvegardes et journaux restent sur l\'appareil\ndonnees/\nsauvegardes/\n*.log\n*.log.old\nserver.pid\nsurveillant.pid\n';
 const TEXTE = new Set(['.mjs', '.js', '.css', '.html', '.sh', '.json', '.md', '.yaml', '.yml', '.pem', '.txt', '.svg', '.webmanifest', '']);
 function fuitesPubliques(r, txt) {
@@ -396,7 +396,7 @@ function publier(liste, dest) {
   if (!/^\d+\.\d+$/.test(version)) fin('VERSION invalide : ' + version + ' (deux chiffres, ex. 1.0)');
   const nm = path.join(DIR, 'node_modules');
   if (!fs.existsSync(path.join(nm, '.package-lock.json'))) fin('REFUS : node_modules absent (npm ci --omit=dev --ignore-scripts avant de publier).');
-  const noms = [...new Set(nomsVersion(liste).concat(...PUBLIC_EN_PLUS.map(arbreEntier), fs.existsSync(path.join(DIR, 'repository.yaml')) ? ['repository.yaml'] : []))].sort();
+  const noms = [...new Set(nomsVersion(liste).concat(...PUBLIC_EN_PLUS.map(arbreEntier)))].sort();
   const s = secrets(); const pb = [];
   for (const r of noms) {
     if (!TEXTE.has(path.extname(r))) continue;

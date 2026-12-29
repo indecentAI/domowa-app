@@ -3,6 +3,7 @@
 // ne pourrait regler le serveur), Usage ensuite (comme la fenetre « Clients autorisés »).
 import { LOCAL_HOST, LOCAL_PORT } from '../config.mjs';
 
+const HA = process.env.DOMOWA_GERE_PAR === 'home_assistant'; // journal de l'application Home Assistant : pas de terminal, un nouveau code vient d'un redemarrage (domo-wa/lancer.sh)
 const BASE = 'http://' + LOCAL_HOST + ':' + LOCAL_PORT;
 const fin = (m) => { console.log(m); process.exit(1); };
 async function appel(methode, chemin, corps) {
@@ -24,6 +25,7 @@ console.log('Sur l\'appareil à autoriser, ouvrir : ' + c.serveur.url);
 console.log('Le navigateur avertit que le certificat n\'est pas reconnu (il est créé par ce serveur) : vérifier son empreinte SHA-256, puis continuer :');
 console.log('  ' + c.serveur.empreinte);
 console.log('Code d\'appairage : ' + k.code.slice(0, 4) + ' ' + k.code.slice(4) + '   (valable 5 minutes, une seule fois)');
-console.log('Rôle de l\'appareil : ' + (k.role === 'admin' ? 'Admin (tous les droits)' : 'Usage (usage courant, sans les réglages)') + '. Autre choix : node scripts/appairage.mjs ' + (k.role === 'admin' ? 'usage' : 'admin'));
+console.log('Rôle de l\'appareil : ' + (k.role === 'admin' ? 'Admin (tous les droits)' : 'Usage (usage courant, sans les réglages)') + '.' + (HA ? '' : ' Autre choix : node scripts/appairage.mjs ' + (k.role === 'admin' ? 'usage' : 'admin')));
+if (HA) console.log(c.clients.length ? 'Remettre maintenant l\'option « code_admin » sur OFF.' : 'Code expiré : redémarrer l\'application Domowa dans Home Assistant, un nouveau code s\'affiche ici.');
 console.log('Appareils déjà autorisés : ' + c.clients.length + ' sur ' + c.max + '.');
 // FIN

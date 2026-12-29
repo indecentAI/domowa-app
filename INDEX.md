@@ -2,8 +2,8 @@
 Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe ((dyn) : import() a l'appel), L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).
 Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones demandees.
 
-## socle (~60.1k tok)
-- config.mjs 84 : Constantes LOCAL_HOST, LOCAL_PORT. L'adresse du hub DIRIGERA... E: LOCAL_HOST LOCAL_PORT
+## socle (~60.2k tok)
+- config.mjs 156 : Constantes LOCAL_HOST, LOCAL_PORT (8080 ; DOMOWA_PORT_LOCAL : autre port de l'ecoute locale... E: LOCAL_HOST LOCAL_PORT
 - core/alertes.mjs 1.5k : Alertes importantes (étape notifications) : registre des sources... E: ATTENTE_MAX creerAlertes declarerAlertes signalerAlertes attendreAlertes I: outils.mjs
 - core/file.mjs 2.0k : File d'ecritures commune (qualite 2026-11-12, socle de la proposition P2)... E: creerFile
 - core/http.mjs 982 : Outils HTTP : HOSTS/ORIGINS autorises, HttpError, send (JSON no-store), readBody (JSON... E: ORIGINS reglerReseau hoteValide HttpError send CORPS_MAX readBody checkWrite ajouterTraducteur describe I: ../config.mjs
@@ -153,7 +153,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/panneau.css 3.5k : colonne droite (panneau de réglage, préfixe q-). Construit par panel.js.
 - public/reglages.js 7.4k : Reglages d'une lumiere (prefixe q-, panneau.css), composant partage (V1.5) : APP.reglages(opts) -> {root... E: APP.reglages APP.reglagesRetirer L: clamp@25 svgEl@26 stepBtn@31 renderAll@40 exitDel@41 addCustom@42 delCustom@48 loadCustom@56
 
-## plan (~70.0k tok)
+## plan (~69.7k tok)
 - modules/formes.mjs 958 : Modeles 3D choisis pour les appareils (vue d'une piece en volume) : formes-3d.json {v: 1... R: GET /formes ; POST /formes E: FORME_RE FORMES_MAX analyserFormes routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs plan.mjs
 - modules/plan.mjs 4.6k : Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %)... R: GET /layout /volumes ; POST /layout /volumes /meubles /ouvertures /plan-appareils E: EQ_RE MAX_POSITIONS CORPS_LAYOUT nettoyer lireLayout VOLUME_BORNES VOLUME_DEFAUT dimensions depuisRapport MEUBLES_MAX MEUBLE_BORNES nettoyerMeubles OUVERTURES_MAX OUVERTURE_BORNES nettoyerOuvertures HAUTEUR_BORNES nettoyerPlacements routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs
 - public/formes-choix.js 3.7k : Modèle 3D d'un appareil de la pièce en volume (étape formes-3d, demande du 29/12... E: APP.formesChoix
@@ -166,9 +166,9 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/ouvertures.js 2.0k : Portes et fenêtres de la pièce en volume (étapes ouvertures et porte-fenetre, demandes des 28 et 29/12)... E: APP.baies
 - public/placements.js 1.4k : Placement d'un appareil dans la pièce en volume (étape placer, demandes des 28 et 29/12)... E: APP.placement
 - public/plan-doigt.js 920 : Ce que le doigt touche dans la pièce en mode Organiser (étape modeles-cuisine, demande du 29/12... E: APP.doigt
-- public/plan.css 5.7k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
+- public/plan.css 5.6k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
 - public/plan.js 19.4k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), piece en volume (volume.js... E: APP.planEquip APP.planRelire APP.piecesAutresEquip APP.selEqIds APP.selEquipements APP.selVider APP.planOublier APP.selEq APP.layout APP.organize APP.telPlan L: visible@4 renderRooms@10 lireEquip@31 pieceAffichee@38 relireLave@44 suivre@45 ecouter@52 famille@61 dansPiece@63 autresDe@65 independantsDe@70 elements@85 cleGenre@93 nomDe@94 etatEq@96 tile@102 tileEq@132 tileInd@152 loadLayout@172 dimsDe@186 vueDe@191 est2d@192 vueAffichee@193 garderVue@194 familleVolume@198 modeleDe@203 hauteurEn@205 places@208 hauteurAuto@222 mesurer@224 rendreVolume@232 choisi@244 situer@246 dessiner3d@254 noeud3d@258 poser@263 suivreForme@296 viser@304 saveRoom@313 enregistrerPlaces@322 auClavier@329 verifierChoix@373 attachDrag@375 saisir@382 dansHors@406 sortir@407 rentrer@409 rangerVolet@418 deplacer@424 rendreHors@431 puceHors@442 vueDirecte@467 majOrienter@468 renderTiles@513 renderTiles0@525 etatTel@591 ligneTel@596 ligneEq@636 ligneInd@667 listeTel@679 majBarre@686 choisirVue@706 remplirDims@720 envoyerDims@721
-- public/volume.js 4.9k : Pièce en volume (étape piece-volume, demande du 28/12)... E: APP.volume
+- public/volume.js 4.6k : Pièce en volume (étape piece-volume, demande du 28/12)... E: APP.volume
 
 ## scenarios (~37.1k tok)
 - adapters/homeassistant/scenes.mjs (voir homeassistant)
@@ -239,24 +239,28 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/tel.css 2.7k : barre d'onglets et écrans « Appareils » et « Plus » (tel.js)...
 - public/tel.js 12.3k : Barre d'onglets commune aux deux versions (V1.6 smartphone... E: APP.onglets APP.telFeuille L: cleValide@35 sansFin@36 normaliser@37 lireReglage@49 estPlus@58 enregistrer@59 candidats@73 actif@92 bouton@113 construire@127 placerStatut@160 majOnglets@167 ligne@174 avecIcone@182 nomLigne@184 parNom@185 rendreAppareils@187 estApp@206 rendrePieces@207 rendreScenario@230 lignesReglages@245 rendreReglages@261 manquants@271 rendrePlus@278 SV@330 icone@334 petit@335 poser@340 remplir@346 ouvrirChoix@382 ouvrirReglage@410 fermerFeuille@423 ouvrirFeuille@424
 
-## distant (~28.1k tok)
+## distant (~28.9k tok)
 - core/acces.mjs 3.7k : Appareils autorises a joindre l'ecoute reseau (V1.8, mode distant) : code d'appairage (8 chiffres... E: COOKIE MAX_CLIENTS ROLES roleDe nomValide jetonDe cookie cookieEfface creerAcces acces I: outils.mjs http.mjs
 - core/annonce.mjs 1.3k : V1.9 : annonce mDNS du serveur en mode distant (pour la recherche de l'APK)... E: SERVICE INSTANCE HOTE SERVICES reponse annonce demarrer I: outils.mjs
 - core/portier.mjs (voir socle)
-- core/serveur.mjs 5.7k : Mode du serveur (V1.8) : donnees/serveur.json {v: 1, mode: local | distant, adresse (IPv4 privee), port}... E: PORT_DEFAUT portValide valider lireConfig ecrireConfig adressesMachine certificat empreinteDe REESSAI_RESEAU motifEcoute ouvrirEcouteReseau motifChangement changerEcoute etat privee I: outils.mjs ipv4.mjs
+- core/serveur.mjs 6.0k : Mode du serveur (V1.8) : donnees/serveur.json {v: 1, mode: local | distant, adresse (IPv4 privee), port}... E: PORT_DEFAUT portValide valider lireConfig ecrireConfig adressesMachine adresseParDefaut certificat empreinteDe REESSAI_RESEAU motifEcoute ouvrirEcouteReseau motifChangement changerEcoute etat privee I: outils.mjs ipv4.mjs
 - modules/appairage.mjs 2.0k : Routes du mode distant (V1.8) : POST /api/appairage {code, nom} (ecoute reseau, sans jeton... R: POST /appairage /appairage/code /serveur/mode /clients/:id/revoquer /clients/:id/role ; GET /clients E: routes I: ../core/http.mjs ../core/acces.mjs ../core/serveur.mjs ../core/outils.mjs ../core/routeur.mjs
 - public/appairage.css 947 : page d'appairage (V1.8, préfixe ap-, autonome : seules themes.css et version.js (V2.2 étape 8...
 - public/appairage.html 648 : Page d'appairage (V1.8, autonome : seule page servie par l'écoute réseau à un appareil sans jeton...
 - public/appairage.js 1.5k : Page d'appairage (V1.8, autonome, sans APP) : saisie du code à 8 chiffres...
 - public/clients.css 1.1k : fenêtre « Clients autorisés » (V1.8, préfixe ca-, construite par clients.js ; cadre et éléments communs...
 - public/clients.js 6.9k : Fenêtre « Clients autorisés » (V1.8, préfixe ca-, cadre hb- de hubs.css) : mode du serveur... E: APP.clients L: date@10 empreinte@11 stop@12 desarmer@13 fermer@14 lire@15 ouvrir@18 rubrique@34 echec@35 ligne@41 bouton@42 demander@45 finCode@62 majCompte@63 revoquer@68 changerRole@77 nomRole@85 vueRoles@114 choixRole@125 versMode@139 changerMode@140 vueMode@152 serveur@206 vueCode@230 liste@240 rendre@271
-- scripts/appairage.mjs 906 : Code d'appairage en terminal (V1.8, machine sans ecran), serveur demarre en mode distant... I: ../config.mjs
-- scripts/serveur.mjs 1.3k : Mode du serveur (V1.8), serveur arrete : node scripts/serveur.mjs (etat) | distant [adresse] [port]... I: ../config.mjs ../core/serveur.mjs
+- scripts/appairage.mjs 1.0k : Code d'appairage en terminal (V1.8, machine sans ecran), serveur demarre en mode distant... I: ../config.mjs
+- scripts/serveur.mjs 1.7k : Mode du serveur (V1.8), serveur arrete : node scripts/serveur.mjs (etat) | distant [adresse] [port]... I: ../config.mjs ../core/serveur.mjs
 
-## distribution (~23.0k tok)
+## distribution (~28.5k tok)
 - distribution/installer.sh 5.2k : Installation en une commande (Termux ou Linux) depuis le depot public : paquets manquants... I: core/serveur.mjs(dyn)
+- domo-wa/lancer.sh 681 : Application Home Assistant, demarrage du conteneur : options (/data/options.json)...
+- domo-wa/telecharger.sh 477 : Application Home Assistant, construction de l'image (Dockerfile)...
 - maj.sh (voir socle)
-- modules/maj.mjs 5.1k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/essai /maj/retour E: estBanc gerePar lisible lireEtiquette lireInfo lireNotes creerMaj majEnCours alerteMaj routes I: ../core/http.mjs ../core/outils.mjs ../core/alertes.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs
+- modules/maj.mjs 5.2k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/essai /maj/retour E: estBanc gerePar lisible lireEtiquette lireInfo lireNotes creerMaj majEnCours alerteMaj routes I: ../core/http.mjs ../core/outils.mjs ../core/alertes.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs
+- outils/essai-image-ha.sh 1.4k : Application Home Assistant : construit l'image d'un dossier prepare (outils/publier-ha.mjs)...
+- outils/publier-ha.mjs 2.9k : Application Home Assistant : prepare le dossier d'une version publiee (domo-wa/ a l'etiquette, version... E: BRANCHE versionHA plusAncienne configPour dockerfilePour nouveautes repertoire preparer pousser
 - outils/publier.sh 1.8k : Publie un arbre public (node outils/ia.mjs publier <arbre>) dans le depot de distribution...
 - public/maj.css 806 : fenêtre « Mises à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs...
 - public/maj.js 5.1k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique)... E: APP.maj
@@ -286,8 +290,8 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/serveur.js 10.9k : Fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, cadre hb- de hubs.css, serveur.css... E: APP.serveur L: fermer@30 armer@31 ouvrir@32 lire@39 virg@47 taille@48 duree@53 ligne@60 bouton@61 colEtat@63 colActions@85 redemarrer@117 suivre@125 rendre@147 lireSauv@173 quand@176 sauvegarder@180 supprimer@188 restaurer@196 rendreSauv@206 reinitialiser@257 rendreUsine@267 lireJourn@294 copier@297 rendreJourn@306 lireSources@348 regler@351 pas@359 rendreSources@367 ecranVoulu@407 garderEcran@408 lacherEcran@412 lireDem@417 inter@420 blocInter@427 rendreDem@433 poids@461 lireCache@462 viderCache@465 rendreCache@474
 - scripts/sauvegardes.mjs 3.7k : Sauvegardes des donnees (V2.4 etape serveur-sauvegardes) : liste des archives de sauvegardes/... E: LISTE NOM_RE lister MANUELLE etiquetteDe lireEtiquettes normEtiquette etiquetteParDefaut jourLocal noterEtiquette supprimer chemin controler COPIE restaurer GARDES CONNEXIONS resteAEffacer reinitialiser I: ../core/outils.mjs
 
-## guide (~44.1k tok)
-- public/guide-textes.js 35.2k : Textes du guide (étapes guide-socle, guide-clair ; règle « Guide » de .claude/rules/guide.md)... E: APP.GUIDE_TEXTES
+## guide (~44.7k tok)
+- public/guide-textes.js 35.7k : Textes du guide (étapes guide-socle, guide-clair ; règle « Guide » de .claude/rules/guide.md)... E: APP.GUIDE_TEXTES
 - public/guide.css 1.4k : guide de l'application (étape guide-socle, guide.js, préfixe gd-) : écran ou fenêtre du guide (recherche...
 - public/guide.js 7.6k : Guide de l'application (étape guide-socle ; règle « Guide » de .claude/rules/guide.md)... E: APP.guide L: sansAccent@15 racine@16 normaliser@17 corps@21 indexer@23 ecart@33 proches@46 variantes@55 chercher@64 copier@88 commande@97 trouver@107 marquer@113 remplir@124 visible@125 depuisHubs@140 pret@149 charger@159 trouverId@181 rubriques@182 chapitres@183 nomChap@184 tel@189 accordeon@192 fermer@195 etat@196 aller@198 bouton@199 morceaux@200 entree@205 sansResultat@214 rendreZone@222 construire@277 ecran@304 ouvrir@305 point@313 poser@321 aide@327 rubriqueDe@363 echec@370
 
@@ -364,6 +368,8 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 ## diagnostic (~3.4k tok)
 scripts/camera-evenements.mjs 2.0k, scripts/camera-test.mjs 1.1k, scripts/decouverte-test.mjs 391
 
-## outils (~12.1k tok)
+## outils (~16.4k tok)
+- outils/essai-image-ha.sh (voir distribution)
 - outils/ia.mjs 10.3k : Outil IA : INDEX.md genere, paquet minimal par zone pour un nouveau chat, controle avant/apres patch. L: extra@24 decoupe@31 tok@32 k@33 fin@34 arbre@36 court@47 lire@53 imports@91 reperes@99 zonesDe@110 blocZone@118 texteIndex@135 fichiersIndex@144 secrets@157 essai@159 pwd@162 fuite@166 ecrireIndex@168 motifsRegle@179 globVersRegex@184 taille@185 fichiersRegles@186 reglesPour@191 choisisPour@200 couts@202 pack@213 syntaxeModules@240 check@248 ko@250 droits@273 avertissements@310 arbreRelatif@324 arbreTout@333 nomsVersion@348 fuitesPubliques@363 vu@365 arbreEntier@373 prealablePublier@384 publier@392 copier@413
+- outils/publier-ha.mjs (voir distribution)
 - outils/publier.sh (voir distribution)

@@ -73,6 +73,19 @@ export function adressesMachine() {
   return r;
 }
 
+// Adresse IPv4 privee de l'interface qui porte la route par defaut (Linux, /proc/net/route : destination et masque nuls, metrique la plus basse) ; machine a
+// plusieurs reseaux (Home Assistant : reseaux internes de Docker en 172.x). null : pas de route, ou adresse non privee. Lectures remplacables (essais).
+export function adresseParDefaut(routes, interfaces) {
+  let t = routes, ifs = interfaces;
+  try {
+    if (t === undefined) t = fs.readFileSync('/proc/net/route', 'utf8');
+    if (ifs === undefined) ifs = os.networkInterfaces();
+  } catch (e) { return null; }
+  const l = String(t).split('\n').slice(1).map((x) => x.trim().split(/\s+/)).filter((c) => c.length >= 8 && c[1] === '00000000' && c[7] === '00000000').sort((x, y) => Number(x[6]) - Number(y[6]));
+  for (const c of l) for (const a of ifs[c[0]] || []) if (a.family === 'IPv4' && !a.internal && privee(a.address)) return a.address;
+  return null;
+}
+
 // Certificat en place s'il porte cette adresse, correspond a sa cle et n'expire pas dans le mois ; sinon null.
 function lireCertificat(adresse, dossier = TLS()) {
   try {

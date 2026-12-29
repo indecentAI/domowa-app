@@ -18,7 +18,7 @@ import { appairageEnCours } from './hubs.mjs';
  * Dependances remplacables (essais : banc/unitaires/maj.test.mjs) ; absentes : celles du serveur.
  * @typedef {object} DependancesMaj
  * @property {string} [dir] dossier de l'application
- * @property {Record<string, string | undefined>} [env] environnement (DOMOWA_GERE_PAR)
+ * @property {Record<string, string | undefined>} [env] environnement (DOMOWA_GERE_PAR, DOMOWA_ETIQUETTE)
  * @property {() => number} [horloge]
  * @property {(...parts: string[]) => void} [journal]
  * @property {() => string | null} [occupe] operation du serveur en cours : message du refus, sinon null
@@ -135,6 +135,7 @@ export function creerMaj(d = {}) {
     try { version = fs.readFileSync(path.join(dir, 'VERSION'), 'utf8').trim(); } catch { /* sans VERSION */ }
     base.installee = { version, revision: null, nom: 'V' + version };
     if (gere !== 'application') {
+      if (gere === 'home_assistant') base.installee = lireEtiquette(env.DOMOWA_ETIQUETTE) || base.installee; // etiquette de l'image (domo-wa/Dockerfile)
       base.motif = gere === 'home_assistant' ? 'Cette installation se met à jour dans Home Assistant.'
         : estBanc(dir) ? 'Clone du banc : utilisez git pull.' : 'Cette installation n\'est pas un clone du dépôt : mise à jour à la main.';
       return base;

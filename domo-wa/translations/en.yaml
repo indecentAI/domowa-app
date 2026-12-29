@@ -1,0 +1,10 @@
+configuration:
+  adresse:
+    name: Address
+    description: IPv4 address of this machine on the local network. Leave empty to detect it; fill it in only if the log shows a wrong one.
+  port:
+    name: Port
+    description: HTTPS port. Change it only if the log says it is already in use.
+  code_admin:
+    name: Admin code at startup
+    description: Recovery, when no Admin device can open Domowa any more. When on, each start writes an Admin pairing code to the log. Turn it off afterwards.

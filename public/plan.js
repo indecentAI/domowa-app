@@ -283,7 +283,7 @@
     const autres = F.filter((f) => f.f3).map((f, i) => ({ b: f.g.b, noeud: noeud3d(f, i), id: "foa" + i }));
     const meubles = APP.mobilier.dessiner(S.P, cam, S.meubles, S.org ? ME.choisi("m") : null, autres).concat(autres.filter((a) => a.couvert).map((a) => VOL.svg("use", { href: "#" + a.id, class: "fo-fantome" }))), murs = APP.baies.dessiner(S.P, cam, S.ouvertures, S.org ? ME.choisi("o") : null);
     if (S.org) ME.placer(S);
-    const svg = VOL.dessin(S.P, cam, { halos, murs, meubles, cotes: S.org, fils }), vieux = box.querySelector(".vo-svg");
+    const svg = VOL.dessin(S.P, cam, { halos, murs, meubles, cotes: S.org, fils, sol: !est2d(S.room) }), vieux = box.querySelector(".vo-svg");
     if (vieux) vieux.replaceWith(svg); else box.prepend(svg);
   }
   // 3D : formes à leur vraie place, dont l'une peut couvrir l'autre : l'appui va, parmi celles qui sont sous le doigt, à celle dont le milieu est le plus proche ; chacune reste donc touchable

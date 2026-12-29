@@ -1,6 +1,6 @@
 # Maison - interface locale de la tablette et du smartphone (V3.0)
 
-Application web qui tourne entièrement sur l'appareil (tablette ou smartphone Android, Termux ; une version de l'interface pour chacun, V1.6) et pilote les lumières et les prises (hub IKEA DIRIGERA), les caméras IP et le lave-linge Samsung (SmartThings). Aucun PC, NAS ni passerelle externe ; seul le lave-linge passe par le cloud Samsung, faute de voie locale. Depuis la V1.8, un serveur peut aussi être partagé par les appareils de la maison (mode distant : « Un serveur pour plusieurs appareils ») ; depuis la V1.9, l'application Android « Domowa » installe le serveur ou se connecte à celui de la maison (section 3). Guide pour un humain ; pour coder, lire CLAUDE.md puis INDEX.md.
+Application web qui tourne entièrement sur l'appareil (tablette ou smartphone Android, Termux ; une version de l'interface pour chacun, V1.6) et pilote les lumières et les prises (hub IKEA DIRIGERA), les caméras IP et le lave-linge Samsung (SmartThings). Aucun PC, NAS ni passerelle externe ; seul le lave-linge passe par le cloud Samsung, faute de voie locale. Depuis la V1.8, un serveur peut aussi être partagé par les appareils de la maison (mode distant : « Un serveur pour plusieurs appareils ») ; depuis la V1.9, l'application Android « Domowa » installe le serveur ou se connecte à celui de la maison ; le serveur peut aussi tourner sur la machine de Home Assistant (section 3). Guide pour un humain ; pour coder, lire CLAUDE.md puis INDEX.md.
 
 ## 1. Fonctions
 
@@ -76,6 +76,27 @@ Prérequis : Android 7 ou plus avec Termux et Termux:Widget (F-Droid), ou une ma
 5. Contrôle (déjà fait par l'installation) : node outils/ia.mjs check doit finir par OK.
 
 Machine Linux : même commande, dans un terminal. Le serveur ne démarre pas encore seul avec la machine (service à venir) : bash ~/dirigera-tablette/start.sh après chaque redémarrage.
+
+### Sur Home Assistant (serveur toujours en marche)
+
+Pour Home Assistant OS (Green, Yellow, Raspberry Pi 64 bits, PC) : le serveur de Domowa tourne à côté de Home Assistant, la tablette et les téléphones s'y connectent. Il n'a accès ni à Home Assistant ni à ses fichiers, et n'est pas ouvert par Nabu Casa : Domowa reste réservé au réseau de la maison.
+
+1. Arrêter le serveur de la tablette (./stop.sh dans Termux ; Plus › Réglages › Serveur › Démarrage sur OFF) : deux serveurs joueraient deux fois les automatisations. Ses données restent en place : ./start.sh le relance, c'est le retour en arrière.
+2. Dans la box, réserver l'adresse de la machine de Home Assistant (bail DHCP fixe).
+3. Dans Home Assistant (compte administrateur) : Paramètres › Applications › « Installer une application » › menu ⋮ › Dépôts › Ajouter, puis coller :
+
+       https://github.com/indecentAI/domowa-app#home-assistant
+
+4. Revenir à la liste, ouvrir « Domowa » (ou « Domowa essai » pour les versions de test), « Installer » : quelques minutes, l'image est construite sur la machine. Elle n'apparaît pas : menu ⋮ › « Rechercher des mises à jour », puis recharger la page.
+5. Onglet Info : « Lancer au démarrage » et « Chien de garde » sur ON, puis « Démarrer ».
+6. Onglet Journal : après une minute au plus, l'adresse (https://…:8443), l'empreinte du certificat et un code à 8 chiffres, valable 5 minutes (expiré : redémarrer Domowa).
+7. Sur le téléphone ou la tablette, application Android Domowa : « Se connecter à un serveur » (déjà utilisée : Plus › Réglages › « Changer de serveur »), comparer l'empreinte, taper le code. Dans un navigateur : ouvrir l'adresse, accepter le certificat après comparaison, taper le code. Ce premier appareil est Admin et autorise les autres.
+8. Dans Domowa, Plus › Hubs : connecter le hub (Home Assistant : adresse de la machine et jeton d'accès longue durée).
+
+- L'installation commence vide : scènes, pièces locales, plan et comptes de la tablette ne suivent pas.
+- Mises à jour : chaque version sort en même temps pour la tablette, l'application Android et Home Assistant, qui la propose dans Paramètres (3.0.10 = V3.0 révision 10). Zigbee et Matter : les associer dans Home Assistant, ils apparaissent dans Domowa.
+- Sauvegardes de Home Assistant : elles contiennent les données de Domowa, jetons et mots de passe des caméras compris ; les garder chiffrées. Désinstaller Domowa efface ses données.
+- Plus aucun appareil Admin : onglet Configuration, « Code Admin au démarrage » sur ON, redémarrer, lire le code dans le Journal, puis remettre sur OFF.
 
 ### Installation sur un smartphone (V1.6)
 
@@ -195,7 +216,7 @@ Non vérifié sur la tablette : si `pnpm install` échoue sur un module natif da
 
 ### Un serveur pour plusieurs appareils (mode distant, V1.8)
 
-Au lieu d'une installation par appareil, un seul serveur (la tablette, un smartphone, une machine Linux) peut être ouvert aux autres appareils de la maison : mêmes données pour tous, un seul compte SmartThings, un seul moteur d'animations. Le mode local reste le réglage par défaut et ne change en rien.
+Au lieu d'une installation par appareil, un seul serveur (la tablette, un smartphone, une machine Linux, Home Assistant) peut être ouvert aux autres appareils de la maison : mêmes données pour tous, un seul compte SmartThings, un seul moteur d'animations. Le mode local reste le réglage par défaut et ne change en rien.
 
 1. Dans la box, réserver l'adresse de la machine du serveur (bail DHCP fixe) : le certificat et l'adresse à ouvrir en dépendent.
 2. Sur la machine du serveur (dans l'application Android « Domowa » de cette machine, ou dans Chrome sur http://127.0.0.1:8080) : onglet Plus > Réglages > Clients autorisés > « Ouvrir aux autres appareils… ». Choisir l'adresse de cette machine sur le Wi-Fi (proposée si le système la donne ; sinon : Paramètres > Wi-Fi > réseau connecté > Adresse IP, par exemple 192.168.1.20), garder le port 8443, toucher deux fois « Ouvrir aux autres appareils » (V1.9 révision 2 : sans redémarrage ; si l'accès ne peut pas s'ouvrir, rien n'est changé et le motif s'affiche). Depuis un autre appareil, le mode ne se change pas. Machine sans écran : serveur arrêté (./stop.sh), node scripts/serveur.mjs distant [adresse], puis ./start.sh.
@@ -274,7 +295,7 @@ Au lieu d'une installation par appareil, un seul serveur (la tablette, un smartp
 - Hub : un seul hub à la fois (DIRIGERA ou Home Assistant) ; la recherche sur le réseau dépend d'Android (saisie de l'adresse en secours). Home Assistant (V2.2) : commandes vérifiées sur un faux Home Assistant du banc, pas encore sur une vraie installation ; quelques réglages restent en lecture (plage de consigne, oscillation horizontale, lamelles ouvrir / fermer).
 - Ajout d'appareils (V2.6) : Shelly Gen2 et plus, Tasmota, ESPHome (web_server activé) et WLED, en HTTP (pas les Shelly Gen1, ni un Tasmota, ESPHome ou WLED passé en HTTPS ; Shelly en HTTPS (micrologiciel 2.0 de l'UE) : après avoir collé la chaîne de confiance Shelly, que Shelly doit publier ; ESPHome : interrupteurs, lumières et capteurs seulement, le reste en lecture) ; vérifié au banc avec de faux appareils, pas encore sur de vrais. Zigbee : par Zigbee2MQTT seulement, vérifié au banc avec un faux Zigbee2MQTT, pas encore avec un vrai coordinateur ; les états d'un capteur sur pile n'apparaissent qu'à son prochain rapport après un redémarrage de Domowa. Les listes d'appareils ajoutés (donnees/shelly.json, wifi.json, zigbee.json : noms et usages) ne sont pas dans la sauvegarde : après une restauration, les ajouter à nouveau.
 - Lave-linge réinstallé dans l'application SmartThings : son identifiant peut changer ; relancer le serveur.
-- Pas encore de démarrage automatique sur Linux (service systemd prêt, à valider sur une vraie machine), ni d'app Home Assistant : prévus ensuite. Application Android (V1.9) : hors du Play Store (page Releases) ; elle ne garde qu'un serveur à la fois et n'installe jamais un serveur par-dessus un autre. Mode distant : le changement de mode se fait en terminal, serveur arrêté ; adresse du serveur en texte (pas de QR code) ; tout appareil autorisé a tous les droits (un seul utilisateur).
+- Pas encore de démarrage automatique sur Linux (service systemd prêt, à valider sur une vraie machine). Application Home Assistant : image essayée sur une machine de test (processeur PC), pas encore sur une vraie installation ; pas de panneau dans la barre latérale de Home Assistant (il ouvrirait Domowa à l'accès distant) ; données de la tablette non reprises. Application Android (V1.9) : hors du Play Store (page Releases) ; elle ne garde qu'un serveur à la fois et n'installe jamais un serveur par-dessus un autre. Mode distant : le changement de mode se fait en terminal, serveur arrêté ; adresse du serveur en texte (pas de QR code) ; tout appareil autorisé a tous les droits (un seul utilisateur).
 
 ## 10. Dépannage
 
