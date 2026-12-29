@@ -1,6 +1,10 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V3.0 - Temps réel, alertes et pièces du hub
+- Révision 6 (29/12/2026) : meublez vos pièces : crayon du plan, puis « + Ajouter » : portes, fenêtres et vingt meubles (lit, chevet, canapé, table, TV, cuisine, salle de bains…) à glisser à leur place ; un appui pour la taille, pivoter ou retirer.
+- Révision 6 : en haut d'une pièce, choix « 3D | 2D | Liste » : la 2D, vue de dessus, écarte les appareils trop proches pour que leurs noms se lisent. Chaque pièce garde son choix, sur cet appareil.
+- Révision 6 : crayon du plan : touchez un appareil pour régler sa hauteur en mètres (« Auto » rend celle de son type).
+- Révision 6 : carte « Hors de la pièce » pour les appareils inutiles à placer, comme un capteur météo : glissez-les dedans, ou « Sortir » ; leur valeur y reste affichée.
 - Révision 5 (28/12/2026) : une pièce s'ouvre en volume, avec son sol, ses murs et chaque appareil à sa place ; une lampe ON éclaire le sol de sa couleur. Vos placements sont repris.
 - Révision 5 : deux boutons au bout du titre « Plan » : le cube oriente la vue en glissant le doigt, jusqu'à la vue de dessus ; la flèche ronde tourne la pièce d'un quart de tour. Chaque pièce garde sa vue, sur cet appareil.
 - Révision 5 : crayon du plan : longueur, largeur et hauteur de la pièce se tapent en mètres. « Autres » montre ses appareils à la suite.

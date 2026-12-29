@@ -3,7 +3,7 @@
 .rooms{display:flex;flex-wrap:wrap}
 .chip{background:var(--bouton);color:var(--text);min-height:46px;margin:0 8px 8px 0;font-size:16px;border:1px solid transparent}
 .chip.sel{background:var(--accent-24);color:var(--texte-96-b);border-color:var(--accent)}
-/* Étape piece-entete (demande du 10/12) : ligne du haut d'une pièce : flèche de retour, « Widgets » (pieces-tuiles.js), affichage Plan | Liste (deux segments, piste de 44 px) ;
+/* Étape piece-entete (demande du 10/12) : ligne du haut d'une pièce : flèche de retour, « Widgets » (pieces-tuiles.js), affichage 3D | 2D | Liste (segments, piste de 44 px) ;
    hors d'une pièce : Tout sélectionner, Aucune, compteur ; pièce sans appareil : Retour et Widgets seulement (pl-vide) */
 .selbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .selbar .b-small{margin:0}
@@ -11,6 +11,7 @@
 .eq-piste.pl-vue{flex:none;padding:1px}
 .pl-vue .q-seg{position:relative;min-height:40px;padding:0 18px;font-size:14px}
 .pl-vue .q-seg::after{content:"";position:absolute;left:0;right:0;top:-3px;bottom:-3px}
+.tel .pl-vue .q-seg{padding:0 13px} /* 3D | 2D | Liste : la ligne du haut tient dans 360 px */
 .selbar.pl-vide>:not(.pl-retour):not(.pl-widgets){display:none}
 /* Commandes du plan, sous son titre (#plCmd) : Tout sélectionner, Aucune, compteur ; mode Organiser : dimensions et Réinitialiser ; liste : sélection multiple */
 .pl-cmd{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:44px;margin:0 4px 6px}
@@ -35,9 +36,10 @@ body.busy .tiles{pointer-events:none}
 .tiles.vol .bubble{position:absolute;left:27px;top:-21px;background:var(--card)}
 .tiles.vol .bname,.tiles.vol .bpiece{position:absolute;left:0;right:0;margin:0;text-align:center;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;pointer-events:none}
 .tiles.vol .bname{bottom:25px;color:var(--text)}
-.tiles.vol .bpiece{top:23px}
+.tiles.vol .bpiece{top:23px;color:var(--text)} /* jamais atténuée : elle se lit aussi sur un meuble */
 .vo-svg{position:absolute;left:0;top:0;pointer-events:none;stroke-linejoin:round;stroke-linecap:round}
 .vo-sol{fill:var(--vo-sol);stroke:var(--vo-trait);stroke-width:1.2}
+.plat .vo-sol{stroke-width:3} /* vue 2D (étape vue-2d) : les murs sont le contour */
 .vo-grille{fill:none;stroke:var(--vo-grille);stroke-width:1}
 .vo-mur{fill:var(--vo-mur);stroke:var(--vo-trait);stroke-width:1.2}
 .vo-mur.vo-mur-b{fill:var(--vo-mur-b)}
@@ -46,6 +48,67 @@ body.busy .tiles{pointer-events:none}
 .vo-fil ellipse{stroke:none}
 .vo-fil.vo-sel{stroke:var(--sel);fill:var(--sel)}
 .vo-cote{fill:var(--muted);font-size:13px}
+/* Étape meubles (demande du 29/12) : une boîte = un groupe de faces de la même matière (--m) : dessus, face avant ou arrière, côté ; mode Organiser : un meuble se touche et se glisse
+   (.vo-prise : rond transparent de 44 px à son milieu, sous les formes) */
+.vo-meuble{stroke:var(--vo-trait);stroke-width:.8}
+.vo-bois{--m:var(--vo-bois)}
+.vo-tissu{--m:var(--vo-tissu)}
+.vo-coussin{--m:var(--vo-coussin)}
+.vo-linge{--m:var(--vo-linge)}
+.vo-tapis{--m:var(--vo-tapis)}
+.vo-ouverture{stroke:var(--vo-trait);stroke-width:1}
+.vo-battant{fill:color-mix(in srgb,var(--vo-bois) 78%,var(--bg))}
+.vo-vitre{fill:var(--vo-vitre)}
+.vo-croisee{fill:none}
+.vo-poignee{fill:var(--vo-trait);stroke:none}
+.vo-seuil{fill:none;stroke:var(--vo-bois);stroke-width:5}
+.vo-seuil-f{stroke:var(--vo-vitre)}
+.vo-choisi .vo-seuil{stroke:var(--sel)}
+.vo-verre{--m:var(--vo-vitre);fill-opacity:.45}
+.vo-f0{fill:var(--m)}
+.vo-f1{fill:color-mix(in srgb,var(--m) 78%,var(--bg))}
+.vo-f2{fill:color-mix(in srgb,var(--m) 60%,var(--bg))}
+.vo-porte,.vo-lisere{fill:none}
+.vo-ecran{fill:var(--vo-ecran)}
+.vo-creux{fill:color-mix(in srgb,var(--m) 42%,var(--bg))}
+.vo-devant{fill-opacity:.35}
+.vo-choisi{stroke:var(--sel);stroke-width:1.4}
+.tiles.org .vo-meuble,.tiles.org .vo-ouverture{pointer-events:auto;cursor:move;touch-action:none}
+.vo-prise{position:absolute;width:44px;height:44px;min-height:0;margin:-22px 0 0 -22px;padding:0;border:0;border-radius:50%;background:none;cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
+.pl-tete #mbAjouter{flex:none;margin:0}
+.pl-org .pl-titre{flex:none}
+.pl-org .pl-aide{flex:1}
+.pl-dims .b-small{margin:0}
+.hb-panel.mb-panel{width:900px}
+.mb-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}
+.mb-choix{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;min-height:44px;padding:6px 2px;border-radius:var(--r-tuile);background:var(--carte-fond);border:1px solid var(--carte-bord);color:var(--text);font-weight:400}
+.vo-vignette{max-width:100%;height:auto}
+.mb-nom{font-size:13px;line-height:1.15;text-align:center}
+.mb-dim{font-size:12px;color:var(--muted)}
+/* Étape placer (demandes des 28 et 29/12) : appareil choisi en mode Organiser (#haBarre : hauteur) ; carte « Hors de la pièce » (#plHors) : à droite de la pièce en paysage sans widgets, dans la place
+   où glisse le panneau de commande (cachée quand il est ouvert ; la pièce garde la même largeur), sinon sous la pièce */
+.pl-dims .pl-pas{width:44px;padding:0;font-size:20px;line-height:1}
+.pl-hors{flex:none;box-sizing:border-box;margin:10px 4px 0;padding:12px 14px 14px;border-radius:var(--r-carte);background:var(--carte-fond);border:1px solid var(--carte-bord)}
+.pl-hors.pl-cote{position:absolute;top:var(--y);right:30px;width:344px;max-height:calc(100% - var(--y) - 24px);margin:0;overflow-y:auto}
+.pl-hors.pl-bande{display:flex;align-items:center;gap:8px 16px;max-height:118px;padding:8px 14px;overflow-y:auto} /* colonne de widgets : titre et appareils sur une ligne, la pièce garde sa hauteur */
+.pl-bande .pl-titre{flex:none;max-width:84px}
+.pl-bande .pl-horsl{flex:1;margin:0}
+.pl-bande .pl-vider{margin:0}
+.left.pl-avec-hors .pl-cadre.pl-vol{margin-right:374px}
+#viewLights.q-ouvert .left.pl-avec-hors .pl-cadre.pl-vol{margin-right:0}
+#viewLights.q-ouvert .pl-hors.pl-cote{display:none}
+.pl-hors.pl-cible{border-color:var(--sel);box-shadow:var(--sel-anneau)}
+.pl-hors.pl-ouvre{overflow:visible}
+.pl-vider{margin:6px 0 0;font-size:13px;line-height:1.4;color:var(--muted)}
+.pl-horsl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px 8px;margin-top:10px}
+.pl-horsl:empty{display:none}
+.pl-hors .bub{display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:12px;align-items:center;width:auto;margin:0}
+.pl-hors .bubble{grid-area:1/1/3/2}
+.pl-hors .bname{grid-area:1/2;align-self:end;margin:0;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:13px;line-height:1.2;color:var(--text)}
+.pl-hors .bub:not(:has(.bpiece)) .bname{grid-row:1/3;align-self:center}
+.pl-hors .bpiece{grid-area:2/2;align-self:start;margin:2px 0 0;font-size:13px}
+.pl-hors.pl-edit .bub{cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
+.pl-hors .bub.drag{position:relative;z-index:200}
 .tiles.oriente{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 .tiles.org .bub{cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
 .bub.drag{opacity:.9}
@@ -61,7 +124,7 @@ body.busy .tiles{pointer-events:none}
 .pl-crayon{position:relative;flex:none;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bouton);border:1px solid transparent;color:var(--text)}
 .pl-crayon::after{content:"";position:absolute;inset:-7px;border-radius:50%}
 .pl-crayon.sel{border-color:var(--sel);color:var(--neutre-100);box-shadow:var(--sel-anneau)}
-.left{flex:1;min-width:0;margin-right:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;padding:24px 30px;display:flex;flex-direction:column}
+.left{position:relative;flex:1;min-width:0;margin-right:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;padding:24px 30px;display:flex;flex-direction:column}
 .bname{margin:0 0 4px 4px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:400;color:var(--muted)}
 .bub.sel .bname{color:var(--texte-96-b)}
 .bkind{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;color:var(--texte-91-a50);pointer-events:none}
@@ -104,7 +167,11 @@ body.busy .tiles{pointer-events:none}
 /* smartphone : dimensions, Réinitialiser et « ? » sur une seule ligne de 358 px (la pièce ne descend pas en mode Organiser) */
 .tel .pl-dims{gap:4px}
 .tel .pl-dim{width:46px;padding:0 4px;text-align:center}
-.tel .pl-cmd #orgReset{padding:0 10px}
+.tel .pl-cmd #orgReset,.tel .pl-dims .b-small{padding:0 10px}
+.tel .left.pl-avec-hors .pl-cadre.pl-vol{margin-right:46%}
+.tel .pl-hors.pl-cote{right:calc(12px + env(safe-area-inset-right));width:calc(46% - 24px)}
+.tel .pl-org{gap:10px}
+.tel .pl-org .pl-titre{display:none}
 .pl-aide{flex:0 1 auto;min-width:0;text-align:right;font-size:12px;line-height:1.3;color:var(--texte-84-b)}
 /* V2.4 étape plan-defilement : feuille du bas sur tout l'écran (portrait, q-plein de panel.js) : la colonne du plan se réduit à rien, sa position de défilement gardée */
 /* Étape piece-entete (correctif du 10/12) : feuille fermée (height 46 % de la vue, marge −46vh, panneau.css) : la colonne ne dépasse jamais la vue ; sinon

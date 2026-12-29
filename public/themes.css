@@ -11,6 +11,7 @@
  --r-case:6px;--r-etiquette:10px;--r-champ:12px;--r-bouton:14px;--r-carte-int:16px;--r-tuile:16px;--r-carte:22px;--r-fenetre:24px;--r-pilule:999px;--sel-anneau:0 0 0 1px var(--sel);
  /* pièce en volume (volume.js) : nuances calculées depuis les rôles, justes dans tous les thèmes (rien à redéfinir dans le bloc dérivé ni dans un thème) */
  --vo-sol:color-mix(in srgb,var(--accent) 9%,var(--bg));--vo-mur:color-mix(in srgb,var(--text) 7%,var(--bg));--vo-mur-b:color-mix(in srgb,var(--text) 4%,var(--bg));--vo-trait:color-mix(in srgb,var(--text) 34%,var(--bg));--vo-grille:color-mix(in srgb,var(--text) 9%,transparent);--vo-fil:color-mix(in srgb,var(--text) 45%,transparent);
+ --vo-bois:color-mix(in srgb,var(--chaud) 26%,color-mix(in srgb,var(--text) 14%,var(--bg)));--vo-tissu:color-mix(in srgb,var(--accent) 26%,color-mix(in srgb,var(--text) 22%,var(--bg)));--vo-coussin:color-mix(in srgb,var(--accent) 34%,color-mix(in srgb,var(--text) 22%,var(--bg)));--vo-linge:color-mix(in srgb,var(--text) 38%,var(--bg));--vo-tapis:color-mix(in srgb,var(--accent) 20%,var(--bg));--vo-ecran:color-mix(in srgb,var(--accent) 16%,var(--bg));--vo-vitre:color-mix(in srgb,var(--accent) 34%,color-mix(in srgb,var(--text) 10%,var(--bg)));
  --schema:dark;color-scheme:var(--schema);
  --neutre-0:#000;--neutre-100:#fff;--surface-encre:#fff;--trait-encre:#fff;--encre:#fff;--reflet:#fff;--ombre:#000;--voile:#030509;--ligne:#8ca5d2;--sel:#cfe6ff;
  --danger:#e5484d;--succes:#52d98a;--alerte:#ffbe46;--chaud:#ff9f5a;--local:#c7b8ff;

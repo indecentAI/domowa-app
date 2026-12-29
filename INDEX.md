@@ -2,7 +2,7 @@
 Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe ((dyn) : import() a l'appel), L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).
 Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones demandees.
 
-## socle (~57.4k tok)
+## socle (~58.0k tok)
 - config.mjs 84 : Constantes LOCAL_HOST, LOCAL_PORT. L'adresse du hub DIRIGERA... E: LOCAL_HOST LOCAL_PORT
 - core/alertes.mjs 1.5k : Alertes importantes (étape notifications) : registre des sources... E: ATTENTE_MAX creerAlertes declarerAlertes signalerAlertes attendreAlertes I: outils.mjs
 - core/file.mjs 2.0k : File d'ecritures commune (qualite 2026-11-12, socle de la proposition P2)... E: creerFile
@@ -17,11 +17,11 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/base.css 3.2k : variables, polices, page figée, boutons génériques, bandeau, vues. Charger en premier.
 - public/commandes.js 824 : Verification apres commande et compte rendu : APP.verify(devices, items) -> noms en ecart... E: APP.verify APP.report APP.applyLights
 - public/entete.css 1.3k : en-tête (portrait ; règles du téléphone, communes depuis la V2.3 étape onglets-tablette), boutons ronds...
-- public/index.html 3.5k : Structure de la page (header (portrait seulement depuis la V2.3 étape onglets-tablette)...
+- public/index.html 4.0k : Structure de la page (header (portrait seulement depuis la V2.3 étape onglets-tablette)...
 - public/menu.js 3.4k : Menu lateral et navigation : navModel (pieces, dont celles sans appareil ON/OFF, categories... E: APP.nav
 - public/navigation.js 2.9k : Navigation commune aux deux versions (V1.6) : menu « ⋯ » de l'en-tête... E: APP.affichage APP.theme APP.fermerDessus APP.vuePrecedente APP.tel
 - public/prevision.js 1.4k : Mise a jour immediate (crochet APP.surRequete 10 d'app.js)... E: APP.prevoir APP.etatDeScene
-- public/themes.css 10.5k : themes.css (V2.2 étape 6, thème clair) : toutes les variables de l'interface...
+- public/themes.css 10.6k : themes.css (V2.2 étape 6, thème clair) : toutes les variables de l'interface...
 - public/tirer.js 1.3k : Tirer pour actualiser (étape tirer-actualiser) : sur toute vue (.view visible)...
 - public/version.js 2.9k : Choix de la version (V1.6) : classe « tel » (smartphone) ou « tab »...
 - sauvegarde.sh 673 : Sauvegarde des fichiers .json de donnees/ sans secret (liste fermee : jamais dirigera-token.txt...
@@ -153,11 +153,15 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/panneau.css 3.5k : colonne droite (panneau de réglage, préfixe q-). Construit par panel.js.
 - public/reglages.js 7.4k : Reglages d'une lumiere (prefixe q-, panneau.css), composant partage (V1.5) : APP.reglages(opts) -> {root... E: APP.reglages APP.reglagesRetirer L: clamp@25 svgEl@26 stepBtn@31 renderAll@40 exitDel@41 addCustom@42 delCustom@48 loadCustom@56
 
-## plan (~21.9k tok)
-- modules/plan.mjs 2.3k : Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %)... R: GET /layout /volumes ; POST /layout /volumes E: EQ_RE MAX_POSITIONS CORPS_LAYOUT nettoyer lireLayout VOLUME_BORNES VOLUME_DEFAUT dimensions depuisRapport routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs
-- public/plan.css 3.2k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
-- public/plan.js 13.5k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), piece en volume (volume.js... E: APP.planEquip APP.planRelire APP.piecesAutresEquip APP.selEqIds APP.selEquipements APP.selVider APP.selEq APP.layout APP.organize APP.telPlan L: visible@4 renderRooms@10 lireEquip@31 pieceAffichee@38 suivre@43 famille@52 dansPiece@54 autresDe@56 independantsDe@61 elements@76 cleGenre@84 nomDe@85 etatEq@87 tile@93 tileEq@123 tileInd@143 loadLayout@161 dimsDe@175 vueDe@180 garderVue@181 familleVolume@185 places@191 mesurer@204 rendreVolume@212 choisi@222 poser@224 suivreForme@244 viser@250 saveRoom@252 enregistrerPlaces@261 auClavier@268 aidePlan@293 attachDrag@303 vueDirecte@333 majOrienter@334 renderTiles@378 renderTiles0@385 etatTel@437 ligneTel@442 ligneEq@482 ligneInd@513 listeTel@525 majBarre@532 choisirVue@547 nb@553 lireNb@554 remplirDims@555 envoyerDims@556
-- public/volume.js 2.9k : Pièce en volume (étape piece-volume, demande du 28/12)... E: APP.volume
+## plan (~41.5k tok)
+- modules/plan.mjs 4.6k : Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %)... R: GET /layout /volumes ; POST /layout /volumes /meubles /ouvertures /plan-appareils E: EQ_RE MAX_POSITIONS CORPS_LAYOUT nettoyer lireLayout VOLUME_BORNES VOLUME_DEFAUT dimensions depuisRapport MEUBLES_MAX MEUBLE_BORNES nettoyerMeubles OUVERTURES_MAX OUVERTURE_BORNES nettoyerOuvertures HAUTEUR_BORNES nettoyerPlacements routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs
+- public/meubles-edition.js 3.9k : Meubles, portes et fenêtres d'une pièce en mode Organiser (étapes meubles et ouvertures) : « + Ajouter »... E: APP.meublesEdition APP.meubles
+- public/meubles.js 4.8k : Meubles de la pièce en volume (étapes meubles et chevets, demandes du 29/12) : catalogue, place... E: APP.mobilier
+- public/ouvertures.js 1.9k : Portes et fenêtres de la pièce en volume (étape ouvertures, demande du 28/12) : place le long d'un mur... E: APP.baies
+- public/placements.js 1.4k : Placement d'un appareil dans la pièce en volume (étape placer, demandes des 28 et 29/12)... E: APP.placement
+- public/plan.css 4.7k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
+- public/plan.js 16.0k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), piece en volume (volume.js... E: APP.planEquip APP.planRelire APP.piecesAutresEquip APP.selEqIds APP.selEquipements APP.selVider APP.planChoisie APP.planOublier APP.selEq APP.layout APP.organize APP.telPlan L: visible@4 renderRooms@10 lireEquip@31 pieceAffichee@38 suivre@43 famille@52 dansPiece@54 autresDe@56 independantsDe@61 elements@76 cleGenre@84 nomDe@85 etatEq@87 tile@93 tileEq@123 tileInd@143 loadLayout@161 dimsDe@175 vueDe@180 est2d@181 vueAffichee@182 garderVue@183 familleVolume@187 places@193 mesurer@206 rendreVolume@214 choisi@226 poser@228 suivreForme@251 viser@257 saveRoom@259 enregistrerPlaces@268 auClavier@275 aidePlan@304 attachDrag@314 dansHors@345 sortir@346 rentrer@348 rendreHors@355 puceHors@365 vueDirecte@390 majOrienter@391 renderTiles@435 renderTiles0@444 etatTel@507 ligneTel@512 ligneEq@552 ligneInd@583 listeTel@595 majBarre@602 choisirVue@620 remplirDims@634 envoyerDims@635
+- public/volume.js 4.1k : Pièce en volume (étape piece-volume, demande du 28/12)... E: APP.volume
 
 ## scenarios (~37.4k tok)
 - adapters/homeassistant/scenes.mjs (voir homeassistant)
@@ -275,8 +279,8 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/serveur.js 10.9k : Fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, cadre hb- de hubs.css, serveur.css... E: APP.serveur L: fermer@30 armer@31 ouvrir@32 lire@39 virg@47 taille@48 duree@53 ligne@60 bouton@61 colEtat@63 colActions@85 redemarrer@117 suivre@125 rendre@147 lireSauv@173 quand@176 sauvegarder@180 supprimer@188 restaurer@196 rendreSauv@206 reinitialiser@257 rendreUsine@267 lireJourn@294 copier@297 rendreJourn@306 lireSources@348 regler@351 pas@359 rendreSources@367 ecranVoulu@407 garderEcran@408 lacherEcran@412 lireDem@417 inter@420 blocInter@427 rendreDem@433 poids@461 lireCache@462 viderCache@465 rendreCache@474
 - scripts/sauvegardes.mjs 3.7k : Sauvegardes des donnees (V2.4 etape serveur-sauvegardes) : liste des archives de sauvegardes/... E: LISTE NOM_RE lister MANUELLE etiquetteDe lireEtiquettes normEtiquette etiquetteParDefaut jourLocal noterEtiquette supprimer chemin controler COPIE restaurer GARDES CONNEXIONS resteAEffacer reinitialiser I: ../core/outils.mjs
 
-## guide (~42.4k tok)
-- public/guide-textes.js 33.4k : Textes du guide (étapes guide-socle, guide-clair ; règle « Guide » de .claude/rules/guide.md)... E: APP.GUIDE_TEXTES
+## guide (~43.1k tok)
+- public/guide-textes.js 34.1k : Textes du guide (étapes guide-socle, guide-clair ; règle « Guide » de .claude/rules/guide.md)... E: APP.GUIDE_TEXTES
 - public/guide.css 1.4k : guide de l'application (étape guide-socle, guide.js, préfixe gd-) : écran ou fenêtre du guide (recherche...
 - public/guide.js 7.6k : Guide de l'application (étape guide-socle ; règle « Guide » de .claude/rules/guide.md)... E: APP.guide L: sansAccent@15 racine@16 normaliser@17 corps@21 indexer@23 ecart@33 proches@46 variantes@55 chercher@64 copier@88 commande@97 trouver@107 marquer@113 remplir@124 visible@125 depuisHubs@140 pret@149 charger@159 trouverId@181 rubriques@182 chapitres@183 nomChap@184 tel@189 accordeon@192 fermer@195 etat@196 aller@198 bouton@199 morceaux@200 entree@205 sansResultat@214 rendreZone@222 construire@277 ecran@304 ouvrir@305 point@313 poser@321 aide@327 rubriqueDe@363 echec@370
 

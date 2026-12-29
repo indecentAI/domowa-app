@@ -1,0 +1,170 @@
+// @zone plan | Meubles, portes et fenêtres d'une pièce en mode Organiser (étapes meubles et ouvertures) : « + Ajouter » (fenêtre des types), choisir, glisser, toucher sa nouvelle place, flèches, pivoter, taille, retirer ; POST /api/meubles et /api/ouvertures (Admin) ; géométrie et dessin : meubles.js, ouvertures.js ; appelé par plan.js (APP.meublesEdition).
+(function () {
+  "use strict";
+  const $ = APP.$, el = APP.el, M = APP.mobilier, B = APP.baies, V = APP.volume, SEL = ".vo-prise,[data-meuble],[data-ouverture]";
+  APP.meubles = {}; APP.ouvertures = {}; // {pièce: [meuble]}, {pièce: [ouverture]}
+  let choisi = null, scene = null, fen = null, champs = "", salle = "", glisse = false; // choisi : {s (sorte), i (rang)}
+
+  // Les deux sortes d'éléments, même édition : champ (APP[champ], scene[champ], corps du POST), tailles [clé, nom], place à l'écran (milieu), place visée depuis un décalage (vise) ou un point (en), pas au clavier
+  const dec = (S, dx, dy) => { const a = S.cam.inv(0, 0, 0), b = S.cam.inv(dx, dy, 0); return [b[0] - a[0], b[1] - a[1]]; };
+  const SORTES = {
+    m: { champ: "meubles", attr: "data-meuble", max: 30, bornes: [0.2, 6], tailles: [["l", "Largeur"], ["p", "Profondeur"]], du: "du meuble", trop: "meubles", G: M,
+      milieu: (S, o) => { const c = M.centre(S.P, o), a = M.appui(S.P, S.meubles, o); return S.cam.p(c[0], c[1], a.z + Math.min(M.type(o).h, S.P.h) / 2); },
+      vise: (S, o, dx, dy, libre) => { const c = M.centre(S.P, o), d = dec(S, dx, dy); return M.viser(S.P, o, c[0] + d[0], c[1] + d[1], libre); },
+      en: (S, o, px, py) => { const q = S.cam.inv(px, py, 0); return M.viser(S.P, o, q[0], q[1]); },
+      pas: (S, o, d) => SORTES.m.vise(S, o, d[0] * 10, d[1] * 10, true),
+      nouveau: (S, t) => M.nouveau(S.P, S.meubles, t) },
+    o: { champ: "ouvertures", attr: "data-ouverture", max: 12, bornes: [0.3, 6], tailles: [["l", "Largeur"], ["h", "Hauteur"]], du: "de l'ouverture", trop: "portes et fenêtres", G: B,
+      milieu: (S, o) => B.milieu(S.P, S.cam, o),
+      vise: (S, o, dx, dy) => { const c = B.milieu(S.P, S.cam, o); return B.viser(S.P, S.cam, o, c[0] + dx, c[1] + dy); },
+      en: (S, o, px, py) => B.viser(S.P, S.cam, o, px, py),
+      pas: (S, o, d) => B.longer(S.P, o, (d[0] || d[1]) * 0.1),
+      nouveau: (S, t) => B.nouveau(S.P, S.cam, S.ouvertures, t) }
+  };
+  const de = (s, room) => { const t = APP[SORTES[s].champ]; return Object.prototype.hasOwnProperty.call(t, room) ? t[room] : []; };
+  const nom = (s, o) => (SORTES[s].G.type(o) || { nom: "Meuble" }).nom;
+  const est = (s, i) => !!choisi && choisi.s === s && choisi.i === i;
+  const ici = () => (scene && scene.org && scene.room === APP.room && choisi ? de(choisi.s, scene.room)[choisi.i] || null : null);
+
+  // Un envoi à la fois, toujours le dernier état de la pièce : deux gestes rapprochés n'arrivent jamais dans le désordre
+  let envoi = false; const suite = [];
+  function enregistrer(s, room) {
+    if (envoi) { if (!suite.some((q) => q[0] === s && q[1] === room)) suite.push([s, room]); return; }
+    envoi = true;
+    const c = SORTES[s].champ;
+    APP.api("POST", "/api/" + c, { room: room, [c]: de(s, room) }, function (err) {
+      envoi = false;
+      if (err) APP.banner((s === "m" ? "Meubles non enregistrés : " : "Portes et fenêtres non enregistrées : ") + err, "err");
+      const r = suite.shift(); if (r) enregistrer(r[0], r[1]);
+    });
+  }
+  function remplacer(s, i, o) { // o null : retiré
+    const c = SORTES[s].champ, l = scene[c].slice(); if (o) l[i] = o; else l.splice(i, 1);
+    APP[c][scene.room] = scene[c] = l; enregistrer(s, scene.room);
+  }
+  function choisir(s, i) { choisi = { s, i }; if (APP.planOublier) APP.planOublier(); }
+  function basculer(s, i) { if (est(s, i)) choisi = null; else choisir(s, i); }
+
+  // Prise d'un élément : rond transparent de 44 px à son milieu (petit meuble, clavier, lecteur d'écran) ; ses faces dessinées répondent aussi au doigt
+  function prises(box, S) {
+    scene = S; S.prises = {}; if (choisi && !S[SORTES[choisi.s].champ][choisi.i]) choisi = null;
+    for (const s of ["o", "m"]) S[SORTES[s].champ].forEach((o, i) => {
+      if (!SORTES[s].G.type(o)) return;
+      const b = el("button", "vo-prise");
+      b.type = "button"; b.setAttribute("data-prise", s + i); b.setAttribute("aria-label", nom(s, o) + " : flèches pour déplacer"); b.setAttribute("aria-pressed", est(s, i) ? "true" : "false");
+      b.onkeydown = (e) => clavier(e, s, i);
+      box.appendChild(b); S.prises[s + i] = b;
+    });
+  }
+  function caler(S, s, i, o) { const b = S.prises[s + i]; if (!b) return; const p = SORTES[s].milieu(S, o); b.style.left = p[0].toFixed(1) + "px"; b.style.top = p[1].toFixed(1) + "px"; }
+  function placer(S) { for (const s in SORTES) S[SORTES[s].champ].forEach((o, i) => caler(S, s, i, o)); }
+  function clavier(e, s, i) {
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], o = scene[SORTES[s].champ][i];
+    if (d) { choisir(s, i); remplacer(s, i, Object.assign({}, o, SORTES[s].pas(scene, o, d))); } else if (e.key === "Enter" || e.key === " ") basculer(s, i); else return;
+    e.preventDefault(); e.stopPropagation(); APP.render(); // focus gardé par renderTiles (plan.js)
+  }
+
+  // Élément sous le doigt : sa face dessinée la plus en avant, sinon la prise touchée -> [sorte, rang]
+  function sous(e) {
+    for (const x of document.elementsFromPoint(e.clientX, e.clientY)) for (const s in SORTES) { const f = x.closest && x.closest("[" + SORTES[s].attr + "]"); if (f) return [s, Number(f.getAttribute(SORTES[s].attr))]; }
+    const p = e.target.closest(".vo-prise"), k = p && p.getAttribute("data-prise"); return k ? [k[0], Number(k.slice(1))] : null;
+  }
+  (function () {
+    const box = $("tiles"); let g = null;
+    box.addEventListener("pointerdown", function (e) {
+      glisse = false;
+      if (g || !scene || !scene.org || !box.classList.contains("org") || (e.pointerType === "mouse" && e.button !== 0) || !e.target.closest || !e.target.closest(SEL)) return;
+      const k = sous(e), o = k && scene[SORTES[k[0]].champ][k[1]]; if (!o) return;
+      g = { id: e.pointerId, x: e.clientX, y: e.clientY, s: k[0], i: k[1], o, n: null, S: scene };
+    });
+    // Glisser : meuble : projection parallèle, donc un simple décalage de son dessin ; porte ou fenêtre : les ouvertures redessinées ; pièce redessinée au lâcher
+    box.addEventListener("pointermove", function (e) {
+      if (!g || g.id !== e.pointerId) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y, S = g.S;
+      if (!g.n && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (!g.n) { glisse = true; APP.dragging = true; try { box.setPointerCapture(e.pointerId); } catch (x) { /* pointeur déjà levé */ } }
+      g.n = Object.assign({}, g.o, SORTES[g.s].vise(S, g.o, dx, dy, false));
+      const l = S[SORTES[g.s].champ].slice(); l[g.i] = g.n;
+      if (g.s === "o") { const v = box.querySelector(".vo-ouvertures"); if (v) v.replaceWith(B.dessiner(S.P, S.cam, l, est("o", g.i) ? g.i : null)); caler(S, "o", g.i, g.n); return; }
+      const place = (m, liste) => { const c = M.centre(S.P, m); return S.cam.p(c[0], c[1], M.appui(S.P, liste, m).z); }, a = place(g.o, S.meubles), b = place(g.n, l), t = [b[0] - a[0], b[1] - a[1]].map((v) => v.toFixed(1));
+      box.querySelectorAll('[data-meuble="' + g.i + '"]').forEach((x) => { x.setAttribute("transform", "translate(" + t.join(" ") + ")"); });
+      if (S.prises["m" + g.i]) S.prises["m" + g.i].style.transform = "translate(" + t.join("px,") + "px)";
+    });
+    function fin(e) {
+      if (!g || g.id !== e.pointerId) return;
+      const q = g; g = null;
+      if (q.n && e.type === "pointerup") q.n = Object.assign({}, q.o, SORTES[q.s].vise(q.S, q.o, e.clientX - q.x, e.clientY - q.y, false)); // dernier point, même si son déplacement n'a pas été annoncé
+      if (q.n) { APP.dragging = false; if (scene === q.S) { if (!est(q.s, q.i)) choisi = null; remplacer(q.s, q.i, q.n); } APP.render(); }
+      else if (e.type === "pointerup" && !(APP.planChoisie && APP.planChoisie())) { basculer(q.s, q.i); APP.render(); } // appareil choisi d'abord : ce point est sa destination (plan.js)
+    }
+    box.addEventListener("pointerup", fin); box.addEventListener("pointercancel", fin);
+  })();
+  // Élément choisi puis pièce touchée : son milieu y vient (appelé par plan.js, qui reçoit l'appui) ; vrai si un élément a bougé
+  function poserIci(px, py) {
+    const o = ici(), c = choisi; if (!o) return false;
+    choisi = null; remplacer(c.s, c.i, Object.assign({}, o, SORTES[c.s].en(scene, o, px, py)));
+    return true;
+  }
+
+  // Barre de l'élément choisi, à la place des dimensions de la pièce : deux tailles, Pivoter (meuble), Retirer. Rend vrai si un élément est choisi.
+  function barre(org) {
+    if (!org || salle !== APP.room) { choisi = null; scene = null; fermer(); }
+    salle = APP.room;
+    const o = org && choisi ? de(choisi.s, APP.room)[choisi.i] || null : null, cle = o ? APP.room + "|" + choisi.s + choisi.i : "";
+    if (!o) choisi = null;
+    $("mbAjouter").style.display = org ? "" : "none";
+    $("mbBarre").style.display = o ? "" : "none";
+    $("mbPivoter").style.display = o && choisi.s === "m" ? "" : "none";
+    if (o && cle !== champs) remplir(o); // champs remplis au choix de l'élément, jamais pendant la saisie
+    champs = cle;
+    return !!o;
+  }
+  const CHAMPS = ["mbLarg", "mbProf"];
+  function remplir(o) { SORTES[choisi.s].tailles.forEach((t, k) => { const c = $(CHAMPS[k]); c.value = V.nb(o[t[0]]); c.setAttribute("aria-label", nom(choisi.s, o) + " : " + t[1].toLowerCase() + ", en mètres"); }); }
+  function taille() {
+    const o = ici(); if (!o) return;
+    const T = SORTES[choisi.s], n = {}; let faux = "";
+    T.tailles.forEach((t, k) => { const v = V.lireNb($(CHAMPS[k]).value); n[t[0]] = v; if (v === null || v < T.bornes[0] || v > T.bornes[1]) faux = faux || t[1]; });
+    if (faux) { remplir(o); APP.banner(faux + " " + T.du + " : de " + V.nb(T.bornes[0]) + " à " + V.nb(T.bornes[1]) + " m.", "warn"); return; }
+    if (T.tailles.some((t) => n[t[0]] !== o[t[0]])) { remplacer(choisi.s, choisi.i, T.G.changer(scene.P, o, n)); APP.render(); }
+  }
+  $("mbLarg").onchange = $("mbProf").onchange = taille;
+  $("mbPivoter").onclick = function () { const o = ici(); if (o && choisi.s === "m") { remplacer("m", choisi.i, M.changer(scene.P, o, { r: ((o.r || 0) + 90) % 360 })); APP.render(); } };
+  $("mbRetirer").onclick = function () { if (ici()) { remplacer(choisi.s, choisi.i, null); choisi = null; APP.render(); $("mbAjouter").focus(); } };
+
+  // Fenêtre « Ajouter à la pièce » : portes et fenêtres, puis meubles ; un appui pose l'élément, choisi
+  function fermer() { if (fen) { fen.root.remove(); fen = null; } }
+  $("mbAjouter").onclick = function () {
+    if (fen || !scene || !APP.admin()) return;
+    fen = APP.cadre({ id: "mbFenetre", panneau: "mb-panel", titre: "Ajouter à la pièce", fermer: fermer });
+    if (APP.guide) fen.ics.insertBefore(APP.guide.point("piece-meubles"), fen.ics.firstChild);
+    const grille = el("div", "mb-grille");
+    for (const s of ["o", "m"]) {
+      const S = SORTES[s], plein = scene[S.champ].length >= S.max;
+      if (plein) fen.body.appendChild(el("p", "hb-note", S.max + " " + S.trop + " au plus par pièce : retirez-en pour en ajouter."));
+      Object.keys(S.G.CATALOGUE).forEach((t) => {
+        const T = S.G.CATALOGUE[t], b = el("button", "mb-choix"); b.type = "button"; b.disabled = plein; b.setAttribute("data-type", t);
+        b.appendChild(S.G.vignette(t, 80, 60)); b.appendChild(el("span", "mb-nom", T.nom)); b.appendChild(el("span", "mb-dim", S.tailles.map((k) => V.nb(T[k[0]])).join(" × ") + " m"));
+        b.onclick = function () {
+          fermer(); if (!scene) return;
+          const l = scene[S.champ].concat([S.nouveau(scene, t)]);
+          APP[S.champ][scene.room] = scene[S.champ] = l; enregistrer(s, scene.room); choisir(s, l.length - 1); APP.render();
+        };
+        grille.appendChild(b);
+      });
+    }
+    fen.body.appendChild(grille);
+  };
+
+  APP.meublesEdition = {
+    SEL, prises, placer, barre, poserIci, de: (room) => ({ meubles: de("m", room), ouvertures: de("o", room) }),
+    charger: function (d) {
+      APP.meubles = d.meubles || {}; APP.ouvertures = d.ouvertures || {};
+      if (d.meublesMax) SORTES.m.max = d.meublesMax; if (d.meubleBornes) SORTES.m.bornes = d.meubleBornes;
+      if (d.ouverturesMax) SORTES.o.max = d.ouverturesMax; if (d.ouvertureBornes) SORTES.o.bornes = d.ouvertureBornes;
+    },
+    choisi: (s) => (choisi && choisi.s === s ? choisi.i : null), oublier: function () { choisi = null; }, glisse: () => glisse,
+    aide: function () { const o = ici(); return o ? "« " + nom(choisi.s, o) + " » : " + (choisi.s === "o" ? "glissez-la le long des murs, ou touchez sa nouvelle place." : "glissez, ou touchez sa nouvelle place.") : ""; }
+  };
+})();
+// FIN
