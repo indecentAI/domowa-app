@@ -245,7 +245,16 @@ export function creerMeteo(d = {}) {
     if (quoi.length) log('météo : ' + quoi.join(', ') + ' depuis l\'application');
     return reglage();
   }
-  return { meteo, meteoLieu, villes, ajouterLieu, reglage, changer, _cache: (lat, lon) => caches.get(lat + ',' + lon) || [...caches.values()][0] || null };
+  // Étape maquette : position de la maison et nuages (%), pour le calcul du soleil par modules/soleil.mjs ; jamais renvoyés tels quels. Internet ON : prévision gardée, demandée comme pour un widget
+  // (une fois par quart d'heure au plus), sans l'attendre ; nuages de plus d'une heure : inconnus
+  function ciel() {
+    const r = lire(), { actif, lat, lon } = r.internet, position = lat === null || lon === null ? null : { lat, lon };
+    if (!position || !actif) return { position, nuages: null };
+    const c = entree(lat, lon, r); actualiser(c, lat, lon);
+    const n = c.donnees && horloge() - c.maj_le < 4 * FRAIS ? (c.donnees.actuel || {}).nuages : null;
+    return { position, nuages: typeof n === 'number' ? n : null };
+  }
+  return { meteo, meteoLieu, ciel, villes, ajouterLieu, reglage, changer, _cache: (lat, lon) => caches.get(lat + ',' + lon) || [...caches.values()][0] || null };
 }
 
 let inst = null;
@@ -253,6 +262,7 @@ const m = () => inst || (inst = creerMeteo());
 // Lecture commune pour les autres modules (future automatisation : asservir le climat)
 export const meteo = () => m().meteo();
 export const meteoLieu = (id) => m().meteoLieu(id); // etape auto-moteur : conditions sur un lieu
+export const ciel = () => m().ciel();
 export const routes = [
   ['GET', '/api/meteo', async () => m().meteo(), { droit: 'usage' }],
   ['GET', /^\/api\/meteo\/lieu\/(l[a-z0-9]{3,11})$/, async (c) => m().meteoLieu(c.m[1]), { droit: 'usage' }],

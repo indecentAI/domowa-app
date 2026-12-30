@@ -7,6 +7,7 @@
 .fo-metal{--m:var(--fo-metal)}
 .fo-bois{--m:var(--fo-bois)}
 .fo-tissu{--m:var(--fo-tissu)}
+.fo-socle{--m:color-mix(in srgb,var(--vo-teinte) 60%,var(--vo-fond));--fo-nuit:var(--vo-fond)} /* tablette d'un appareil accroché : maquette, comme les meubles */
 .fo-cuivre{--m:var(--fo-cuivre)}
 .fo-rouge{--m:var(--fo-rouge)}
 .fo-rouge2{--m:var(--fo-rouge2)}
@@ -39,7 +40,7 @@
 .fo-voile{opacity:.45} /* grand appareil sur un mur du premier plan : la pièce se voit derrière */
 .fo-hs{opacity:.4} /* injoignable */
 .fo-fantome{opacity:.35} /* caché par un meuble : son dessin transparaît */
-.fo-contour{fill:none;stroke:var(--sel);stroke-width:1.6}
+.fo-contour{fill:none;stroke:var(--vo-sel);stroke-width:1.6}
 .mb-choix.sel{border-color:var(--sel);box-shadow:var(--sel-anneau)}
 .fo-rub{margin:16px 0 8px}
 .hb-panel.fo-panel{height:92%} /* même hauteur quel que soit le nombre de modèles trouvés : le champ ne bouge pas pendant la saisie */
@@ -53,7 +54,7 @@
 .fo-gt{fill:var(--fo-gris)}
 .fo-ob{fill:var(--fo-objectif)}
 .fo-bl{fill:var(--fo-blanc)}
-.fo-vi{fill:var(--fo-vitre)}
+.fo-vi{fill:color-mix(in srgb,var(--vo-teinte) 18%,var(--vo-fond))} /* vitre d'un store ou d'un capteur : celle des fenêtres de la pièce (plan.css) */
 .fo-dos .fo-vi{fill-opacity:.5} /* de dos : le store se voit à travers la vitre */
 .fo-ec{fill:var(--fo-nuit)}
 .fo-opl{fill:var(--fo-creme)}
@@ -101,4 +102,4 @@
 .fo-sg{fill:none;stroke:var(--fo-air)}
 .fo-sf{fill:none;stroke:var(--fo-encre)}
 .fo-bu{fill:var(--card);stroke:var(--fo-voyant)}
-.fo-bi{fill:none;stroke:var(--text);stroke-width:1.8}
+.fo-bi{fill:none;stroke:var(--vo-encre);stroke-width:1.8}

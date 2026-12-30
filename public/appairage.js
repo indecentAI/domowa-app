@@ -21,6 +21,11 @@
   }
   function etat() { ok.disabled = envoi || chiffres().length !== 8 || !nom.value.trim(); }
   // Nom proposé d'après le navigateur (modifiable) : aucune donnée de l'appareil n'est envoyée en dehors de ce nom
+  // Étape audit-fin : accès retiré (?retire=1, posé par core/portier.mjs, app.js et clients.js) : la page le dit, au lieu de « pas encore autorisé »
+  if (/[?&]retire=1(&|$)/.test(window.location.search)) {
+    $("apTitre").textContent = "Accès retiré"; document.title = "Domowa - Accès retiré";
+    $("apTexte").textContent = "Cet appareil n'a plus accès à l'application de la maison. Pour l'autoriser de nouveau, il faut un code à 8 chiffres, valable 5 minutes.";
+  }
   var ua = navigator.userAgent || "";
   if (/Domowa-APK\//.test(ua)) {
     $("apEtape").hidden = false; // V1.9 : page ouverte par l'assistant de l'application Android (étape 3 sur 4)

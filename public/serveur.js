@@ -1,9 +1,9 @@
 // @zone serveur | Fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, cadre hb- de hubs.css, serveur.css ; Admin seulement : ligne .tf-serveur du sous-écran Plus › Réglages, tel.js) :
 // état (GET /api/serveur/etat : version, durée de marche, mode, mémoire, espace libre ; GET /api/hubs : hubs configurés, simulés, en panne ; jamais d'adresse ni de port), « Redémarrer le serveur »
 // en deux appuis (8 s ; POST /api/serveur/redemarrer, attente : GET /api/serveur/etat toutes les 2 s jusqu'à un nouveau demarre_le, 90 s au plus), raccourcis vers les fenêtres existantes
-// (Mises à jour, Clients autorisés, Simulateur, Compte SmartThings ; celle-ci se ferme d'abord). Aide « ? » (rubriques « serveur » du guide, APP.guide.aide). APP.serveur {ouvrir}.
+// (Mises à jour, Clients autorisés, Simulateur, Compte SmartThings ; celle-ci se ferme d'abord) ; dans l'APK, « Changer de serveur » (APP.apk.changer). Aide « ? » (rubriques « serveur » du guide, APP.guide.aide). APP.serveur {ouvrir}.
 // V2.4 étape serveur-sauvegardes : vue « Sauvegardes » (bouton de la colonne Actions) : GET /api/serveur/sauvegardes (10 dernières, dernière restauration), « Sauvegarder maintenant »
-// (POST /api/serveur/sauvegardes), « Télécharger » (lien vers GET /api/serveur/sauvegardes/<nom> ; navigateur seulement : l'application Android ne télécharge pas), « Restaurer » en deux appuis
+// (POST /api/serveur/sauvegardes), « Télécharger » (lien vers GET /api/serveur/sauvegardes/<nom> ; navigateur seulement : l'application Android ne télécharge pas), « Restaurer » après une fenêtre de confirmation
 // (POST /api/serveur/sauvegardes/restaurer : sauvegarde « avant restauration » faite par le serveur, redémarrage suivi comme ci-dessus, puis page rechargée et bandeau « Sauvegarde restaurée. »).
 // V2.4 étape sauvegardes-noms : nom de la sauvegarde manuelle (champ prérempli « Manuelle - N », croix qui l'efface), nom affiché par ligne (date et heure dessous), corbeille en deux appuis
 // (POST /api/serveur/sauvegardes/supprimer).
@@ -104,6 +104,8 @@
     c.appendChild(rang);
     c.appendChild(el("div", "hb-sec", "Autres réglages"));
     const g = el("div", "sv-liens");
+    // Étape changer-dans-serveur (demande du 30/12) : APK, en tête et sur toute la largeur ; l'application quitte la page (écran « Changer de serveur » de l'assistant), rien à rouvrir ici
+    if (APP.apk && APP.apk.present) g.appendChild(bouton("b-small sv-lien sv-changer", "Changer de serveur", () => APP.apk.changer(false)));
     const lien = (texte, fn) => g.appendChild(bouton("b-small sv-lien", texte, () => APP.depuis(ouvrir, fn)));
     if (APP.maj) lien("Mises à jour", () => APP.maj.ouvrir());
     if (APP.clients) lien("Clients autorisés", () => APP.clients.ouvrir());
@@ -170,8 +172,9 @@
   }
 
   // Vue « Sauvegardes »
-  function lireSauv() {
-    APP.api("GET", "/api/serveur/sauvegardes", null, (err, r) => { if (!err && r && Array.isArray(r.sauvegardes)) { sv = r; svErreur = ""; } else svErreur = String(err || "Lecture impossible."); rendre(); });
+  // refus : motif d'une restauration ou d'une suppression refusée, gardé à l'écran après la relecture (étape audit-fin : elle l'effaçait)
+  function lireSauv(refus) {
+    APP.api("GET", "/api/serveur/sauvegardes", null, (err, r) => { if (!err && r && Array.isArray(r.sauvegardes)) { sv = r; svErreur = refus || ""; } else svErreur = String(err || "Lecture impossible."); rendre(); });
   }
   function quand(iso) { const t = new Date(iso); return isNaN(t) ? "date inconnue" : t.toLocaleDateString("fr-FR") + " à " + t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); }
   // V2.4 étape sauvegardes-noms : nom de la sauvegarde manuelle (svNom ; null : nom par défaut du serveur, « Manuelle - N »), corbeille en deux appuis
@@ -189,7 +192,7 @@
     occupe = true; svErreur = ""; svOk = ""; rendre();
     APP.api("POST", "/api/serveur/sauvegardes/supprimer", { nom: nom, confirm: true }, (err, r) => {
       occupe = false;
-      if (err) { svErreur = String(err); lireSauv(); return; }
+      if (err) { lireSauv(String(err)); return; }
       sv = r; svOk = "Sauvegarde supprimée."; rendre();
     });
   }
@@ -198,7 +201,7 @@
     const avant = d && d.demarre_le;
     APP.api("POST", "/api/serveur/sauvegardes/restaurer", { nom: nom, confirm: true }, (err) => {
       occupe = false;
-      if (err) { svErreur = String(err); lireSauv(); return; }
+      if (err) { lireSauv(String(err)); return; }
       attente = { quoi: "restauration", debut: Date.now(), avant: avant, perdu: false };
       rendre(); suivre();
     });
@@ -234,10 +237,10 @@
       info.appendChild(el("div", "sv-sdet", quand(x.le) + " · " + Math.max(1, Math.round(x.taille / 1024)) + " Ko"));
       li.appendChild(info);
       if (!apk) { const a = el("a", "b-small sv-telecharger", "Télécharger"); a.href = "/api/serveur/sauvegardes/" + encodeURIComponent(x.nom); a.setAttribute("download", "domowa-" + x.nom); li.appendChild(a); }
-      const arm = arme === x.nom;
-      const b = bouton("hb-deco sv-restaurer" + (arm ? " arme" : ""), arm ? "Confirmer" : "Restaurer", () => { if (!arm) { armer(x.nom); return; } clearTimeout(armeT); arme = false; restaurer(x.nom); });
+      // Étape audit-fin (demande du 30/12) : une fenêtre dit ce qui sera remplacé ; « Annuler » a le focus
+      const b = bouton("hb-deco sv-restaurer", "Restaurer", () => APP.confirmer({ titre: "Restaurer cette sauvegarde ?", danger: true, ok: "Restaurer",
+        texte: "Vos réglages actuels seront remplacés par ceux de « " + (x.etiquette || "Sauvegarde") + " » (" + quand(x.le) + "). Ils sont d'abord sauvegardés sous le nom « Auto - restauration ». Le serveur redémarre ensuite." }, () => restaurer(x.nom)));
       b.disabled = !possible || occupe;
-      if (arm) b.setAttribute("aria-label", "Confirmer la restauration du " + quand(x.le));
       li.appendChild(b);
       const armS = arme === "suppr:" + x.nom, c = el("button", "hb-deco sv-suppr" + (armS ? " arme" : ""));
       if (armS) c.textContent = "Supprimer"; else c.innerHTML = CORBEILLE;

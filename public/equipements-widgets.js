@@ -65,14 +65,15 @@
   // Deux appuis (remise à zéro, installation du hub) : le premier arme 5 s (texte changé), le second envoie
   const armes = {};
   function deuxAppuis(b, cle, arme, fn) {
-    const lib = b.textContent;
-    const armer = () => { b.textContent = arme; b.classList.add("arme"); };
+    const lib = b.innerHTML, nom = b.getAttribute("aria-label"); // bouton à icône (▶ d'une tuile) : dessin et nom rendus ensuite
+    const armer = () => { b.textContent = arme; b.classList.add("arme"); if (nom) b.setAttribute("aria-label", nom + ", " + arme); };
+    const rendre = () => { b.innerHTML = lib; b.classList.remove("arme"); if (nom) b.setAttribute("aria-label", nom); };
     if (armes[cle] > Date.now()) armer();
     b.onclick = (e) => {
       if (e) e.stopPropagation();
-      if (armes[cle] > Date.now()) { delete armes[cle]; b.textContent = lib; b.classList.remove("arme"); fn(); return; }
+      if (armes[cle] > Date.now()) { delete armes[cle]; rendre(); fn(); return; }
       armes[cle] = Date.now() + 5000; armer();
-      setTimeout(() => { if (!(armes[cle] > Date.now())) { b.textContent = lib; b.classList.remove("arme"); } }, 5100);
+      setTimeout(() => { if (!(armes[cle] > Date.now())) rendre(); }, 5100);
     };
     return b;
   }

@@ -115,12 +115,18 @@ async function modifierLocale(c, d, v) {
   log('pieces : pièce locale modifiée');
   return c.envoyer(200, { piece: { id, nom, adapter: null, locale: true }, modifiee: v.change, confirmee: true, deplaces: [], echecs: [], ranges: nomsRanges(locaux, v.par), time: maintenant() });
 }
+// Reglages de la piece locale et ceux que sa piece du hub avait deja (etape meubles-gardes) : ceux du hub gardes, completes par les siens (cles absentes ; place ou hauteur de chaque appareil)
+export function reunir(ancien, nouveau) {
+  const objet = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!objet(ancien) || !objet(nouveau)) return objet(nouveau) ? nouveau : ancien;
+  return { ...ancien, ...nouveau, ...(objet(ancien.appareils) && objet(nouveau.appareils) ? { appareils: { ...ancien.appareils, ...nouveau.appareils } } : {}) };
+}
 // Reglages d'une piece locale repris sous l'identifiant du hub : plan et dimensions, accueil, automatisations, raccourcis ; un echec est journalise, jamais leve
 function reprendre(ancien, nouveau) {
   const cleDans = (fichier, objet) => {
     const r = lireStrict(fichier), o = r.etat === 'ok' ? objet(r.valeur) : null;
     if (!o || typeof o !== 'object' || Array.isArray(o) || !Object.hasOwn(o, ancien)) return;
-    if (!Object.hasOwn(o, nouveau)) o[nouveau] = o[ancien];
+    o[nouveau] = reunir(o[ancien], o[nouveau]);
     delete o[ancien];
     ecrireJson(fichier, r.valeur);
   };

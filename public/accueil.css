@@ -63,7 +63,7 @@
 .hlamp.on{color:var(--alerte-10);background:var(--alerte-86);border:2px solid var(--alerte-86);box-shadow:var(--halo-ambre)}
 .hplug.on{color:var(--succes-9);background:var(--succes-59);border:2px solid var(--succes-59);box-shadow:var(--halo-vert)}
 .hlamp.off,.hplug.off{color:var(--texte-60);border:2px solid var(--trait-27);box-shadow:none}
-.hscn.off{color:var(--texte-33);border:2px solid var(--trait-18);box-shadow:none}
+.hscn.off{color:var(--texte-60);border:2px solid var(--trait-18);box-shadow:none}
 /* Étape accueil-etat : favori à nom (Scènes, Animations) : icône et nom, un appui le lance */
 .hpow.hfav{width:auto;max-width:200px;padding:0 16px 0 12px;gap:8px;border-radius:14px;font-size:15px;font-weight:500;white-space:nowrap}
 .hfav svg{flex:none}

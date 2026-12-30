@@ -1,5 +1,19 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
+## V3.2 - Historique de chaque appareil et pièce en 3D vivante
+- Historique : un bouton dans chaque appareil ouvre un écran avec quatre valeurs clés, un graphique et la donnée à suivre : mouvement, température, énergie, ON / OFF, mode… Toucher le graphique lit une valeur.
+- Historique : les 5 derniers mouvements d'abord, puis 24 h, 3 jours, 1 semaine, 1, 3 ou 6 mois, 1 an, Tout, ou deux dates au choix. Cet écran remplace la liste des 24 heures.
+- Historique : Home Assistant fournit ces données (températures et consommations sans limite, mouvements 10 jours par défaut) ; hub IKEA et Zigbee : 24 heures.
+- Pièce en 3D : une seule teinte, le soleil entre par les fenêtres selon l'heure et la boussole de la pièce ; la pièce tourne lentement, un appui l'arrête.
+- Pièce en 3D : tout éclairage ON, guirlande comprise, éclaire les murs. Ombre du sol à sa forme exacte.
+- Correction : meubles, dimensions et places d'une pièce ne sont plus effacés par un écran ouvert depuis longtemps.
+- Accueil : une pièce sans appareil n'a plus de carte ; elle reste dans l'écran Pièces.
+- Appareils : température mesurée dans la fiche d'un chauffage, un bouton par mode d'alarme, état du garage en toutes lettres, recherche dans « Tous ».
+- Ajout d'un appareil : choix de sa pièce. Thèmes clairs plus nets. Écran Plus sur deux colonnes.
+- Application Android : « Changer de serveur » se trouve dans Plus › Réglages › Serveur.
+
+Technique (étapes 28 à 38) : contrat « Historique » réécrit (.claude/rules/historique.md) : export serie d'un adaptateur, statistiques longues de Home Assistant par WebSocket (lecture seule), routes GET /api/equipements/:id/historique et …/historique/serie ; l'ancienne réponse {debut, fin, series} n'existe plus. Rien n'est enregistré sur Domowa.
+
 ## V3.1 - Interface animée et application Home Assistant
 - Révision 2 (30/12/2026) : le serveur installé sur Home Assistant se met à jour depuis Domowa, application Android comprise : Plus › Réglages › Mises à jour. Home Assistant sauvegarde Domowa avant. Une installation en 3.1.1 passe une dernière fois par Home Assistant.
 - Mouvement : les écrans, les fenêtres et les onglets s'animent, et une carte de pièce s'ouvre vers sa pièce. Rien ne bouge si l'appareil demande de réduire les animations.

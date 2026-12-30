@@ -41,11 +41,15 @@ export function cible() {
   return { adresse: c.adresse, port: c.port, jeton };
 }
 
-// Chemins permis (listes fermees) : GET /api/config, /api/states, /api/states/<light|switch>.<objet>, /api/history/period/<debut> (capteurs, historique.mjs) ; POST (V2.0 etape 3, documentation REST : corps = donnees de l'action,
+// Chemins permis (listes fermees) : GET /api/config, /api/states, /api/states/<light|switch>.<objet>, /api/history/period/<debut> (historique.mjs) ; POST (V2.0 etape 3, documentation REST : corps = donnees de l'action,
 // entity_id compris ; reponse = etats changes ; 400 si donnees invalides, 500 si l'action echoue) : une action par ligne, jamais de joker (V2.0 : lumieres et prises ; V2.2 ha-ecriture :
 // ecriture generique, ecriture.mjs ; chaque action lue dans le code de Home Assistant avant d'etre ajoutee).
+// Domaines dont l'historique se lit (DOMAINES de modele.mjs, moins les actions, textes et dates)
+export const SUIVIS = Object.freeze(['light', 'switch', 'climate', 'water_heater', 'humidifier', 'fan', 'cover', 'valve', 'lock', 'alarm_control_panel', 'siren', 'media_player', 'remote', 'vacuum', 'lawn_mower',
+  'number', 'select', 'input_boolean', 'input_number', 'input_select', 'sensor', 'binary_sensor', 'air_quality', 'device_tracker', 'person']);
 const CHEMINS = [/^\/api\/config$/, /^\/api\/states$/, /^\/api\/states\/(light|switch)\.[a-z0-9_]{1,70}$/,
-  /^\/api\/history\/period\/[0-9TZ:.-]{20,24}\?filter_entity_id=(binary_sensor|sensor)\.[a-z0-9_]{1,70}(,(binary_sensor|sensor)\.[a-z0-9_]{1,70}){0,7}&end_time=[0-9TZ%A.-]{20,30}&minimal_response&no_attributes$/]; // etape historique-presence
+  // historique (historique.mjs) : une entite d'un domaine integre, etats reduits, ou avec attributs (luminosite, consigne...)
+  new RegExp('^/api/history/period/[0-9TZ:.-]{20,24}\\?filter_entity_id=(' + SUIVIS.join('|') + ')\\.[a-z0-9_]{1,70}&end_time=[0-9TZ%A.-]{20,30}&(minimal_response&no_attributes|significant_changes_only=0)$')];
 export const ACTIONS = Object.freeze([
   '/api/services/light/turn_on', '/api/services/light/turn_off',
   '/api/services/switch/turn_on', '/api/services/switch/turn_off',

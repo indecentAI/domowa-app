@@ -26,21 +26,37 @@
   const est = (s, i) => !!choisi && choisi.s === s && choisi.i === i;
   const ici = () => (scene && scene.org && scene.room === APP.room && choisi ? de(choisi.s, scene.room)[choisi.i] || null : null);
 
-  // Un envoi à la fois, toujours le dernier état de la pièce : deux gestes rapprochés n'arrivent jamais dans le désordre
-  let envoi = false; const suite = [];
-  function enregistrer(s, room) {
-    if (envoi) { if (!suite.some((q) => q[0] === s && q[1] === room)) suite.push([s, room]); return; }
-    envoi = true;
-    const c = SORTES[s].champ;
-    APP.api("POST", "/api/" + c, { room: room, [c]: de(s, room) }, function (err) {
+  // Chaque geste n'envoie que son élément, avant et après (étape meubles-gardes) : le serveur l'applique à la liste qu'il a, un écran en retard n'efface rien. Un envoi à la fois, dans l'ordre ;
+  // le même élément changé plusieurs fois pendant un envoi (flèches) : un seul envoi ensuite. Refus : la suite de cette liste est abandonnée et la pièce relue.
+  let envoi = false, suite = [];
+  const signe = (o) => ["t", "m", "x", "y", "r", "l", "p", "h"].map((k) => (typeof o[k] === "number" ? Math.round(o[k] * 100) / 100 : o[k]) || 0).join();
+  function enregistrer(s, room, rang, avant, apres) {
+    const d = suite[suite.length - 1];
+    if (d && avant && d.s === s && d.room === room && d.rang === rang && d.apres && signe(d.apres) === signe(avant)) { d.apres = apres; if (!d.avant && !apres) suite.pop(); } else suite.push({ s, room, rang, avant, apres });
+    envoyer();
+  }
+  function envoyer() {
+    if (envoi || !suite.length) return;
+    const q = suite.shift(), c = SORTES[q.s].champ; envoi = true;
+    APP.envoyerPlan("/api/" + c, { room: q.room, rang: q.rang, avant: q.avant, apres: q.apres }, function (err, r) {
       envoi = false;
-      if (err) APP.banner((s === "m" ? "Meubles non enregistrés : " : "Portes et fenêtres non enregistrées : ") + err, "err");
-      const r = suite.shift(); if (r) enregistrer(r[0], r[1]);
+      if (err) { APP.banner((q.s === "m" ? "Meuble non enregistré : " : "Porte ou fenêtre non enregistrée : ") + err, "err"); suite = suite.filter((x) => x.s !== q.s || x.room !== q.room); APP.relirePlan(); }
+      else if (!suite.length && !g && r && r[c] && recevoir(q.s, r[c])) APP.render();
+      envoyer();
     });
   }
+  // Listes du serveur {pièce: [élément]} : vrai si elles diffèrent de celles de l'écran ; l'élément choisi le reste, même à un autre rang
+  function recevoir(s, t) {
+    const c = SORTES[s].champ, liste = (l) => (l || []).map(signe).join(";"), a = APP[c];
+    if (Object.keys(Object.assign({}, a, t)).every((k) => liste(a[k]) === liste(t[k]))) return false;
+    const o = choisi && choisi.s === s ? de(s, salle)[choisi.i] : null;
+    APP[c] = t;
+    if (o) { const i = de(s, salle).map(signe).indexOf(signe(o)); choisi = i < 0 ? null : { s, i }; }
+    return true;
+  }
   function remplacer(s, i, o) { // o null : retiré
-    const c = SORTES[s].champ, l = scene[c].slice(); if (o) l[i] = o; else l.splice(i, 1);
-    APP[c][scene.room] = scene[c] = l; enregistrer(s, scene.room);
+    const c = SORTES[s].champ, l = scene[c].slice(), avant = l[i]; if (o) l[i] = o; else l.splice(i, 1);
+    APP[c][scene.room] = scene[c] = l; enregistrer(s, scene.room, i, avant, o);
   }
   function choisir(s, i) { choisi = { s, i }; if (APP.planOublier) APP.planOublier(); }
   function basculer(s, i) { if (est(s, i)) choisi = null; else choisir(s, i); }
@@ -152,8 +168,8 @@
         b.appendChild(S.G.vignette(t, 80, 60)); b.appendChild(el("span", "mb-nom", T.nom)); b.appendChild(el("span", "mb-dim", S.tailles.map((k) => V.nb(T[k[0]])).join(" × ") + " m"));
         b.onclick = function () {
           fermer(); if (!scene) return;
-          const l = scene[S.champ].concat([S.nouveau(scene, t)]);
-          APP[S.champ][scene.room] = scene[S.champ] = l; enregistrer(s, scene.room); choisir(s, l.length - 1); APP.render();
+          const n = S.nouveau(scene, t), l = scene[S.champ].concat([n]);
+          APP[S.champ][scene.room] = scene[S.champ] = l; enregistrer(s, scene.room, l.length - 1, null, n); choisir(s, l.length - 1); APP.render();
         };
         grille.appendChild(b);
       });
@@ -163,10 +179,11 @@
 
   APP.meublesEdition = {
     SEL, prises, placer, barre, poserIci, sous, saisir, choisir, courant: () => choisi && { s: choisi.s, k: choisi.i }, de: (room) => ({ meubles: de("m", room), ouvertures: de("o", room) }),
-    charger: function (d) {
-      APP.meubles = d.meubles || {}; APP.ouvertures = d.ouvertures || {};
+    charger: function (d) { // vrai si quelque chose a changé
+      const change = [recevoir("m", d.meubles || {}), recevoir("o", d.ouvertures || {})].some(Boolean);
       if (d.meublesMax) SORTES.m.max = d.meublesMax; if (d.meubleBornes) SORTES.m.bornes = d.meubleBornes;
       if (d.ouverturesMax) SORTES.o.max = d.ouverturesMax; if (d.ouvertureBornes) SORTES.o.bornes = d.ouvertureBornes;
+      return change;
     },
     choisi: (s) => (choisi && choisi.s === s ? choisi.i : null), oublier: function () { choisi = null; }, glisse: () => glisse
   };

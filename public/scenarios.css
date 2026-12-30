@@ -37,6 +37,10 @@ body.busy .scenes{pointer-events:none}
 /* V2.4 étape scenes-editeur : éditeur de scène (scenes-editeur.js, préfixe se-, cadre sc- de st-compte.css) et barre du réglage en direct */
 .se-lbl{margin:14px 0 6px;font-size:13px;color:var(--muted)}
 .se-nom{box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--encre-a20);background:var(--surface-10);color:var(--text);font:inherit;font-size:16px}
+.se-nom[aria-invalid]{border-color:var(--danger-77)}
+.se-nomerr{margin:6px 0 0;font-size:13px;color:var(--danger-77)}
+.se-cherche{margin-top:10px}
+.se-cand.hidden{display:none}
 .se-fondus{display:flex;flex-wrap:wrap;gap:6px}
 .se-fondu{min-height:40px;min-width:44px;padding:0 12px;border-radius:var(--r-pilule);border:1px solid transparent;background:var(--bouton);color:var(--text);font:inherit;font-size:14px;position:relative}
 .se-fondu.sel{background:var(--accent-24);border-color:var(--accent);color:var(--texte-96-b)}

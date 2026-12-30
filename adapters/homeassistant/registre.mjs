@@ -122,4 +122,15 @@ export async function lireConfigs(entites, opts = {}) {
   const r = await seance(url, jeton, entites.map((e, i) => ({ id: i + 1, cle: e, msg: { type: e.split('.')[0] + '/config', entity_id: e } })), () => null, { delai: 10000, ...opts });
   return entites.map((e) => ({ entite: e, config: (r[e] && r[e].config) || null }));
 }
+// Statistiques longues d'un capteur (ecran Historique), lu dans le code de HA components/recorder/websocket_api.py (2026.12.0) le 30/12/2026 : recorder/get_statistics_metadata {statistic_ids} et
+// recorder/statistics_during_period {start_time, end_time, statistic_ids, period, types} : lectures, sans droit d'administration. demandes : [{cle, debut, fin, periode: 5minute | hour | day}] (ms)
+// -> {meta: objet | null, <cle>: [{start, end, mean, min, max, change}]} ; commande refusee : serie vide.
+export async function lireStatistiques(entite, demandes, opts = {}) {
+  const { url, jeton } = adresse(opts), iso = (t) => new Date(t).toISOString();
+  const r = await seance(url, jeton, [{ id: 1, cle: 'meta', msg: { type: 'recorder/get_statistics_metadata', statistic_ids: [entite] } },
+    ...demandes.map((d, i) => ({ id: i + 2, cle: d.cle, msg: { type: 'recorder/statistics_during_period', start_time: iso(d.debut), end_time: iso(d.fin), statistic_ids: [entite], period: d.periode, types: ['mean', 'min', 'max', 'change'] } }))], () => null, { delai: 8000, ...opts });
+  const meta = (Array.isArray(r.meta) ? r.meta : []).find((m) => m && m.statistic_id === entite) || null, s = { meta };
+  for (const d of demandes) s[d.cle] = r[d.cle] && typeof r[d.cle] === 'object' && Object.hasOwn(r[d.cle], entite) && Array.isArray(r[d.cle][entite]) ? r[d.cle][entite] : [];
+  return s;
+}
 // FIN

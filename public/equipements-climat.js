@@ -2,7 +2,7 @@
 (function () {
   const el = APP.el;
   const {
-    de, nb, unite, option, caps, expose, brouillons, ecrire, diffuser, peut, rond, inactif, bloc, carte, rangee, onoffCap, grand, ligne, reglage, regle,
+    de, nb, unite, option, caps, expose, brouillons, ecrire, diffuser, peut, rond, inactif, bloc, carte, rangee, onoffCap, grand, ligne, reglage, regle, mesureChauffage, pieceChauffage,
   } = APP.cartes;
 
   // ---------- chauffage (V2.2 ha-climat, cadran ha-thermostat ; décisions du 24/11) ----------
@@ -18,7 +18,7 @@
   const MODES_CHAUD = ["heat", "heat_cool", "auto"], MODES_FROID = ["cool", "heat_cool", "auto"];
   function chaud(eq) {
     const cs = de(eq, "consigne_temperature"), m = de(eq, "mode"), o = de(eq, "onoff"), a = de(eq, "activite");
-    const mesure = absorbee(cs, "temperature") || de(eq, "temperature");
+    const mesure = mesureChauffage(eq);
     const ao = absorbee(m, "onoff"), off = !!(m && m.valeur === "off") || !!(o && o.valeur === false) || !!(ao && ao.valeur === false);
     const r = { cs, m, o: o && o.role === "chauffage" ? o : null, a, mesure, off, chauffe: false, refroidit: false, estime: false, intensite: 0, activite: null };
     if (off) { r.activite = "Arrêté"; return r; }
@@ -42,6 +42,12 @@
   // Plage de consigne (climatiseur) : « 19–24 °C »
   const plage = (c) => (c && c.valeur && typeof c.valeur.bas === "number" && typeof c.valeur.haut === "number" ? nb(c.valeur.bas, 1) + "–" + nb(c.valeur.haut, 1) + unite(c.unite || "°C") : "—");
   const degres = (c) => (c && typeof c.valeur === "number" ? nb(c.valeur, 1) + unite(c.unite || "°C") : "—");
+  // « mesuré 19,5 °C » (thermomètre de l'appareil), sinon « pièce 21,3 °C » (étape radiateur-mesure : celle de la carte de l'accueil), sinon rien
+  function ditMesure(eq, h, c) {
+    if (h.mesure) return "mesuré " + degres({ valeur: h.mesure.valeur, unite: h.mesure.unite || (c && c.unite) });
+    const p = pieceChauffage(eq);
+    return p ? "pièce " + p.texte + unite(p.unite) : "";
+  }
   // Halo : variables CSS de la carte ou de la tuile (classe eq-halo ; .eq-halo::before de equipements.css)
   function halo(n, h, tuile) {
     const i = h && (h.chauffe || h.refroidit) ? h.intensite : 0;
@@ -171,7 +177,8 @@
     boite.appendChild(svg);
     const centre = el("div", "eq-thermo-centre"), num = el("div", "eq-thermo-num" + (deux ? " plage" : ""), ""), u = el("div", "eq-thermo-u", u0.trim());
     centre.appendChild(num); centre.appendChild(u);
-    if (mes !== null) centre.appendChild(el("div", "eq-thermo-mes", "mesuré " + nb(mes, 1) + unite(h.mesure.unite || c.unite || "°C")));
+    const lue = ditMesure(eq, h, c);
+    if (lue) centre.appendChild(el("div", "eq-thermo-mes", lue));
     boite.appendChild(centre);
     rang.appendChild(moins); rang.appendChild(boite); rang.appendChild(plus); r.appendChild(rang);
     // Plage : piste Mini / Maxi (curseur que − / + règlent ; valeurs affichées)
@@ -241,7 +248,7 @@
     halo(c, h, false);
     if (h.activite) { const t = c.firstChild; const pu = el("span", "eq-thermo-puce" + (h.chauffe ? " chaud" : h.refroidit ? " froid" : ""), h.activite); if (t) t.appendChild(pu); else c.appendChild(pu); }
     if (expose(h.o)) c.appendChild(rangee("ON / OFF", onoffCap(eq, h.o, "ON / OFF")));
-    const pl = de(eq, "consigne_plage"), vuePl = avecPlage(h.cs, pl), mesure = h.mesure && typeof h.mesure.valeur === "number" ? "mesuré " + degres(h.mesure) : "";
+    const pl = de(eq, "consigne_plage"), vuePl = avecPlage(h.cs, pl), mesure = ditMesure(eq, h, h.cs || pl);
     if (vuePl) c.appendChild(cadran(eq, pl, h, f));
     else if (h.cs) c.appendChild(expose(h.cs) ? cadran(eq, h.cs, h, f) : grand(h.off ? "OFF" : degres(h.cs), "", mesure));
     else c.appendChild(grand(h.off ? "OFF" : plage(pl), "", mesure));

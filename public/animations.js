@@ -566,7 +566,7 @@
   }
   APP.homeActions(() => {
     const f = favorites();
-    const r = APP.homeFavoris({ nom: "Animations", compte: "", ouvrir: () => APP.nav.vue(VUE), favoris: f.map((a) => ({ icone: a.icone && APP.sceneIcon(a.icone, 20), titre: a.nom, clic: () => basculer(a) })), noms: true });
+    const r = APP.homeFavoris({ nom: "Animations", compte: "", ouvrir: () => APP.nav.vue(VUE), vue: true, favoris: f.map((a) => ({ icone: a.icone && APP.sceneIcon(a.icone, 20), titre: a.nom, clic: () => basculer(a) })), noms: true });
     carte = r.carte; favSig = sigFav();
     favBtns = f.map((a, i) => ({ a, b: r.boutons[i] }));
     majCarte();

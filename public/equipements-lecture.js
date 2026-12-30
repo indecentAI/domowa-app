@@ -84,6 +84,8 @@
     if (!iso || isNaN(d.getTime())) return "";
     return new Date(n).toDateString() === d.toDateString() ? heure(iso) : date(iso, true) + " à " + heure(iso);
   }
+  // Commandes sans valeur dont le hub donne l'heure (depuis : null, jamais ; absent, inconnue)
+  const LANCEMENTS = ["scene", "action", "identifier"];
   // Libellé d'une heure d'action (bouton, scène, script) ; null : capacité sans heure à montrer
   const dernier = (c) => (!c || !c.depuis || !quand(c.depuis) ? null : c.cap === "scene" ? "Dernière activation" : c.script ? "Dernier lancement" : c.cap === "action" || c.cap === "identifier" ? "Dernier appui" : null);
   // Dernier passage (mouvement) : « vu à 08:15 », ou « vu le JJ/MM à 08:15 » un autre jour
@@ -171,6 +173,19 @@
     (liste || []).forEach((e) => { const k = categorie(e); if (k) { n[k] = (n[k] || 0) + 1; if (e.nouveau) nv[k] = (nv[k] || 0) + 1; } });
     return toutes().filter((k) => n[k.cle]).map((k) => ({ cle: k.cle, libelle: k.libelle, nombre: n[k.cle], nouveaux: nv[k.cle] || 0 })); // nouveaux : étape tuiles-regles (bulle jaune)
   }
+  // Température mesurée d'un chauffage (étape radiateur-mesure) : première valeur connue, d'abord celle rattachée à la consigne ou à la plage (même élément), sinon celle d'un autre élément de l'appareil
+  // (thermomètre à part : le thermostat peut déclarer sa mesure sans la donner) ; disponible d'abord ; aucune valeur : null. Même source pour l'accueil, la tuile et la fiche
+  function mesureChauffage(eq) {
+    const ks = [de(eq, "consigne_temperature"), de(eq, "consigne_plage")].filter(Boolean);
+    const l = [].concat(...ks.map((k) => (k.absorbees || []).map((x) => Object.assign({ unite: k.unite }, x))), caps(eq)).filter((c) => c.cap === "temperature" && typeof c.valeur === "number" && isFinite(c.valeur));
+    return l.filter((c) => c.disponible !== false)[0] || l[0] || null;
+  }
+  // Température de la pièce à montrer dans la fiche d'un chauffage sans mesure propre (celle de la carte de l'accueil), sinon null ; jamais un chauffe-eau (consigne au-delà de 40 °C)
+  function pieceChauffage(eq) {
+    const k = de(eq, "consigne_temperature") || de(eq, "consigne_plage");
+    if (!eq.piece || eq.brouillon || famille(eq) !== "chauffage" || (k && k.max > 40) || mesureChauffage(eq)) return null;
+    return temperaturePiece((APP.equipements && APP.equipements.liste()) || [], eq.piece.id);
+  }
   // Température d'une pièce (étape accueil-etat, carte de l'accueil) : médiane des capteurs d'air de la pièce ; sans capteur, température mesurée par ses chauffages (consigne au plus 40 °C : jamais un
   // chauffe-eau) ; appareils joignables, même unité que le premier ; rien : null. {texte: « 21,3 », titre}
   function temperaturePiece(liste, piece) {
@@ -181,13 +196,12 @@
     if (!l.length) la.filter((e) => famille(e) === "chauffage").forEach((e) => {
       const k = de(e, "consigne_temperature") || de(e, "consigne_plage");
       if (k && k.max > 40) return;
-      const m = lue(de(e, "temperature"));
-      l = l.concat(m.length ? m : [].concat(...((k && k.absorbees) || []).map((x) => lue(Object.assign({ unite: k.unite }, x)))));
+      l = l.concat(lue(mesureChauffage(e)));
     });
     const v = l.filter((c) => c.unite === l[0].unite).map((c) => c.valeur).sort((a, b) => a - b), n = v.length;
     if (!n) return null;
     const t = nb((v[(n - 1) >> 1] + v[n >> 1]) / 2);
-    return { texte: t, titre: "Température : " + t + " " + l[0].unite + (n > 1 ? " (" + n + " capteurs)" : "") };
+    return { texte: t, unite: l[0].unite, titre: "Température : " + t + " " + l[0].unite + (n > 1 ? " (" + n + " capteurs)" : "") };
   }
   // Raison « air mauvais » (notification) : la mesure qui le fixe
   function raisonAir(eq) { const p = pire(caps(eq)); return p && p.mot === "mauvais" ? "Air mauvais : " + p.c.libelle + " " + texte(p.c) : null; }
@@ -202,8 +216,8 @@
   }
 
   APP.cartes = {
-    ALERTES, famille, CATEGORIES, categorie, categorieAuto, categories, trierTous, poserPerso, perso, toutes, libelleCategorie, temperaturePiece, SEUILS, MOT, nb, mille, unite, option, texte, date,
-    heure, pluriel, depuis, vu, quand, dernier, caps, de, num, qualite, pire, raisonAir, logiciel, ETATS,
+    ALERTES, famille, CATEGORIES, categorie, categorieAuto, categories, trierTous, poserPerso, perso, toutes, libelleCategorie, temperaturePiece, mesureChauffage, pieceChauffage, SEUILS, MOT, nb, mille, unite, option, texte, date,
+    heure, pluriel, depuis, vu, quand, dernier, LANCEMENTS, caps, de, num, qualite, pire, raisonAir, logiciel, ETATS,
     // employés par les autres fichiers de cartes
     deux,
   };

@@ -9,10 +9,12 @@
  --sel-lueur:0 0 10px rgba(170,210,255,.3);--halo-blanc:0 0 8px rgba(255,255,255,.25);--halo-vert:0 0 6px rgba(82,217,138,.3);--halo-ambre:0 0 8px rgba(255,220,150,.3);--actif-contour:rgba(255,255,255,.85);
  --sec-couleur:#a3b1c7;--sec-graisse:500;--sec-taille:12px;--sec-espace:.1em;
  --r-case:6px;--r-etiquette:10px;--r-champ:12px;--r-bouton:14px;--r-carte-int:16px;--r-tuile:16px;--r-carte:22px;--r-fenetre:24px;--r-pilule:999px;--sel-anneau:0 0 0 1px var(--sel);
- --t-appui:.12s;--t-ecran:.26s;--t-lumiere:.65s;--courbe:cubic-bezier(.2,.8,.2,1);
- /* pièce en volume (volume.js) : nuances calculées depuis les rôles, justes dans tous les thèmes (rien à redéfinir dans le bloc dérivé ni dans un thème) */
- --vo-sol:color-mix(in srgb,var(--accent) 9%,var(--bg));--vo-mur:color-mix(in srgb,var(--text) 7%,var(--bg));--vo-mur-b:color-mix(in srgb,var(--text) 4%,var(--bg));--vo-trait:color-mix(in srgb,var(--text) 34%,var(--bg));--vo-grille:color-mix(in srgb,var(--text) 9%,transparent);--vo-fil:color-mix(in srgb,var(--text) 45%,transparent);--vo-halo:color-mix(in srgb,var(--accent) 70%,var(--text));--vo-ombre:color-mix(in srgb,#000 45%,var(--bg));--vo-tranche:color-mix(in srgb,var(--text) 16%,var(--bg));
- --vo-bois:color-mix(in srgb,var(--chaud) 26%,color-mix(in srgb,var(--text) 14%,var(--bg)));--vo-tissu:color-mix(in srgb,var(--accent) 26%,color-mix(in srgb,var(--text) 22%,var(--bg)));--vo-coussin:color-mix(in srgb,var(--accent) 34%,color-mix(in srgb,var(--text) 22%,var(--bg)));--vo-linge:color-mix(in srgb,var(--text) 38%,var(--bg));--vo-fonte:color-mix(in srgb,var(--text) 24%,var(--bg));--vo-tapis:color-mix(in srgb,var(--accent) 20%,var(--bg));--vo-ecran:color-mix(in srgb,var(--accent) 16%,var(--bg));--vo-vitre:color-mix(in srgb,var(--accent) 34%,color-mix(in srgb,var(--text) 10%,var(--bg)));
+ --t-appui:.12s;--t-ecran:.26s;--t-lumiere:.65s;--courbe:cubic-bezier(.2,.8,.2,1);--t-carte:.52s;--courbe-carte:cubic-bezier(.4,0,.2,1);
+ /* pièce en volume (volume.js), maquette d'une seule teinte (étape maquette) : cinq rôles (--vo-fond, --vo-encre, --vo-accent, --vo-sel, --vo-jour : lumière du jour), dont tout le reste découle ; un thème sombre n'a rien à
+    définir, un thème clair redéfinit ces rôles (pièce sombre posée sur la page claire, éclairée par la couleur de la page). Niveaux de la teinte : --p des feuilles et des dégradés de volume.js */
+ --vo-fond:var(--bg);--vo-encre:var(--text);--vo-accent:var(--accent);--vo-sel:var(--sel);--vo-etiquette:transparent;--vo-ombre-force:.66;--vo-ombre:color-mix(in srgb,var(--vo-noir) 45%,var(--vo-fond));--vo-noir:#000;
+ --vo-teinte:color-mix(in srgb,var(--vo-accent) 46%,var(--vo-encre));--vo-jour:color-mix(in srgb,var(--vo-teinte) 72%,#fff);--vo-jour-vitre:.5;--vo-eclat:color-mix(in srgb,var(--vo-teinte) 82%,#fff);
+ --vo-sol:color-mix(in srgb,var(--vo-accent) 9%,var(--vo-fond));--vo-trait:color-mix(in srgb,var(--vo-encre) 34%,var(--vo-fond));--vo-grille:color-mix(in srgb,var(--vo-encre) 9%,transparent);--vo-fil:color-mix(in srgb,var(--vo-encre) 45%,transparent);--vo-halo:color-mix(in srgb,var(--vo-accent) 70%,var(--vo-encre));
  /* appareils en 3D (formes.css) : couleurs des objets eux-mêmes, fixes dans tous les thèmes */
  --fo-nuit:#0a0d13;--fo-encre:#141a24;--fo-blanc:#dfe5ef;--fo-creme:#c3cad6;--fo-gris:#8b95a6;--fo-noir:#343b48;--fo-metal:#aeb7c5;--fo-bois:#a9754f;--fo-tissu:#5d6b82;--fo-cuivre:#c98154;--fo-opale:#b9c1cf;--fo-vitre:#3f6798;--fo-objectif:#31538a;--fo-voyant:#5b6575;--fo-rouge:#ff5a5f;--fo-rouge2:#8a3a3f;--fo-ambre:#ffbe46;--fo-vert:#52d98a;--fo-accent:#4da3ff;--fo-chaud:#ff9f7a;--fo-braise:#ff7a4a;--fo-air:#9fc6f5;--fo-ecran-1:#2f6fd0;--fo-ecran-2:#7a5bd6;--fo-ecran-3:#e08a6a;
  --schema:dark;color-scheme:var(--schema);
@@ -82,7 +84,7 @@
  --carte-fond-2:color-mix(in srgb,var(--surface-encre) 9%,var(--neutre-0));--carte-bord:transparent;--carte-ombre:0 6px 14px color-mix(in srgb,var(--ombre) 42%,transparent),inset 0 1px 0 color-mix(in srgb,var(--reflet) 5%,transparent);
  --fenetre-plein:linear-gradient(180deg,color-mix(in srgb,var(--surface-encre) 8%,var(--neutre-0)),color-mix(in srgb,var(--surface-encre) 6%,var(--neutre-0)));
  --flottant-ombre:0 10px 24px color-mix(in srgb,var(--ombre) 50%,transparent);
- --bouton:color-mix(in srgb,color-mix(in srgb,var(--encre) 55%,var(--ligne)) 12%,transparent);--bouton-principal:color-mix(in srgb,var(--accent) 45%,var(--neutre-0));--bouton-attenue:color-mix(in srgb,var(--muted) 50%,var(--text));--bouton-danger:color-mix(in srgb,var(--danger) 20%,transparent);--bouton-alerte:color-mix(in srgb,var(--alerte) 20%,transparent);
+ --bouton-encre:color-mix(in srgb,var(--encre) 55%,var(--ligne));--bouton:color-mix(in srgb,var(--bouton-encre) 12%,transparent);--bouton-principal:color-mix(in srgb,var(--accent) 45%,var(--neutre-0));--bouton-attenue:color-mix(in srgb,var(--muted) 50%,var(--text));--bouton-danger:color-mix(in srgb,var(--danger) 20%,transparent);--alerte-teinte:color-mix(in srgb,var(--alerte) 20%,transparent);--bouton-alerte:var(--alerte-teinte);
  --sel-lueur:0 0 10px color-mix(in srgb,var(--sel) 30%,transparent);--halo-blanc:0 0 8px color-mix(in srgb,var(--neutre-100) 25%,transparent);--halo-vert:0 0 6px color-mix(in srgb,var(--succes) 30%,transparent);
  --halo-ambre:0 0 8px color-mix(in srgb,var(--alerte) 30%,transparent);--actif-contour:color-mix(in srgb,var(--neutre-100) 85%,transparent);
  --cadran-piste:color-mix(in srgb,var(--surface-encre) 18%,var(--neutre-0));--cadran-centre:color-mix(in srgb,var(--surface-encre) 7%,var(--neutre-0));--cadran-bord:color-mix(in srgb,var(--trait-encre) 18%,var(--neutre-0));
@@ -182,12 +184,15 @@
 /* Thème Clair (bleuté, cohérent avec l'accent ; V2.2 étape 9 : adouci, fonds et cartes gris bleuté plutôt que blancs) : ancres, familles plus sombres (contraste sur fond clair), rôles réglés à la main (cartes claires sur fond bleuté, ombres bleu nuit légères,
    halos et contours actifs foncés : le blanc ne se voit plus). --muted : 5,6:1 sur la carte blanche, 5,1:1 sur le fond. */
 :root[data-theme="clair"]{--schema:light;
+ --vo-fond:color-mix(in srgb,var(--accent) 12%,#0d0f16);--vo-encre:color-mix(in srgb,var(--accent) 8%,#fff);--vo-accent:color-mix(in srgb,var(--accent) 66%,#dff5ff);
+ --vo-jour:var(--bg);--vo-jour-vitre:1;--vo-sel:#fff;--vo-etiquette:color-mix(in srgb,var(--vo-fond) 94%,transparent);--vo-ombre:var(--vo-fond);--vo-ombre-force:.42;
+ --alerte-86:#ffcd4a;--alerte-10:#3a2700;--alerte-teinte:color-mix(in srgb,var(--lumiere) 40%,transparent);--jauge-lampe:color-mix(in srgb,var(--lumiere) 45%,var(--card2));--bouton-encre:color-mix(in srgb,var(--sel) 75%,var(--ligne));
  --neutre-0:#eaeef5;--neutre-100:#0f1828;--surface-encre:#6d7c96;--trait-encre:#4a5a78;--encre:#0f1828;--reflet:#fff;--ombre:#000;--voile:#1b2740;--ligne:#3d5277;--sel:#1b64c4;
  --accent:#1f6fd1;--danger:#c62f36;--succes:#0b6a3b;--alerte:#8f5806;--chaud:#a2470c;--local:#6a4bc9;
  --bg:#e4e9f1;--card:#f4f6fa;--card2:#eceff5;--line:rgba(40,62,102,.16);--muted:#566174;--text:#151d2c;--sec-couleur:#45526a;
- --carte-fond:linear-gradient(180deg,#f5f7fb,#eef1f6);--carte-haut:#f5f7fb;--carte-fond-2:#e9edf3;--carte-bord:transparent;--carte-ombre:0 3px 10px rgba(0,0,0,.1),inset 0 1px 0 rgba(255,255,255,.8);
+ --carte-fond:linear-gradient(180deg,#fbfcfe,#f4f7fb);--carte-haut:#fbfcfe;--carte-fond-2:#e9edf3;--carte-bord:transparent;--carte-ombre:0 3px 10px rgba(0,0,0,.1),inset 0 1px 0 rgba(255,255,255,.8);
  --fenetre-plein:linear-gradient(180deg,#eef1f6,#e4e9f1);--flottant-ombre:0 10px 24px rgba(0,0,0,.16);
- --sel-lueur:0 0 10px rgba(27,100,196,.25);--halo-blanc:0 0 8px rgba(27,100,196,.22);--halo-vert:0 0 6px rgba(18,128,74,.3);--halo-ambre:0 0 8px rgba(168,105,12,.3);--actif-contour:rgba(21,29,44,.85);
+ --sel-lueur:0 0 10px rgba(27,100,196,.25);--halo-blanc:0 0 8px rgba(27,100,196,.22);--halo-vert:0 0 6px rgba(18,128,74,.3);--halo-ambre:0 0 10px rgba(240,160,0,.45);--actif-contour:rgba(21,29,44,.85);
  --cadran-piste:#d6dde8;--cadran-centre:#f4f6fa;--cadran-bord:#c9d1dd;--cadran-pouce:#fff;--cadran-pouce-bord:#8792a6;--lampe-off:#a3acba;--pastille-off:#c2c9d4;--anim-off:#d9dfe8;--pouce:#fff;--texte-60:#566174;--texte-60-b:#566174;--texte-66:#535e71;--texte-66-b:#535e71;--ombre-a55:rgba(0,0,0,.16);
  --ombre-a35:rgba(0,0,0,.12);--ombre-a40:rgba(0,0,0,.13);--ombre-a50:rgba(0,0,0,.16);
  --voile-a70:rgba(27,39,64,.42);--voile-a62:rgba(27,39,64,.38)}
@@ -196,24 +201,30 @@
    Automne : sombre et chaud (schema dark), ombres dérivées comme le Sombre. Textes secondaires réglés à 4,5:1 au moins sur cartes et fonds (banc : typographie par thème). */
 /* Printemps : vert sauge et rose framboise */
 :root[data-theme="printemps"]{--schema:light;
+ --vo-fond:color-mix(in srgb,var(--succes) 14%,#10160f);--vo-encre:color-mix(in srgb,var(--bg) 70%,#fff);--vo-accent:color-mix(in srgb,var(--succes) 45%,#c8ffd8);
+ --vo-jour:var(--bg);--vo-jour-vitre:1;--vo-sel:#fff;--vo-etiquette:color-mix(in srgb,var(--vo-fond) 94%,transparent);--vo-ombre:var(--vo-fond);--vo-ombre-force:.42;
+ --alerte-86:#ffcd4a;--alerte-10:#3a2700;--alerte-teinte:color-mix(in srgb,var(--lumiere) 40%,transparent);--jauge-lampe:color-mix(in srgb,var(--lumiere) 45%,var(--card2));--bouton-encre:color-mix(in srgb,var(--succes) 70%,var(--ligne));
  --neutre-0:#e8f0e4;--neutre-100:#14241a;--surface-encre:#66806c;--trait-encre:#4b6652;--encre:#14241a;--voile:#1d3324;--ligne:#3e5c47;--sel:#a8335c;
  --accent:#b03a64;--danger:#b02e2b;--succes:#1e6a2f;--alerte:#7f5500;--chaud:#a94f17;--local:#6a4bb8;
  --bg:#dde8d8;--card:#eef4ea;--card2:#e5eee0;--line:rgba(40,80,52,.18);--muted:#4c5e51;--text:#16261b;--sec-couleur:#3d5043;
  --carte-fond:linear-gradient(180deg,#f0f6ec,#e8f0e3);--carte-haut:#f0f6ec;--carte-fond-2:#e2ebdd;--fenetre-plein:linear-gradient(180deg,#e8f0e3,#dde8d8);
  --ombre:#000;--carte-bord:transparent;--carte-ombre:0 3px 10px rgba(0,0,0,.1),inset 0 1px 0 rgba(255,255,255,.6);--flottant-ombre:0 10px 24px rgba(0,0,0,.16);
  --ombre-a35:rgba(0,0,0,.12);--ombre-a40:rgba(0,0,0,.13);--ombre-a50:rgba(0,0,0,.16);--ombre-a55:rgba(0,0,0,.16);--reflet:#fff;--pouce:#fff;--cadran-pouce:#fff;
- --sel-lueur:0 0 10px rgba(168,51,92,.25);--halo-blanc:0 0 8px rgba(168,51,92,.22);--halo-vert:0 0 6px rgba(42,122,60,.3);--halo-ambre:0 0 8px rgba(138,92,0,.3);--actif-contour:rgba(22,38,27,.85);
+ --sel-lueur:0 0 10px rgba(168,51,92,.25);--halo-blanc:0 0 8px rgba(168,51,92,.22);--halo-vert:0 0 6px rgba(42,122,60,.3);--halo-ambre:0 0 10px rgba(230,150,0,.45);--actif-contour:rgba(22,38,27,.85);
  --cadran-piste:#cddbc8;--cadran-centre:#eef4ea;--cadran-bord:#bfcfba;--cadran-pouce-bord:#7a8f7d;--lampe-off:#9caf9e;--pastille-off:#bccbbb;--anim-off:#cfdcc9;
  --texte-60:#4c5e51;--texte-60-b:#4c5e51;--texte-66:#49594d;--texte-66-b:#49594d;--voile-a70:rgba(29,51,36,.42);--voile-a62:rgba(29,51,36,.38)}
 /* Été : sable chaud et bleu lagon */
 :root[data-theme="ete"]{--schema:light;
+ --vo-fond:color-mix(in srgb,var(--accent) 20%,#0c1013);--vo-encre:color-mix(in srgb,var(--bg) 60%,#fff);--vo-accent:color-mix(in srgb,var(--accent) 60%,#8fffff);
+ --vo-jour:var(--bg);--vo-jour-vitre:1;--vo-sel:#fff;--vo-etiquette:color-mix(in srgb,var(--vo-fond) 94%,transparent);--vo-ombre:var(--vo-fond);--vo-ombre-force:.42;
+ --alerte-86:#ffcd4a;--alerte-10:#3a2700;--alerte-teinte:color-mix(in srgb,var(--lumiere) 40%,transparent);--jauge-lampe:color-mix(in srgb,var(--lumiere) 45%,var(--card2));--bouton-encre:color-mix(in srgb,var(--chaud) 35%,var(--ligne));
  --neutre-0:#f3ead9;--neutre-100:#2a1f12;--surface-encre:#8a7660;--trait-encre:#6b5a44;--encre:#2a1f12;--voile:#3a2c1a;--ligne:#6b5a44;--sel:#0a6f76;
  --accent:#0b7880;--danger:#ad3022;--succes:#1d6823;--alerte:#7a4c00;--chaud:#9b4210;--local:#7449ad;
  --bg:#ece0cb;--card:#f8f1e4;--card2:#f1e7d6;--line:rgba(90,70,40,.18);--muted:#655440;--text:#2a1f12;--sec-couleur:#574631;
  --carte-fond:linear-gradient(180deg,#faf3e7,#f3eadb);--carte-haut:#faf3e7;--carte-fond-2:#efe4d1;--fenetre-plein:linear-gradient(180deg,#f3eadb,#ece0cb);
  --ombre:#000;--carte-bord:transparent;--carte-ombre:0 3px 10px rgba(0,0,0,.1),inset 0 1px 0 rgba(255,255,255,.6);--flottant-ombre:0 10px 24px rgba(0,0,0,.16);
  --ombre-a35:rgba(0,0,0,.12);--ombre-a40:rgba(0,0,0,.13);--ombre-a50:rgba(0,0,0,.16);--ombre-a55:rgba(0,0,0,.16);--reflet:#fff;--pouce:#fff;--cadran-pouce:#fff;
- --sel-lueur:0 0 10px rgba(10,111,118,.25);--halo-blanc:0 0 8px rgba(10,111,118,.22);--halo-vert:0 0 6px rgba(43,122,48,.3);--halo-ambre:0 0 8px rgba(143,90,0,.3);--actif-contour:rgba(42,31,18,.85);
+ --sel-lueur:0 0 10px rgba(10,111,118,.25);--halo-blanc:0 0 8px rgba(10,111,118,.22);--halo-vert:0 0 6px rgba(43,122,48,.3);--halo-ambre:0 0 10px rgba(230,150,0,.45);--actif-contour:rgba(42,31,18,.85);
  --cadran-piste:#e2d4bc;--cadran-centre:#f8f1e4;--cadran-bord:#d4c4a9;--cadran-pouce-bord:#93806a;--lampe-off:#b3a38c;--pastille-off:#cfc1aa;--anim-off:#e0d2bb;
  --texte-60:#655440;--texte-60-b:#655440;--texte-66:#615140;--texte-66-b:#615140;--voile-a70:rgba(58,44,26,.42);--voile-a62:rgba(58,44,26,.38)}
 /* Automne : brun chaud, citrouille et ambre (sombre) */

@@ -21,9 +21,13 @@
   // Temps réel (étape transports-temps-reel) : retard, en avance, à l'heure, supprimé ; rien pour un horaire théorique
   const etatTr = (x) => (x.supprime ? ["Supprimé", "tp-rtsup"] : x.theorique || typeof x.retard !== "number" ? null : x.retard >= 1 ? ["+" + x.retard + " min", "tp-rtard"] : x.retard <= -1 ? [x.retard + " min", "tp-rtard"] : ["à l'heure", "tp-rtok"]);
   // Pastille de ligne : couleurs du réseau (hexadécimales vérifiées par le serveur), sinon pastille neutre
+  // Couleur du texte : celle du réseau si elle se lit (contraste 4,5:1), sinon le noir ou le blanc, le plus lisible des deux
+  const lum = (h) => [16, 8, 0].map((d) => ((parseInt(h, 16) >> d) & 255) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contraste = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const encre = (l) => (l.texte && contraste(l.texte, l.couleur) >= 4.5 ? l.texte : contraste("000000", l.couleur) >= contraste("FFFFFF", l.couleur) ? "000000" : "FFFFFF");
   function pastille(l) {
     const p = el("span", "tp-lg", (l && l.court) || "?");
-    if (l && l.couleur) { p.style.background = "#" + l.couleur; p.style.borderColor = "#" + l.couleur; p.style.color = "#" + (l.texte || (clair(l.couleur) ? "000000" : "FFFFFF")); }
+    if (l && l.couleur) { p.style.background = "#" + l.couleur; p.style.borderColor = "#" + l.couleur; p.style.color = "#" + encre(l); }
     if (l && l.long) p.title = l.long;
     return p;
   }
@@ -46,7 +50,6 @@
     h.setAttribute("aria-label", x.theorique ? "Horaire prévu " + x.heure : x.supprime ? "Supprimé, prévu " + x.heure : "Temps réel " + x.heure + (x.prevue ? ", prévu " + x.prevue : ""));
     return h;
   }
-  const clair = (h) => { const n = parseInt(h, 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
   function choixAccueil() {
     let c = null;
     try { c = localStorage.getItem(CLE); } catch (e) { /* stockage indisponible */ }

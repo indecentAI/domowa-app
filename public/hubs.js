@@ -276,7 +276,7 @@
     f.appendChild(bouton("b-small hb-large", "Annuler", () => {
       APP.api("POST", "/api/hubs/appairage/annuler", {}, (err, d) => {
         clearTimeout(suivi); session = null;
-        erreur = err || (d && d.session && d.session.message) || "Appairage annulé.";
+        erreur = err || ""; info = err ? "" : "Appairage annulé."; // annulation voulue : pas en rouge
         vue = form ? "form" : "main"; rendre();
         if (vue === "main") charger();
       });

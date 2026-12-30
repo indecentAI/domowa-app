@@ -15,8 +15,8 @@
   function envoyer() {
     const room = Object.keys(attente)[0]; if (envoi || !room) return;
     const t = attente[room]; delete attente[room]; envoi = true;
-    APP.api("POST", "/api/plan-appareils", { room: room, appareils: t }, function (err) {
-      envoi = false; if (err) APP.banner("Placement non enregistré : " + err, "err");
+    APP.envoyerPlan("/api/plan-appareils", { room: room, appareils: t }, function (err) {
+      envoi = false; if (err) { APP.banner("Placement non enregistré : " + err, "err"); APP.relirePlan(); }
       envoyer();
     });
   }
@@ -48,7 +48,7 @@
   $("haSortir").onclick = function () { const c = courant; if (!c) return; if (lu(c.room, c.id).hors) c.rentrer(); else c.sortir(); };
 
   APP.placement = {
-    charger: function (d) { table = d.appareils || {}; for (const room in attente) { const t = attente[room]; attente[room] = {}; changer(room, t); } },
+    charger: function (d) { const t = d.appareils || {}, change = !APP.memeValeur(t, table); table = t; for (const room in attente) { const t2 = attente[room]; attente[room] = {}; changer(room, t2); } return change; }, // vrai si quelque chose a changé
     hors: (room, id) => lu(room, id).hors === true, hauteur, choisie, barre,
     sortir: (room, id) => changer(room, avec(room, id, { hors: true })), rentrer: (room, id) => changer(room, avec(room, id, { hors: undefined })),
     // Réinitialiser : hauteurs d'office ; les appareils hors de la pièce y restent

@@ -93,7 +93,9 @@
   var pw = {}, cp = {}; // par clé de pièce : ses boutons ON / OFF, sa carte (masquée comprise : aperçu de « Ajouter une carte »)
   function roomDevs(key, kind) {
     var o = [], i, d;
-    for (i = 0; i < APP.devices.length; i++) { d = APP.devices[i]; if (d.kind === kind && d.room && d.room.id === key && d.reachable) o.push(d); }
+    // Lumières : lampes, et tout appareil qui a la forme d'un éclairage (guirlande sur une prise ou un interrupteur ; APP.eclairage de plan.js) ; il n'est alors plus compté parmi les prises
+    for (i = 0; i < APP.devices.length; i++) { d = APP.devices[i]; if (d.room && d.room.id === key && d.reachable && APP.eclairage.device(d) === (kind === "light")) o.push(d); }
+    if (kind === "light") APP.eclairage.autres(key).forEach(function (x) { if (x.eq.joignable !== false && APP.cartes.peut(x.c)) o.push({ id: x.eq.id, eq: x.eq, c: x.c, isOn: x.c.valeur === true }); });
     return o;
   }
   // Étape accueil-etat (demande du 30/12) : l'état utile sous le nom de la pièce, à la place du nombre d'appareils (gardé dans l'infobulle) : lampes ON et leur niveau moyen, sinon prises ON,
@@ -153,12 +155,21 @@
     }
   }
   function roomPower(key, label, kd) {
-    var want = !anyOn(roomDevs(key, kd.kind));
-    APP.api("POST", "/api/rooms/" + encodeURIComponent(key) + "/power", { on: want, kind: kd.kind }, function (err, r) {
-      if (err && !(r && r.failed)) { APP.banner(err, "err"); APP.refresh(); return; }
-      APP.bilan(r, label + " (" + kd.nom + ") : " + (want ? "ON." : "OFF."));
-      APP.render();
+    var L = roomDevs(key, kd.kind), want = !anyOn(L), msg = label + " (" + kd.nom + ") : " + (want ? "ON." : "OFF."), envois = [];
+    var simples = APP.devices.filter(function (d) { return d.kind === kd.kind && d.room && d.room.id === key; }), prises = L.filter(function (d) { return d.kind === "outlet"; }).map(function (d) { return d.id; });
+    // Commande de pièce du hub quand elle vise les bons appareils ; une guirlande sur une prise : commandée à part avec les lumières, jamais avec les prises
+    if (simples.length && (kd.kind === "light" || !simples.some(APP.eclairage.device))) envois.push(["/api/rooms/" + encodeURIComponent(key) + "/power", { on: want, kind: kd.kind }]);
+    else if (kd.kind === "outlet" && prises.length) envois.push(["/api/lights/apply", { ids: prises, settings: { on: want } }]);
+    if (kd.kind === "light" && prises.length) envois.push(["/api/lights/apply", { ids: prises, settings: { on: want } }]);
+    L.forEach(function (d) { if (d.eq) APP.cartes.ecrire(d.eq, d.c, want); }); // réponse et échec : equipements-widgets.js
+    envois.forEach(function (e) {
+      APP.api("POST", e[0], e[1], function (err, r) {
+        if (err && !(r && r.failed)) { APP.banner(err, "err"); APP.refresh(); return; }
+        APP.bilan(r, msg);
+        APP.render();
+      });
     });
+    APP.render();
   }
   function mkBtn(key, label, kd) {
     var b = el("button", "hpow " + kd.cls + " off", "");
@@ -176,14 +187,14 @@
       wp.className = "hwrap hsans hpanne"; wp.firstChild.className = "hcard hroom"; wp.firstChild.title = x.label + " : " + x.panne;
       return wp;
     }
-    var w = card(x.label, nbApp(x.count), function () { APP.mouvement.carte(w); APP.nav.list(x.key, null); }), bar, j, kd, c = w.firstChild;
+    var w = card(x.label, nbApp(x.count), function () { APP.mouvement.ouvrir(w, function () { APP.nav.list(x.key, null); }); }), bar, j, kd, c = w.firstChild;
     c.className = "hcard hroom";
     if (x.hub) c.querySelector(".hname").appendChild(el("small", "hdouble", x.hub)); // étape finitions : même nom dans deux hubs
     if (x.key === "none") return w;
     cp[x.key] = c;
     c.insertBefore(el("span", "hlum", ""), c.firstChild); // étape lumiere : lumière de la pièce, visible quand une lampe est ON (updatePower)
     c.title = x.label + (x.hub ? " (" + x.hub + ")" : "") + ", " + nbApp(x.count);
-    if (!x.onoff) { w.className = "hwrap hsans hmod"; return w; }
+    if (!x.onoff && !APP.eclairage.autres(x.key).length) { w.className = "hwrap hsans hmod"; return w; }
     w.className = "hwrap hmod";
     bar = el("div", "hbtns", "");
     pw[x.key] = {};
@@ -222,14 +233,14 @@
       sb[i].b.setAttribute("aria-label", nomScene(sb[i].s) + (on ? " (actif)" : ""));
     }
   }
-  // Carte à favoris (Scénarios ; V1.5 : Animations, APP.homeFavoris) : {nom, compte, ouvrir, favoris: [{icone (svg, sinon étoile), titre, clic}]} -> {w, carte, boutons}
+  // Carte à favoris (Scénarios ; V1.5 : Animations, APP.homeFavoris) : {nom, compte, ouvrir, vue? (ouvrir change de vue : la carte s'y ouvre, mouvement.js), favoris: [{icone (svg, sinon étoile), titre, clic}]} -> {w, carte, boutons}
   function carteFavoris(o) {
     var w = el("div", "hwrap"), b = el("button", "hcard hscen", ""), t = el("span", "htexte", ""), bt = [], bar, j, x, ic;
     t.appendChild(el("span", "hname", o.nom));
     t.appendChild(el("span", "hcount", o.compte || ""));
     b.appendChild(t);
     b.title = o.nom;
-    b.onclick = o.ouvrir;
+    b.onclick = o.vue ? function () { APP.mouvement.ouvrir(w, o.ouvrir); } : o.ouvrir;
     w.appendChild(b);
     if (!o.favoris.length) return { w: w, carte: b, boutons: bt };
     // Place réservée aux icônes dans la carte (--n : nombre de favoris), icônes posées par-dessus (un bouton ne peut pas en contenir un autre)
@@ -254,7 +265,7 @@
   function mkScenes() {
     var n = APP.scenes ? APP.scenes.length + (APP.scenesHub || []).length : null, f = favs(), fav = [], j, r;
     for (j = 0; j < f.length; j++) fav.push({ icone: f[j].icon && APP.sceneIcon(f[j].icon, 20), titre: nomScene(f[j]), clic: appliquer(f[j]) });
-    r = carteFavoris({ nom: "Scènes", compte: n === null ? "" : n ? n + (n > 1 ? " scènes" : " scène") : "Aucune scène", ouvrir: APP.nav.scenes, favoris: fav, noms: true });
+    r = carteFavoris({ nom: "Scènes", compte: n === null ? "" : n ? n + (n > 1 ? " scènes" : " scène") : "Aucune scène", ouvrir: APP.nav.scenes, vue: true, favoris: fav, noms: true });
     for (j = 0; j < f.length; j++) sb.push({ b: r.boutons[j], s: f[j] });
     return r.w;
   }
@@ -293,9 +304,9 @@
   var fabActions = [];
   APP.homeActions = function (fab, cle, rub) { fabActions.push({ fab: fab, cle: cle || "action-" + fabActions.length, rub: rub === "infos" ? "infos" : "actions" }); last = ""; APP.renderHome(); };
   // Element de rubrique (V1.9 revision 3) : {cle, nom, w} ; ordre de l'utilisateur et commandes du mode « Organiser » par APP.accueilOrg (accueil-org.js)
-  function ranger(rub, items) {
+  function ranger(rub, items, vides) {
     var org = APP.accueilOrg, o = items, i, ws = [];
-    if (org) { o = org.trier(rub, items); if (org.actif()) org.decorer(rub, o); }
+    if (org) { o = org.trier(rub, items, vides); if (org.actif()) org.decorer(rub, o); }
     for (i = 0; i < o.length; i++) { o[i].w.setAttribute("data-cle", o[i].cle); ws.push(o[i].w); }
     return ws;
   }
@@ -326,12 +337,13 @@
   APP.renderHome = function () {
     var box = $("homeMain");
     if (!box || (APP.view || "home") !== "home") return;
-    var org = APP.accueilOrg, md = APP.nav.model(), sig = JSON.stringify(md) + "#" + scnSig() + "#" + (org ? org.sig() : "") + "#" + !!APP.sansHub + APP.admin(), rooms = [], cats = [], act, inf = [], i;
+    var org = APP.accueilOrg, md = APP.nav.model(), sig = JSON.stringify(md) + "#" + scnSig() + "#" + (org ? org.sig() : "") + "#" + !!APP.sansHub + APP.admin() + "#" + md.rooms.map(function (r) { return APP.eclairage.autres(r.key).length ? r.key : ""; }).join(), rooms = [], vides = [], cats = [], act, inf = [], i;
     if (org && org.glisse()) { last = ""; return; } // V1.9 revision 3 : carte tenue au doigt (mode Organiser) : reconstruction faite au lever
     if (sig === last && box.firstChild) { updatePower(); updateScn(); return; }
     last = sig; pw = {}; cp = {}; sb = []; lignes = [];
-    for (i = 0; i < md.rooms.length; i++) rooms.push({ cle: md.rooms[i].key, nom: md.rooms[i].label, w: mkRoom(md.rooms[i]) });
-    rooms = ranger("pieces", rooms);
+    // Étape lumiere-murs (demande du 30/12) : pièce sans aucun appareil absente de l'accueil (elle reste dans l'écran Pièces) ; pièce d'un hub en panne gardée
+    for (i = 0; i < md.rooms.length; i++) if (md.rooms[i].count || md.rooms[i].panne) rooms.push({ cle: md.rooms[i].key, nom: md.rooms[i].label, w: mkRoom(md.rooms[i]) }); else vides.push(md.rooms[i].key);
+    rooms = ranger("pieces", rooms, vides);
     if (fabPieces) rooms.push(fabPieces()); // carte « + » : toujours au bout
     // V2.4 étape categories-accueil : « Tous les appareils » (cle tous, ancienne carte « Équipements »), puis les catégories d'équipements, puis les catégories à vue propre
     if (md.cats.length) cats.push({ cle: "tous", nom: "Tous les appareils", w: mkCat({ key: "tous", label: "Tous les appareils", count: md.total, nouveaux: md.nouveaux }) });
@@ -348,7 +360,7 @@
     if (org && org.actif()) box.appendChild(org.barre());
     // V1.9 revision 3 : rubriques dans l'ordre choisi ; rubrique masquee absente hors du mode Organiser (dans le mode : grisee, « Masquée »)
     // V2.6 etape accueil-scenario : ligne Infos absente tant qu'elle n'a aucune carte (ni Présence ni Météo)
-    var rangs = { pieces: ["Pièces", rooms, "Aucune pièce."], actions: ["Scénario", act, ""], infos: ["Infos", inf, ""], categories: ["Catégories", cats, "Aucun appareil."] };
+    var rangs = { pieces: ["Pièces", rooms, vides.length ? "Aucune pièce avec des appareils." : "Aucune pièce."], actions: ["Scénario", act, ""], infos: ["Infos", inf, ""], categories: ["Catégories", cats, "Aucun appareil."] };
     var seul = APP.sansHub && !(org && org.actif()) && !md.rooms.length && !md.cats.length && !md.ext.length; // rien d'autre à montrer : la carte remplace les rubriques vides
     if (APP.sansHub) { lireMarques(); box.appendChild(carteHub()); }
     var ordreR = org ? org.rubriques() : [{ cle: "pieces" }, { cle: "actions" }, { cle: "infos" }, { cle: "categories" }], n = 0, r, x;

@@ -1,7 +1,7 @@
 // @zone equipements | Équipements de tous les adaptateurs : lecture (cache 5 s, sans secret), écriture générique, renommage, type sur le hub, historique, code d'appairage
 import { borne, sleep } from './outils.mjs';
 import { HttpError } from './http.mjs';
-import { estConso, creerMemoireNombres, consoDe } from './historique.mjs';
+import { estConso, creerMemoireNombres, consoDe, DUREE_MS } from './historique.mjs';
 import { definition, ENVELOPPES, groupe, secrete, composer, sansSecret, reservee, valider, sensible } from './capacites.mjs';
 import { adaptateurs, retrait, cachesEq, DELAI, ID_ADAPTE, enVol, charger, panne, invalider } from './registre-adaptateurs.mjs';
 import { PRIORITE, envoyer } from './file-service.mjs';
@@ -96,23 +96,31 @@ export async function equipementsDe(id, frais) {
     return { equipements: l.filter((e) => !(m && m.equipements.has(e.id))).map(composerEquipement), panne: null };
   } catch (e) { return { equipements: [], panne: panne(x, e) }; }
 }
-// Etape historique-presence (contrat « Historique » de .claude/rules/historique.md) : contrat facultatif d'un adaptateur : historique(demandes, debut, fin) -> [{element, cap, source: hub | memoire,
-// points, tronque?}] (ms ; demandes et points de core/historique.mjs) ; adaptateur sans historique : liste vide. Lecture seule, jamais journalisee.
-export async function historiqueDe(id, demandes, debut, fin) {
+// Contrat « Historique » (.claude/rules/historique.md) : un adaptateur exporte, au choix, serie(donnee, debut, fin, {n}) (hub qui garde l'historique de tout : Home Assistant) ou
+// historique(demandes, debut, fin) (presence et etats en texte, 24 h) ; puissance et energie d'une source sans serie : memoire du coeur. Lecture seule, jamais journalisee.
+const gardeTout = (x) => typeof x.a.serie === 'function';
+export function sourceHistorique(id) { const x = proprietaire(id); return x ? (gardeTout(x) ? 'hub' : 'memoire') : null; }
+const DELAI_SERIE = 17000; // plusieurs lectures du hub ; sous les 20 s du client
+// d : donnee de suivables (core/historique.mjs) -> {source, points, genre?, unite?, pas?, total?, precedent?, tronque?} ; pas present : serie deja par pas
+export async function serieDe(id, d, debut, fin, opts = {}) {
   await charger();
-  const x = proprietaire(id);
-  if (!x) return [];
-  const nombres = x.a.historiqueNombres === true ? [] : demandes.filter(estConso), autres = demandes.filter((d) => !nombres.includes(d));
-  const l = autres.length && typeof x.a.historique === 'function' ? await borne(() => x.a.historique(autres, debut, fin), DELAI) : [];
-  return (Array.isArray(l) ? l : []).concat(nombres.map((d) => ({ element: d.element, cap: d.cap, source: 'memoire', points: conso.lire(cleConso(x, d), d.genre, fin) })));
+  const x = proprietaire(id), vide = { source: 'memoire', points: [] };
+  if (!x) return vide;
+  try {
+    if (gardeTout(x)) return (await borne(() => x.a.serie(d, debut, fin, opts), DELAI_SERIE)) || vide;
+    const cap = d.enveloppe || d.cap;
+    if (estConso({ genre: d.cap })) return { source: 'memoire', points: conso.lire(cleConso(x, { element: d.element, cap, genre: d.cap }), d.cap, fin) };
+    const l = typeof x.a.historique === 'function' ? await borne(() => x.a.historique([{ element: d.element, cap, genre: d.cap === 'presence' ? 'presence' : 'texte' }], Math.max(debut, fin - DUREE_MS), fin), DELAI) : [];
+    return (Array.isArray(l) ? l : []).find((s) => s && s.element === d.element && s.cap === cap && Array.isArray(s.points)) || vide;
+  } catch (e) { throw new HttpError(502, panne(x, e).motif); }
 }
 // Etape historique-conso (demande du 24/12) : puissance et energie notees a chaque lecture des equipements, en memoire vive seulement, pour les sources qui n'en gardent pas l'historique
-// (historiqueNombres absent). entretenirConso (appelee chaque minute par modules/historique.mjs) relit une source qui mesure une consommation si personne ne l'a lue depuis 55 s ;
+// (adaptateur sans serie). entretenirConso (appelee chaque minute par modules/historique.mjs) relit une source qui mesure une consommation si personne ne l'a lue depuis 55 s ;
 // source sans mesure : relue toutes les 30 min ; en echec : apres 5 min. Jamais une ecriture, jamais de journal.
 const conso = creerMemoireNombres(), suiteConso = new Map(); // id d'adaptateur -> heure de la prochaine lecture
 const cleConso = (x, d) => x.id + '|' + d.element + '|' + d.cap + '|' + d.genre;
 function noterConso(x, l) {
-  if (x.a.historiqueNombres === true) return;
+  if (gardeTout(x)) return;
   let n = 0;
   for (const e of l) for (const c of Array.isArray(e.capacites) ? e.capacites : []) {
     const genre = consoDe(c);
@@ -124,7 +132,7 @@ function noterConso(x, l) {
 }
 export async function entretenirConso() {
   await charger();
-  const l = adaptateurs.filter((x) => typeof x.a.equipements === 'function' && x.a.historiqueNombres !== true && !retrait(x) && Date.now() >= (suiteConso.get(x.id) || 0));
+  const l = adaptateurs.filter((x) => typeof x.a.equipements === 'function' && !gardeTout(x) && !retrait(x) && Date.now() >= (suiteConso.get(x.id) || 0));
   await Promise.all(l.map((x) => equipUn(x, false).catch(() => { suiteConso.set(x.id, Date.now() + 5 * 60000); })));
 }
 // Code d'appairage d'un element d'un equipement (route sur demande, ecoute locale seulement) : valeur de la capacite secrete, depuis le cache (ou une lecture) ; null s'il n'y en a pas.

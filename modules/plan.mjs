@@ -1,4 +1,4 @@
-// @zone plan | Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %) : GET et POST /api/layout ; dimensions en metres, meubles, portes et fenetres (pieces-volume.json) : GET et POST /api/volumes, POST /api/meubles et /api/ouvertures ; hauteur choisie d'un appareil ou appareil hors de la piece : POST /api/plan-appareils ; expose lireLayout (ordre d'envoi des commandes groupees), nettoyer, CORPS_LAYOUT, dimensions, depuisRapport, VOLUME_BORNES, VOLUME_DEFAUT, nettoyerMeubles, MEUBLES_MAX, MEUBLE_BORNES, nettoyerOuvertures, OUVERTURES_MAX, OUVERTURE_BORNES, nettoyerPlacements, HAUTEUR_BORNES.
+// @zone plan | Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %) : GET et POST /api/layout ; dimensions en metres, meubles, portes et fenetres (pieces-volume.json) : GET et POST /api/volumes (dimensions ; orientation nord, etape maquette), POST /api/meubles et /api/ouvertures ; hauteur choisie d'un appareil ou appareil hors de la piece : POST /api/plan-appareils ; expose lireLayout (ordre d'envoi des commandes groupees), nettoyer, CORPS_LAYOUT, dimensions, depuisRapport, VOLUME_BORNES, VOLUME_DEFAUT, lireMeuble, MEUBLES_MAX, MEUBLE_BORNES, lireOuverture, OUVERTURES_MAX, OUVERTURE_BORNES, nettoyerPlacements, HAUTEUR_BORNES.
 import { HttpError } from '../core/http.mjs';
 import { lireStrict, signalerIllisible, ecrireJson } from '../core/outils.mjs';
 import { ID_RE } from '../core/modele.mjs';
@@ -36,6 +36,15 @@ function lireFichier() {
   return { layout: {}, lisible: false };
 }
 export const lireLayout = () => lireFichier().layout;
+// Etape meubles-gardes (perte signalee le 30/12) : un ecran n'envoie que ce qu'il change, applique a ce que le serveur a : un ecran ouvert avant l'amenagement fait depuis un autre, ou qui n'a pas pu lire
+// la piece, n'efface plus rien. Places : positions (deplacees par l'utilisateur) ecrites ; office (places automatiques affichees, fixees au premier deplacement) seulement si l'appareil n'en a pas ;
+// les autres gardees (au-dela de MAX_POSITIONS, les plus anciennes absentes de la demande partent), ainsi que le r d'une version precedente.
+export function placer(avant, positions, office) {
+  const o = { ...office, ...avant };
+  for (const [k, p] of Object.entries(positions)) o[k] = avant[k] && avant[k].r && !p.r ? { ...p, r: avant[k].r } : p;
+  for (const k of Object.keys(avant)) if (Object.keys(o).length > MAX_POSITIONS && !Object.hasOwn(positions, k) && !Object.hasOwn(office, k)) delete o[k];
+  return o;
+}
 
 // Etape piece-volume (demande du 28/12) : piece en volume. Dimensions en metres : l (longueur, axe x du plan), p (largeur, axe y), h (hauteur) ; les positions de layout.json restent
 // des % de la longueur et de la largeur. donnees/pieces-volume.json {v: 1, pieces: {piece: {l, p, h}}} : fichier a part (une version precedente l'ignore et garde layout.json et
@@ -59,34 +68,24 @@ export function depuisRapport(ratio) {
 }
 // Etape meubles (demande du 29/12) : meubles d'une piece, dans la meme entree {l?, p?, h?, meubles: [{t, x, y, r?, l, p}]} (une version precedente la garde telle quelle) : t : type du catalogue de
 // public/meubles.js (forme verifiee seulement : un type d'une version suivante est garde) ; x, y : 0-100 % de la place libre (0 et 100 : contre un mur) ; r : 90 | 180 | 270 (absent = 0) ;
-// l, p : largeur et profondeur en metres. 30 par piece : le pire cas tient dans le corps commun de 4 Ko (banc/unitaires/plan.test.mjs).
+// l, p : largeur et profondeur en metres. 30 par piece.
 export const MEUBLES_MAX = 30;
 export const MEUBLE_BORNES = [0.2, 6];
 const entre = (n, [min, max]) => typeof n === 'number' && n >= min && n <= max, PC = [0, 100];
 const genre = (v) => objet(v) && typeof v.t === 'string' && /^[a-z]{2,20}$/.test(v.t);
-function meuble(v) {
+/** Meuble lu d'une valeur quelconque, au centieme ; null s'il est invalide. */
+export function lireMeuble(v) {
   if (!genre(v) || !entre(v.x, PC) || !entre(v.y, PC) || !entre(v.l, MEUBLE_BORNES) || !entre(v.p, MEUBLE_BORNES) || ![undefined, 0, 90, 180, 270].includes(v.r)) return null;
   return { t: v.t, x: cm(v.x), y: cm(v.y), ...(v.r ? { r: v.r } : {}), l: cm(v.l), p: cm(v.p) };
-}
-/** Liste de meubles d'un POST, verifiee : HttpError 400 si l'un d'eux est invalide ou s'il y en a trop. */
-export function nettoyerMeubles(liste) {
-  if (!Array.isArray(liste)) throw new HttpError(400, 'Meubles invalides.');
-  if (liste.length > MEUBLES_MAX) throw new HttpError(400, 'Trop de meubles : ' + MEUBLES_MAX + ' au plus par pièce.');
-  return liste.map((v) => { const m = meuble(v); if (!m) throw new HttpError(400, 'Meuble invalide.'); return m; });
 }
 // Etape ouvertures (demande du 28/12) : portes et fenetres, meme entree, cle ouvertures: [{t, m, x, l, h}] : m : mur 0 a 3 (public/volume.js) ; x : 0-100 % de la place libre du mur ; l, h : largeur
 // et hauteur en metres ; 12 par piece.
 export const OUVERTURES_MAX = 12;
 export const OUVERTURE_BORNES = [0.3, 6];
-function ouverture(v) {
+/** Porte ou fenetre lue d'une valeur quelconque, au centieme ; null si elle est invalide. */
+export function lireOuverture(v) {
   if (!genre(v) || ![0, 1, 2, 3].includes(v.m) || !entre(v.x, PC) || !entre(v.l, OUVERTURE_BORNES) || !entre(v.h, OUVERTURE_BORNES)) return null;
   return { t: v.t, m: v.m, x: cm(v.x), l: cm(v.l), h: cm(v.h) };
-}
-/** Liste de portes et fenetres d'un POST, verifiee : HttpError 400 si l'une d'elles est invalide ou s'il y en a trop. */
-export function nettoyerOuvertures(liste) {
-  if (!Array.isArray(liste)) throw new HttpError(400, 'Portes et fenêtres invalides.');
-  if (liste.length > OUVERTURES_MAX) throw new HttpError(400, 'Trop de portes et fenêtres : ' + OUVERTURES_MAX + ' au plus par pièce.');
-  return liste.map((v) => { const o = ouverture(v); if (!o) throw new HttpError(400, 'Porte ou fenêtre invalide.'); return o; });
 }
 // Etape placer (demandes des 28 et 29/12) : placement d'un appareil, meme entree, cle appareils: {id: {z?, hors?}} (id : comme layout.json) : z : hauteur choisie en metres (absente : celle de son type) ;
 // hors: true : hors de la piece (carte a cote du volume ; sa position de layout.json est gardee). MAX_POSITIONS par piece. A part de layout.json, qu'une version precedente reecrit sans les cles inconnues.
@@ -122,8 +121,15 @@ function volumes(brut) {
   for (const k of Object.keys(brut)) { const d = dimensions(brut[k]); if (d) o[k] = d; }
   return o;
 }
-// Listes d'une piece : cle de son entree -> {lire (un element, null si invalide), max, nettoyer (POST)}
-const LISTES = { meubles: { lire: meuble, max: MEUBLES_MAX, nettoyer: nettoyerMeubles }, ouvertures: { lire: ouverture, max: OUVERTURES_MAX, nettoyer: nettoyerOuvertures } };
+// Orientation d'une piece (etape maquette) : direction (degres entiers, 0 = nord, 90 = est) a laquelle fait face le mur 0, vu de l'interieur ; absente : pas reglee
+const nordOk = (v) => Number.isInteger(v) && v >= 0 && v < 360;
+const nords = (brut) => Object.fromEntries(Object.entries(brut).filter(([, e]) => nordOk(e.nord)).map(([k, e]) => [k, e.nord]));
+// Listes d'une piece : cle de son entree -> {lire (un element, null si invalide), max, messages}
+const LISTES = {
+  meubles: { lire: lireMeuble, max: MEUBLES_MAX, faux: 'Meuble invalide.', trop: 'Trop de meubles : ' + MEUBLES_MAX + ' au plus par pièce.', change: 'ce meuble a été changé depuis un autre écran. La pièce est relue.' },
+  ouvertures: { lire: lireOuverture, max: OUVERTURES_MAX, faux: 'Porte ou fenêtre invalide.', trop: 'Trop de portes et fenêtres : ' + OUVERTURES_MAX + ' au plus par pièce.', change: 'cette porte ou fenêtre a été changée depuis un autre écran. La pièce est relue.' }
+};
+const PAGE_ANCIENNE = 'page ouverte avant la mise à jour : rechargez-la. Rien n\'a été enregistré.';
 function listesDe(brut, cle) { // {piece: [element]} : elements invalides ignores
   const o = {}, L = LISTES[cle];
   for (const k of Object.keys(brut)) { const l = Array.isArray(brut[k][cle]) ? brut[k][cle].map(L.lire).filter(Boolean).slice(0, L.max) : []; if (l.length) o[k] = l; }
@@ -139,50 +145,67 @@ function placementsDe(brut) { // {piece: {id: {z?, hors?}}} : entrees invalides 
 }
 // Entree d'une piece reecrite : sans rien, retiree
 function garder(pieces, room, entree) { if (Object.keys(entree).length) pieces[room] = entree; else delete pieces[room]; ecrireJson('pieces-volume.json', { v: 1, pieces }); }
-// POST {room, <cle>: [...]} : toute la liste de la piece (vide : plus aucun) ; dimensions, autres listes et cles inconnues gardees
-const posterListe = (cle) => async (c) => {
-  const body = await c.corps(), room = body.room;
+// POST {room, avant, apres, rang?} : un seul element de la liste, applique a celle du serveur (etape meubles-gardes) : avant null : ajoute ; apres null : retire ; sinon remplace. avant : l'element tel que
+// l'ecran l'avait, retrouve par ses valeurs (rang : le plus proche s'il y en a plusieurs) ; introuvable : 409 (change ailleurs), ou deja retire. Dimensions, autres elements et cles inconnues gardes.
+// Liste entiere (page d'une version precedente restee ouverte) : 409, elle effacerait ce que cette page n'a pas lu.
+const posterElement = (cle) => async (c) => {
+  const body = await c.corps(), room = body.room, L = LISTES[cle];
   if (typeof room !== 'string' || !cleOk(room)) throw new HttpError(400, 'Pièce invalide.');
-  const liste = LISTES[cle].nettoyer(body[cle]), f = lireParPiece('pieces-volume.json');
+  if (Array.isArray(body[cle])) throw new HttpError(409, PAGE_ANCIENNE);
+  const [avant, apres] = [body.avant, body.apres].map((v) => { if (v === null || v === undefined) return null; const o = L.lire(v); if (!o) throw new HttpError(400, L.faux); return o; });
+  if (!avant && !apres) throw new HttpError(400, L.faux);
+  const f = lireParPiece('pieces-volume.json');
   if (!f.lisible) throw new HttpError(409, VOLUMES_ILLISIBLE);
-  if (liste.length && !Object.hasOwn(f.pieces, room) && Object.keys(f.pieces).length >= 50) throw new HttpError(400, 'Trop de pièces.');
-  const { [cle]: avant, ...reste } = f.pieces[room] || {};
-  if (liste.length || avant) garder(f.pieces, room, liste.length ? { ...reste, [cle]: liste } : reste);
+  const { [cle]: lue, ...reste } = f.pieces[room] || {}, liste = Array.isArray(lue) ? lue.slice() : [];
+  if (avant) {
+    const cherche = JSON.stringify(avant), vise = Number.isInteger(body.rang) ? body.rang : 0;
+    const i = liste.map((v, k) => (JSON.stringify(L.lire(v)) === cherche ? k : -1)).filter((k) => k >= 0).sort((a, b) => Math.abs(a - vise) - Math.abs(b - vise))[0];
+    if (i === undefined) { if (apres) throw new HttpError(409, L.change); return { [cle]: listesDe(f.pieces, cle) }; }
+    if (apres) liste[i] = apres; else liste.splice(i, 1);
+  } else {
+    if (liste.length >= L.max) throw new HttpError(400, L.trop);
+    if (!Object.hasOwn(f.pieces, room) && Object.keys(f.pieces).length >= 50) throw new HttpError(400, 'Trop de pièces.');
+    liste.push(apres);
+  }
+  garder(f.pieces, room, liste.length ? { ...reste, [cle]: liste } : reste);
   return { [cle]: listesDe(f.pieces, cle) };
 };
 
 export const routes = [
   ['GET', '/api/layout', async () => { const f = lireFichier(); return f.lisible ? { layout: f.layout } : { layout: {}, lisible: false, motif: ILLISIBLE }; }],
+  // {room, positions: {id: {x, y}}, office?: {id: {x, y}}} : placer ; positions vides sans office : la piece revient a la disposition automatique
   ['POST', '/api/layout', async (c) => {
     const body = await c.corps();
     const room = body.room;
     if (typeof room !== 'string' || !ID_RE.test(room) || room === '__proto__') throw new HttpError(400, 'Pièce invalide.');
-    const clean = nettoyer(body.positions), keys = Object.keys(clean);
+    const clean = nettoyer(body.positions), office = body.office === undefined ? null : nettoyer(body.office);
     const f = lireFichier();
     if (!f.lisible) throw new HttpError(409, ILLISIBLE);
     const layout = f.layout;
-    if (keys.length) {
+    if (Object.keys(clean).length || office) {
       if (!layout[room] && Object.keys(layout).length >= 50) throw new HttpError(400, 'Trop de pièces.');
-      layout[room] = clean;
+      layout[room] = placer(objet(layout[room]) ? layout[room] : {}, clean, office || {});
     } else delete layout[room];
     ecrireJson('layout.json', layout);
     return { layout };
   }, { droit: 'admin', corps: CORPS_LAYOUT }],
-  ['GET', '/api/volumes', async () => { const f = lireParPiece('pieces-volume.json'), r = { volumes: volumes(f.pieces), defaut: VOLUME_DEFAUT, bornes: VOLUME_BORNES, meubles: listesDe(f.pieces, 'meubles'), meublesMax: MEUBLES_MAX, meubleBornes: MEUBLE_BORNES, ouvertures: listesDe(f.pieces, 'ouvertures'), ouverturesMax: OUVERTURES_MAX, ouvertureBornes: OUVERTURE_BORNES, appareils: placementsDe(f.pieces) }; return f.lisible ? r : { ...r, lisible: false, motif: VOLUMES_ILLISIBLE }; }],
-  // {room, l, p, h} (metres) : dimensions de la piece
+  ['GET', '/api/volumes', async () => { const f = lireParPiece('pieces-volume.json'), r = { volumes: volumes(f.pieces), defaut: VOLUME_DEFAUT, bornes: VOLUME_BORNES, meubles: listesDe(f.pieces, 'meubles'), meublesMax: MEUBLES_MAX, meubleBornes: MEUBLE_BORNES, ouvertures: listesDe(f.pieces, 'ouvertures'), ouverturesMax: OUVERTURES_MAX, ouvertureBornes: OUVERTURE_BORNES, appareils: placementsDe(f.pieces), nords: nords(f.pieces) }; return f.lisible ? r : { ...r, lisible: false, motif: VOLUMES_ILLISIBLE }; }],
+  // {room, l?, p?, h?} (metres) : dimensions changees de la piece, les autres gardees ; {room, nord} : son orientation seule (null : retiree)
   ['POST', '/api/volumes', async (c) => {
-    const body = await c.corps(), room = body.room, d = dimensions(body);
+    const body = await c.corps(), room = body.room;
     if (typeof room !== 'string' || !cleOk(room)) throw new HttpError(400, 'Pièce invalide.');
-    if (!d) throw new HttpError(400, 'Dimensions invalides : longueur et largeur de 1 à 20 m, hauteur de 1,8 à 6 m.');
-    const f = lireParPiece('pieces-volume.json');
+    if (body.nord !== undefined && body.nord !== null && !nordOk(body.nord)) throw new HttpError(400, 'Orientation invalide : de 0 à 359 degrés.');
+    const f = lireParPiece('pieces-volume.json'), lues = volumes(f.pieces), n = Object.fromEntries(['l', 'p', 'h'].filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
+    const d = Object.keys(n).length ? dimensions({ ...(Object.hasOwn(lues, room) ? lues[room] : VOLUME_DEFAUT), ...n }) : null;
+    if (!d && (Object.keys(n).length || body.nord === undefined)) throw new HttpError(400, 'Dimensions invalides : longueur et largeur de 1 à 20 m, hauteur de 1,8 à 6 m.');
     if (!f.lisible) throw new HttpError(409, VOLUMES_ILLISIBLE);
     if (!Object.hasOwn(f.pieces, room) && Object.keys(f.pieces).length >= 50) throw new HttpError(400, 'Trop de pièces.');
-    f.pieces[room] = { ...f.pieces[room], ...d };
-    ecrireJson('pieces-volume.json', { v: 1, pieces: f.pieces });
-    return { volumes: volumes(f.pieces) };
+    const { nord: avant, ...reste } = f.pieces[room] || {}, nord = body.nord === undefined ? avant : body.nord;
+    garder(f.pieces, room, { ...reste, ...d, ...(nord === null || nord === undefined ? {} : { nord }) });
+    return { volumes: volumes(f.pieces), nords: nords(f.pieces) };
   }, { droit: 'admin' }],
-  ['POST', '/api/meubles', posterListe('meubles'), { droit: 'admin' }],
-  ['POST', '/api/ouvertures', posterListe('ouvertures'), { droit: 'admin' }],
+  ['POST', '/api/meubles', posterElement('meubles'), { droit: 'admin' }],
+  ['POST', '/api/ouvertures', posterElement('ouvertures'), { droit: 'admin' }],
   // {room, appareils: {id: {z?, hors?} | null}} : ces appareils seulement, chacun remplace
   ['POST', '/api/plan-appareils', async (c) => {
     const body = await c.corps(), room = body.room;

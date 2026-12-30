@@ -58,7 +58,7 @@ export function portier(d) {
         req.client = d.authentifier(req.headers.cookie);
         req.role = req.client ? (req.client.role === 'admin' ? 'admin' : 'usage') : null;
         if (!req.client && !libre(req, url.pathname)) {
-          if ((req.method === 'GET' || req.method === 'HEAD') && (url.pathname === '/' || url.pathname.endsWith('.html'))) { res.writeHead(302, { Location: '/appairage.html', 'Cache-Control': 'no-store' }); return res.end(); }
+          if ((req.method === 'GET' || req.method === 'HEAD') && (url.pathname === '/' || url.pathname.endsWith('.html'))) { const retire = /(?:^|;)\s*domowa=/.test(String(req.headers.cookie || '')); res.writeHead(302, { Location: '/appairage.html' + (retire ? '?retire=1' : ''), 'Cache-Control': 'no-store' }); return res.end(); }
           throw new HttpError(401, 'Appareil non autorisé.');
         }
       }

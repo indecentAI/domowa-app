@@ -141,15 +141,57 @@
     });
     return r;
   }
+  // Pièce (étape audit-suite) : « Autres » par défaut, ou la pièce déjà donnée à l'appareil ; liste lue une fois à l'ouverture de l'étape, champ rempli sur place (la saisie du nom n'est
+  // pas interrompue). Un appareil sans élément rangeable (mesures seules d'un Shelly) : pas de champ
+  function choixPiece() {
+    const l = el("label", "hb-lab aj-piece", "Pièce"), s = el("select", "hb-in");
+    const remplir = () => {
+      const p = A && A.pieces; s.replaceChildren();
+      [{ id: "", nom: "Autres (par défaut)" }].concat((p && p.liste) || []).forEach((x) => { const o = el("option", "", x.nom); o.value = x.id; s.appendChild(o); });
+      s.value = (A && A.piece) || ""; s.disabled = !p || A.occupe; l.hidden = !!p && !p.ids.length;
+    };
+    s.onchange = () => { A.piece = s.value || null; };
+    l.appendChild(s); remplir();
+    if (!A.pieces && !A.lecture) {
+      const moi = A, id = A.ajoute.equipement; A.lecture = true;
+      APP.api("GET", "/api/equipements?frais=1", null, (e1, eq) => APP.api("GET", "/api/pieces", null, (e2, d) => {
+        if (A !== moi) return;
+        const e = ((!e1 && eq && eq.equipements) || []).find((x) => x.id === id), els = (e && e.elements) || (A.ajoute.sorties || []).map((x) => x.element);
+        const ind = ((!e2 && d && d.independants) || []).filter((x) => els.indexOf(x.id) >= 0);
+        A.pieces = { liste: piecesDe(d), ids: ind.map((x) => x.id) };
+        A.piece = A.pieceInitiale = (ind[0] && ind[0].piece && ind[0].piece.id) || null;
+        if (A.remplir) A.remplir();
+      }));
+    }
+    A.remplir = remplir;
+    return l;
+  }
+  function piecesDe(d) {
+    const c = d && d.cibles && d.cibles[0];
+    return ((c && !c.panne && c.pieces) || []).concat((d && d.locales) || []).map((p) => ({ id: p.id, nom: p.nom })).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+  }
+  // Rangement (contrat « Pièces ») : /modifier attend la liste entière des indépendants de la pièce, relue juste avant ; « Autres » : retiré de sa pièce d'origine
+  function rangerPiece(fn) {
+    const ids = A.pieces.ids, cible = A.piece || A.pieceInitiale, entre = !!A.piece;
+    APP.api("GET", "/api/pieces", null, (err, d) => {
+      if (err) { fn(err); return; }
+      const c = d.cibles && d.cibles[0], p = piecesDe(d).find((x) => x.id === cible);
+      if (!p) { fn("Pièce introuvable : la liste a changé."); return; }
+      const la = d.independants.filter((x) => x.piece && x.piece.id === cible && ids.indexOf(x.id) < 0).map((x) => x.id);
+      APP.api("POST", "/api/pieces/" + encodeURIComponent(cible) + "/modifier", { adapter: c ? c.adapter : undefined, nom: p.nom, locaux: entre ? la.concat(ids) : la }, fn);
+    });
+  }
   function terminer() {
     const d = A.ajoute, nom = A.nom.trim();
     const suite = [];
     if (nom && nom !== A.nomInitial) suite.push((fn) => APP.api("POST", "/api/equipements/" + encodeURIComponent(d.equipement) + "/nom", { nom }, fn));
     (d.sorties || []).forEach((s) => { if (A.usages[s.element] !== (s.usage || "appareil")) suite.push((fn) => APP.api("POST", "/api/ajout/usage", { equipement: d.equipement, element: s.element, usage: A.usages[s.element] }, fn)); });
+    const range = A.pieces && A.pieces.ids.length && A.piece !== A.pieceInitiale, ou = range && A.piece ? (A.pieces.liste.find((x) => x.id === A.piece) || {}).nom : "";
+    if (range) suite.push(rangerPiece);
     A.occupe = true; A.erreur = ""; rendreA();
     const pas = (i) => {
       if (!A) return;
-      if (i >= suite.length) { A.occupe = false; fermerA(); rafraichir(); APP.banner("Appareil ajouté.", "ok"); return; }
+      if (i >= suite.length) { A.occupe = false; fermerA(); rafraichir(); APP.banner(ou ? "Appareil ajouté et rangé dans « " + ou + " »." : "Appareil ajouté.", "ok"); return; }
       suite[i]((err) => { if (!A) return; if (err) { A.occupe = false; A.erreur = String(err); rendreA(); return; } pas(i + 1); });
     };
     pas(0);
@@ -209,12 +251,12 @@
       if (A.nomInitial === undefined) A.nomInitial = A.nom;
       const c = champ("Nom", "text", A.nom, (v) => { A.nom = v; }, {});
       c.i.maxLength = 60;
-      b.appendChild(c.l);
+      const np = el("div", "aj-nomp"); np.appendChild(c.l); np.appendChild(choixPiece()); b.appendChild(np); // côte à côte en paysage : tout tient à 1024x600
       (d.sorties || []).forEach((s) => {
         b.appendChild(el("div", "hb-lab", n > 1 ? "Usage : " + (s.nom || s.element) : "Usage"));
         b.appendChild(choixUsage(A.usages[s.element], (k) => { A.usages[s.element] = k; rendreA(); }));
       });
-      if (n) b.appendChild(el("div", "hb-note", "Lampe et Prise vont dans Tout OFF et les pièces ; Autre appareil n'est jamais coupé par Tout OFF. Pièce : Pièces › crayon de la pièce."));
+      if (n) b.appendChild(el("div", "hb-note", "Lampe et Prise vont dans Tout OFF et les pièces ; Autre appareil n'est jamais coupé par Tout OFF."));
       if (A.erreur) b.appendChild(APP.guide.echec(A.erreur, "hb-err", "ajout"));
       b.appendChild(bouton("b-main hb-large aj-terminer", A.occupe ? "Enregistrement…" : "Terminer", terminer));
     }
@@ -235,10 +277,10 @@
         });
       }));
     });
-    const fam = familles.find((f) => f.famille === eq.adapter), lib = (fam && fam.retrait) || "Retirer de Domowa";
-    const r = el("button", "b-small aj-retirer" + (armeRetrait === eq.id ? " arme" : ""), armeRetrait === eq.id ? "Confirmer : " + lib.toLowerCase() : lib);
+    const fam = familles.find((f) => f.famille === eq.adapter), lib = (fam && fam.retrait) || "Retirer de Domowa", confirmer = "Confirmer : " + lib.charAt(0).toLowerCase() + lib.slice(1);
+    const r = el("button", "b-small aj-retirer" + (armeRetrait === eq.id ? " arme" : ""), armeRetrait === eq.id ? confirmer : lib);
     r.onclick = () => {
-      if (armeRetrait !== eq.id) { armeRetrait = eq.id; clearTimeout(armeT); armeT = setTimeout(() => { armeRetrait = null; if (APP.equipements && APP.equipements.charger) APP.equipements.charger(); }, 8000); r.textContent = "Confirmer : " + lib.toLowerCase(); r.classList.add("arme"); return; }
+      if (armeRetrait !== eq.id) { armeRetrait = eq.id; clearTimeout(armeT); armeT = setTimeout(() => { armeRetrait = null; if (APP.equipements && APP.equipements.charger) APP.equipements.charger(); }, 8000); r.textContent = confirmer; r.classList.add("arme"); return; }
       armeRetrait = null; clearTimeout(armeT); r.disabled = true;
       APP.api("POST", "/api/ajout/retirer", { equipement: eq.id, confirm: true }, (err) => {
         if (err) { r.disabled = false; APP.banner(String(err), "err"); return; }

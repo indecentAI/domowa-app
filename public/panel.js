@@ -58,10 +58,13 @@
   // Commandes des equipements choisis (hors lampes et prises) : refaites si la selection ou leurs valeurs changent
   function equipements() {
     if (!zoneEq || !APP.selEquipements) return;
-    var l = APP.selEquipements(), s = JSON.stringify(l.map(function (e) { return [e.id, e.joignable, e.capacites, e.piece]; })); // piece : V2.5 étape ha-pieces (pastille)
+    // Une seule lampe ou prise choisie : bouton « Historique » (historique.js) sous ses réglages
+    var l = APP.selEquipements(), une = ids().length === 1 && !l.length ? APP.equipements.liste().find(function (e) { return (e.elements || []).indexOf(ids()[0]) >= 0; }) : null, hb = une && APP.historique ? APP.historique.bouton(une) : null;
+    var s = (hb ? une.id : "") + JSON.stringify(l.map(function (e) { return [e.id, e.joignable, e.capacites, e.piece, APP.cartes.pieceChauffage(e)]; })); // piece : V2.5 étape ha-pieces (pastille)
     if (s === sigEq) return;
     if (geste) { clearTimeout(retard); retard = setTimeout(equipements, 700); return; }
     sigEq = s; zoneEq.replaceChildren();
+    if (hb) zoneEq.appendChild(hb);
     l.forEach(function (eq) {
       var c = APP.equipements.commandes(eq, equipements);
       if (!c) return;

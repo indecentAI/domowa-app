@@ -101,14 +101,14 @@
     return n + (n > 1 ? " automatisations" : " automatisation") + (on < n ? " · " + on + " ON" : "");
   }
   APP.homeActions(() => {
-    const r = APP.homeFavoris({ nom: "Automatisations", compte: compte(), ouvrir: () => APP.nav.vue(VUE), favoris: [] });
+    const r = APP.homeFavoris({ nom: "Automatisations", compte: compte(), ouvrir: () => APP.nav.vue(VUE), vue: true, favoris: [] });
     r.carte.classList.add("au-hcarte");
     if (etat.regles.length) {
       r.carte.classList.add("au-avecn");
       const l = el("div", "au-hrow fondu-x");
       l.setAttribute("aria-label", "Automatisations");
       etat.regles.forEach((x) => { const c = el("span", "au-hn" + (x.actif === false ? " off" : remplie(x) ? " on" : ""), x.nom); c.title = x.nom + (x.actif === false ? " : OFF" : remplie(x) ? " : Actif" : ""); l.appendChild(c); });
-      l.onclick = () => APP.nav.vue(VUE);
+      l.onclick = () => r.carte.click();
       r.w.appendChild(l);
     }
     return r.w;

@@ -215,7 +215,7 @@
     let t = "Pièce « " + d.piece.nom + " » créée " + (d.piece.locale ? APP.lieu("sur cet appareil (pièce locale)") : "dans le hub") + (d.confirmee ? "" : " (confirmée après vérification)") + ". ";
     if (!d.piece.locale) t += d.deplaces.length ? d.deplaces.length + " appareil" + s(d.deplaces.length) + " déplacé" + s(d.deplaces.length) + (d.echecs.length ? " : " + d.deplaces.map((a) => a.nom).join(", ") : "") + ". " : "Aucun appareil déplacé. ";
     if (r.length) t += r.length + " appareil" + s(r.length) + (c.locale ? "" : " indépendant" + s(r.length)) + " rangé" + s(r.length) + ".";
-    else if (d.piece.locale) t += "Pièce vide : ajoutez-y des appareils avec son crayon (accueil ou écran Pièces)."; // V2.5 étape piece-vide
+    else if (d.piece.locale) t += "Pièce vide : elle apparaîtra sur l'accueil avec son premier appareil. Pour en ajouter : son crayon dans l'écran Pièces."; // V2.5 étape piece-vide
     box.appendChild(el("div", "hb-ok", t));
     if (d.echecs.length) {
       box.appendChild(el("div", "hb-err", "Non déplacé" + s(d.echecs.length) + " : " + d.echecs.map((a) => a.nom + " (" + String(a.motif).replace(/\.$/, "") + ")").join(", ") +

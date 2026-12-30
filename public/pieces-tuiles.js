@@ -550,7 +550,7 @@
       if (x.absent) return [cle(x.b), 0];
       if (x.widget) return [cle(x.b), APP.meteo ? APP.meteo.signature() : ""];
       const d = (x.eq.elements || []).map(appareil).filter(Boolean).map((a) => [a.isOn, a.level, a.reachable, a.hue, a.sat, a.temp, a.colorMode]);
-      return [cle(x.b), x.eq.nom, x.eq.joignable, x.eq.capacites, x.eq.piece, d];
+      return [cle(x.b), x.eq.nom, x.eq.joignable, x.eq.capacites, x.eq.piece, d, APP.cartes.pieceChauffage(x.eq)];
     }));
   }
   function retirerInstances() { instances.forEach((R) => { if (APP.reglagesRetirer) APP.reglagesRetirer(R); }); instances = []; }

@@ -73,7 +73,7 @@
   function candidats() {
     const c = {}, md = APP.nav.model();
     const pose = (cle, nom, ic, groupe, aller) => { c[cle] = { cle, nom, ic, groupe, aller }; };
-    pose("home", "Accueil", IC.home, PRINC, () => APP.nav.home());
+    pose("home", "Accueil", IC.home, PRINC, () => APP.mouvement.fermer(() => APP.nav.home()));
     pose("appareils", "Appareils", IC.appareils, PRINC, () => APP.nav.vue("appareils"));
     pose("cameras", "Caméras", IC.cameras, PRINC, () => APP.nav.vue("cameras"));
     pose("pieces", "Pièces", IC.pieces, PRINC, () => APP.nav.vue("pieces"));
@@ -147,7 +147,7 @@
     fs.id = "fsTel"; fs.type = "button";
     const peindreFs = () => {
       const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
-      fs.innerHTML = SVG + (on ? FS_OFF : FS_ON) + "</svg>"; fs.appendChild(el("span", "tf-fs-nom", on ? "Quitter" : "Plein écran"));
+      fs.innerHTML = SVG + (on ? FS_OFF : FS_ON) + "</svg>";
       fs.setAttribute("aria-label", on ? "Quitter le plein écran" : "Plein écran"); fs.title = fs.getAttribute("aria-label");
     };
     fs.onclick = () => $("fsBtn").click();
@@ -250,12 +250,13 @@
 
   // Écran « Plus » : gestion et réglages (contenu de l'ancien menu « ⋯ », plus les fenêtres de gestion ; seul accès des deux versions depuis la V2.3 étape onglets-tablette)
   // Étape retour-fenetres (demande de l'utilisateur) : réglages de l'application et du serveur regroupés dans le sous-écran « Réglages » (vue reglages, rendue dans
-  // #viewPlus) : À propos (APK ; étape plus-reglages : ancien « Réglages de l'application »), Changer de serveur (APK ; étape changer-serveur), Serveur (V2.4, Admin), Mises à jour, Appareils visibles (V2.5, Admin), Clients autorisés (étape plus-reglages : ancien « Appareils autorisés »), Compte SmartThings, Simulateur (Météo : Plus › Gestion depuis l'étape meteo-gestion), Guide (étape guide-socle), Signaler un problème ; « ← Plus » en haut (écran précédent, comme le Retour d'Android).
+  // #viewPlus) : À propos (APK ; étape plus-reglages : ancien « Réglages de l'application »), Changer de serveur (APK, appareil Usage ; Admin : dans Serveur), Serveur (V2.4, Admin), Mises à jour, Appareils visibles (V2.5, Admin), Clients autorisés (étape plus-reglages : ancien « Appareils autorisés »), Compte SmartThings, Simulateur (Météo : Plus › Gestion depuis l'étape meteo-gestion), Guide (étape guide-socle), Signaler un problème ; « ← Plus » en haut (écran précédent, comme le Retour d'Android).
   // Étape plus-reglages (demande du 21/12) : lignes par ordre alphabétique (tri du français, majuscules et accents ignorés : « À propos » en tête)
   function lignesReglages(adm) {
     const L = [];
     if (APP.apk && APP.apk.present) L.push(ligne("À propos", null, () => APP.apk.reglages(), "tf-apk")); // V1.9 : APK seulement (réglages de l'application, caractéristiques en tête)
-    if (APP.apk && APP.apk.present) L.push(ligne("Changer de serveur", null, () => APP.apk.changer(false), "tf-changer")); // étape changer-serveur : APK seulement, tout rôle (réglage de cet appareil)
+    // Étapes changer-serveur et changer-dans-serveur (demande du 30/12) : APK ; dans l'écran « Serveur » (serveur.js), ici seulement pour un appareil Usage, qui n'a pas cet écran
+    if (APP.apk && APP.apk.present && !(adm && APP.serveur)) L.push(ligne("Changer de serveur", null, () => APP.apk.changer(false), "tf-changer"));
     if (adm && APP.serveur) L.push(ligne("Serveur", null, () => APP.serveur.ouvrir(), "tf-serveur")); // V2.4 étape serveur-etat : état, redémarrage, raccourcis (Admin)
     // V2.3 révision 3 (maj-unique) : « Mises à jour », serveur et application au même endroit ; appareil Usage : dans l'APK seulement (son application), serveur en lecture
     if (APP.maj && (adm || (APP.apk && APP.apk.present))) L.push(ligne("Mises à jour", APP.maj.dispo() ? "●" : null, () => APP.maj.ouvrir(), "tf-maj"));
@@ -289,9 +290,11 @@
     const box = $("viewPlus");
     box.replaceChildren();
     if (APP.view === "reglages") { rendreReglages(box); return; }
-    const l = el("div", "tf-liste"), adm = APP.admin(); // V2.3 étape droits : appareil Usage, gestion et réglages communs masqués (Clients autorisés en lecture seule)
+    // Étape audit-fin (demande du 30/12) : deux colonnes sur tablette en paysage (.tf-deux) ; ailleurs, une seule liste dans le même ordre
+    const deux = el("div", "tf-liste tf-deux"), g = el("div", "tf-col"), d = el("div", "tf-col"), adm = APP.admin(); let l = g; // V2.3 étape droits : appareil Usage, gestion et réglages communs masqués (Clients autorisés en lecture seule)
     // Étape plus-reglages (demande du 21/12) : « Réglages » (sous-écran) en première ligne, hors rubrique, avec son icône ; point de mise à jour repris de sa ligne « Mises à jour »
     const lr = lignesReglages(adm);
+    if (lr.length || manquants().length) l.appendChild(el("div", "tf-sec tf-sec-deux", "Maison")); // titre des deux colonnes seulement
     if (lr.length) {
       const b = ligne("Réglages", lr.some((x) => x.classList.contains("tf-maj") && /●/.test(x.textContent)) ? "●" : null, () => APP.nav.vue("reglages"), "tf-reglages");
       l.appendChild(avecIcone(b, IC.reglages));
@@ -299,7 +302,7 @@
     // Étape plus-raccourcis (demande de l'utilisateur) : en tête, sans titre, les rubriques principales absentes de la barre (manquants())
     const c = candidats();
     manquants().forEach((k) => l.appendChild(avecIcone(ligne(c[k].nom, null, c[k].aller, "tf-racc"), c[k].ic))); // icône de l'onglet
-    l.appendChild(el("div", "tf-sec", "Gestion"));
+    if (adm) l.appendChild(el("div", "tf-sec", "Gestion"));
     // Étape plus-ecrans : plus de ligne « Pièces » ici (doublon) : un seul écran Pièces (onglet, ou raccourci en tête de cet écran), crayon de chaque pièce = fenêtre « Pièces »
     // Étape plus-ordre (demande du 18/12) : lignes de chaque rubrique (Gestion, Écran) par ordre alphabétique ; étape plus-icones (demande du 28/12) : une icône à chaque ligne de Gestion
     const gestion = (nom, ic, fn, cls) => l.appendChild(avecIcone(ligne(nom, null, fn, cls), ic));
@@ -308,6 +311,7 @@
     if (adm && APP.hubs) gestion("Hubs", IC.hubs, () => APP.hubs.ouvrir());
     if (adm && APP.meteo) gestion("Météo", IC.meteo, () => APP.meteo.reglages(), "tf-meteo"); // étape meteo-gestion (demande du 18/12 : sortie de Réglages) : sources, villes et favoris (Admin)
     if (adm && APP.transports) gestion("Transports", IC.transports, () => APP.transports.reglages(), "tf-transports"); // étape transports-widget : réseaux et arrêts suivis (Admin)
+    l = d;
     l.appendChild(el("div", "tf-sec", "Écran"));
     // Étape barre-etat (demande du 22/12) : heure, réseau et batterie d'Android en portrait ; APK qui sait le faire seulement, réglage propre à cet appareil, tout rôle
     if (APP.apk && APP.apk.barre && APP.apk.barre.capable) {
@@ -329,7 +333,7 @@
     if (APP.guide) { const b = el("button", "b-small gd-lien tf-affaide", "En savoir plus ›"); b.onclick = () => APP.guide.ouvrir("affichage"); l.appendChild(b); }
     l.appendChild(el("div", "tf-sec", "Thème")); // V2.2 étape 6 ; étape 10 : choix et personnalisation dans la fenêtre « Thèmes »
     l.appendChild(ligne("Thème", APP.theme.nom(), () => APP.themes.ouvrir(), "tf-theme"));
-    box.appendChild(l);
+    deux.appendChild(g); deux.appendChild(d); box.appendChild(deux);
   }
 
   // Écran « Barre d'onglets » (étape barre-onglets, demande de l'utilisateur ; étape plus-ecrans : écran, flèche en tête ; APP.stCompte.fenetre, cadre unique APP.cadre,

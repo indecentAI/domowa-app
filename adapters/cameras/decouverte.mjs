@@ -152,7 +152,7 @@ export function entetesSsdp(message) {
 // recevoir(entetes, adresse) a chaque reponse ; rend fermer(). Erreur levee seulement sans aucune interface ; une interface qui refuse la multidiffusion est sautee.
 export function chercherSsdp(recevoir, vers = SSDP) {
   const adresses = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
-  if (!adresses.length) throw new Error('aucune interface reseau');
+  if (!adresses.length) throw new Error('aucune interface réseau');
   const demande = Buffer.from(['M-SEARCH * HTTP/1.1', 'HOST: ' + SSDP.adresse + ':' + SSDP.port, 'ST: ssdp:all', 'MAN: "ssdp:discover"', 'MX: 3', '', ''].join('\r\n'));
   const sockets = adresses.map((adresse) => {
     const s = dgram.createSocket('udp4');

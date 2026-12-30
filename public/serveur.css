@@ -11,6 +11,7 @@
 .sv-note{margin:6px 2px 0}
 .sv-liens{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sv-lien{margin:0;padding:0 10px;white-space:normal;line-height:1.2}
+.sv-changer{grid-column:1/-1}
 .sv-rang{margin-top:10px;grid-template-columns:repeat(3,1fr)}
 .sv-attente{margin:10px 0 14px}
 /* V2.4 étape serveur-sauvegardes : vue « Sauvegardes » (liste qui défile dans son cadre, la fenêtre jamais) */

@@ -3,9 +3,8 @@
    paysage : rail à gauche, en-tête masqué, Tout OFF en bas du rail, état des hubs en haut du rail), marges de l'encoche et de la barre de gestes (safe-area : seule prise en compte de l'encoche,
    l'APK ne pose plus de marge native depuis l'étape encoche ; étape barre-etat : en haut, le plus grand de l'encoche et de --barre-etat, posée par apk.js ; paysage : rail à gauche, contenu à droite) ; feuille de réglages : smartphone seulement (.tel). */
 #alloffRail{display:none}
-/* Étape plein-ecran (tel.js, #fsTel, hors de l'APK) : portrait, icône ronde de 44 px (hauteur de Tout OFF : en-tête inchangé) à gauche de Tout OFF dans l'en-tête ; paysage, texte au-dessus de Tout OFF dans le rail, masqué si le rail est trop court (téléphone en paysage : Tout OFF reste visible) */
+/* Étape plein-ecran (tel.js, #fsTel, hors de l'APK) : portrait, icône ronde de 44 px (hauteur de Tout OFF : en-tête inchangé) à gauche de Tout OFF dans l'en-tête ; paysage, icône seule et sans fond au-dessus de Tout OFF dans le rail (étape audit-fin : Tout OFF ressort seul), masqué si le rail est trop court (téléphone en paysage : Tout OFF reste visible) */
 .tf-fs{width:44px;height:44px}
-.tf-fs-nom{display:none}
 /* Menu latéral, Accueil et menu « ⋯ » de l'ancien en-tête de la tablette : remplacés par les onglets et l'écran Plus (heure de lecture : ligne Actualiser) */
 #menuBtn,#homeBtn,#plusBtn,#stamp,#plusMenu,#menu,#scrim{display:none}
 .onglets{display:flex;flex:none;align-items:stretch;gap:2px;padding:4px calc(4px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left));background:linear-gradient(180deg,var(--surface-9),var(--surface-7-c));border-top:1px solid var(--ligne-a14);box-shadow:0 -4px 14px var(--ombre-a40);position:relative;z-index:2}
@@ -19,7 +18,16 @@
 /* Écrans « Appareils » et « Plus » : liste de lignes de 56 px, défilement vertical dans la vue */
 .tf-vue{flex-direction:column;align-items:stretch;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px calc(12px + env(safe-area-inset-right)) 24px calc(12px + env(safe-area-inset-left))}
 .tf-liste{display:flex;flex-direction:column;gap:8px;width:100%;max-width:640px;margin:0 auto}
+.tf-col{display:contents}
 .tf-sec{margin:12px 6px 2px;text-transform:uppercase;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
+.tf-sec-deux{display:none} /* étape audit-fin : écran Plus en deux colonnes, tablette en paysage seulement (téléphone couché : une liste) */
+@media (orientation:landscape) and (min-width:900px) and (min-height:480px){
+ .tf-deux{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start;max-width:1120px}
+ .tf-deux .tf-col{display:flex;flex-direction:column;gap:8px}
+ .tf-deux .tf-sec-deux{display:block}
+ .tf-vue:has(.tf-deux){padding-bottom:12px}
+ .tf-deux .tf-sec:first-child{margin-top:0}
+}
 .tf-ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:56px;padding:0 18px;border-radius:16px;background:var(--bouton);border:1px solid transparent;color:var(--text);font-size:17px;font-weight:500;text-align:left}
 .tf-ligne:active{border-color:var(--sel)}
 .tf-avecic{justify-content:flex-start} /* ligne avec icône : icône, puis le nom (Réglages, raccourcis ; étape plus-icones : Gestion ; étape pieces-icones : écran Pièces) */
@@ -65,10 +73,8 @@
  /* État des hubs (#status, tel.js) en haut du rail : pastille sur deux lignes au plus */
  .onglets .status{flex:none;margin:0 0 4px;padding:7px 2px;white-space:normal;text-align:center;font-size:12px;line-height:15px;min-height:44px;box-sizing:border-box}
  /* Étape accueil-etat : Plein écran et Tout OFF en bas du rail, à l'écart des onglets */
- .onglets .tf-fs{width:auto;height:auto;min-height:48px;margin:auto 0 0;padding:4px 2px;border-radius:14px;font-size:12px;line-height:15px;color:var(--text)}
- .onglets .tf-fs svg{display:none}
+ .onglets .tf-fs{width:44px;height:44px;margin:auto auto 0;padding:0;background:transparent;box-shadow:none;color:var(--texte-60)}
  .onglets .tf-fs~#alloffRail{margin-top:6px}
- .onglets .tf-fs-nom{display:block;white-space:normal;text-align:center}
  #alloffRail{display:flex;flex:none;min-height:48px;margin-top:auto;font-size:13px;color:var(--alerte-74);background:var(--bouton-alerte);border:1px solid transparent}
  .banner{bottom:12px;left:calc(50% + 42px)}
  .view{padding-right:calc(12px + env(safe-area-inset-right))}

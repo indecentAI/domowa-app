@@ -113,14 +113,14 @@
   /** Dessin (texte SVG) d'un modèle m à sa place g (placer), dans l'état e */
   function dessin(cam, m, g, e) {
     const d = crayon(cam, g.o), t = g.tige > 0.02 ? d.ligne([[0, 0, m.h - 1], [0, 0, m.h + g.tige * 100 / g.o.s]], 0.8, "gris") : "", l = Math.max(m.l, 14);
-    return d.fin(t + (g.tablette ? d.box(-l * 0.6, -m.p / 2, -1.4, l * 1.2, m.p, 1.4, "bois") : "") + m.dessin(d, e));
+    return d.fin(t + (g.tablette ? d.box(-l * 0.6, -m.p / 2, -1.4, l * 1.2, m.p, 1.4, "socle") : "") + m.dessin(d, e));
   }
   /** Petit dessin d'un modèle, sur un pan de mur, un bout de sol ou sous le plafond : élément SVG de w x h */
   function vignette(m, w, h, e) {
     const mur = m.pose === "mur", q = 1.12, P = { l: m.l * q / 100, p: Math.max(m.p * (mur ? 1.02 : q), m.l * 0.12) / 100, h: m.h * (mur ? 1.16 : 1.04) / 100 }, cam = V.camera(P, V.VUE, w, h, { haut: 6, bas: 6, cote: 6 });
     const p = (l) => points(l.map((x) => cam.p(x[0], x[1], x[2]))), o = { x: P.l / 2, y: mur ? 0 : P.p / 2, z: mur ? (m.zc !== undefined ? m.zc / 100 * 1.12 : m.h * 0.07 / 100) : 0, r: 0, s: 1, pose: true };
     const fond = mur ? [[0, 0, 0], [P.l, 0, 0], [P.l, 0, P.h], [0, 0, P.h]] : m.pose === "plafond" ? null : [[0, 0, 0], [P.l, 0, 0], [P.l, P.p, 0], [0, P.p, 0]], n = V.svg("svg", { class: "vo-vignette", width: w, height: h, viewBox: "0 0 " + w + " " + h, "aria-hidden": "true" });
-    degrades(); n.innerHTML = (fond ? '<polygon class="' + (mur ? "vo-mur" : "vo-sol") + '" points="' + p(fond) + '"/>' : "") + m.dessin(crayon(cam, o), e);
+    degrades(); V.degrades(); n.innerHTML = (fond ? '<polygon class="' + (mur ? "vo-mur" : "vo-sol") + '" points="' + p(fond) + '"/>' : "") + m.dessin(crayon(cam, o), e);
     return n;
   }
   APP.formes = { rond, rr, reference, hauteur, placer, demi, coque, contour, dessin, vignette, degrades, auMilieu, echelle, PRES };

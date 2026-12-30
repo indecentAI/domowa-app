@@ -111,7 +111,8 @@
   }
   APP.vuePrecedente = precedente;
   window.addEventListener("popstate", function () {
-    if (APP.fermerDessus() || precedente()) garde();
+    if (APP.fermerDessus()) garde();
+    else if (pile.length > 1) { garde(); APP.mouvement.fermer(precedente); }
   });
   pile.push(ici());
   try { window.history.replaceState({ dw: 0 }, ""); } catch (e) {}

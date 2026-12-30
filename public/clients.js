@@ -69,7 +69,7 @@
     occupe = true; erreur = ""; info = ""; rendre();
     APP.api("POST", "/api/clients/" + c.id + "/revoquer", { confirm: true }, (err, r) => {
       occupe = false;
-      if (err) erreur = err; else { if (r) d = r; info = "« " + c.nom + " » n'est plus autorisé."; if (c.courant) { window.location.replace("/appairage.html"); return; } }
+      if (err) erreur = err; else { if (r) d = r; info = "« " + c.nom + " » n'est plus autorisé."; if (c.courant) { window.location.replace("/appairage.html?retire=1"); return; } }
       rendre();
     });
   }

@@ -4,18 +4,20 @@
 (function () {
   "use strict";
   const V = APP.volume, borne = (v, a, b) => Math.max(a, Math.min(b, v)), CENT = 100;
-  // Boîtes d'un meuble : [x, y, z, dx, dy, dz, matière, façade?, dessus?] dans son repère (centre au sol, dos vers y négatif) ; façade : [u0, z0, u1, z1, classe] sur la face avant ; dessus : [x0, y0, x1, y1, classe]
+  // Maquette d'une seule teinte (étape maquette) : matière « linge » ou « coussin » : plus claire ; « tapis », « verre » ; les autres : la teinte courante. Boîtes d'un meuble : [x, y, z, dx, dy, dz, matière, façade?, dessus?, rayon?] dans son repère (centre au sol, dos vers y négatif) ; façade : [u0, z0, u1, z1, classe] sur la face avant ; dessus : [x0, y0, x1, y1, classe] ; rayon des coins (m), sinon d'office (ROND)
   const pieds = (l, p, h, e, r) => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => [i ? l / 2 - r - e : -l / 2 + r, j ? p / 2 - r - e : -p / 2 + r, 0, e, e, h, "bois"]);
   const portes = (l, z0, z1) => { const n = Math.max(2, Math.round(l / 0.6)), o = []; for (let i = 0; i < n; i++) o.push([-l / 2 + l * i / n + 0.02, z0, -l / 2 + l * (i + 1) / n - 0.02, z1, "vo-porte"]); return o; };
   const casiers = (x0, x1, z0, z1, cols, rangs, cls) => { const o = [], w = (x1 - x0) / cols, h = (z1 - z0) / rangs; for (let i = 0; i < cols; i++) for (let j = 0; j < rangs; j++) o.push([x0 + w * i + 0.02, z0 + h * j + 0.015, x0 + w * (i + 1) - 0.02, z0 + h * (j + 1) - 0.015, cls]); return o; };
   const creux = (x, y, l, p, m, cls) => { const g = Math.min(m, l / 6, p / 6); return [[x + g, y + g, x + l - g, y + p - g, cls]]; }; // bord de m mètres autour d'un dessus
   const buches = (l, z) => [[-0.5, 0, 0], [0.5 - 0.62, 0, 0], [-0.31, 1, 0]].map((q) => [l * q[0], z + q[1] * 0.08, l * (q[0] + 0.62), z + (q[1] + 1) * 0.08, "vo-buche"]);
-  function siege(l, p) {
-    const a = Math.min(0.18, l / 5), d = Math.min(0.22, p / 4), n = Math.max(1, Math.round((l - 2 * a) / 0.75)), c = (l - 2 * a) / n;
-    const o = [[-l / 2, -p / 2, 0.06, l, p, 0.3, "tissu"], [-l / 2, -p / 2, 0.36, l, d, 0.44, "tissu"], [-l / 2, -p / 2 + d, 0.36, a, p - d, 0.24, "tissu"], [l / 2 - a, -p / 2 + d, 0.36, a, p - d, 0.24, "tissu"]];
-    for (let i = 0; i < n; i++) o.push([-l / 2 + a + c * i, -p / 2 + d, 0.36, c, p - d, 0.1, "coussin"]);
+  function siege(l, p) { // sur pieds, coussins d'assise et de dossier
+    const a = Math.min(0.16, l / 5), d = Math.min(0.2, p / 4), n = Math.max(1, Math.round((l - 2 * a) / 0.85)), c = (l - 2 * a) / n, o = pieds(l, p, 0.12, 0.04, 0.08);
+    o.push([-l / 2, -p / 2, 0.12, l, p, 0.2, "tissu", null, null, 0.07], [-l / 2, -p / 2, 0.32, l, d, 0.42, "tissu", null, null, 0.08]);
+    [-l / 2, l / 2 - a].forEach((x) => o.push([x, -p / 2 + d, 0.32, a, p - d, 0.24, "tissu", null, null, 0.07]));
+    for (let i = 0; i < n; i++) { const x = -l / 2 + a + c * i, e = Math.min(0.12, (p - d) / 3); o.push([x + 0.01, -p / 2 + d + e, 0.32, c - 0.02, p - d - e, 0.13, "coussin", null, null, 0.07], [x + 0.02, -p / 2 + d, 0.42, c - 0.04, e + 0.02, 0.3, "coussin", null, null, 0.06]); }
     return o;
   }
+  const ROND = (dx, dy, dz, mat) => (mat === "linge" ? 0.04 : mat !== "verre" && dz < 0.09 && dx > 0.3 && dy > 0.3 ? 0.07 : 0); // linge, sanitaires ; plateaux de table
   // support : hauteur du dessus, où une TV se pose
   const CATALOGUE = {
     lit: { nom: "Lit", l: 1.6, p: 2, h: 1, boites: (l, p) => {
@@ -103,16 +105,16 @@
     return c ? Object.assign(m, viser(P, m, c[0], c[1], true)) : m;
   }
 
-  // Toutes les boîtes des meubles, dans le repère de la pièce : {i (rang du meuble), b: [x0, y0, z0, x1, y1, z1], mat, plaques: [{n: [nx, ny] | null (dessus), pts, cls}]}
+  // Toutes les boîtes des meubles, dans le repère de la pièce : {i (rang du meuble), b: [x0, y0, z0, x1, y1, z1], mat, rond: rayon des coins, plaques: [{n: [nx, ny] | null (dessus), pts, cls}]}
   function parties(P, liste) {
     const o = [];
     liste.forEach((m, i) => {
       const t = type(m); if (!t) return;
       const e = emprise(P, m), a = appui(P, liste, m), cx = e.x + e.w / 2, cy = e.y + e.d / 2, tour = (x, y) => tourner(x, y, m.r), pt = (x, y, z) => { const r = tour(x, y); return [cx + r[0], cy + r[1], a.z + z]; };
-      t.boites(e.l, e.p, a.mural, P.h).forEach(([x, y, z, dx, dy, dz, mat, facade, dessus]) => {
+      t.boites(e.l, e.p, a.mural, P.h).forEach(([x, y, z, dx, dy, dz, mat, facade, dessus, rond]) => {
         const u = pt(x, y, z), v = pt(x + dx, y + dy, z + dz), plaques = (facade || []).map((f) => ({ n: tour(0, 1), cls: f[4], pts: [[f[0], f[1]], [f[2], f[1]], [f[2], f[3]], [f[0], f[3]]].map((s) => pt(s[0], y + dy, z + s[1])) }));
         (dessus || []).forEach((f) => plaques.push({ n: null, cls: f[4], pts: [[f[0], f[1]], [f[2], f[1]], [f[2], f[3]], [f[0], f[3]]].map((s) => pt(s[0], s[1], z + dz)) }));
-        o.push({ i, mat, plaques, b: [Math.min(u[0], v[0]), Math.min(u[1], v[1]), u[2], Math.max(u[0], v[0]), Math.max(u[1], v[1]), v[2]] });
+        o.push({ i, mat, rond: mat === "tapis" ? 0 : rond || ROND(dx, dy, dz, mat), plaques, b: [Math.min(u[0], v[0]), Math.min(u[1], v[1]), u[2], Math.max(u[0], v[0]), Math.max(u[1], v[1]), v[2]] });
       });
     });
     return o;
@@ -131,34 +133,80 @@
     tri.forEach((x, i) => poser(i));
     return sortie;
   }
-  let memoire = { cle: "", l: [] };
+  // Faces d'une boîte : [{n: normale [x, y, z], pts, c: centre, cls, d: dégradé de volume.js}], dessus en dernier ; coins arrondis : pans verticaux, nuancés de la face avant au côté
+  const PANS = 2; // par coin
+  function faces(k) {
+    const [x0, y0, z0, x1, y1, z1] = k.b, s = k.mat === "linge" || k.mat === "coussin" ? "c" : "n", z = (z0 + z1) / 2, r = Math.min(k.rond, (x1 - x0) / 2.01, (y1 - y0) / 2.01), l = [], tour = [];
+    if (r > 0.02) [[x1 - r, y1 - r], [x0 + r, y1 - r], [x0 + r, y0 + r], [x1 - r, y0 + r]].forEach(([a, b], q) => { for (let i = 0; i <= PANS; i++) { const t = Math.PI / 2 * (q + i / PANS); tour.push([a + r * Math.cos(t), b + r * Math.sin(t)]); } });
+    else tour.push([x1, y0], [x1, y1], [x0, y1], [x0, y0]);
+    if (z1 - z0 > 0.015) tour.forEach((a, i) => {
+      const b = tour[(i + 1) % tour.length], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 1e-4) return;
+      const n = [dy / L, -dx / L, 0], o = Math.round(4 * n[1] * n[1]);
+      l.push({ n, pts: [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z], cls: r > 0.02 ? "vo-pan" : o ? "vo-f1" : "vo-f2", d: s + o });
+    });
+    l.push({ n: [0, 0, 1], pts: tour.map((a) => [a[0], a[1], z1]), c: [(x0 + x1) / 2, (y0 + y1) / 2, z1], cls: "vo-f0", d: s + "t" });
+    return l;
+  }
+  // Lumière des lampes ON reçue par une face : plus forte de près et de face ; la maquette s'éclaircit dans sa teinte (seuls les appareils ont une couleur)
+  function eclat(lampes, f) {
+    let s = 0; lampes.forEach((h) => { const d = [h.x - f.c[0], h.y - f.c[1], h.z - f.c[2]], D2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], k = Math.max(0, (d[0] * f.n[0] + d[1] * f.n[1] + d[2] * f.n[2]) / (Math.sqrt(D2) || 0.1)); s += h.force * (0.25 + 0.75 * k) / (1 + D2 / 2.2); });
+    return Math.min(0.3, s * 0.5);
+  }
+  // Tout ce qui ne dépend pas de l'angle de vue est gardé (boîtes, faces, lumière de chaque face, ordre par quart de tour) : la pièce tourne sans rien recalculer que des projections
+  let memoire = { cle: "", l: [], ordre: {} };
   /** Meubles dessinés : un <g class="vo-meuble" data-meuble=rang> par boîte, du fond vers l'avant ; choisi : rang du meuble choisi (mode Organiser) ; autres (étape formes-3d) : appareils en 3D
-      [{b (boîte), noeud (élément SVG)}] dessinés à leur rang parmi les meubles ; couvert : posé sur ceux dont un meuble cache le milieu */
-  function dessiner(P, cam, liste, choisi, autres) {
-    const sx = cam.vers(1, 0) >= 0 ? 1 : -1, sy = cam.vers(0, 1) >= 0 ? 1 : -1, A = autres || [], cle = JSON.stringify([P, liste, sx, sy, A.map((a) => a.b)]);
-    if (memoire.cle !== cle) memoire = { cle, l: ordonner(parties(P, liste).concat(A.map((a, i) => ({ autre: i, b: a.b }))), sx, sy) };
-    const pts = (l) => l.map((q) => cam.p(q[0], q[1], q[2]).map((v) => v.toFixed(1)).join(",")).join(" "), face = (cls, l) => V.svg("polygon", { class: cls, points: pts(l) });
+      [{b (boîte), noeud (élément SVG)}] dessinés à leur rang parmi les meubles ; couvert : posé sur ceux dont un meuble cache le milieu ; halos : lampes ON (volume.js) ; rais : lumière du jour (rayons.js) */
+  function dessiner(P, cam, liste, choisi, autres, halos, rais) {
+    const sx = cam.vers(1, 0) >= 0 ? 1 : -1, sy = cam.vers(0, 1) >= 0 ? 1 : -1, A = autres || [], cle = JSON.stringify([P, liste, A.map((a) => a.b)]), lampes = (halos || []).filter((h) => !h.part), lum = JSON.stringify(lampes.map((h) => [h.x, h.y, h.z, h.force]));
+    if (memoire.cle !== cle) memoire = { cle, l: parties(P, liste).concat(A.map((a, i) => ({ autre: i, b: a.b }))), ordre: {} };
+    const q4 = sx + "," + sy, ordre = memoire.ordre[q4] || (memoire.ordre[q4] = ordonner(memoire.l, sx, sy));
+    const pts = (l) => l.map((q) => { const e = cam.p(q[0], q[1], q[2]); return e[0].toFixed(1) + "," + e[1].toFixed(1); }).join(" ");
     const passes = [], cadre = (b) => { const X = [], Y = []; for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) { const q = cam.p(x, y, z); X.push(q[0]); Y.push(q[1]); } return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
-    return memoire.l.map((k) => {
-      if (k.autre !== undefined) { const a = A[k.autre], c = cadre(a.b); a.couvert = false; passes.push([a, (c[0] + c[2]) / 2, (c[1] + c[3]) / 2]); return a.noeud; }
+    // Lumière d'une boîte : ses faces d'une même force (par pas de 10 %) en un seul tracé ; un pied n'en a pas : trop fin pour que cela se voie
+    let voiles = {}, k = null, n = 0;
+    const voile = (cls, o, p) => { const q = Math.round(o * 10), c = cls + " " + q / 10; if (q) voiles[c] = (voiles[c] || "") + "M" + p + "Z"; };
+    // Élément suivant de la boîte k : celui du dessin précédent, dont seuls les attributs changés sont écrits
+    function trait(balise, a) {
+      let e = k.traits[n]; if (!e || e.balise !== balise) { const x = { balise, a: {}, n: V.svg(balise, {}) }; if (e) e.n.replaceWith(x.n); else k.g.appendChild(x.n); k.traits[n] = e = x; }
+      for (const c of ["class", "fill", "stroke", "fill-opacity", "points", "d"]) if (e.a[c] !== a[c]) { if (a[c] === undefined) e.n.removeAttribute(c); else e.n.setAttribute(c, a[c]); }
+      e.a = a; n++;
+    }
+    function face(f, simple) {
+      const p = pts(f.pts), u = "url(#vog-" + f.d + ")"; trait("polygon", { class: f.cls + (simple ? " vo-n" : ""), fill: simple ? undefined : u, stroke: !simple && f.cls === "vo-pan" ? u : undefined, points: p });
+      if (simple || k.fin) return;
+      if (f.lum !== lum) { f.lum = lum; f.eclat = eclat(lampes, f); }
+      voile("vo-eclat", f.eclat, p);
+      if (!rais) return;
+      if (f.rais !== rais) { f.rais = rais; f.lueur = rais.lueur(f.c, f.n); f.jour = rais.touche(f.pts, f.n); }
+      voile("vo-rayon", f.lueur, p);
+      f.jour.forEach((j) => j.l.forEach((l) => voile("vo-rayon", (0.42 + 0.45 * j.s) * rais.force, pts(l))));
+    }
+    return ordre.map((q0) => {
+      k = q0; n = 0; voiles = {};
+      if (k.autre !== undefined) { const a = A[k.autre], c = cadre(k.b); a.couvert = false; passes.push([a, (c[0] + c[2]) / 2, (c[1] + c[3]) / 2]); return a.noeud; }
       if (passes.length) { const c = cadre(k.b); passes.forEach((q) => { if (q[1] > c[0] && q[1] < c[2] && q[2] > c[1] && q[2] < c[3]) q[0].couvert = true; }); }
-      const [x0, y0, z0, x1, y1, z1] = k.b, y = sy > 0 ? y1 : y0, x = sx > 0 ? x1 : x0, f = [];
-      if (z1 - z0 > 0.015) {
-        if (Math.abs(cam.vers(0, 1)) > 0.01) f.push(face("vo-f1", [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]));
-        if (Math.abs(cam.vers(1, 0)) > 0.01) f.push(face("vo-f2", [[x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1]]));
-      }
-      f.push(face("vo-f0", [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]));
-      k.plaques.forEach((q) => { if (!q.n || cam.vers(q.n[0], q.n[1]) > 0.01) f.push(face(q.cls, q.pts)); });
+      const [x0, y0, z0, x1, y1, z1] = k.b, simple = k.mat === "tapis"; if (!k.faces) { k.faces = faces(k); k.fin = Math.max(x1 - x0, y1 - y0) < 0.1; k.traits = []; k.g = V.svg("g", { "data-meuble": k.i }); k.g.garde = true; }
+      k.faces.forEach((f) => { if (f.n[2] || cam.vers(f.n[0], f.n[1]) > 0.01) face(f, simple); });
+      k.plaques.forEach((q) => { if (!q.n || cam.vers(q.n[0], q.n[1]) > 0.01) trait("polygon", { class: q.cls + (TRAIT[q.cls] ? "" : " vo-n"), points: pts(q.pts) }); });
+      if (k.i === choisi) trait("polygon", { class: "vo-cerne", points: APP.rayons.enveloppe([].concat(...[z0, z1].map((z) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]])).map((q) => cam.p(q[0], q[1], q[2]))).map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" ") });
+      for (const c in voiles) { const [cls, o] = c.split(" "); trait("path", { class: cls, "fill-opacity": o, d: voiles[c] }); }
+      k.traits.splice(n).forEach((e) => e.n.remove());
       const c = z1 > 1.2 && cam.aplat < 0.99 && k.mat !== "verre" && cam.prof((x0 + x1) / 2, (y0 + y1) / 2) > 0; // haut et au premier plan : translucide, la pièce se voit derrière (sauf vue de dessus)
-      return V.svg("g", { class: "vo-meuble vo-" + k.mat + (c ? " vo-devant" : "") + (k.i === choisi ? " vo-choisi" : ""), "data-meuble": k.i }, f);
+      const cls = "vo-meuble vo-" + k.mat + (c ? " vo-devant" : "") + (k.i === choisi ? " vo-choisi" : ""); if (k.cls !== cls) k.g.setAttribute("class", k.cls = cls);
+      if (k.g.hasAttribute("transform")) k.g.removeAttribute("transform"); // glissement fini (meubles-edition.js)
+      return k.g;
     });
   }
+  const TRAIT = { "vo-porte": 1, "vo-lisere": 1 }; // plaques sans remplissage
+  // Boîtes qui font de l'ombre au soleil, et emprises qui en font au sol (ni tapis, ni TV accrochée ou posée)
+  const boites = (P, liste) => parties(P, liste).filter((k) => k.mat !== "tapis" && k.mat !== "verre").map((k) => k.b);
+  const emprises = (P, liste) => liste.filter((m) => type(m) && !type(m).plat && m.t !== "tv").map((m) => emprise(P, m));
   // Petit dessin d'un type, pour la fenêtre « Ajouter un meuble »
   function vignette(t, w, h) {
     const T = CATALOGUE[t], P = { l: T.l, p: T.p, h: T.h }, cam = V.camera(P, V.VUE, w, h, { haut: 4, bas: 4, cote: 4 }), garde = memoire;
-    const l = dessiner(Object.assign({}, P, { h: 2.5 }), cam, [{ t, x: 50, y: 50, r: 0, l: T.l, p: T.p }], null); memoire = garde;
+    V.degrades(); const l = dessiner(Object.assign({}, P, { h: 2.5 }), cam, [{ t, x: 50, y: 50, r: 0, l: T.l, p: T.p }], null); memoire = garde;
     return V.svg("svg", { class: "vo-vignette", width: w, height: h, viewBox: "0 0 " + w + " " + h, "aria-hidden": "true" }, l);
   }
-  APP.mobilier = { CATALOGUE, type, emprise, centre, viser, changer, support, appui, nouveau, parties, ordonner, dessiner, vignette };
+  APP.mobilier = { CATALOGUE, type, emprise, centre, viser, changer, support, appui, nouveau, parties, faces, ordonner, boites, emprises, dessiner, vignette };
 })();
 // FIN

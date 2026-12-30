@@ -51,13 +51,18 @@
     const g = liste.map((o, i) => {
       if (!type(o)) return null;
       const k = place(P, o), f = [], fen = o.t !== "porte", pf = o.t === "portefenetre";
-      if (cam.fond(o.m)) {
-        f.push(V.svg("polygon", { class: fen ? "vo-vitre" : "vo-battant", points: [[k.a, k.z0], [k.b, k.z0], [k.b, k.z1], [k.a, k.z1]].map((q) => xy(pt(o, q[0], q[1]))).join(" ") }));
-        const n = Math.max(1, Math.round((k.b - k.a) / 0.7)); let d = "";
-        for (let j = 1; fen && j < n; j++) { const t = k.a + (k.b - k.a) * j / n; d += "M" + xy(pt(o, t, k.z0)) + "L" + xy(pt(o, t, k.z1)); }
-        if (pf) { const z = Math.min(0.4, k.z1 / 4); d += "M" + xy(pt(o, k.a, z)) + "L" + xy(pt(o, k.b, z)); } // traverse basse : une porte vitrée, pas une fenêtre
-        if (d) f.push(V.svg("path", { class: "vo-croisee", d }));
-        if (!fen || pf) { const c = pt(o, (pf && n > 1 ? k.a + (k.b - k.a) * Math.ceil(n / 2) / n : k.b) - Math.min(0.12, (k.b - k.a) / 4), Math.min(1, k.z1 / 2)); f.push(V.svg("circle", { class: "vo-poignee", cx: c[0].toFixed(1), cy: c[1].toFixed(1), r: 2 })); }
+      if (cam.fond(o.m)) { // dans l'épaisseur du mur (étape maquette) : embrasure, appui, puis battant ou vitres au fond, coupés au bord de l'ouverture
+        const N = V.DEHORS[o.m], R = APP.rayons, E = 0.1, c = 0.06, q3 = (t, z, d) => { const s = V.surMur(P, o.m, t, z); return cam.p(s[0] + N[0] * d, s[1] + N[1] * d, z); }, carre = (a, b, z0, z1, d) => [q3(a, z0, d), q3(b, z0, d), q3(b, z1, d), q3(a, z1, d)], bord = R.direct(carre(k.a, k.b, k.z0, k.z1, 0));
+        const pose = (cls, l, a) => { const q = R.commun(R.direct(l), bord); if (q) f.push(V.svg("polygon", Object.assign({ class: cls, points: q.map(xy).join(" ") }, a))); };
+        pose("vo-embrasure vo-n", bord); pose("vo-appui vo-n", [q3(k.a, k.z0, 0), q3(k.b, k.z0, 0), q3(k.b, k.z0, E), q3(k.a, k.z0, E)]);
+        if (!fen) { pose("vo-battant vo-n", carre(k.a, k.b, k.z0, k.z1, E)); if (k.b - k.a > 0.4 && k.z1 > 0.6) pose("vo-panneau", carre(k.a + 0.12, k.b - 0.12, 0.15, k.z1 - 0.14, E)); }
+        const n = Math.max(1, Math.round((k.b - k.a) / 0.7)), l = (k.b - k.a) / n;
+        for (let j = 0; fen && j < n; j++) {
+          const a = k.a + l * j + (j ? c / 2 : c), b = k.a + l * (j + 1) - (j < n - 1 ? c / 2 : c), z0 = k.z0 + c, z1 = k.z1 - c, w = b - a, h = z1 - z0; if (w < 0.02 || h < 0.02) continue;
+          pose("vo-vitre vo-n", carre(a, b, z0, z1, E)); pose("vo-reflet", [q3(a + w * 0.15, z1, E), q3(a + w * 0.45, z1, E), q3(a + w * 0.05, z0 + h * 0.35, E), q3(a, z0 + h * 0.35, E), q3(a, z0 + h * 0.6, E)]);
+        }
+        if (!fen || pf) { const c2 = pt(o, (pf && n > 1 ? k.a + (k.b - k.a) * Math.ceil(n / 2) / n : k.b) - Math.min(0.12, (k.b - k.a) / 4), Math.min(1, k.z1 / 2)); f.push(V.svg("circle", { class: "vo-poignee vo-n", cx: c2[0].toFixed(1), cy: c2[1].toFixed(1), r: 2.2 })); }
+        if (i === choisi) f.push(V.svg("polygon", { class: "vo-cerne", points: bord.map(xy).join(" ") }));
       } else f.push(V.svg("path", { class: "vo-seuil" + (fen ? " vo-seuil-f" : ""), d: "M" + xy(pt(o, k.a, 0)) + "L" + xy(pt(o, k.b, 0)) }));
       return V.svg("g", { class: "vo-ouverture" + (i === choisi ? " vo-choisi" : ""), "data-ouverture": i }, f);
     }).filter(Boolean);
@@ -66,7 +71,7 @@
   // Petit dessin d'un type, sur un bout de mur, pour la fenêtre « Ajouter à la pièce »
   function vignette(t, w, h) {
     const T = CATALOGUE[t], P = { l: T.l + 0.8, p: 0.2, h: 2.4 }, cam = V.camera(P, V.VUE, w, h, { haut: 4, bas: 4, cote: 4 });
-    const mur = V.svg("polygon", { class: "vo-mur", points: [[0, 0], [P.l, 0], [P.l, P.h], [0, P.h]].map((q) => cam.p(q[0], 0, q[1]).map((v) => v.toFixed(1)).join(",")).join(" ") });
+    V.degrades(); const mur = V.svg("polygon", { class: "vo-mur", points: [[0, 0], [P.l, 0], [P.l, P.h], [0, P.h]].map((q) => cam.p(q[0], 0, q[1]).map((v) => v.toFixed(1)).join(",")).join(" ") });
     return V.svg("svg", { class: "vo-vignette", width: w, height: h, viewBox: "0 0 " + w + " " + h, "aria-hidden": "true" }, [mur, dessiner(P, cam, [{ t, m: 0, x: 50, l: T.l, h: T.h }], null)]);
   }
   APP.baies = { CATALOGUE, type, place, milieu, viser, changer, longer, nouveau, dessiner, vignette };

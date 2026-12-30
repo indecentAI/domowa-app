@@ -37,24 +37,43 @@ body.busy .tiles{pointer-events:none}
 .tiles.vol .bub{position:absolute;display:block;width:96px;height:0;margin:0 0 0 -48px}
 .tiles.vol .bubble{position:absolute;left:27px;top:-21px;background:var(--card)}
 .tiles.vol .bname,.tiles.vol .bpiece{position:absolute;left:0;right:0;margin:0;text-align:center;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;pointer-events:none}
-.tiles.vol .bname{bottom:25px;color:var(--text)}
-.tiles.vol .bpiece{top:23px;color:var(--text)} /* jamais atténuée : elle se lit aussi sur un meuble */
+.tiles.vol .bname{bottom:25px}
+.tiles.vol .bpiece{top:23px}
+/* jamais atténués : ils se lisent aussi sur un meuble ; thème clair, pièce sombre : sur une étiquette sombre (--vo-etiquette), hors de la pièce aussi */
+.tiles.vol .bname,.tiles.vol .bpiece,.tiles.vol .bub.sel .bname{color:var(--vo-encre)}
+.tiles.vol .bname,.tiles.vol .bpiece{width:fit-content;margin:0 auto;padding:1px 7px;border-radius:var(--r-etiquette);background:var(--vo-etiquette)}
+.tiles.vol .bub.choisie .bname{color:var(--vo-sel)}
+.tiles.tourne .bname,.tiles.tourne .bpiece{transition:opacity var(--t-ecran),visibility var(--t-ecran)} /* présentoir : un nom caché ou rendu en tournant s'efface, sans clignoter */
 /* Étape formes-3d (demande du 29/12) : modèle 3D dessiné dans le volume (formes.js) ; le bouton, transparent, est posé sur lui (--bl, --bh : demi-largeur et demi-hauteur, 22 à 60 px ; --dh : demi-hauteur du modèle) */
 .tiles.vol .bub.fo .bubble{left:calc(48px - var(--bl));top:calc(-1*var(--bh));width:calc(2*var(--bl));height:calc(2*var(--bh));border-color:transparent;border-radius:12px;background:none;box-shadow:none;opacity:1}
 .tiles.vol .bub.fo .bubble::after{inset:0;border-radius:12px}
+.tiles.vol .bub.fo .bubble:active{scale:none} /* bouton invisible : rétréci à l'appui, il perdait un appui sur son bord quand une autre forme est dessous */
 .bub.fo .bubble>*{display:none}
 .tiles.vol .bub.fo .bname{bottom:calc(var(--dh) + 3px)}
 .tiles.vol .bub.fo .bpiece{top:calc(var(--dh) + 1px)}
 .vo-svg{position:absolute;left:0;top:0;pointer-events:none;stroke-linejoin:round;stroke-linecap:round}
-.vo-sol{fill:var(--vo-sol);stroke:var(--vo-trait);stroke-width:1.2}
-.plat .vo-sol{stroke-width:3} /* vue 2D (étape vue-2d) : les murs sont le contour */
+.vo-sol{fill:var(--vo-sol)}
+.plat .vo-sol{stroke:var(--vo-trait);stroke-width:3} /* vue 2D (étape vue-2d) : les murs sont le contour */
 .vo-grille{fill:none;stroke:var(--vo-grille);stroke-width:1}
-.vo-mur{fill:var(--vo-mur);stroke:var(--vo-trait);stroke-width:1.2}
-.vo-mur.vo-mur-b{fill:var(--vo-mur-b)}
+/* Maquette d'une seule teinte (étape maquette, demandes du 30/12) : murs, meubles, portes et fenêtres dans la teinte du thème (--vo-teinte), mêlée au fond de la pièce dans la proportion --p (dégradés : volume.js, degrades) ;
+   seuls les appareils connectés ont une couleur (formes.css). .vo-n : aplat de niveau --p */
+.vo-mur{fill:url(#vog-w0);stroke:none}
+.vo-mur.vo-mur-b{fill:url(#vog-w1)}
+.vo-deg{stop-color:color-mix(in srgb,var(--vo-teinte) var(--p),var(--vo-fond))}
+.vo-noir{stop-color:var(--vo-noir)}
+.vo-n,.vo-coupe,.vo-about,.vo-plinthe,.vo-tranche{fill:color-mix(in srgb,var(--vo-teinte) var(--p,29%),var(--vo-fond))}
+.vo-coupe{--p:60%} /* tranche du haut des murs */
+.vo-plinthe{fill-opacity:.75}
 /* Pièce en lévitation au-dessus de son halo et de son ombre (demandes du 29/12) */
-.vo-tranche{fill:var(--vo-tranche);stroke:var(--vo-trait);stroke-width:1.2}
+.vo-tranche{--p:23%}
 .vo-halo{opacity:.52}
 .vo-lueur{stop-color:var(--vo-halo)}
+.vo-contact{fill:var(--vo-noir)} /* ombre des meubles au sol */
+/* Lumière du jour (rayons.js) : par les vitres, au sol, sur les murs et les meubles ; .vo-eclat : meuble éclairci par une lampe, dans la teinte de la maquette */
+.vo-rayon{fill:var(--vo-jour);stroke:none}
+.vo-soleil{stop-color:var(--vo-jour)}
+.vo-eclat{fill:var(--vo-eclat);stroke:none}
+.vo-devant .vo-rayon,.vo-devant .vo-eclat{opacity:.3}
 /* Étape lumiere (demande du 30/12) : la lumière d'une lampe (sol, murs, halo) monte à ON et descend à OFF ; reprise au bon moment par animation-delay (plan.js) */
 .vo-part{visibility:hidden}
 .vo-tiede{opacity:.12}
@@ -68,40 +87,56 @@ body.busy .tiles{pointer-events:none}
 @keyframes vo-descend{to{opacity:0}}
 @keyframes vo-tiedit{from{opacity:.52}}
 @keyframes vo-refroidit{from{opacity:.12}}
-.vo-ombre{fill:var(--vo-ombre);fill-opacity:.045}
+.vo-ombre{fill:var(--vo-ombre);opacity:var(--vo-ombre-force)}
 .vo-fil{stroke:var(--vo-fil);fill:var(--vo-fil)}
 .vo-fil line{stroke-width:1.2;stroke-dasharray:3 4}
 .vo-fil ellipse{stroke:none}
-.vo-fil.vo-sel{stroke:var(--sel);fill:var(--sel)}
-.vo-cote{fill:var(--text);font-size:13px}
-/* Étape meubles (demande du 29/12) : une boîte = un groupe de faces de la même matière (--m) : dessus, face avant ou arrière, côté ; mode Organiser : un meuble se touche et se glisse
-   (.vo-prise : rond transparent de 44 px à son milieu, sous les formes) */
-.vo-meuble{stroke:var(--vo-trait);stroke-width:.8}
-.vo-bois{--m:var(--vo-bois)}
-.vo-tissu{--m:var(--vo-tissu)}
-.vo-coussin{--m:var(--vo-coussin)}
-.vo-linge{--m:var(--vo-linge)}
-.vo-fonte{--m:var(--vo-fonte)}
-.vo-tapis{--m:var(--vo-tapis)}
-.vo-ouverture{stroke:var(--vo-trait);stroke-width:1}
-.vo-battant{fill:color-mix(in srgb,var(--vo-bois) 78%,var(--bg))}
-.vo-vitre{fill:var(--vo-vitre)}
-.vo-croisee{fill:none}
-.vo-poignee{fill:var(--vo-trait);stroke:none}
-.vo-seuil{fill:none;stroke:var(--vo-bois);stroke-width:5}
-.vo-seuil-f{stroke:var(--vo-vitre)}
-.vo-choisi .vo-seuil{stroke:var(--sel)}
-.vo-verre{--m:var(--vo-vitre);fill-opacity:.45}
-.vo-f0{fill:var(--m)}
-.vo-f1{fill:color-mix(in srgb,var(--m) 78%,var(--bg))}
-.vo-f2{fill:color-mix(in srgb,var(--m) 60%,var(--bg))}
-.vo-porte,.vo-lisere{fill:none}
-.vo-ecran{fill:var(--vo-ecran)}
-.vo-foyer{fill:var(--vo-mur-b)}
-.vo-buche{fill:var(--vo-bois)}
-.vo-creux{fill:color-mix(in srgb,var(--m) 42%,var(--bg))}
-.vo-devant{fill-opacity:.35}
-.vo-choisi{stroke:var(--sel);stroke-width:1.4}
+.vo-fil.vo-sel{stroke:var(--vo-sel);fill:var(--vo-sel)}
+.vo-cote{fill:var(--text);font-size:13px} /* hors de la pièce : sur la page */
+/* Étape meubles (demande du 29/12) : une boîte = un groupe de faces : dessus (.vo-f0), avant ou arrière (.vo-f1), côté (.vo-f2), pans d'un coin arrondi (.vo-pan) ; leurs dégradés sont choisis par meubles.js.
+   Mode Organiser : un meuble se touche et se glisse (.vo-prise : rond transparent de 44 px à son milieu, sous les formes) */
+.vo-meuble{stroke:color-mix(in srgb,color-mix(in srgb,var(--vo-teinte) 74%,var(--vo-fond)) 55%,transparent);stroke-width:.6}
+.vo-pan{stroke-width:.7}
+.vo-porte,.vo-lisere{fill:none;stroke:color-mix(in srgb,var(--vo-teinte) 22%,var(--vo-fond));stroke-width:.9}
+.vo-lisere{stroke:color-mix(in srgb,var(--vo-teinte) 29%,var(--vo-fond))}
+.vo-ecran{--p:11%;stroke:none}
+.vo-creux,.vo-foyer{--p:17%;stroke:none}
+.vo-buche{--p:45%}
+.vo-tapis .vo-f0{--p:21%;stroke:none}
+.vo-verre{fill-opacity:.3}
+.vo-devant{fill-opacity:.3}
+.vo-devant .vo-pan{stroke-opacity:0}
+.vo-cerne{fill:none;stroke:var(--vo-sel);stroke-width:1.4} /* meuble, porte ou fenêtre choisis */
+.vo-ouverture{stroke:none}
+.vo-appui{--p:60%}
+.vo-battant{--p:40%}
+.vo-vitre{--p:18%}
+.vo-jour .vo-vitre,.vo-jour .fo-vi{fill:var(--vo-jour);fill-opacity:var(--vo-jour-vitre)}
+.vo-reflet{fill:var(--vo-teinte);fill-opacity:.1}
+.vo-panneau{fill:none;stroke:color-mix(in srgb,var(--vo-teinte) 29%,var(--vo-fond));stroke-width:1}
+.vo-poignee{--p:60%}
+.vo-seuil{fill:none;stroke:color-mix(in srgb,var(--vo-teinte) 45%,var(--vo-fond));stroke-width:5}
+.vo-seuil-f{stroke:var(--vo-teinte)}
+.vo-choisi .vo-seuil{stroke:var(--vo-sel)}
+/* Boussole (soleil.js) : le plan de la pièce reste droit, la rose des vents tourne autour */
+.hb-panel.so-panel{width:420px}
+.so-aide,.so-dit{margin:0;font-size:15px;line-height:1.4}
+.so-aide{text-align:center}
+.so-cadran{width:min(260px,44vh,100%);aspect-ratio:1;margin:12px auto;border-radius:50%;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.so-cadran svg{display:block;width:100%;height:100%}
+.so-fond{fill:var(--vo-sol);stroke:var(--vo-trait)}
+.so-marques{fill:none;stroke:var(--vo-fil);stroke-width:1.5;stroke-linecap:round}
+.so-lettre{fill:var(--vo-encre);font-size:15px;text-anchor:middle;dominant-baseline:central}
+.so-n{font-size:18px;font-weight:600}
+.so-fleche{fill:var(--vo-accent)}
+.so-piece{fill:color-mix(in srgb,var(--vo-teinte) 17%,var(--vo-fond));stroke:var(--vo-teinte);stroke-width:1.5}
+.so-meuble{fill:color-mix(in srgb,var(--vo-teinte) 36%,var(--vo-fond))}
+.so-porte,.so-fenetre{fill:none;stroke:color-mix(in srgb,var(--vo-teinte) 45%,var(--vo-fond));stroke-width:4}
+.so-fenetre{stroke:var(--vo-encre)}
+.so-soleil{fill:var(--fo-ambre)}
+.so-pied{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.so-pied .b-small{margin:0}
+#voDegrades{position:absolute;width:0;height:0;overflow:hidden}
 .tiles.org .vo-meuble,.tiles.org .vo-ouverture{pointer-events:auto;cursor:move;touch-action:none}
 .vo-prise{position:absolute;width:44px;height:44px;min-height:0;margin:-22px 0 0 -22px;padding:0;border:0;border-radius:50%;background:none;cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
 .pl-dims .b-small,.pl-dims .b-danger{margin:0}

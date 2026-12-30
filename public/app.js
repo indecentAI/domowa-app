@@ -22,6 +22,10 @@ var APP = window.APP = {
     return t.replace(/\bde cet appareil\b/g, "du serveur").replace(/\bDe cet appareil\b/g, "Du serveur").replace(/\bcet appareil\b/g, "le serveur").replace(/\bCet appareil\b/g, "Le serveur");
   };
 
+  // Champs « Chercher » (Tous les appareils, choix des appareils d'une scène) : tous les mots tapés sont dans le texte, sans accents ni casse ; rien de tapé : vrai
+  var sansAccent = function (s) { return String(s || "").toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
+  APP.correspond = function (texte, cherche) { var t = sansAccent(texte); return sansAccent(cherche).split(/\s+/).every(function (m) { return t.indexOf(m) >= 0; }); };
+
   // V2.3 étape droits : rôle de cet appareil (« admin » | « usage »). Écoute locale : toujours admin. Écoute réseau : lu dans GET /api/status (repli : GET /api/clients,
   // moi.role, quand le serveur n'a pas encore de hub), relu à chaque actualisation et après un refus ; null tant qu'il n'est pas connu (rien de réservé n'est montré).
   // Classe « role-usage » sur <html> : tout élément de classe « adm » est masqué (base.css) ; APP.admin() pour les tests d'affichage ; crochet APP.surRole(fn(role), ordre).
@@ -63,7 +67,7 @@ var APP = window.APP = {
     x.onload = function () {
       var d = null;
       try { d = JSON.parse(x.responseText); } catch (e) {}
-      if (x.status === 401 && APP.distant) { if (!APP.renvoi) { APP.renvoi = true; window.location.replace("/appairage.html"); } return; } // V1.8 : appareil non autorise ou revoque
+      if (x.status === 401 && APP.distant) { if (!APP.renvoi) { APP.renvoi = true; window.location.replace("/appairage.html?retire=1"); } return; } // V1.8 : appareil non autorise ou revoque
       if (x.status === 403 && d && d.error === APP.REFUS) { APP.banner(APP.REFUS, "warn"); APP.lireRole(); cb(APP.REFUS, null); return; } // V2.3 etape droits : refus du serveur, texte fixe, rôle relu
       if ((x.status >= 200 && x.status < 300) || x.status === 207) cb(null, d);
       else cb((d && d.error) || ("Erreur " + x.status), d);

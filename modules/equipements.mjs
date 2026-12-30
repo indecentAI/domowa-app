@@ -21,6 +21,7 @@ import { equipements, codeAppairage, ecrireCapacite, masques, renommerEquipement
 import { declarerAlertes, signalerAlertes } from '../core/alertes.mjs';
 import { lireRegistre } from '../core/pieces-registre.mjs';
 import { roleDemande } from '../core/routeur.mjs';
+import { donneesDe } from './historique.mjs';
 import { reservee, sansCapacite } from '../core/capacites.mjs';
 import { lireMasques, masquerTous } from './capacites-masquees.mjs';
 import { lire as lireVisibles } from './appareils-visibles.mjs';
@@ -360,6 +361,7 @@ export const routes = [
       plus.invisibles = invisibles;
       plus.visibles_lisible = f.lisible;
     }
+    for (const l of [liste, systeme]) l.forEach((e) => { if (!e.absent && donneesDe(e, admin).length) e.historique = true; }); // bouton « Historique »
     return { equipements: admin ? liste : liste.map(vuUsage), systeme: admin ? systeme : systeme.map(vuUsage), pannes: r.pannes, lisible, categories_perso: persoPublic(pe), perso_lisible: pe.lisible, masques_lisible: mq.lisible, distant: !!c.req.distant, ...plus, time: new Date().toISOString() };
   }],
   // Alarmes en cours (bandeau de toutes les vues, public/alarmes.js) : liste courte, depuis le cache court des equipements

@@ -161,11 +161,10 @@
   }
   function mouvement(eq, box) {
     const pr = de(eq, "presence"), lx = de(eq, "lux"), k = carte("État");
-    const g = grand(texte(pr), pr.valeur === true ? "orange" : "", (pr.valeur === true ? "" : vu(pr.derniere)) || " "); // ancienneté posée par l'historique
+    const dt = Date.parse(pr.derniere || ""), g = grand(texte(pr), pr.valeur === true ? "orange" : "", pr.valeur === true ? (APP.historique && dt ? APP.historique.age(Date.now() - dt) : "") : vu(pr.derniere));
     k.appendChild(g);
     if (lx) k.appendChild(ligne(lx.libelle, texte(lx)));
     box.appendChild(k);
-    if (APP.historique) APP.historique.monter(eq, box, g.querySelector("small")); // étape historique-presence : frise et activité des 24 dernières heures
     const du = de(eq, "duree_allumage"), pg = de(eq, "programmation"), ho = de(eq, "horaire");
     if (du || pg) {
       const r = carte("Réglages du capteur");
@@ -286,7 +285,7 @@
   }
 
   Object.assign(APP.cartes, {
-    lecturePause, joue, consommation, purificateur, enceinte, air, etat, mouvement, telecommande, lies, codeLecture, majInstaller,
+    LECT, lecturePause, joue, consommation, purificateur, enceinte, air, etat, mouvement, telecommande, lies, codeLecture, majInstaller,
   });
 })();
 // FIN

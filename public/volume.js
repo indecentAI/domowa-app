@@ -1,4 +1,4 @@
-// @zone plan | Pièce en volume (étape piece-volume, demande du 28/12) : géométrie et dessin SVG d'une pièce rectangulaire {l, p, h} en mètres, sans bibliothèque ni état (APP.volume) ; plan.js s'en sert pour la vue d'une pièce.
+// @zone plan | Pièce en volume (étape piece-volume, demande du 28/12) : géométrie et dessin SVG d'une pièce rectangulaire {l, p, h} en mètres, sans bibliothèque ni état (APP.volume) ; plan.js s'en sert pour la vue d'une pièce ; lumière du jour : rayons.js.
 // Repère : x de 0 à l (longueur), y de 0 à p (largeur), z de 0 à h ; murs 0 (y = 0), 1 (x = l), 2 (y = p), 3 (x = 0). Vue [azimut, élévation] en degrés : projection parallèle
 // (aucune déformation : une position à l'écran se retraduit exactement en mètres à une hauteur donnée) ; élévation 90 = vue de dessus. Seuls les murs du fond sont dessinés.
 (function () {
@@ -7,19 +7,45 @@
   const VUE = [35, 30], ELEVATION = [15, 90]; // vue de départ ; bornes de l'élévation (jamais au ras du sol ni sous lui)
   const MARGES = { haut: 46, bas: 30, cote: 30 }, MARGES_2D = { haut: 46, bas: 30, cote: 42 }; // px : nom au-dessus et valeur au-dessous d'une forme placée au bord
   const svg = (t, a, enfants) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); (enfants || []).forEach((e) => n.appendChild(e)); return n; };
+  // Dessin repris sur place (étape maquette) : la pièce, redessinée à chaque image quand elle tourne, garde ses éléments et n'en change que ce qui bouge. aligner(p, l) : les enfants de p deviennent ceux de la liste l, faite de
+  // descriptions {t, a, e} (balise, attributs, enfants ; a.texte : son texte) ou d'éléments. Un élément déjà dans p y reste ; un neuf est recopié sur l'ancien qui tient sa place (même balise), sauf s'il s'anime (animation-delay : il
+  // reprend au bon moment). Un élément gardé d'un dessin à l'autre par son auteur (meubles, appareils) porte garde = true : jamais recopié
+  const ANIME = /animation/, creer = (b) => { if (b.nodeType) return b; const n = svg(b.t, {}); poserAttributs(n, b.a); b.e.forEach((x) => n.appendChild(creer(x))); return n; };
+  function poserAttributs(n, a) { const v = n.at || {}; for (const k in v) if (!(k in a)) n.removeAttribute(k); for (const k in a) if (v[k] !== a[k]) { if (k === "texte") n.textContent = a[k]; else n.setAttribute(k, a[k]); } n.at = a; }
+  function retoucher(a, b) {
+    if (!b.nodeType) { poserAttributs(a, b.a); aligner(a, b.e); return; }
+    for (let i = a.attributes.length - 1; i >= 0; i--) if (!b.hasAttribute(a.attributes[i].name)) a.removeAttribute(a.attributes[i].name);
+    for (let i = 0; i < b.attributes.length; i++) { const x = b.attributes[i]; if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); }
+    if (b.firstElementChild) aligner(a, Array.from(b.children)); else if (a.textContent !== b.textContent) a.textContent = b.textContent;
+  }
+  function aligner(p, l) {
+    let a = p.firstElementChild;
+    l.forEach((b) => {
+      if (a === b) { a = a.nextElementSibling; return; }
+      const v = !b.nodeType, libre = a && !a.garde && !b.garde, s = libre && a.nextElementSibling;
+      if (libre && a.tagName === (v ? b.t : b.tagName) && !!a.at === v && !ANIME.test((v ? b.a.style : b.getAttribute("style")) || "")) { retoucher(a, b); a = s; return; }
+      p.insertBefore(creer(b), a); if (libre) { a.remove(); a = s; }
+    });
+    while (a) { const s = a.nextElementSibling; a.remove(); a = s; }
+  }
   const borne = (v, a, b) => Math.max(a, Math.min(b, v)), f1 = (v) => v.toFixed(1);
 
-  // Halo sous la pièce : demi-axes en mètres d'un ovale qui la dépasse de tous les côtés, plus rond qu'elle
-  const halo = (P) => [0.82 * (0.65 * P.l + 0.35 * P.p), 0.82 * (0.65 * P.p + 0.35 * P.l)];
-  // Caméra : la pièce entière dans w x h px. p(x, y, z) -> [px, py] ; inv(px, py, z) -> [x, y] ; prof(x, y) : plus grand = plus près ; fond(mur) : mur dessiné ; leve : hauteur en mètres de la pièce au-dessus de son halo ; halo : ses demi-axes en mètres ; marges : celles de MARGES d'office, plus cette hauteur
-  function camera(P, vue, w, h, marges) {
+  // Halo sous la pièce : rond, de rayon moyen halo(P) en mètres, assez grand pour porter toute son ombre et le même à tous les azimuts ; FONDU : la fin de son dégradé, invisible, peut seule sortir de la place
+  const FONDU = 1.03;
+  // Bord fondu de l'ombre : opacité de chaque aplat, du plus petit (plein) au plus grand ; superposés, ils montent de 0 à 1, et .vo-ombre règle la force de l'ensemble (des aplats tous très pâles verdissent l'ombre : arrondis des couleurs)
+  const FONDU_OMBRE = Array.from({ length: 14 }, (_, i) => { const somme = (n) => (1 - Math.pow(0.89, n)) / (1 - Math.pow(0.89, 14)); return (1 - (1 - somme(14 - i)) / (1 - somme(13 - i))).toFixed(3); });
+  const halo = (P) => [1.08 * (0.65 * P.l + 0.35 * P.p), 1.08 * (0.65 * P.p + 0.35 * P.l)];
+  // Caméra : la pièce entière dans w x h px, à la même échelle et à la même place pour tous les azimuts : elle tourne sans grossir ni monter (étape presentoir) ; marges données (2D, vignettes) ou ajuste (places d'office : calcul d'origine, pour qu'elles ne changent jamais) : cadrée au plus juste de cette vue. p(x, y, z) -> [px, py] ; inv(px, py, z) -> [x, y] ; prof(x, y) : plus grand = plus près ; fond(mur) : mur dessiné ; leve : hauteur en mètres de la pièce au-dessus de son halo ; halo : ses demi-axes en mètres ; marges : celles de MARGES d'office, plus cette hauteur
+  function camera(P, vue, w, h, marges, ajuste) {
     const a = vue[0] * RAD, e = vue[1] * RAD, c = Math.cos(a), s = Math.sin(a), S = Math.sin(e), C = Math.cos(e);
-    const M = marges || MARGES, leve = marges ? 0 : borne(h * 0.09, 34, 58), l = leve * C; // px entre la pièce et son halo : à la verticale, puis à l'écran
+    const M = marges || { haut: MARGES.haut, bas: ajuste ? borne(h * 0.1, 30, 60) : borne(h * 0.08, 27, 48), cote: Math.max(MARGES.cote, w * 0.1) }, leve = marges ? 0 : borne(h * 0.1, 36, 64), l = leve * C; // px entre la pièce et son halo : à la verticale, puis à l'écran
     const brut = (x, y, z) => { const X = x - P.l / 2, Y = y - P.p / 2; return [X * c - Y * s, (X * s + Y * c) * S - z * C]; };
-    const X = (P.l * Math.abs(c) + P.p * Math.abs(s)) / 2, bas = (P.l * Math.abs(s) + P.p * Math.abs(c)) / 2 * S, haut = bas + P.h * C; // demi-largeur, dessous et dessus de la pièce autour du centre de son sol
-    const k = Math.max(4, Math.min((w / 2 - M.cote) / X, (h - M.haut - M.bas - l) / (haut + bas)));
-    const ox = w / 2, oy = Math.min(M.haut + (h - M.haut - M.bas) / 2 + k * (haut - bas) / 2, h - M.bas - l - k * bas), H = halo(P);
-    const q = Math.min(1, w / 2 / (k * Math.hypot(H[0] * c, H[1] * s)), Math.min(oy + l, h - oy - l) / (k * S * Math.hypot(H[0] * s, H[1] * c))); // halo réduit pour tenir dans la place, jamais la pièce
+    const fixe = !marges && !ajuste, D = Math.hypot(P.l, P.p) / 2; // fixe : la plus grande étendue de tous les azimuts
+    const X = fixe ? D : (P.l * Math.abs(c) + P.p * Math.abs(s)) / 2, bas = (fixe ? D : (P.l * Math.abs(s) + P.p * Math.abs(c)) / 2) * S, haut = bas + P.h * C; // demi-largeur, dessous et dessus de la pièce autour du centre de son sol
+    const h2 = halo(P), H = fixe ? [(h2[0] + h2[1]) / 2, (h2[0] + h2[1]) / 2] : h2, hx = Math.hypot(H[0] * c, H[1] * s) / FONDU, hy = S * Math.hypot(H[0] * s, H[1] * c) / FONDU, mini = marges ? 0 : 0.9; // demi-largeur et demi-hauteur visibles du halo ; mini : la part que la pièce lui laisse
+    const k = Math.max(4, Math.min((w / 2 - M.cote) / X, (h - M.haut - M.bas - l) / (haut + bas), (h - M.haut - l) / (haut + mini * hy)));
+    const ox = w / 2, oy = Math.min(M.haut + (h - M.haut - M.bas) / 2 + k * (haut - bas) / 2, h - l - k * Math.max(bas + M.bas / k, mini * hy));
+    const q = Math.min(1, w / 2 / (k * hx), Math.min(oy + l, h - oy - l) / (k * hy)); // halo réduit pour tenir dans la place, jamais la pièce
     return {
       w, h, k, aplat: S, leve: leve / k, halo: H.map((v) => v * q),
       p: (x, y, z) => { const q = brut(x, y, z); return [ox + k * q[0], oy + k * q[1]]; },
@@ -34,55 +60,72 @@
   // Point d'un mur : t mètres le long du mur, hauteur z
   const surMur = (P, mur, t, z) => (mur === 0 ? [t, 0, z] : mur === 1 ? [P.l, t, z] : mur === 2 ? [t, P.p, z] : [0, t, z]);
 
-  // Contour de la pièce à la hauteur z : rectangle réduit de r m, puis élargi de e m (coins ronds), décalé de dx, dy m
-  function pourtour(P, r, e, dx, dy, z) {
-    const l = [], a0 = Math.min(r, P.l / 2), b0 = Math.min(r, P.p / 2);
-    [[P.l - a0, P.p - b0, 0], [a0, P.p - b0, 1], [a0, b0, 2], [P.l - a0, b0, 3]].forEach(([x, y, q]) => { for (let i = 0; i <= 6; i++) { const a = Math.PI / 2 * (q + i / 6); l.push([x + dx + e * Math.cos(a), y + dy + e * Math.sin(a), z]); } });
+  // Contour du sol à la hauteur z : rectangle élargi de g m (réduit si négatif), coins arrondis au rayon r m
+  function pourtour(P, g, r, z) {
+    const l = [], a0 = Math.min(r - g, P.l / 2), b0 = Math.min(r - g, P.p / 2);
+    [[P.l - a0, P.p - b0, 0], [a0, P.p - b0, 1], [a0, b0, 2], [P.l - a0, b0, 3]].forEach(([x, y, q]) => { for (let i = 0; i <= 6; i++) { const a = Math.PI / 2 * (q + i / 6); l.push([x + r * Math.cos(a), y + r * Math.sin(a), z]); } });
     return l;
   }
-  // Éclairage des murs du fond par les lampes (étape lumiere) : par mur, une tache ronde de rayon R autour du point du mur en face de chaque lampe, d'autant plus faible que la lampe en est loin (part 0-1) ;
-  // les 8 lampes les plus fortes seulement (tablette lente)
+  // Éclairage des murs du fond par les lampes (étape lumiere) : par mur, une tache ronde autour du point du mur en face de chaque lampe ; plus la lampe en est loin, plus la tache est large et douce
+  // (part 0-1), jamais nulle dans une pièce courante : une lampe posée contre le mur de devant, non dessiné, éclaire aussi ceux du fond (étape lumiere-murs) ; par mur, les 8 qui l'éclairent le plus (tablette lente)
   function eclairer(P, cam, lampes, fonds, pts) {
-    const R = 1.1 * P.h, fortes = lampes.map((q, i) => ({ q, i })).sort((a, b) => b.q.force - a.q.force).slice(0, 8);
+    const R0 = 1.1 * P.h;
     return fonds.map((mur) => {
-      const n = longueur(P, mur), taches = [];
-      fortes.forEach(({ q, i }) => {
-        const loin = mur === 0 ? q.y : mur === 1 ? P.l - q.x : mur === 2 ? P.p - q.y : q.x, part = Math.max(0, 1 - loin / (1.6 * R)), t = mur % 2 ? q.y : q.x;
-        if (part < 0.05) return;
-        const o0 = cam.p(...surMur(P, mur, t, q.z)), u = cam.p(...surMur(P, mur, t + R, q.z)), v = cam.p(...surMur(P, mur, t, q.z + R));
-        taches.push({ i, part, matrice: "matrix(" + [u[0] - o0[0], u[1] - o0[1], v[0] - o0[0], v[1] - o0[1], o0[0], o0[1]].map((x) => x.toFixed(2)).join(" ") + ")" });
+      const n = longueur(P, mur), taches = lampes.map((q, i) => {
+        const loin = Math.max(0, mur === 0 ? q.y : mur === 1 ? P.l - q.x : mur === 2 ? P.p - q.y : q.x);
+        return { q, i, R: R0 + 0.35 * loin, part: 1 / (1 + (loin / R0) * (loin / R0)) };
+      }).filter((t) => t.part >= 0.05).sort((a, b) => b.q.force * b.part - a.q.force * a.part).slice(0, 8).map(({ q, i, R, part }) => {
+        const t = mur % 2 ? q.y : q.x, o0 = cam.p(...surMur(P, mur, t, q.z)), u = cam.p(...surMur(P, mur, t + R, q.z)), v = cam.p(...surMur(P, mur, t, q.z + R));
+        return { i, part, matrice: "matrix(" + [u[0] - o0[0], u[1] - o0[1], v[0] - o0[0], v[1] - o0[1], o0[0], o0[1]].map((x) => x.toFixed(2)).join(" ") + ")" };
       });
       return { mur, taches, contour: pts([surMur(P, mur, 0, 0), surMur(P, mur, n, 0), surMur(P, mur, n, P.h), surMur(P, mur, 0, P.h)]) };
     }).filter((e) => e.taches.length);
   }
 
-  // Dessin : sol et quadrillage au mètre, murs du fond, lumière des lampes ON (o.halos [{x, y, z, couleur, force 0-1, age?, part?}] : sol, murs, halo sous la pièce), pied de chaque appareil (o.fils [{id, x, y, z, bout [px, py], sel, couvert (point au sol non dessiné : sous un texte)}]),
-  // portes et fenêtres (o.murs : élément SVG de ouvertures.js, sur les murs), meubles (o.meubles : éléments SVG de meubles.js, entre la lueur et les pieds), longueur et largeur (o.cotes), halo, ombre et tranche de la pièce en lévitation (o.sol). Décor muet (aria-hidden) : les formes, elles, sont des boutons HTML posés par-dessus.
+  // Dégradés communs, constants, posés une fois dans la page (comme FO.degrades) : la pièce, redessinée à chaque image quand elle tourne, n'en recrée aucun. Teinte de la maquette, du haut vers le bas (niveaux --p, plan.css) :
+  // vog-n et vog-c (coussin, linge : plus clair) x t (dessus), 0 à 4 (de la face de côté à la face avant) ; vog-w0, w1 : murs. Ombres et lumière : carré ou rond de côté 1, étiré à sa place par une matrice
+  const NIVEAUX = { t: [60, 53], 0: [29, 18], 1: [33, 22], 2: [37, 26], 3: [41, 30], 4: [45, 34] }, OMBRES = { sol: [[0, 0.5], [0.35, 0.2], [1, 0]], mur: [[0, 0.34], [0.4, 0.12], [1, 0]], angle: [[0, 0.38], [0.4, 0.13], [1, 0]] };
+  function degrades() {
+    if (document.getElementById("voDegrades")) return;
+    const lin = (id, st, a) => '<linearGradient id="vog-' + id + '" x1="0" y1="0" ' + (a || 'x2="0" y2="1"') + ">" + st + "</linearGradient>", p = (o, n) => '<stop offset="' + o + '" class="vo-deg" style="--p:' + n + '%"/>', st = (cls, l) => l.map((q) => '<stop offset="' + q[0] + '" class="' + cls + '" stop-opacity="' + q[1] + '"/>').join("");
+    let d = lin("w0", p(0, 21) + p(1, 13)) + lin("w1", p(0, 16) + p(1, 8));
+    for (const k in NIVEAUX) for (const s of ["n", "c"]) d += lin(s + k, p(0, NIVEAUX[k][0] + (s === "c" ? 9 : 0)) + p(1, NIVEAUX[k][1] + (s === "c" ? 9 : 0)), k === "t" ? 'x2="1" y2="1"' : "");
+    for (const k in OMBRES) d += lin("o" + k, st("vo-noir", OMBRES[k]));
+    d += '<radialGradient id="vog-halo">' + st("vo-lueur", [[0, 1], [0.68, 1], [0.76, 0.82], [0.83, 0.52], [0.9, 0.2], [0.96, 0.03], [1, 0]]) + '</radialGradient><radialGradient id="vog-jour">' + st("vo-soleil", [[0, 1], [0.5, 0.4], [1, 0]]) + "</radialGradient>";
+    const n = document.createElement("div"); n.id = "voDegrades"; n.setAttribute("aria-hidden", "true"); n.innerHTML = '<svg width="0" height="0"><defs>' + d + "</defs></svg>"; document.body.appendChild(n);
+  }
+  // Matrice qui porte (0, 0), (1, 0), (0, 1) sur les points o, u, v de l'écran
+  const matrice = (o, u, w) => "matrix(" + [u[0] - o[0], u[1] - o[1], w[0] - o[0], w[1] - o[1], o[0], o[1]].map((x) => x.toFixed(2)).join(" ") + ")";
+  const EP = 0.13, PLINTHE = 0.09, DEHORS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // murs en coupe : épaisseur, plinthe (m) ; normale vers l'extérieur
+
+  // Dessin : sol et quadrillage au mètre, murs du fond épais, en coupe, avec plinthe et creux d'ombre (étape maquette), lumière des lampes ON (o.halos [{x, y, z, couleur, force 0-1, age?, part?}] : sol, murs, halo sous la pièce), pied de chaque appareil (o.fils [{id, x, y, z, bout [px, py], sel, couvert (point au sol non dessiné : sous un texte)}]),
+  // portes et fenêtres (o.murs : élément SVG de ouvertures.js, sur les murs), meubles (o.meubles : éléments SVG de meubles.js, entre la lueur et les pieds), longueur et largeur (o.cotes), halo, ombre et tranche de la pièce en lévitation (o.sol : vue 3D),
+  // o.dans : dessin déjà dans la page, repris sur place ; lumière du jour (o.rais : rayons.js, ou rien ; o.jour : ciel clair aux vitres), ombre au sol des meubles (o.emprises [{x, y, w, d}]). Décor muet (aria-hidden) : les formes, elles, sont des boutons HTML posés par-dessus.
   let serie = 0;
   function dessin(P, cam, o) {
+    const svg = (t, a, e) => ({ t, a, e: e || [] }); // description, posée par aligner
     const pts = (l) => l.map((q) => cam.p(q[0], q[1], q[2]).map(f1).join(",")).join(" "), trace = (q) => cam.p(q[0], q[1], q[2]).map(f1).join(" ");
-    const sol = [[0, 0, 0], [P.l, 0, 0], [P.l, P.p, 0], [0, P.p, 0]], g = [], defs = [], id = "vo" + (serie++ % 1000);
-    const fonds = [0, 1, 2, 3].filter((m) => cam.fond(m));
-    // Pièce en lévitation (demandes du 29/12) : halo et ombre à cam.leve sous le sol, l'ombre en mètres dans le repère de la pièce : elle tourne et s'aplatit avec elle, toujours du même côté. Un dégradé et des aplats superposés, sans flou (la pièce tourne sous le doigt sur une tablette ancienne)
+    const sol = [[0, 0, 0], [P.l, 0, 0], [P.l, P.p, 0], [0, P.p, 0]], g = [], defs = [], id = o.dans ? o.dans.id : "vo" + (serie++ % 1000);
+    const fonds = [0, 1, 2, 3].filter((m) => cam.fond(m)), ep = Math.min(0.12, 7 / cam.k); // ep : tranche du sol
+    const chemin = (l) => l.map((q) => "M" + pts(q).replace(/ /g, "L") + "Z").join(""), nuance = (id2, a, b, c) => g.push(svg("path", { d: "M0 0H1V1H0Z", fill: "url(#vog-" + id2 + ")", transform: matrice(cam.p(...a), cam.p(...b), cam.p(...c)) }));
+    // Pièce en lévitation (demandes des 29 et 30/12) : halo à cam.leve sous le sol, et l'ombre du sol projetée droit dessus : même rectangle, coins à peine arrondis, bord fondu sur 40 cm, donc elle tourne et s'aplatit avec la pièce. Un dégradé et des aplats superposés, sans flou (la pièce tourne sous le doigt sur une tablette ancienne)
     if (o.sol) {
-      const H = cam.halo, z = -cam.leve, o0 = cam.p(P.l / 2, P.p / 2, z), ox = cam.p(P.l / 2 + H[0], P.p / 2, z), oy = cam.p(P.l / 2, P.p / 2 + H[1], z), R = Math.min(P.l, P.p) * 0.3;
-      defs.push(svg("radialGradient", { id: id + "g" }, [[0, 1], [0.55, 1], [0.66, 0.78], [0.76, 0.46], [0.86, 0.18], [0.94, 0.04], [1, 0]].map((q) => svg("stop", { class: "vo-lueur", offset: q[0], "stop-opacity": q[1] }))));
-      g.push(svg("circle", { class: "vo-halo", r: 1, fill: "url(#" + id + "g)", transform: "matrix(" + [ox[0] - o0[0], ox[1] - o0[1], oy[0] - o0[0], oy[1] - o0[1], o0[0], o0[1]].map((v) => v.toFixed(2)).join(" ") + ")" }));
+      const H = cam.halo, z = -cam.leve;
+      g.push(svg("circle", { class: "vo-halo", r: 1, fill: "url(#vog-halo)", transform: matrice(cam.p(P.l / 2, P.p / 2, z), cam.p(P.l / 2 + H[0], P.p / 2, z), cam.p(P.l / 2, P.p / 2 + H[1], z)) }));
       // Lampes ON : la lumière de la plus forte réchauffe le halo sous la pièce
       const f = (o.halos || []).slice().sort((a, b) => !!a.part - !!b.part || b.force - a.force)[0];
       if (f) {
-        defs.push(svg("radialGradient", { id: id + "c" }, [[0, 1], [0.55, 1], [0.76, 0.46], [1, 0]].map((q) => svg("stop", { offset: q[0], style: "stop-color:" + f.couleur, "stop-opacity": q[1] }))));
-        const seule = o.halos.filter((q) => !q.part).length === (f.part ? 0 : 1), a = { class: "vo-chaud", r: 1, fill: "url(#" + id + "c)", opacity: (0.5 * f.force).toFixed(2), transform: g[g.length - 1].getAttribute("transform") };
+        defs.push(svg("radialGradient", { id: id + "c" }, [[0, 1], [0.68, 1], [0.83, 0.52], [0.93, 0.12], [1, 0]].map((q) => svg("stop", { offset: q[0], style: "stop-color:" + f.couleur, "stop-opacity": q[1] }))));
+        const seule = o.halos.filter((q) => !q.part).length === (f.part ? 0 : 1), a = { class: "vo-chaud", r: 1, fill: "url(#" + id + "c)", opacity: (0.5 * f.force).toFixed(2), transform: g[g.length - 1].a.transform };
         const froid = g[g.length - 1]; // le halo bleu s'efface devant le chaud (les deux superposés donnent du gris)
-        if (!f.part) froid.classList.add("vo-tiede");
+        if (!f.part) froid.a.class += " vo-tiede";
         if (seule && (f.age !== undefined || f.part)) {
           a.class += f.part ? " vo-part" : " vo-nait"; a.style = "animation-delay:-" + Math.round(f.age || 0) + "ms";
-          froid.classList.add(f.part ? "vo-refroidit" : "vo-tiedit"); froid.setAttribute("style", a.style);
+          froid.a.class += f.part ? " vo-refroidit" : " vo-tiedit"; froid.a.style = a.style;
         }
         g.push(svg("circle", a));
       }
-      g.push(svg("g", { class: "vo-ombre" }, Array.from({ length: 20 }, (_, i) => svg("polygon", { points: pts(pourtour(P, R, R * 0.05 * i, 0.016 * R * i, 0.011 * R * i, z)) }))));
-      const ep = Math.min(0.12, 7 / cam.k); // tranche du sol
+      g.push(svg("g", { class: "vo-ombre" }, FONDU_OMBRE.map((a, i) => svg("polygon", { "fill-opacity": a, points: pts(pourtour(P, 0.032 * i - 0.24, 0.05 + 0.018 * i, z)) }))));
       for (const m of [0, 1, 2, 3]) if (cam.face(m)) { const n = longueur(P, m); g.push(svg("polygon", { class: "vo-tranche", points: pts([surMur(P, m, 0, 0), surMur(P, m, n, 0), surMur(P, m, n, -ep), surMur(P, m, 0, -ep)]) })); }
     }
     g.push(svg("polygon", { class: "vo-sol", points: pts(sol) }));
@@ -91,6 +134,15 @@
     for (v = 1; v < P.p; v++) d += "M" + trace([0, v, 0]) + "L" + trace([P.l, v, 0]);
     g.push(svg("path", { class: "vo-grille", d }));
     for (const m of fonds) { const n = longueur(P, m); g.push(svg("polygon", { class: m % 2 ? "vo-mur vo-mur-b" : "vo-mur", points: pts([surMur(P, m, 0, 0), surMur(P, m, n, 0), surMur(P, m, n, P.h), surMur(P, m, 0, P.h)]) })); }
+    if (o.sol && fonds.length) {
+      coupe(P, cam, fonds, ep, (cls, l) => g.push(svg("polygon", { class: cls, points: pts(l) })));
+      fonds.forEach((m) => { // creux d'ombre au pied du mur, au sol et sur lui, puis dans l'angle ; plinthe
+        const n = longueur(P, m), s = (t, d) => { const q = surMur(P, m, t, 0); return [q[0] - DEHORS[m][0] * d, q[1] - DEHORS[m][1] * d, 0]; }, haut = Math.min(0.9, P.h), l = Math.min(0.8, n);
+        nuance("osol", s(0, 0), s(n, 0), s(0, Math.min(0.7, m % 2 ? P.l : P.p))); nuance("omur", surMur(P, m, 0, 0), surMur(P, m, n, 0), surMur(P, m, 0, haut));
+        fonds.forEach((k) => { if ((k + m) % 2 === 0) return; const a = k === 1 || k === 2 ? n : 0, b = a ? n - l : l; nuance("oangle", surMur(P, m, a, 0), surMur(P, m, a, P.h), surMur(P, m, b, 0)); });
+        g.push(svg("polygon", { class: "vo-plinthe", points: pts([surMur(P, m, 0, 0), surMur(P, m, n, 0), surMur(P, m, n, PLINTHE), surMur(P, m, 0, PLINTHE)]) }));
+      });
+    }
     // Lumière (étape lumiere) : dégradé de chaque lampe ON, employé au sol, sur les murs du fond et sous la pièce ; une lampe qui vient de passer ON ou OFF (q.age, ms ; q.part : OFF) monte ou descend
     // en --t-lumiere (plan.css), reprise là où elle en était si la pièce est redessinée entre-temps
     const L = o.halos || [], anime = (q, a) => { if (q.age !== undefined || q.part) { a.class = (a.class ? a.class + " " : "") + (q.part ? "vo-part" : "vo-nait"); a.style = "animation-delay:-" + Math.round(q.age || 0) + "ms"; } return a; };
@@ -99,6 +151,8 @@
       defs.push(svg("clipPath", { id: id + "m" + e.mur }, [svg("polygon", { points: e.contour })]));
       g.push(svg("g", { class: "vo-murlum", "clip-path": "url(#" + id + "m" + e.mur + ")" }, e.taches.map((t) => svg("circle", anime(L[t.i], { r: 1, fill: "url(#" + id + "h" + t.i + ")", opacity: t.part.toFixed(2), transform: t.matrice })))));
     });
+    const R = o.sol && o.rais, sur = (l, force) => l.forEach((t) => g.push(svg("path", { class: "vo-rayon", d: chemin(t.l), "fill-opacity": (force * R.force).toFixed(2) })));
+    if (R) fonds.forEach((m) => sur(R.mur(m), 0.6));
     if (o.murs) g.push(o.murs);
     if (L.length) {
       defs.push(svg("clipPath", { id: id + "s" }, [svg("polygon", { points: pts(sol) })]));
@@ -107,22 +161,39 @@
         return svg("ellipse", anime(q, { cx: f1(c[0]), cy: f1(c[1]), rx: f1(r), ry: f1(r * cam.aplat), fill: "url(#" + id + "h" + i + ")" }));
       })));
     }
-    (o.meubles || []).forEach((e) => g.push(e));
-    (o.fils || []).forEach((q) => { const l = svg("g", { class: "vo-fil" + (q.sel ? " vo-sel" : ""), "data-fil": q.id }, [svg("line", {}), svg("ellipse", { rx: q.couvert ? 0 : 4.4, ry: f1(4.4 * cam.aplat) })]); tendre(l, cam, q); g.push(l); });
+    const M = o.meubles || [], tapis = (e) => (e.getAttribute("class") || "").indexOf("vo-tapis") >= 0;
+    M.filter(tapis).forEach((e) => g.push(e));
+    if (o.sol && o.emprises && o.emprises.length) CONTACT.forEach(([d, a]) => g.push(svg("path", { class: "vo-contact", "fill-opacity": a, d: chemin(o.emprises.map((e) => { const x0 = Math.max(0, e.x - d), y0 = Math.max(0, e.y - d), x1 = Math.min(P.l, e.x + e.w + d), y1 = Math.min(P.p, e.y + e.d + d); return [[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]]; })) })));
+    if (R) { // au sol, tapis compris : lueur douce au pied de chaque fenêtre, puis ce que le soleil éclaire par ses vitres
+      defs.push(svg("clipPath", { id: id + "j" }, [svg("polygon", { points: pts(sol) })]));
+      g.push(svg("g", { class: "vo-jourlum", "clip-path": "url(#" + id + "j)" }, R.baies.map((w) => { const [x, y] = w.pied, N = w.dehors, L2 = w.l / 2 + 0.7;
+        return svg("circle", { r: 1, fill: "url(#vog-jour)", opacity: (0.42 * w.f).toFixed(2), transform: matrice(cam.p(x, y, 0), cam.p(x + (N[0] ? 0 : L2), y + (N[0] ? L2 : 0), 0), cam.p(x - N[0] * 1.7, y - N[1] * 1.7, 0)) }); })));
+      sur(R.sol(), 0.82);
+    }
+    M.filter((e) => !tapis(e)).forEach((e) => g.push(e));
+    (o.fils || []).forEach((q) => { const [t, e] = pied(cam, q); g.push(svg("g", { class: "vo-fil" + (q.sel ? " vo-sel" : ""), "data-fil": q.id }, [svg("line", t), svg("ellipse", Object.assign({ rx: q.couvert ? 0 : 4.4, ry: f1(4.4 * cam.aplat) }, e))])); });
     if (o.cotes) {
       const c = cam.p(P.l / 2, P.p / 2, 0), devant = [0, 1, 2, 3].filter((m) => cam.prof(...surMur(P, m, longueur(P, m) / 2, 0)) >= 0).slice(0, 2);
       devant.forEach((m) => { const n = longueur(P, m), q = cam.p(...surMur(P, m, n / 2, 0)), r = Math.hypot(q[0] - c[0], q[1] - c[1]) || 1;
         const m2 = String(n).replace(".", ",") + " m", d = 4 * m2.length; // moitié du texte : jamais rogné
-        const t = svg("text", { class: "vo-cote", x: f1(borne(q[0] + (q[0] - c[0]) / r * 24, d, cam.w - d)), y: f1(q[1] + (q[1] - c[1]) / r * 18 + 4), "text-anchor": "middle" }); t.textContent = m2; g.push(t); });
+        const t = svg("text", { class: "vo-cote", x: f1(borne(q[0] + (q[0] - c[0]) / r * 24, d, cam.w - d)), y: f1(q[1] + (q[1] - c[1]) / r * 18 + 4), "text-anchor": "middle", texte: m2 }); g.push(t); });
     }
-    return svg("svg", { class: "vo-svg", width: cam.w, height: cam.h, viewBox: "0 0 " + cam.w + " " + cam.h, "aria-hidden": "true" }, [svg("defs", {}, defs)].concat(g));
+    const n = o.dans || document.createElementNS(NS, "svg");
+    poserAttributs(n, { id, class: "vo-svg" + (o.jour ? " vo-jour" : ""), width: cam.w, height: cam.h, viewBox: "0 0 " + cam.w + " " + cam.h, "aria-hidden": "true" });
+    aligner(n, [svg("defs", {}, defs)].concat(g)); return n;
+  }
+  const CONTACT = [[0.13, 0.06], [0.08, 0.1], [0.02, 0.2]]; // ombre des meubles au sol : aplats de plus en plus serrés [débord (m), opacité]
+  // Épaisseur des murs du fond : leur dessus coupé net, et leur bout là où le mur voisin n'est pas dessiné
+  function coupe(P, cam, fonds, ep, poser) {
+    fonds.forEach((m) => {
+      const n = longueur(P, m), avant = m < 2 ? (m + 3) % 4 : (m + 1) % 4, apres = (avant + 2) % 4, o = DEHORS[m], q = (t, d, z) => { const s = surMur(P, m, t, z); return [s[0] + o[0] * d, s[1] + o[1] * d, z]; }, a = fonds.includes(avant), b = fonds.includes(apres);
+      poser("vo-coupe", [q(0, 0, P.h), q(n, 0, P.h), q(b ? n + EP : n, EP, P.h), q(a ? -EP : 0, EP, P.h)]);
+      [[a, avant, 0], [b, apres, n]].forEach(([dessine, mur, t]) => { if (!dessine && cam.vers(DEHORS[mur][0], DEHORS[mur][1]) > 0.01) poser("vo-about", [q(t, 0, -ep), q(t, EP, -ep), q(t, EP, P.h), q(t, 0, P.h)]); });
+    });
   }
   // Pied d'un appareil : trait de sa forme (bout) à son point au sol
-  function tendre(g, cam, q) {
-    const a = cam.p(q.x, q.y, 0), b = q.bout || cam.p(q.x, q.y, q.z), l = g.firstChild, e = g.lastChild;
-    l.setAttribute("x1", f1(a[0])); l.setAttribute("y1", f1(a[1])); l.setAttribute("x2", f1(b[0])); l.setAttribute("y2", f1(b[1]));
-    e.setAttribute("cx", f1(a[0])); e.setAttribute("cy", f1(a[1]));
-  }
+  function pied(cam, q) { const a = cam.p(q.x, q.y, 0), b = q.bout || cam.p(q.x, q.y, q.z); return [{ x1: f1(a[0]), y1: f1(a[1]), x2: f1(b[0]), y2: f1(b[1]) }, { cx: f1(a[0]), cy: f1(a[1]) }]; }
+  function tendre(g, cam, q) { const l = pied(cam, q); [g.firstChild, g.lastChild].forEach((n, i) => { for (const k in l[i]) { n.setAttribute(k, l[i][k]); if (n.at) n.at[k] = l[i][k]; } }); }
 
   // Accroche et hauteur d'office d'un appareil d'après sa famille : [mur | sol, hauteur en m] ; hauteur négative : sous le plafond
   const ACCROCHES = { lampe: ["sol", -0.25], prise: ["mur", 0.35], chauffage: ["mur", 0.45], store: ["mur", 1.7], ouverture: ["mur", 2.05], serrure: ["mur", 1.1], enceinte: ["mur", 1], air: ["mur", 1.4], mouvement: ["mur", 2.2],
@@ -134,7 +205,7 @@
   // Places d'office : pour chaque appareil {id, famille, z?, mur? (contre un mur : sinon d'après sa famille)} sans place, le point de son accroche le plus loin de ceux déjà placés, vu par une caméra de référence (mêmes places sur tous les
   // écrans, quelle que soit la vue choisie). pris : [{x, y, z}] -> {id: {x, y, z}}
   function placer(P, liste, pris) {
-    const cam = camera(P, VUE, 900, 700), vus = pris.map((q) => cam.p(q.x, q.y, q.z)), out = {};
+    const cam = camera(P, VUE, 900, 700, null, true), vus = pris.map((q) => cam.p(q.x, q.y, q.z)), out = {};
     const pas = Math.max(0.25, (P.l + P.p) / 40);
     liste.forEach((a) => {
       const z = a.z === undefined ? hauteur(P, a.famille) : a.z, l = [];
@@ -205,6 +276,6 @@
   const nb = (x) => String(Math.round(x * 100) / 100).replace(".", ",");
   const lireNb = (t) => { const v = Number(String(t).trim().replace(",", ".")); return String(t).trim() && isFinite(v) ? v : null; }; // virgule admise ; vide ou illisible : null
 
-  APP.volume = { nb, lireNb, svg, VUE, camera, longueur, surMur, pourtour, eclairer, dessin, tendre, placer, ecarter, ecarterDessus, degager, caler, hauteur, mural, normer, dessus, MARGES_2D };
+  APP.volume = { DEHORS, degrades, aligner, nb, lireNb, svg, VUE, camera, longueur, surMur, pourtour, eclairer, dessin, tendre, placer, ecarter, ecarterDessus, degager, caler, hauteur, mural, normer, dessus, MARGES_2D };
 })();
 // FIN

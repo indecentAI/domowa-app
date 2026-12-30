@@ -79,21 +79,29 @@
       const reqArme = !!champ && c.code_requis !== false;
       if (champ) k.appendChild(champ.r);
       const envoi = (x) => avecCode(eq, c, champ, x === "disarm" ? !!champ : reqArme, x, x === "disarm" ? "Désarmement demandé." : "Armement demandé.");
-      const choisir = peut(c) ? (x) => { if (x !== "arm") return envoi(x); if (modes.length === 1) return envoi(modes[0].code); APP.banner("Choisissez le mode d'armement ci-dessous.", "warn"); } : null;
-      const s = deuxEtats(eq.id + "|alarme", [["disarm", "Désarmée", "off", true], ["arm", "Armée", "on", false]], v && !c.prevu ? (arme ? "arm" : "disarm") : null, "Alarme", choisir);
-      k.appendChild(s);
-      if (champ) champ.exiger(reqArme ? [...s.children] : [s.children[0]]);
-      // Plusieurs modes d'armement : pastilles (le mode actif en surbrillance), un appui
-      if (modes.length > 1) {
-        const g = el("div", "eq-pres"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "Mode d'armement");
-        modes.forEach((x) => {
-          const actif = v === x.code.replace(/^arm_/, "armed_"), b = el("button", "eq-pre" + (actif ? " sel" : ""), x.libelle.replace(/^Armer \((.*)\)$/, "$1").replace(/^./, (m) => m.toUpperCase()));
-          b.setAttribute("aria-pressed", actif ? "true" : "false"); b.setAttribute("aria-label", x.libelle);
-          if (peut(c)) b.onclick = (e) => { if (e) e.stopPropagation(); if (!actif) envoi(x.code); }; else inactif(b);
+      const actif = v && !c.prevu ? (arme ? "arm" : "disarm") : null;
+      if (modes.length < 2) {
+        const s = deuxEtats(eq.id + "|alarme", [["disarm", "Désarmée", "off", true], ["arm", "Armée", "on", false]], actif, "Alarme", peut(c) ? (x) => { if (x === "disarm" || modes.length) envoi(x === "arm" ? modes[0].code : x); } : null);
+        k.appendChild(s);
+        if (champ) champ.exiger(reqArme ? [...s.children] : [s.children[0]]);
+      } else {
+        // Étape audit-suite : plusieurs modes d'armement : « Désarmer » (deux appuis) puis un bouton par mode (un appui), l'état lu en surbrillance ; jamais « Armée » sans mode
+        const g = el("div", "eq-modes"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "Alarme");
+        const bouton = (x, lib, aria, sel, risque) => {
+          const b = el("button", "eq-pre" + (sel ? " sel" : ""), lib);
+          b.setAttribute("aria-pressed", sel ? "true" : "false"); if (aria) b.setAttribute("aria-label", aria);
+          if (!peut(c)) inactif(b);
+          else if (risque && !sel) deuxAppuis(b, eq.id + "|alarme|" + x, "Confirmer ?", () => envoi(x));
+          else b.onclick = (e) => { if (e) e.stopPropagation(); if (!sel) envoi(x); };
           g.appendChild(b);
-        });
+          return b;
+        };
+        const off = bouton("disarm", actif === "disarm" ? "Désarmée" : "Désarmer", "", actif === "disarm", true);
+        off.classList.add("eq-desarmer");
+        g.appendChild(el("span", "eq-l", "Armer"));
+        const l = modes.map((x) => bouton(x.code, x.libelle.replace(/^Armer \((.*)\)$/, "$1").replace(/^./, (m) => m.toUpperCase()), x.libelle, !c.prevu && v === x.code.replace(/^arm_/, "armed_"), false));
         k.appendChild(g);
-        if (reqArme) champ.exiger([...g.children]);
+        if (champ) champ.exiger(reqArme ? [off].concat(l) : [off]);
       }
     }
     box.appendChild(k);

@@ -6,7 +6,7 @@
   const videM = () => ({ pieces: [], actions: [], infos: [], categories: [], rubriques: [], cameras: false });
   let ordre = { pieces: [], actions: [], infos: [], categories: [] }, rubs = RUBS.slice(), masques = videM(), lisible = true, actif = false, tenue = null;
   let attente = {}, tEnvoi = null, enCours = false, defautArme = null, fen = null;
-  const vus = {}, tous = {}; // clés affichées de chaque rubrique, dans l'ordre (dernière construction) ; tous : [{cle, nom, masque, w (carte construite par home.js)}], masquées comprises
+  const vus = {}, tous = {}, vides = {}; // vides : clés des pièces sans appareil, absentes de l'accueil, dont la place et le masquage sont gardés ; clés affichées de chaque rubrique, dans l'ordre (dernière construction) ; tous : [{cle, nom, masque, w (carte construite par home.js)}], masquées comprises
 
   const SV = (d) => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
   const AVANT = SV('<path d="M15 6l-6 6 6 6"/>'), APRES = SV('<path d="M9 6l6 6-6 6"/>'), HAUT = SV('<path d="M6 15l6-6 6 6"/>'), BAS = SV('<path d="M6 9l6 6 6-6"/>');
@@ -16,7 +16,8 @@
 
   // Ordre : clés enregistrées d'abord, dans leur ordre ; élément nouveau (absent de l'ordre enregistré) : au bout, dans l'ordre par défaut.
   // Carte masquée : absente hors du mode Organiser ; dans le mode, affichée grisée (x.masque) pour ne jamais être perdue.
-  function trier(rub, items) {
+  function trier(rub, items, sansApp) {
+    vides[rub] = sansApp || [];
     const rang = {}, m = masques[rub] || [];
     (ordre[rub] || []).forEach((k, i) => { rang[k] = i; });
     const connus = items.filter((x) => rang[x.cle] !== undefined).sort((a, b) => rang[a.cle] - rang[b.cle]);
@@ -29,15 +30,17 @@
   }
   // Rubriques dans l'ordre choisi : [{cle, masquee}] (home.js n'affiche une rubrique masquée qu'en mode Organiser)
   const rubriques = () => rubs.map((r) => ({ cle: r, masquee: masques.rubriques.indexOf(r) >= 0 }));
-  // Élément disparu (pièce supprimée, catégorie vide) : retiré de l'ordre et des masques au prochain enregistrement, sauf pendant une panne (hub, cloud ou
+  // Élément disparu (pièce supprimée, catégorie vide ; pas une pièce sans appareil, qui reviendra) : retiré de l'ordre et des masques au prochain enregistrement, sauf pendant une panne (hub, cloud ou
   // serveur injoignable : ses éléments reviendront) : sa place est alors gardée, juste après l'élément qui le précédait.
   const sansPanne = () => !APP.pannesMsg && !APP.connErr && !(APP.stCompte && APP.stCompte.horsLigne && APP.stCompte.horsLigne());
-  function fusion(ancien, visibles) {
-    const o = visibles.slice();
-    if (sansPanne()) return o;
+  function fusion(ancien, visibles, gardees) {
+    const o = visibles.slice(), tout = !sansPanne();
     let prec = null;
     ancien.forEach((k) => {
-      if (o.indexOf(k) < 0) { const i = prec === null ? -1 : o.indexOf(prec); o.splice(i + 1, 0, k); }
+      if (o.indexOf(k) < 0) {
+        if (!tout && gardees.indexOf(k) < 0) return;
+        const i = prec === null ? -1 : o.indexOf(prec); o.splice(i + 1, 0, k);
+      }
       prec = k;
     });
     return o.slice(0, 100);
@@ -53,7 +56,7 @@
     if (fen) remplir();
   }
   function changer(rub, visibles) {
-    ordre[rub] = fusion(ordre[rub] || [], visibles.filter((k) => CLE.test(k)));
+    ordre[rub] = fusion(ordre[rub] || [], visibles.filter((k) => CLE.test(k)), vides[rub] || []);
     planifier("ordre." + rub);
   }
   function masquer(rub, cle, oui) {
@@ -65,7 +68,7 @@
       return;
     }
     if (!CLE.test(cle)) return;
-    const presentes = (tous[rub] || []).map((x) => x.cle);
+    const presentes = (tous[rub] || []).map((x) => x.cle).concat(vides[rub] || []);
     let l = masques[rub].filter((k) => k !== cle);
     if (oui) l.push(cle);
     if (sansPanne()) l = l.filter((k) => presentes.indexOf(k) >= 0);

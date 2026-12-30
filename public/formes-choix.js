@@ -74,6 +74,13 @@
     return Object.assign(base, C && FAMILLES[famille] ? FAMILLES[famille](eq) : null);
   }
 
+  // Lumière qu'un élément donne à sa pièce (sol, murs, halo : volume.js) : lampe, ou tout appareil ON dont le modèle 3D est un éclairage (guirlande sur une prise, lampe derrière un interrupteur ; demande du 30/12) ;
+  // couleur inconnue : blanc chaud. null : il n'éclaire pas
+  function lumiere(x, m, e) {
+    if (!e.on || !(m.type === "lampe" || (x.type === "d" && x.d.kind === "light"))) return null;
+    return { couleur: e.couleur || APP.colorOf(true, "temperature", null, null, 2700), force: e.force || 1 };
+  }
+
   function charger() {
     APP.api("GET", "/api/formes", null, (err, d) => {
       if (err || !d || !d.appareils) return; // modèles d'office
@@ -127,6 +134,6 @@
     F.TYPES.forEach((t) => { if (t === T) return; if (t.cat !== cat) { cat = t.cat; grille = rubrique(cat); } t.mod.forEach((m) => bouton(grille, m, m.nom, t.cle + "." + m.cle)); });
   }
 
-  APP.formesChoix = { type, modele, etat, charger, poser, ouvrir, fermer, office };
+  APP.formesChoix = { type, modele, etat, lumiere, charger, poser, ouvrir, fermer, office };
 })();
 // FIN

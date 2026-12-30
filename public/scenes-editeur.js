@@ -14,7 +14,7 @@
 (function () {
   const el = APP.el;
   const FONDUS = [0, 1, 3, 5, 10, 30, 60];
-  let B = null, F = null, vue = "main", cands = null, envoi = false, direct = null, barre = null, RG = null, lampeR = null, eqs = null, eqsEnCours = false, choisis = {};
+  let B = null, F = null, vue = "main", cands = null, envoi = false, direct = null, barre = null, RG = null, lampeR = null, eqs = null, eqsEnCours = false, choisis = {}, sansNom = false, chercheS = "";
 
   function bouton(cls, texte, fn) { const b = el("button", cls, texte); b.type = "button"; b.onclick = fn; return b; }
   // V2.5 étape capacites-masquees : valeur d'une capacité masquée jamais montrée (APP.capMasquee, capacites-masquees.js)
@@ -65,7 +65,7 @@
       if (direct) { APP.banner("Terminez d'abord le réglage en direct (barre en bas de l'écran).", "warn"); return; }
       B = s ? { id: s.id, name: s.name, transition: s.transition || 0, appareils: depuisScene(s) } : { id: null, hub: false, name: "", transition: 0, appareils: [] };
       (ids || []).forEach((id) => { const d = APP.find(APP.devices || [], id); if (d && !B.appareils.some((x) => x.id === id)) B.appareils.push({ id: id, genre: "lumiere", nom: d.name, seul: false, texte: "État actuel" }); });
-      vue = "main"; envoi = false;
+      vue = "main"; envoi = false; sansNom = false; chercheS = "";
       eqs = null; choisis = {};
       F = APP.stCompte.fenetre(s ? "Scène « " + s.name + " »" : "Nouvelle scène", () => { F = null; retirerLampe(); });
       F.corps.parentNode.classList.add("se-panel");
@@ -87,8 +87,10 @@
     if (vue === "ajout") return rendreAjout(c);
     if (vue === "reglage") return rendreReglage(c);
     const nom = el("input", "se-nom"); nom.type = "text"; nom.maxLength = 40; nom.value = B.name; nom.placeholder = "Nom de la scène"; nom.setAttribute("aria-label", "Nom de la scène");
-    nom.oninput = () => { B.name = nom.value; };
-    c.appendChild(el("div", "se-lbl", "Nom")); c.appendChild(nom);
+    const faux = el("div", "se-nomerr", "Donnez un nom à la scène."); faux.id = "seNomErr"; faux.setAttribute("role", "alert");
+    const dire = () => { faux.classList.toggle("hidden", !sansNom); if (sansNom) { nom.setAttribute("aria-invalid", "true"); nom.setAttribute("aria-describedby", "seNomErr"); } else { nom.removeAttribute("aria-invalid"); nom.removeAttribute("aria-describedby"); } };
+    nom.oninput = () => { B.name = nom.value; if (sansNom && B.name.trim()) { sansNom = false; dire(); } };
+    c.appendChild(el("div", "se-lbl", "Nom")); c.appendChild(nom); c.appendChild(faux); dire();
     if (!B.id && APP.admin() && APP.hubScenes && APP.hubScenes.creation.length) {
       c.appendChild(el("div", "se-lbl", "Enregistrer dans"));
       const ou = el("div", "se-fondus se-ou");
@@ -131,7 +133,7 @@
       rg.disabled = !n;
     }
     if (B.appareils.length) { sb.appendChild(tout); sb.appendChild(rg); c.appendChild(sb); majSel(); }
-    c.appendChild(bouton("se-ajout", "+ Ajouter des appareils", () => { vue = "ajout"; rendre(); }));
+    c.appendChild(bouton("se-ajout", "+ Ajouter des appareils", () => { vue = "ajout"; chercheS = ""; rendre(); }));
     c.appendChild(el("div", "se-note", "Cochez des appareils puis « Régler » : leurs valeurs pour la scène se choisissent avec leurs commandes habituelles, sans les changer maintenant (appareils identiques : une seule commande pour tous). Un appareil sans réglage garde son état actuel à l'enregistrement. « Régler en direct » applique la scène et ferme cette fenêtre : réglez les appareils avec les commandes habituelles, puis « Enregistrer » dans la barre en bas."));
     const pied = el("div", "se-pied");
     pied.appendChild(bouton("b-small se-direct", "Régler en direct", reglerDirect));
@@ -141,6 +143,13 @@
     c.appendChild(pied);
   }
 
+  // Étape audit-fin (demande du 30/12) : enregistrement sans nom, dit aussi sous le champ, qui prend le focus
+  function demanderNom() {
+    sansNom = true; rendre();
+    const n = F && F.corps.querySelector(".se-nom"); if (n) { n.focus({ preventScroll: true }); n.scrollIntoView({ block: "center" }); }
+    APP.banner("Donnez un nom à la scène.", "warn");
+  }
+
   function rendreAjout(c) {
     c.appendChild(APP.retour(() => { vue = "main"; rendre(); }));
     if (!cands) { c.appendChild(el("div", "se-note", "Chargement des appareils…")); return; }
@@ -148,8 +157,19 @@
     const pieces = [];
     cands.forEach((x) => { if (pieces.indexOf(x.piece) < 0) pieces.push(x.piece); });
     pieces.sort((a, b) => (a === "Autres") - (b === "Autres") || a.localeCompare(b, "fr"));
+    // Étape audit-fin : champ « Chercher » de « Tous les appareils » (nom ou pièce) ; les lignes sont masquées, jamais recréées (cases, focus et clavier gardés)
+    const champ = el("input", "se-nom se-cherche"), rien = el("div", "se-note hidden", "Aucun appareil ne correspond."), lignes = [], titres = {};
+    champ.type = "search"; champ.placeholder = "Chercher"; champ.autocomplete = "off"; champ.spellcheck = false; champ.value = chercheS; champ.setAttribute("aria-label", "Chercher un appareil"); champ.setAttribute("enterkeyhint", "search");
+    const filtrer = () => {
+      const vus = {}; chercheS = champ.value;
+      lignes.forEach((l) => { const v = APP.correspond(l.x.nom + " " + l.x.piece, chercheS); l.lab.classList.toggle("hidden", !v); if (v) vus[l.x.piece] = true; });
+      pieces.forEach((p) => titres[p].classList.toggle("hidden", !vus[p]));
+      rien.classList.toggle("hidden", Object.keys(vus).length > 0);
+    };
+    champ.oninput = filtrer; champ.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); champ.blur(); } };
+    c.appendChild(champ); c.appendChild(rien);
     pieces.forEach((p) => {
-      c.appendChild(el("div", "se-piece", p));
+      titres[p] = el("div", "se-piece", p); c.appendChild(titres[p]);
       cands.filter((x) => x.piece === p).forEach((x) => {
         const lab = el("label", "se-cand"), cb = el("input");
         cb.type = "checkbox"; cb.checked = B.appareils.some((a) => a.id === x.id);
@@ -158,9 +178,10 @@
           else B.appareils = B.appareils.filter((a) => a.id !== x.id);
         };
         lab.appendChild(cb); lab.appendChild(el("span", "", x.nom));
-        c.appendChild(lab);
+        c.appendChild(lab); lignes.push({ x: x, lab: lab });
       });
     });
+    filtrer();
     const pied = el("div", "se-pied");
     pied.appendChild(bouton("b-main se-fin", "Terminé", () => { vue = "main"; rendre(); }));
     c.appendChild(pied);
@@ -333,7 +354,7 @@
   // tout : capture de l'état actuel de tous les appareils (fin d'un réglage en direct) ; sinon seulement des ajoutés et des « ON/OFF seul » changés (serveur)
   function enregistrer(tout, fini) {
     const p = charge(tout); // fin d'un réglage en direct : l'état réel, jamais les valeurs choisies avant
-    if (!p.name) { APP.banner("Donnez un nom à la scène.", "warn"); return; }
+    if (!p.name) { demanderNom(); return; }
     if (!p.ids.length && !p.equipements.length) { APP.banner("Ajoutez au moins un appareil.", "warn"); return; }
     const hors = horsHub();
     if (hors.length) { APP.banner("Pas sur le hub, à retirer (ou enregistrez dans Domowa) : " + hors.map((a) => a.nom).join(", ") + ".", "warn"); return; }
@@ -369,7 +390,7 @@
   // Réglage en direct : instantané d'abord (pour Annuler), puis la scène enregistrée appliquée (nouvelle scène : rien), puis la barre
   function reglerDirect() {
     const p = charge(true);
-    if (!p.name) { APP.banner("Donnez un nom à la scène.", "warn"); return; }
+    if (!p.name) { demanderNom(); return; }
     if (!p.ids.length && !p.equipements.length) { APP.banner("Ajoutez au moins un appareil.", "warn"); return; }
     if (envoi) return;
     envoi = true; rendre();

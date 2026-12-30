@@ -309,15 +309,34 @@
     if (c.valeur === true) dit(C.depuis(c.depuis));
     pile(pied, num(de(eq, "batterie")));
   }
-  function tuileRepli(eq, { val, dit }) {
-    // Repli : première valeur, aucune action
+  // Étape audit-fin (demande du 30/12) : une tuile sans valeur dit toujours quelque chose : jamais utilisé (heure null : le hub la donne, aucun appui), mise à jour, valeur masquée
+  function sansValeur(eq, { val, dit }) {
+    const j = caps(eq).filter((x) => C.LANCEMENTS.indexOf(x.cap) >= 0 && x.depuis === null)[0], l = de(eq, "logiciel");
+    if (j) { val(j.script ? "Jamais lancé" : "Jamais utilisé"); return; }
+    if (l && typeof l.maj === "boolean") { val(l.maj ? "Mise à jour disponible" : "À jour", l.maj ? "orange" : ""); return; }
+    val((eq.codes && eq.codes.length) || caps(eq).some((x) => x.prive) ? "Masqué" : "—");
+  }
+  // ▶ d'une tuile sans valeur : seulement une action sans danger, seule sur l'équipement (scène, script, identifier) ; un bouton quelconque (« Redémarrer ») reste dans la configuration
+  function lancer(eq, act) {
+    const l = caps(eq).filter((x) => C.LANCEMENTS.indexOf(x.cap) >= 0), c = l[0];
+    if (l.length !== 1 || !C.expose(c) || (c.cap === "action" && !c.script)) return;
+    const b = rond("", C.LECT, "Lancer : " + eq.nom), envoi = () => C.ecrire(eq, c, undefined, { confirm: c.sensible ? true : undefined, ok: "Commande envoyée." });
+    if (!C.peut(c)) inactif(b, eq);
+    else if (c.sensible) C.deuxAppuis(b, eq.id + "|" + c.element + "|" + c.cap, "Confirmer ?", envoi);
+    else b.onclick = (e) => { if (e) e.stopPropagation(); envoi(); };
+    act.appendChild(b);
+  }
+  function tuileRepli(eq, { val, dit, act }) {
+    // Repli : première valeur ; sans valeur : dernier lancement et ▶
     const c = caps(eq).filter((x) => !x.prive && x.valeur !== null && x.valeur !== undefined && x.groupe !== "informations")[0];
     // V2.2 ha-depuis : bouton, scène, script sans valeur : heure du dernier appui, de la dernière activation ou du dernier lancement
     const h = c ? null : caps(eq).filter((x) => C.dernier(x))[0];
+    if (!c) lancer(eq, act);
     if (h) { val(C.quand(h.depuis)); dit(C.dernier(h)); return; }
-    val(c ? texte(c) : "—");
+    if (!c) { sansValeur(eq, { val, dit }); return; }
+    val(texte(c));
     // Étape finitions : libellé absent quand il répète le nom ou la valeur (« Mode éco », « ON / OFF »)
-    if (c && c.libelle !== "ON / OFF" && String(c.libelle || "").toLowerCase() !== eq.nom.toLowerCase()) dit(c.libelle);
+    if (c.libelle !== "ON / OFF" && String(c.libelle || "").toLowerCase() !== eq.nom.toLowerCase()) dit(c.libelle);
   }
   // Contenu d'une tuile par famille : (eq, {f, jo, val, dit, act, pied, t}) ; val et dit écrivent dans le pied, act reçoit l'action rapide ; famille absente : tuileRepli
   const TUILES = {
@@ -439,8 +458,8 @@
     if (f !== "hub" && f !== "repli") { const mi = C.majInstaller(eq); if (mi) fin.appendChild(mi); }
     if (hs) fin.setAttribute("inert", "");
     if (fin.childNodes.length) box.appendChild(fin);
-    // Étape historique-conso : puissance et énergie des 24 dernières heures (un capteur de présence montre déjà tout son historique) ; lisible même injoignable
-    if (f !== "mouvement" && APP.historique && APP.historique.conso(eq)) { const h = el("div", "eq-cartes"); APP.historique.monter(eq, h); box.appendChild(h); }
+    const hb = APP.historique ? APP.historique.bouton(eq) : null; // écran « Historique » (historique.js) ; lisible même injoignable
+    if (hb) box.appendChild(hb);
     const i = C.infos(eq);
     if (i) box.appendChild(i);
     box.appendChild(carteCategorie(eq));
@@ -631,9 +650,11 @@
     if (cibles[eq.id] === undefined) cibles[eq.id] = pc && typeof pc.cible === "number" ? pc.cible : pos === null ? 0 : Math.round(pos);
     const cible = () => cibles[eq.id];
     const h = el("div", "eq-pos");
-    h.appendChild(el("span", "eq-lbl", "Position"));
-    const v = el("span", "eq-posv", pos === null ? "—" : nb(pos, 0) + " %");
-    v.appendChild(el("small", "", m ? " · " + m + " vers " + (pc && typeof pc.cible === "number" ? nb(pc.cible, 0) + " %" : "…") : " · immobile"));
+    // Étape audit-suite : sans position (porte de garage) : l'état lu en toutes lettres (Ouverte, Fermée, Ouverture…), jamais « — · immobile »
+    const sansPos = pos === null && !C.expose(pc), ovl = de(eq, "ouverture"), etatLu = sansPos && ovl ? C.texte(ovl) : "—";
+    h.appendChild(el("span", "eq-lbl", sansPos ? "État" : "Position"));
+    const v = el("span", "eq-posv", pos !== null ? nb(pos, 0) + " %" : sansPos ? (etatLu === "—" ? "Inconnu" : etatLu) : "—");
+    if (!sansPos) v.appendChild(el("small", "", m ? " · " + m + " vers " + (pc && typeof pc.cible === "number" ? nb(pc.cible, 0) + " %" : "…") : " · immobile"));
     h.appendChild(v); c.appendChild(h);
     // Position non écrivable : position seule (ni position visée, ni Aller, ni préréglages) ; V2.2 ha-ouvrants : ouverture seule exposée (porte de garage) : ▲ ■ ▼ (▲ en deux appuis si sensible)
     const ov0 = de(eq, "ouverture");
@@ -791,6 +812,21 @@
   // Filtres (V2.3 étape categories-vue) : Tous, une puce par catégorie non vide (nombre en clair), puis Nouveaux et Absents ; une seule ligne qui défile en elle-même.
   // Catégorie choisie devenue vide : sa puce reste tant qu'elle est choisie (« Aucun équipement dans ce filtre. »)
   const estCat = (f) => f.indexOf("cat:") === 0;
+  // Recherche de « Tous les appareils » (étape audit-suite) : nom, pièce ou catégorie, sans accents, tous les mots tapés ; vidée en quittant « Tous » ou la vue.
+  // Le champ n'est jamais recréé par une relecture (squelette) : texte, focus et clavier gardés
+  let cherche = "", chercheT = 0;
+  function trouves(l) {
+    if (!cherche.trim()) return l;
+    const cats = {}; C.toutes().forEach((k) => { cats[k.cle] = k.libelle; });
+    return l.filter((e) => APP.correspond([e.nom, (e.piece && e.piece.name) || "Autres", cats[categorie(e)]].join(" "), cherche));
+  }
+  function champRecherche() {
+    const i = el("input", "eq-cherche"); i.type = "search"; i.placeholder = "Chercher"; i.autocomplete = "off"; i.spellcheck = false; i.setAttribute("aria-label", "Chercher un appareil");
+    i.setAttribute("enterkeyhint", "search");
+    i.oninput = () => { cherche = i.value; clearTimeout(chercheT); chercheT = setTimeout(() => { const g = $("eqGauche") && $("eqGauche").querySelector(".eq-grille"); if (g) g.scrollTop = 0; rendreGrille(); }, 150); };
+    i.onkeydown = (e) => { if (e.key === "Enter") i.blur(); };
+    return i;
+  }
   let defilFiltres = 0, montrerFiltre = false;
   function filtres(box) {
     const f = el("div", "eq-filtres fondu-x"), n = liste.filter((e) => e.nouveau).length, a = liste.filter((e) => e.absent).length;
@@ -815,7 +851,7 @@
     if (a || filtre === "absents") bouton("absents", "Absents", a);
     if (filtre === "nouveaux" && n) { const t = el("button", "eq-filtre eq-toutvu", "Tout marquer comme vu"); t.onclick = toutVu; f.appendChild(t); }
     if (APP.tel) f.appendChild(APP.guide.point("eq-tuiles", "eq-filtre eq-faide")); // smartphone : aide de la liste (tablette : « ? » de la fiche, toujours affichée)
-    box.appendChild(f);
+    const vieux = box.querySelector(".eq-filtres"); if (vieux) vieux.replaceWith(f); else box.appendChild(f);
     f.scrollLeft = defilFiltres; // ligne reconstruite à chaque lecture : position gardée ; puce choisie amenée en vue à l'ouverture sur une catégorie
     const on = f.querySelector(".eq-filtre.on");
     if (montrerFiltre && on && on.scrollIntoView && f.scrollWidth > f.clientWidth) on.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -826,7 +862,7 @@
     if (filtre === "nouveaux") return liste.filter((e) => e.nouveau || (e.id === neufOuvert && e.id === selId && (selOuvert || !feuille())));
     if (filtre === "absents") return liste.filter((e) => e.absent);
     if (estCat(filtre)) return liste.filter((e) => "cat:" + categorie(e) === filtre);
-    return C.trierTous(liste); // « Tous » (demande du 28/12) : joignables, puis injoignables, puis absents, par ordre alphabétique
+    return C.trierTous(trouves(liste)); // « Tous » (demande du 28/12) : joignables, puis injoignables, puis absents, par ordre alphabétique
   }
   // Ouverture de la vue sur une catégorie (V2.3 étape categories-vue ; accueil et menu : étape suivante) : cle de CATEGORIES, « tous » ou rien = Tous
   function ouvrirCategorie(cle) {
@@ -838,7 +874,7 @@
     const box = $("viewEquip");
     if (box.querySelector("#eqGauche")) return;
     box.innerHTML = "";
-    const g = el("div", "eq-gauche"); g.id = "eqGauche"; box.appendChild(g);
+    const g = el("div", "eq-gauche"), t = el("div", "eq-tete"); g.id = "eqGauche"; t.appendChild(champRecherche()); g.appendChild(t); box.appendChild(g);
     const d = el("aside", "eq-detail"); d.id = "eqDetail"; box.appendChild(d);
     d.addEventListener("pointerdown", () => { geste = true; }, true);
   }
@@ -852,11 +888,15 @@
     squelette();
     const g = $("eqGauche"), ancienne = g.querySelector(".eq-grille"), defil = ancienne ? ancienne.scrollTop : 0, fl = g.querySelector(".eq-filtres");
     if (fl) defilFiltres = fl.scrollLeft;
-    g.innerHTML = "";
-    filtres(g);
+    const tete = g.querySelector(".eq-tete"), ch = tete.querySelector(".eq-cherche");
+    if (filtre !== "tous") cherche = "";
+    if (ch.value !== cherche) ch.value = cherche;
+    ch.hidden = filtre !== "tous";
+    [...g.children].forEach((x) => { if (x !== tete) x.remove(); });
+    filtres(tete);
     pannes.forEach((p) => g.appendChild(el("div", "eq-panne", p.libelle + " : " + APP.lieu(p.motif))));
     const v = visibles(), grille = el("section", "eq-grille" + (filtre === "tous" ? " eq-parcol" : ""));
-    if (!v.length) grille.appendChild(el("div", "eq-vide", existe ? (filtre === "tous" ? "Aucun appareil : connectez un hub (touchez l'état en haut de l'écran)." : "Aucun appareil dans ce filtre.") : "Lecture des appareils…"));
+    if (!v.length) grille.appendChild(el("div", "eq-vide", existe ? (cherche.trim() ? "Aucun appareil ne correspond à « " + cherche.trim() + " »." : filtre === "tous" ? "Aucun appareil : connectez un hub (touchez l'état en haut de l'écran)." : "Aucun appareil dans ce filtre.") : "Lecture des appareils…"));
     v.forEach((e) => grille.appendChild(tuile(e)));
     g.appendChild(grille);
     placer(grille);
@@ -952,6 +992,7 @@
     $("viewEquip").classList.toggle("eq-feuille", f);
     if (!v.some((e) => e.id === selId)) { selId = f ? null : v.length ? v[0].id : null; if (f) selOuvert = false; } // étape feuille-vide : jamais de feuille ouverte sans appareil
     rendreGrille(); rendreDetail(auto === true);
+    if (APP.alarmes) APP.alarmes.rendre(); // fiche ouverte ou fermée : bandeau de son alarme
   }
 
   // ---------- lecture ----------
@@ -959,6 +1000,7 @@
   let aMontrer = null;
   // Bug du 18/12 (carte Présence : vue restée sur « Climat ») : un filtre qui ne montre pas l'équipement passe à sa catégorie
   function afficher(e) {
+    if (cherche && visibles().indexOf(e) < 0) cherche = "";
     if (filtre !== "tous" && visibles().indexOf(e) < 0) { filtre = "cat:" + categorie(e); montrerFiltre = true; }
     ouvrir(e);
     if (APP.render) APP.render(); // onglet actif (catégorie épinglée, tel.js)
@@ -968,6 +1010,7 @@
     if (e && vue) { aMontrer = null; afficher(e); return; }
     aMontrer = id; if (vue) charger(true);
   }
+  const accueil = () => (APP.view || "home") === "home";
   function charger(frais) {
     const r = ++rev;
     APP.api("GET", "/api/equipements" + (frais ? "?frais=1" : ""), null, (err, d) => {
@@ -987,7 +1030,7 @@
       rendre(true);
       if (aSuivre) { const e = liste.filter((x) => x.id === aSuivre)[0]; aSuivre = null; if (e) suivre(e); }
       const sc = JSON.stringify(C.categories(liste));
-      if (sc !== sigCats) { sigCats = sc; if (!vue && APP.render) APP.render(); }
+      if (sc !== sigCats || accueil()) { sigCats = sc; if (!vue && APP.render) APP.render(); }
       if (aMontrer) { const e = liste.filter((x) => x.id === aMontrer && !x.absent)[0]; aMontrer = null; if (e) afficher(e); }
     });
   }
@@ -1001,10 +1044,10 @@
       if (selOuvert) C.siApplique(selection(), () => {}); // étape ergonomie : la vue change, la question reste au-dessus
       C.effacerCode();
       if (R) { APP.reglagesRetirer(R); R = null; }
-      $("viewEquip").innerHTML = ""; selOuvert = false; supprimer = false;
+      $("viewEquip").innerHTML = ""; selOuvert = false; supprimer = false; cherche = ""; clearTimeout(chercheT);
     }
     vue = propre;
-    if (propre) { if (!positionsLues) lirePositions(); rendre(); demarrer(); charger(); } else arreter();
+    if (propre) { if (!positionsLues) lirePositions(); rendre(); demarrer(); charger(); } else { arreter(); if (APP.alarmes) APP.alarmes.rendre(); }
   }, 35);
   // V2.4 étape categories-accueil : plus de catégorie « Équipements » ; la vue s'ouvre par les catégories d'équipements et « Tous les appareils » (APP.nav.cat de menu.js).
   // Hors de la vue : liste relue toutes les 60 s au plus (actualisation de l'accueil, 15 s), pour les nombres des catégories ; accueil et écran Appareils redessinés s'ils changent
@@ -1049,17 +1092,20 @@
     }
     if (hs) { fin.setAttribute("inert", ""); box.insertBefore(el("div", "eq-note", "Injoignable : dernières valeurs connues, aucune commande."), box.firstChild); }
     if (fin.childNodes.length) box.appendChild(fin);
+    const hb = APP.historique ? APP.historique.bouton(eq) : null;
+    if (hb) box.appendChild(hb);
     return box.childNodes.length ? box : null;
   }
-  APP.equipements = { charger: charger, liste: () => liste, existe: () => existe, filtre: () => filtre, famille: famille, categorie: categorie, ouvrirCategorie: ouvrirCategorie, raisons: raisons, montrer: montrer, tuile: tuileHors,
+  APP.equipements = { charger: charger, liste: () => liste, ouvert: () => (vue && selOuvert ? selId : null), existe: () => existe, filtre: () => filtre, famille: famille, categorie: categorie, ouvrirCategorie: ouvrirCategorie, raisons: raisons, montrer: montrer, tuile: tuileHors,
     commandes: commandes, configurable: configurable, lumiere: (eq) => { const f = famille(eq); return (f === "lampe" || f === "prise") && !eq.absent ? lumiere(eq, f, eq.joignable === false, APP.applyLights) : null; }, aReglage: (eq) => configurable(eq) && caps(eq).some(reglable), dessin: (eq) => dessin(eq, famille(eq)) };
   // Écriture générique : équipement relu remplacé dans la liste (sans attendre la lecture suivante) ; échec : relecture
+  // Accueil : même suivi, pour le bouton lumière d'une carte de pièce (étape lumiere-murs)
   C.surEquipement((e, id, genre) => {
-    if (!vue) return;
+    if (!vue && !accueil()) return;
     if (!e) { charger(true); return; }
     const i = liste.findIndex((x) => x.id === id);
-    if (i >= 0) liste[i] = Object.assign({}, e, { piece: liste[i].piece, nouveau: liste[i].nouveau });
-    rendre(genre === "relu");
+    if (i >= 0) liste[i] = Object.assign({}, e, { piece: liste[i].piece, nouveau: liste[i].nouveau, historique: liste[i].historique });
+    if (vue) rendre(genre === "relu"); else APP.render();
   });
   charger();
 })();

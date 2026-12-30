@@ -13,7 +13,7 @@
 .au-liste{display:flex;flex-wrap:wrap}
 .au-vide{margin:8px 2px 16px;font-size:15px;line-height:1.45;color:var(--muted)}
 .au-carte{width:380px;display:flex;flex-direction:column}
-.au-carte.au-off{opacity:.75}
+.au-carte.au-off .sname,.au-carte.au-off .au-ligne{color:var(--muted)} /* étape audit-fin : OFF atténué par la couleur, plus par l'opacité (contraste 4,5:1) */
 .au-carte .shead{gap:6px}
 .au-carte .sname{flex:1;min-width:0;margin-bottom:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .au-sw{flex:none}

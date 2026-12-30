@@ -19,7 +19,7 @@ export {
   relire, peutAnimer, animer, pieceNative, piece, gestionsPieces, pieces,
 } from './liste-appareils.mjs';
 export {
-  CACHE_EQUIP, nomEquipement, equipements, equipementsDe, historiqueDe, entretenirConso, codeAppairage, optionsCommande, ecrireCapacite,
+  CACHE_EQUIP, nomEquipement, equipements, equipementsDe, serieDe, sourceHistorique, entretenirConso, codeAppairage, optionsCommande, ecrireCapacite,
   renommerEquipement, changerTypeEquipement,
 } from './equipements-hub.mjs';
 export {

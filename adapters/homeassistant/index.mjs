@@ -14,12 +14,14 @@ export { abonner, ecoute } from './evenements.mjs'; // etape auto-evenements : s
 export { erreur };
 export { ecrire } from './ecriture.mjs'; // V2.2 etape ha-ecriture : POST /api/equipements/:id/capacite (liste fermee, ecriture.mjs)
 export { hub } from './hub.mjs';
-export { historique, historiqueNombres } from './historique.mjs'; // etape historique-presence : GET /api/history/period
+import { serieAvec } from './historique.mjs';
 
 let signale = false;
 // Pieces : zones de Home Assistant (V2.5 etape ha-pieces), gerees comme celles d'un hub depuis la V2.6 etape zones-ha (gestionPieces ci-dessous, demande du 23/12/2026) : creees, renommees, supprimees,
 // appareils (tous, pas seulement lumieres et prises) ranges dedans. Un appareil range a la main dans une piece locale par une version precedente (donnees/pieces.json) y reste, sa piece locale l'emporte. room = piece locale, sinon zone, sinon « Autres ». Commande de piece : un par un (pas de piece(), modules/pieces.mjs).
 // Derniere lecture des equipements (zones, piece de chaque element, rangeables) : relue si plus vieille que 60 s (en arriere-plan ; la premiere fois attendue, 6 s au plus) ; echec : derniere connue.
+// Contrat « Historique » : etat actuel de l'entite (attributs) pris dans la derniere lecture des equipements
+export const serie = (d, debut, fin, opts) => { const e = entiteDe(d.element); return serieAvec(d, debut, fin, { ...opts, etat: vue.etats.find((x) => x && x.entity_id === e) || null }); };
 let vue = { t: 0, registre: false, l: [], etats: [], zones: [], parElement: new Map(), zonables: new Set(), enveloppes: new Set(), vol: null };
 let ecritures = 0; // ecritures de zone faites : une lecture commencee avant n'est pas gardee
 function relireVue() {

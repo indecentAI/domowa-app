@@ -13,6 +13,9 @@
 .aj-tuile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:76px;padding:10px 14px;border-radius:14px;background:var(--bouton);border:1px solid transparent;color:var(--text);text-align:left;font-size:16px}
 .aj-ttitre{font-weight:600}
 .aj-tsous{margin-top:2px;font-size:13px;font-weight:400;color:var(--bouton-attenue)}
+.aj-nomp{display:flex;gap:0 12px}
+.aj-nomp > .hb-lab{flex:1;min-width:0}
+.aj-nomp > .hb-lab[hidden]{display:none}
 .aj-usages{display:flex;gap:8px}
 .aj-usage{flex:1;min-height:44px;border-radius:var(--r-pilule);border:1px solid transparent;background:var(--bouton);color:var(--text);font-size:15px;padding:0 8px}
 .aj-usage.sel{background:var(--accent-24);border-color:var(--accent)}
@@ -23,5 +26,5 @@
 .aj-z-arreter,.aj-z-desactiver{display:block;min-height:44px;margin-top:12px;padding:0 16px}
 .aj-z-ouvert{font-variant-numeric:tabular-nums}
 .tel .aj-grille{grid-template-columns:minmax(0,1fr)}
-@media (orientation:portrait){.aj-grille{grid-template-columns:minmax(0,1fr)}}
+@media (orientation:portrait){.aj-grille{grid-template-columns:minmax(0,1fr)}.aj-nomp{flex-direction:column}}
 /* FIN */
