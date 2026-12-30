@@ -1,6 +1,7 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V3.1 - Interface animée et application Home Assistant
+- Révision 2 (30/12/2026) : le serveur installé sur Home Assistant se met à jour depuis Domowa, application Android comprise : Plus › Réglages › Mises à jour. Home Assistant sauvegarde Domowa avant. Une installation en 3.1.1 passe une dernière fois par Home Assistant.
 - Mouvement : les écrans, les fenêtres et les onglets s'animent, et une carte de pièce s'ouvre vers sa pièce. Rien ne bouge si l'appareil demande de réduire les animations.
 - Lumière : une lampe ON éclaire la carte de sa pièce, et ses murs en 3D, de sa couleur ; « Tout OFF » éteint les cartes l'une après l'autre.
 - Pièce en 3D : elle flotte au-dessus d'un grand halo ovale, avec une ombre légère qui tourne avec elle.
@@ -11,6 +12,8 @@
 - Appareils : tuiles de même hauteur ; l'envoi d'une commande et « Non appliqué » se voient sur la tuile.
 - Lisibilité : titres entiers sur smartphone, nom de la pièce en paysage, hub indiqué quand deux pièces ont le même nom, dates et états de Home Assistant en français.
 - Installation : le serveur s'installe aussi comme application de Home Assistant, mise à jour avec chaque version (marche à suivre dans le guide).
+
+Technique (révision 2, étape 31 maj-ha) : droit homeassistant_api ajouté à l'application Home Assistant, pour la seule demande de sa propre mise à jour (action update.install, sauvegarde comprise) ; modules/maj-homeassistant.mjs, champ ici de GET /api/maj.
 
 ## V3.0 - Temps réel, alertes et pièces du hub
 - Révision 9 (29/12/2026) : application Android : serveur perdu, « Rechercher le serveur » relance la recherche sur le Wi-Fi ; Plus › Réglages › « Changer de serveur » à tout moment. Le serveur actuel reste enregistré tant qu'un autre n'est pas validé.

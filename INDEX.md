@@ -254,17 +254,18 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - scripts/appairage.mjs 1.0k : Code d'appairage en terminal (V1.8, machine sans ecran), serveur demarre en mode distant... I: ../config.mjs
 - scripts/serveur.mjs 1.7k : Mode du serveur (V1.8), serveur arrete : node scripts/serveur.mjs (etat) | distant [adresse] [port]... I: ../config.mjs ../core/serveur.mjs
 
-## distribution (~28.5k tok)
+## distribution (~33.0k tok)
 - distribution/installer.sh 5.2k : Installation en une commande (Termux ou Linux) depuis le depot public : paquets manquants... I: core/serveur.mjs(dyn)
 - domo-wa/lancer.sh 681 : Application Home Assistant, demarrage du conteneur : options (/data/options.json)...
 - domo-wa/telecharger.sh 477 : Application Home Assistant, construction de l'image (Dockerfile)...
 - maj.sh (voir socle)
-- modules/maj.mjs 5.2k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/essai /maj/retour E: estBanc gerePar lisible lireEtiquette lireInfo lireNotes creerMaj majEnCours alerteMaj routes I: ../core/http.mjs ../core/outils.mjs ../core/alertes.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs
+- modules/maj-homeassistant.mjs 3.9k : Mise a jour du serveur installe comme application de Home Assistant (etape maj-ha), depuis Domowa... E: ECHEC etiquetteDe texteNotes creerMajHA I: ../core/outils.mjs
+- modules/maj.mjs 5.6k : Mise a jour depuis l'application (V1.8) : GET /api/maj (version installee, version disponible... R: GET /maj ; POST /maj/verifier /maj/appliquer /maj/essai /maj/retour E: estBanc gerePar lisible lireEtiquette lireInfo lireNotes creerMaj majEnCours alerteMaj routes I: ../core/http.mjs ../core/outils.mjs ../core/alertes.mjs animations-moteur.mjs pieces-creation.mjs hubs.mjs maj-homeassistant.mjs
 - outils/essai-image-ha.sh 1.4k : Application Home Assistant : construit l'image d'un dossier prepare (outils/publier-ha.mjs)...
 - outils/publier-ha.mjs 2.9k : Application Home Assistant : prepare le dossier d'une version publiee (domo-wa/ a l'etiquette, version... E: BRANCHE versionHA plusAncienne configPour dockerfilePour nouveautes repertoire preparer pousser
 - outils/publier.sh 1.8k : Publie un arbre public (node outils/ia.mjs publier <arbre>) dans le depot de distribution...
 - public/maj.css 806 : fenêtre « Mises à jour » (V1.8, préfixe mj-, construite par maj.js ; cadre et éléments communs...
-- public/maj.js 5.1k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique)... E: APP.maj
+- public/maj.js 5.3k : Fenêtre « Mises à jour » (V1.8, préfixe mj-, cadre hb- de hubs.css ; V2.3 révision 3 (maj-unique)... E: APP.maj
 
 ## apk (~7.0k tok)
 - modules/notifications.mjs 378 : Notifications de l'application Android (étape notifications)... R: GET /notifications E: routes I: ../core/alertes.mjs ../core/routeur.mjs
@@ -292,7 +293,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - scripts/sauvegardes.mjs 3.7k : Sauvegardes des donnees (V2.4 etape serveur-sauvegardes) : liste des archives de sauvegardes/... E: LISTE NOM_RE lister MANUELLE etiquetteDe lireEtiquettes normEtiquette etiquetteParDefaut jourLocal noterEtiquette supprimer chemin controler COPIE restaurer GARDES CONNEXIONS resteAEffacer reinitialiser I: ../core/outils.mjs
 
 ## guide (~44.9k tok)
-- public/guide-textes.js 35.9k : Textes du guide (étapes guide-socle, guide-clair ; règle « Guide » de .claude/rules/guide.md)... E: APP.GUIDE_TEXTES
+- public/guide-textes.js 36.0k : Textes du guide (étapes guide-socle, guide-clair ; règle « Guide » de .claude/rules/guide.md)... E: APP.GUIDE_TEXTES
 - public/guide.css 1.4k : guide de l'application (étape guide-socle, guide.js, préfixe gd-) : écran ou fenêtre du guide (recherche...
 - public/guide.js 7.6k : Guide de l'application (étape guide-socle ; règle « Guide » de .claude/rules/guide.md)... E: APP.guide L: sansAccent@15 racine@16 normaliser@17 corps@21 indexer@23 ecart@33 proches@46 variantes@55 chercher@64 copier@88 commande@97 trouver@107 marquer@113 remplir@124 visible@125 depuisHubs@140 pret@149 charger@159 trouverId@181 rubriques@182 chapitres@183 nomChap@184 tel@189 accordeon@192 fermer@195 etat@196 aller@198 bouton@199 morceaux@200 entree@205 sansResultat@214 rendreZone@222 construire@277 ecran@304 ouvrir@305 point@313 poser@321 aide@327 rubriqueDe@363 echec@370
 

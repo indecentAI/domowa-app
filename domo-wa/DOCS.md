@@ -13,7 +13,7 @@ Réserver l'adresse de cette machine dans la box (bail DHCP fixe) : si elle chan
 
 ## Connecter Home Assistant à Domowa
 
-Domowa n'a aucun accès automatique à Home Assistant. Dans Domowa : Plus › Hubs › Home Assistant, l'adresse de cette machine et un jeton d'accès longue durée (Home Assistant : votre profil › Sécurité). Un hub IKEA DIRIGERA se connecte au même endroit.
+Domowa ne voit vos appareils qu'une fois connecté. Dans Domowa : Plus › Hubs › Home Assistant, l'adresse de cette machine et un jeton d'accès longue durée (Home Assistant : votre profil › Sécurité). Un hub IKEA DIRIGERA se connecte au même endroit.
 
 ## Venir d'une tablette
 
@@ -28,7 +28,14 @@ Domowa n'a aucun accès automatique à Home Assistant. Dans Domowa : Plus › Hu
 
 ## Mises à jour
 
-Chaque version de Domowa sort en même temps pour la tablette, l'application Android et Home Assistant. Home Assistant la propose dans Paramètres, avec ses nouveautés (« Journal des modifications ») ; « Mise à jour automatique » (onglet Info) l'installe sans demander. Le code est téléchargé à cette version, sa signature vérifiée puis contrôlé : en cas d'échec, la version en place reste.
+Chaque version de Domowa sort en même temps pour la tablette, l'application Android et Home Assistant. Elle s'installe, au choix :
+
+- depuis Domowa, sur un appareil Admin (application Android ou navigateur) : Plus › Réglages › Mises à jour. Home Assistant sauvegarde Domowa, puis construit la nouvelle version : quelques minutes, pendant lesquelles Domowa répond encore ;
+- depuis Home Assistant : Paramètres ; « Mise à jour automatique » (onglet Info) l'installe sans demander.
+
+Le code est téléchargé à cette version, sa signature vérifiée puis contrôlé : en cas d'échec, la version en place reste. Revenir en arrière : restaurer la sauvegarde de Domowa (Paramètres › Système › Sauvegardes).
+
+Le droit « API de Home Assistant » de Domowa ne sert qu'à cela : chercher sa propre mise à jour et la demander.
 
 3.0.10 ici = V3.0 révision 10 dans Domowa.
 

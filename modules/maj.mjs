@@ -2,7 +2,7 @@
 // @ts-check (qualite 2026-11-28 : contrat verifie par tsc --checkJs, banc/LISEZMOI.md « Typage »)
 // Reseau : seule la lecture du depot de distribution par git (maj.sh info ; exception ecrite dans CLAUDE.md) ; au plus une par minute a la demande, et une par 24 h a la
 // lecture de GET /api/maj, ou tant qu'une application Android attend les notifications (etape notifications). Rien n'est applique sans POST /appliquer confirme. gere_par : application (clone Git avec maj.sh),
-// home_assistant (DOMOWA_GERE_PAR : l'image est mise a jour par Home Assistant), aucun (dossier qui n'est pas un clone).
+// home_assistant (DOMOWA_GERE_PAR : Home Assistant met l'image a jour, a la demande de Domowa : modules/maj-homeassistant.mjs, etape maj-ha), aucun (dossier qui n'est pas un clone).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
@@ -12,6 +12,7 @@ import { declarerAlertes, signalerAlertes } from '../core/alertes.mjs';
 import { toutArreter } from './animations-moteur.mjs';
 import { verrou } from './pieces-creation.mjs';
 import { appairageEnCours } from './hubs.mjs';
+import { creerMajHA } from './maj-homeassistant.mjs';
 
 /** @typedef {{on: (evenement: string, fn: (...a: any[]) => void) => unknown, unref?: () => void}} Processus */
 /**
@@ -25,6 +26,7 @@ import { appairageEnCours } from './hubs.mjs';
  * @property {(motif: string) => unknown} [arreterAnimations]
  * @property {(args: string[], plus: Record<string, string>, ms: number) => Promise<string | null>} [executer] bash, sortie ou null en echec
  * @property {(args: string[], plus: Record<string, string>, fd: number | 'ignore') => Processus} [detacher] maj.sh detache
+ * @property {any} [ha] mise a jour par Home Assistant (creerMajHA)
  */
 /**
  * Etat rendu par GET /api/maj (champs principaux ; d'autres peuvent s'ajouter).
@@ -83,6 +85,13 @@ function occupeServeur() {
   return null;
 }
 
+// Jeton donne par le Superviseur au conteneur (config.yaml : homeassistant_api) : garde en memoire ici, retire de l'environnement (jamais transmis a ffmpeg, bash...)
+function jetonHA(env) {
+  const j = env.DOMOWA_GERE_PAR === 'home_assistant' ? env.SUPERVISOR_TOKEN : '';
+  delete env.SUPERVISOR_TOKEN; delete env.HASSIO_TOKEN;
+  return j || '';
+}
+
 // Qualite 2026-11-13 : etat, limites de lecture et refus regroupes dans creerMaj (dependances remplacables : dossier, environnement, horloge,
 // lancement de maj.sh, processus detache, serveur occupe, arret des animations, journal), essayes sans reseau ni maj.sh (banc/unitaires/maj.test.mjs).
 // executer(args, env, ms) -> sortie (texte) ou null en echec ; detacher(args, env, fd) -> processus (evenements error et exit, unref).
@@ -97,6 +106,7 @@ export function creerMaj(d = {}) {
   const SAUV = path.join(dir, 'sauvegardes'), RESULTAT = path.join(SAUV, 'maj-resultat.json'), SORTIE = path.join(SAUV, 'maj-dernier.txt');
   const maintenant = () => new Date(horloge()).toISOString();
   const par = () => gerePar(dir, env);
+  const ha = d.ha || creerMajHA({ sauv: SAUV, installee: () => String(env.DOMOWA_ETIQUETTE || ''), jeton: jetonHA(env), socket: par() === 'home_assistant' ? env.SUPERVISOR_SOCKET : '', horloge, journal });
   const git = (args) => executer(['-c', 'git "$@"', 'git', ...args], { GIT_PAGER: 'cat', GIT_TERMINAL_PROMPT: '0' }, 10000);
 
   let reseau = null;      // derniere lecture du depot : {le (ms), info}
@@ -104,7 +114,7 @@ export function creerMaj(d = {}) {
   let operation = null;   // {quoi: appliquer|retour, debut (ms)}
   let echec = null;       // derniere operation finie sans redemarrage : {message, le}
   let derniereDemande = null; // derniere verification demandee (ms) : une par minute au plus
-  const enCours = () => operation && horloge() - operation.debut < DUREE_MAX;
+  const enCours = () => (operation && horloge() - operation.debut < DUREE_MAX) || ha.enCours();
 
   function lireReseau() {
     if (!lecture) {
@@ -130,12 +140,13 @@ export function creerMaj(d = {}) {
 
   async function etat() {
     const gere = par();
-    const base = { installee: null, disponible: null, etat: 'inconnu', motif: null, gere_par: gere, canal: null, essai: false, retour: null, dernier: null, verifie_le: null, verification: false, time: maintenant() };
+    const base = { installee: null, disponible: null, etat: 'inconnu', motif: null, gere_par: gere, canal: null, essai: false, ici: gere === 'application', retour: null, dernier: null, verifie_le: null, verification: false, time: maintenant() };
     let version = '';
     try { version = fs.readFileSync(path.join(dir, 'VERSION'), 'utf8').trim(); } catch { /* sans VERSION */ }
     base.installee = { version, revision: null, nom: 'V' + version };
     if (gere !== 'application') {
       if (gere === 'home_assistant') base.installee = lireEtiquette(env.DOMOWA_ETIQUETTE) || base.installee; // etiquette de l'image (domo-wa/Dockerfile)
+      if (gere === 'home_assistant' && ha.possible()) { await ha.etat(base, { lireEtiquette, lireNotes }); base.dernier = base.dernier || dernier(); return base; }
       base.motif = gere === 'home_assistant' ? 'Cette installation se met à jour dans Home Assistant.'
         : estBanc(dir) ? 'Clone du banc : utilisez git pull.' : 'Cette installation n\'est pas un clone du dépôt : mise à jour à la main.';
       return base;
@@ -171,8 +182,9 @@ export function creerMaj(d = {}) {
     return base;
   }
 
-  function libre() {
-    if (par() !== 'application') throw new HttpError(409, 'Cette installation ne se met pas à jour depuis l\'application.');
+  const parHA = () => par() === 'home_assistant' && ha.possible();
+  function libre(application) {
+    if (par() !== 'application' && (application || !parHA())) throw new HttpError(409, 'Cette installation ne se met pas à jour depuis l\'application.');
     if (enCours()) throw new HttpError(409, 'Une mise à jour est déjà en cours.');
     const motif = occupe();
     if (motif) throw new HttpError(409, motif);
@@ -209,12 +221,18 @@ export function creerMaj(d = {}) {
     // POST /api/maj/verifier : lecture du depot au plus une fois par minute
     async verifier() {
       if (par() === 'application' && (derniereDemande === null || horloge() - derniereDemande >= MINUTE)) { derniereDemande = horloge(); await lireReseau(); }
+      if (parHA() && !enCours() && (derniereDemande === null || horloge() - derniereDemande >= MINUTE)) { derniereDemande = horloge(); await ha.verifier(); }
       return etat();
     },
     // POST /api/maj/appliquer {confirm: true, cle} : version relue, puis maj.sh detache (MAJ_CIBLE) ; rend l'etat (en_cours)
     async appliquer(b) {
       if (!b || b.confirm !== true || typeof b.cle !== 'string' || !/^[A-Za-z0-9.-]{1,64}$/.test(b.cle)) throw new HttpError(400, 'Confirmation requise.');
       libre();
+      if (parHA()) {
+        const motif = await ha.installer(b.cle, String(env.DOMOWA_ETIQUETTE || ''));
+        if (motif) throw new HttpError(409, motif);
+        return etat();
+      }
       await lireReseau();
       const e = await etat();
       if (e.etat !== 'disponible' || !e.disponible) throw new HttpError(409, e.motif || 'Aucune version disponible.');
@@ -226,7 +244,7 @@ export function creerMaj(d = {}) {
     // POST /api/maj/essai {actif} (etape essais-serveur) : maj.sh essai on|off (installation publique), puis depot relu
     async essai(b) {
       if (!b || typeof b.actif !== 'boolean') throw new HttpError(400, 'Choix requis (actif).');
-      libre();
+      libre(true);
       const e = await etat();
       if (e.canal !== 'public') throw new HttpError(409, 'Versions d\'essai : installation publique seulement.');
       if (await executer(['maj.sh', 'essai', b.actif ? 'on' : 'off'], {}, 10000) === null) throw new HttpError(500, 'Réglage impossible : maj.sh a refusé.');
@@ -237,7 +255,7 @@ export function creerMaj(d = {}) {
     // POST /api/maj/retour {confirm: true}
     async retour(b) {
       if (!b || b.confirm !== true) throw new HttpError(400, 'Confirmation requise.');
-      libre();
+      libre(true);
       const e = await etat();
       if (!e.retour) throw new HttpError(409, 'Aucune version précédente enregistrée.');
       demarrer('retour', ['retour'], {});

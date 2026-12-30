@@ -23,7 +23,7 @@
   }
   function lire(cb) {
     APP.api("GET", "/api/maj", null, (err, r) => {
-      if (!err && r) { d = r; point(); if (r.verification && relectures < 5) { relectures++; setTimeout(() => lire(), 6000); } }
+      if (!err && r) { d = r; point(); if (r.verification && relectures < 5) { relectures++; setTimeout(() => lire(), 6000); } if (root && !attente && ha() && r.etat === "en_cours") attendre("appliquer", r.dernier ? r.dernier.le : ""); }
       if (cb) cb(err);
       rendre();
     });
@@ -81,7 +81,7 @@
     if (vue === "aide") { APP.guide.aide(body, "maj", () => { vue = "main"; rendre(); }); return; }
     if (attente) {
       body.appendChild(el("div", "hb-sec", attente.quoi === "retour" ? "Retour à la version précédente" : "Mise à jour en cours"));
-      body.appendChild(el("div", "hb-p mj-attente", attente.perdu ? (APP.distant ? "Le serveur ne répond pas. Le relancer sur sa machine, puis recharger la page." : "Le serveur ne répond pas. Le relancer (raccourci Maison, ou ./start.sh), puis recharger la page.") : "Le serveur redémarre… La page se rechargera seule (moins d'une minute)."));
+      body.appendChild(el("div", "hb-p mj-attente", attente.perdu ? (APP.distant ? "Le serveur ne répond pas. Le relancer sur sa machine, puis recharger la page." : "Le serveur ne répond pas. Le relancer (raccourci Maison, ou ./start.sh), puis recharger la page.") : ha() ? "Home Assistant sauvegarde Domowa, puis prépare la nouvelle version : quelques minutes. Domowa reste utilisable, puis la page se recharge seule." : "Le serveur redémarre… La page se rechargera seule (moins d'une minute)."));
       if (!attente.perdu) body.appendChild(el("div", "mj-barre"));
       return;
     }
@@ -94,22 +94,22 @@
     pied.appendChild(v);
     body.appendChild(pied);
   }
-  const peutVerifierServeur = () => !!(d && d.gere_par === "application" && APP.admin());
+  const peutVerifierServeur = () => !!(d && d.ici && APP.admin()); // ici : le serveur se met à jour depuis Domowa (dépôt public, ou Home Assistant : étape maj-ha)
   function colonne(titre) { const c = el("div", "mj-col"); c.appendChild(el("div", "hb-sec mj-titre", titre)); return c; }
   function colServeur() {
     const col = colonne("Serveur");
     if (!d) { col.appendChild(el("div", "hb-note", erreur || "Lecture…")); return col; }
     const c = el("div", "hb-bloc");
     c.appendChild(ligne("Version installée", d.installee ? d.installee.nom : "?"));
-    if (d.gere_par === "application") {
+    if (d.ici) {
       c.appendChild(ligne("Version disponible", dispo() ? d.disponible.nom : (d.etat === "a_jour" ? "Aucune : à jour" : (d.verification ? "Vérification…" : "Inconnue")), dispo() ? "ok" : ""));
       if (d.verifie_le) c.appendChild(ligne("Dernière vérification", heure(d.verifie_le)));
     }
     col.appendChild(c);
-    if (d.motif) echec(col, d.motif, d.etat === "disponible" || d.gere_par !== "application" ? "hb-note" : "hb-note mj-motif");
+    if (d.motif) echec(col, d.motif, d.etat === "disponible" || !d.ici ? "hb-note" : "hb-note mj-motif");
     if (erreur) echec(col, erreur);
     resultat(col);
-    if (d.gere_par !== "application") return col;
+    if (!d.ici) return col;
     if (!APP.admin()) { if (dispo()) col.appendChild(el("div", "hb-note", "Mise à jour du serveur : depuis un appareil Admin.")); return col; }
     if (dispo() && d.disponible.notes && d.disponible.notes.length) {
       col.appendChild(el("div", "hb-sec", "Nouveautés"));
@@ -160,7 +160,7 @@
     const A = M(); if (A && A.capable) A.verifier(true);
     if (!peutVerifierServeur()) { rendre(); return; }
     occupe = true; erreur = ""; rendre();
-    APP.api("POST", "/api/maj/verifier", {}, (err, r) => { occupe = false; if (err) erreur = err; else if (r) { d = r; point(); } rendre(); });
+    APP.api("POST", "/api/maj/verifier", {}, (err, r) => { occupe = false; if (err) erreur = err; else if (r) { d = r; point(); if (r.verification) { relectures = 0; setTimeout(() => lire(), 6000); } } rendre(); });
   }
   function basculerEssai(actif) {
     occupe = true; erreur = ""; rendre();
@@ -176,13 +176,14 @@
       attendre(quoi, avant);
     });
   }
-  // Le serveur s'arrête puis revient : GET /api/maj toutes les 2 s, 150 s au plus ; opération finie : page rechargée (nouveau code du client)
+  // Le serveur s'arrête puis revient : GET /api/maj toutes les 2 s, 150 s au plus (Home Assistant, qui construit d'abord la version : 30 min) ; opération finie : page rechargée (nouveau code du client)
+  const ha = () => !!(d && d.gere_par === "home_assistant");
   function attendre(quoi, avant) {
     attente = { quoi: quoi, debut: Date.now(), perdu: false };
     rendre();
     const tour = () => {
       if (!attente) return;
-      if (Date.now() - attente.debut > 150000) { attente.perdu = true; rendre(); return; }
+      if (Date.now() - attente.debut > (ha() ? 1800000 : 150000)) { attente.perdu = true; rendre(); return; }
       APP.api("GET", "/api/maj", null, (err, r) => {
         if (!attente) return;
         if (!err && r && r.etat !== "en_cours") {

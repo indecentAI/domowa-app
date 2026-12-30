@@ -79,7 +79,7 @@ Machine Linux : même commande, dans un terminal. Le serveur ne démarre pas enc
 
 ### Sur Home Assistant (serveur toujours en marche)
 
-Pour Home Assistant OS (Green, Yellow, Raspberry Pi 64 bits, PC) : le serveur de Domowa tourne à côté de Home Assistant, la tablette et les téléphones s'y connectent. Il n'a accès ni à Home Assistant ni à ses fichiers, et n'est pas ouvert par Nabu Casa : Domowa reste réservé au réseau de la maison.
+Pour Home Assistant OS (Green, Yellow, Raspberry Pi 64 bits, PC) : le serveur de Domowa tourne à côté de Home Assistant, la tablette et les téléphones s'y connectent. Il n'a pas accès aux fichiers de Home Assistant, ne se sert de son API que pour demander sa propre mise à jour, et n'est pas ouvert par Nabu Casa : Domowa reste réservé au réseau de la maison.
 
 1. Arrêter le serveur de la tablette (./stop.sh dans Termux ; Plus › Réglages › Serveur › Démarrage sur OFF) : deux serveurs joueraient deux fois les automatisations. Ses données restent en place : ./start.sh le relance, c'est le retour en arrière.
 2. Dans la box, réserver l'adresse de la machine de Home Assistant (bail DHCP fixe).
@@ -94,7 +94,9 @@ Pour Home Assistant OS (Green, Yellow, Raspberry Pi 64 bits, PC) : le serveur de
 8. Dans Domowa, Plus › Hubs : connecter le hub (Home Assistant : adresse de la machine et jeton d'accès longue durée).
 
 - L'installation commence vide : scènes, pièces locales, plan et comptes de la tablette ne suivent pas.
-- Mises à jour : chaque version sort en même temps pour la tablette, l'application Android et Home Assistant, qui la propose dans Paramètres (3.0.10 = V3.0 révision 10). Zigbee et Matter : les associer dans Home Assistant, ils apparaissent dans Domowa.
+- Mises à jour : chaque version sort en même temps pour la tablette, l'application Android et Home Assistant (3.0.10 = V3.0 révision 10). Depuis Domowa, application Android comprise : Plus › Réglages › Mises à jour, sur un appareil Admin ; quelques minutes, Domowa répond pendant ce temps. Ou depuis Home Assistant : Paramètres. Une installation en 3.1.1 ou plus ancienne passe une dernière fois par Home Assistant.
+- Retour en arrière : Home Assistant sauvegarde Domowa avant chaque mise à jour lancée depuis Domowa ; Paramètres › Système › Sauvegardes, restaurer celle de Domowa.
+- Zigbee et Matter : les associer dans Home Assistant, ils apparaissent dans Domowa.
 - Sauvegardes de Home Assistant : elles contiennent les données de Domowa, jetons et mots de passe des caméras compris ; les garder chiffrées. Désinstaller Domowa efface ses données.
 - Plus aucun appareil Admin : onglet Configuration, « Code Admin au démarrage » sur ON, redémarrer, lire le code dans le Journal, puis remettre sur OFF.
 
