@@ -21,6 +21,16 @@
   var enPlus = null, outils = null;
   // Actions a vue propre (V1.5 : Animations, animations.js) : APP.nav.action({key, label}) -> entree sous « Scénarios » ; ouverture par APP.nav.vue(key).
   var actions = [];
+  // Étape finitions (demande du 30/12) : pièces de même nom dans deux hubs : chacune reçoit le nom de son hub (hub, montré en petit à côté du nom), lu sur ses équipements ; aucun équipement lu : rien
+  function nommerDoubles(rooms, eqs) {
+    var par = {}, cle, i;
+    for (i = 0; i < rooms.length; i++) if (rooms[i].key !== "none") { cle = String(rooms[i].label).trim().toLowerCase(); (par[cle] = par[cle] || []).push(rooms[i]); }
+    Object.keys(par).forEach(function (k) {
+      if (par[k].length < 2) return;
+      par[k].forEach(function (r) { var e = (eqs || []).filter(function (x) { return x.piece && x.piece.id === r.key && x.origine; })[0]; if (e) r.hub = e.origine; });
+    });
+  }
+  function nomEntier(x) { return x.label + (x.hub ? " (" + x.hub + ")" : ""); }
   function navModel() {
     var rooms = [], seen = {}, rc = {}, kc = {}, hasNone = false, cats = [], order, i, d, k, key, extra, ajout = [];
     for (i = 0; i < APP.devices.length; i++) {
@@ -64,6 +74,7 @@
     var noneEq = eqs && autresEq ? autresEq("none", eqs).length : 0;
     // « Autres » (V1.4) : pièce par défaut, en dernier : appareils ON/OFF sans pièce et appareils indépendants non rangés (pieces-liste.js : clé none)
     if (hasNone || autresInd || noneEq) rooms.push({ key: "none", label: "Autres", count: (rc.none || 0) + autresInd + noneEq, onoff: rc.none || 0 });
+    nommerDoubles(rooms, eqs);
     // V2.4 étape categories-accueil : catégories d'équipements (equipements-lecture.js : APP.cartes.categories), ouvertes dans la vue Équipements (APP.nav.cat) ;
     // liste des équipements pas encore lue (ou route absente) : catégories tirées des lampes et prises seulement (eclairage, prises)
     var total, nouveaux = 0, absents = 0; // absents : équipements « Absent du hub » (rubrique « Absents ») ; nouveaux : équipements « Nouveau » (étape tuiles-regles : rubrique « Nouveaux », bulles jaunes)
@@ -107,7 +118,7 @@
       if (active) here = text;
     }
     function section(t) { m.appendChild(el("div", "mlabel", t)); }
-    function roomItem(x) { item(x.label, x.panne ? "Injoignable" : x.count, lists && !APP.cat && APP.room === x.key, function () { goList(x.key, null); }); }
+    function roomItem(x) { item(nomEntier(x), x.panne ? "Injoignable" : x.count, lists && !APP.cat && APP.room === x.key, function () { goList(x.key, null); }); }
     function catItem(x) { item(x.label, x.count, false, function () { goCat(x.key); }); }
     function extItem(x) { item(x.label, x.count, view === x.key, function () { goView(x.key); }); }
 
@@ -128,6 +139,7 @@
       here = k ? k.libelle : f === "nouveaux" ? "Nouveaux appareils" : f === "absents" ? "Appareils absents" : "Tous les appareils";
     }
     if ($("where")) $("where").textContent = here;
+    if ($("plNom")) $("plNom").textContent = $("plNom").title = lists && !APP.cat && APP.room !== "all" ? here : ""; // étape finitions : paysage, en-tête masqué : nom de la pièce dans sa ligne du haut
     if (APP.renderHome) APP.renderHome();
   }
 
@@ -142,6 +154,7 @@
     APP.confirmer({ titre: "Tout OFF", texte: "Passer en OFF tous les appareils ON (" + n + ") ? Lumières et prises comprises.", ok: "Tout OFF" }, toutOff);
   };
   function toutOff() {
+    if (APP.homeCascade) APP.homeCascade(); // étape lumiere : cartes de pièce éteintes l'une après l'autre
     APP.api("POST", "/api/actions/all-off", { confirm: true }, function (err, r) {
       if (err && !(r && r.failed)) APP.banner(err, "err"); else APP.bilan(r, "Tout est OFF.");
       APP.render();

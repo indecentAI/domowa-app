@@ -398,7 +398,7 @@
     if (actif || e.button > 0 || !APP.admin()) return;
     const w = e.target.closest(".hwrap[data-cle]"), r = w && w.parentNode && w.parentNode.closest(".hrow[data-cle]");
     if (!r || !main.contains(r)) return;
-    const rub = r.getAttribute("data-cle"), cle = w.getAttribute("data-cle"), edite = rub === "pieces" && !!w.querySelector(".hedit");
+    const rub = r.getAttribute("data-cle"), cle = w.getAttribute("data-cle"), edite = rub === "pieces" && w.classList.contains("hmod") && !!APP.homeEdite;
     p0 = { x: e.clientX, y: e.clientY };
     tLong = setTimeout(() => { tLong = null; if (actif || !APP.admin()) return; absorber(); menuCarte(rub, cle, edite); }, 600);
   });

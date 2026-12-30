@@ -89,7 +89,86 @@
     commander([d.id], { on: d.isOn !== true }, d.isOn === true ? "OFF." : "ON.");
   }
 
-  // ---------- tuile : trois lignes de taille fixe ----------
+  // ---------- tuile ----------
+  // Étape commandes-tuile (demande du 30/12) : toute la tuile d'une lampe, d'une prise ou d'un purificateur bascule d'un appui (.eq-bascule ; « ⋯ » .eq-ouvrir : sa configuration) ;
+  // un glissement horizontal règle le niveau (curseurDe : lampe à intensité, position d'un store, volume), montré par le remplissage de la tuile (.eq-jauge). Jamais une serrure, une alarme, une vanne
+  // ni un ouvrant sensible (garage, portail). Défilement vertical : laissé au navigateur (touch-action pan-y), qui annule le geste.
+  const PLUS = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+  const SEUIL = 10, T_JAUGE = 260, T_ECHEC = 5000, jauges = {}, echecs = {};
+  let enGlisse = false, aRendre = false;
+  // {v (0-100, null : pas de niveau), lib(v) (texte de l'état), envoyer(v)} d'un équipement réglable en glissant, sinon null
+  function curseurDe(eq, f) {
+    if (eq.absent || eq.joignable === false) return null;
+    if (f === "lampe") {
+      const d = appareil(eq);
+      if (!d || d.reachable === false || !d.canDim) return null;
+      return { v: d.isOn === true ? (typeof d.level === "number" ? d.level : 100) : 0, lib: (v) => (v ? "ON, " + v + " %" : "OFF"), envoyer: (v) => commander([d.id], v ? { on: true, level: v } : { on: false }, v ? "ON à " + v + " %." : "OFF.") };
+    }
+    if (f === "store") {
+      const p = de(eq, "position");
+      if (!p || p.sensible || p.vanne || (de(eq, "ouverture") || {}).sensible || !C.peut(p) || num(p) === null) return null;
+      return { v: num(p), lib: (v) => v + " %", envoyer: (v) => C.ecrire(eq, p, v) };
+    }
+    const vol = f === "enceinte" ? de(eq, "volume") : null;
+    return vol && C.peut(vol) ? { v: num(vol) || 0, lib: (v) => "Volume " + v + " %", envoyer: (v) => C.ecrire(eq, vol, v) } : null;
+  }
+  // Action de l'appui sur toute la tuile : {on, faire()} ; sinon null (l'appui ouvre la configuration)
+  function appuiDe(eq, f) {
+    if (eq.absent || eq.joignable === false) return null;
+    if (f === "lampe" || f === "prise") { const d = appareil(eq); return d && d.reachable !== false ? { on: d.isOn === true, faire: () => bascule(eq) } : null; }
+    const o = f === "purificateur" ? de(eq, "onoff") : null;
+    return o && C.peut(o) ? { on: o.valeur === true, faire: () => C.ecrire(eq, o, o.valeur !== true) } : null;
+  }
+  // Remplissage : va de l'ancienne valeur à la nouvelle en 260 ms, repris là où il en était si la tuile est reconstruite entre-temps
+  function jauge(t, id, v) {
+    const j = el("i", "eq-jauge", ""), a = jauges[id], n = performance.now(), n0 = Math.max(0, Math.min(100, v)) / 100;
+    if (!a || a.v !== n0) jauges[id] = { v: n0, de: a ? a.v : n0, t: n };
+    const g = jauges[id], age = n - g.t;
+    j.style.setProperty("--j", g.v);
+    if (age < T_JAUGE && g.de !== g.v) { j.classList.add("eq-va"); j.style.setProperty("--de", g.de); j.style.setProperty("--age", "-" + Math.round(age) + "ms"); }
+    t.appendChild(j); t.classList.toggle("eq-plein", n0 > 0);
+    return j;
+  }
+  function glisser(b, t, eq, k, j) {
+    let g = null, fini = false;
+    t.classList.add("eq-glisse");
+    const montrer1 = (v) => { j.style.setProperty("--j", v / 100); t.classList.toggle("eq-plein", v > 0); const x = t.querySelector(".eq-niv"); if (x) x.textContent = k.lib(v); };
+    // Doigt posé : grille pas reconstruite avant son lever (le geste et l'appui perdraient leur tuile) ; après le clic qui suit
+    const lever1 = () => { if (g && g.bouge) APP.dragging = false; g = null; t.classList.remove("eq-tenu"); setTimeout(() => { enGlisse = false; if (aRendre) { aRendre = false; rendre(true); } }, 0); };
+    b.addEventListener("pointerdown", (e) => {
+      fini = false; g = null;
+      if (e.button > 0) return;
+      g = { id: e.pointerId, x: e.clientX, y: e.clientY, v: k.v, bouge: false }; enGlisse = true;
+      try { b.setPointerCapture(e.pointerId); } catch (x) { /* pointeur déjà levé */ }
+    });
+    b.addEventListener("pointermove", (e) => {
+      if (!g || g.id !== e.pointerId || g.fin) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      if (!g.bouge) {
+        if (Math.abs(dy) > SEUIL && Math.abs(dy) >= Math.abs(dx)) { g.fin = true; fini = true; return; } // souris : défilement ou hésitation
+        if (Math.abs(dx) < SEUIL) return;
+        g.bouge = true; g.x = e.clientX; APP.dragging = true; t.classList.add("eq-tenu"); j.classList.remove("eq-va");
+      }
+      g.n = Math.max(0, Math.min(100, Math.round(g.v + (e.clientX - g.x) / t.offsetWidth * 100)));
+      montrer1(g.n);
+    });
+    b.addEventListener("pointerup", (e) => {
+      if (!g || g.id !== e.pointerId) return;
+      const q = g;
+      if (!q.bouge) { lever1(); return; }
+      fini = true; if (q.n !== undefined && q.n !== Math.round(q.v)) jauges[eq.id] = { v: q.n / 100, de: q.n / 100, t: 0 };
+      lever1();
+      if (q.n !== undefined && q.n !== Math.round(q.v)) k.envoyer(q.n);
+    });
+    b.addEventListener("pointercancel", () => { const q = g; if (!q) return; if (q.bouge) { montrer1(Math.round(q.v)); fini = true; } lever1(); });
+    return () => { const f1 = fini; fini = false; return f1; }; // le clic qui suit un glissement n'est pas un appui
+  }
+  // Commande sans effet : « Non appliqué » sur la tuile pendant 5 s (le bandeau dit l'état réel)
+  if (APP.surEchec) APP.surEchec((ids) => {
+    const t = Date.now(), l = liste.filter((e) => { const d = appareil(e); return ids.indexOf(e.id) >= 0 || (d && ids.indexOf(d.id) >= 0); });
+    l.forEach((e) => { echecs[e.id] = t; });
+    if (l.length && vue) { setTimeout(() => rendre(true), 0); setTimeout(() => { if (vue) rendre(true); }, T_ECHEC + 100); }
+  });
   function rond(cls, html, lib) { const b = el("button", "eq-rond" + (cls ? " " + cls : ""), ""); b.innerHTML = html; b.setAttribute("aria-label", lib); return b; }
   // Bouton d'une commande indisponible (lecture seule, injoignable) : état montré, inactif ; un appui ouvre la configuration
   // V2.3 étape pieces-vues-affichage : tuile construite hors de la vue (raccourcis d'une pièce, APP.equipements.tuile) : ouverture fournie par l'appelant, lue à la construction
@@ -117,9 +196,13 @@
     const f = famille(eq), hs = !eq.absent && eq.joignable === false, n = raisons(eq), al = alarme(eq), jo = joue(eq);
     const t = el("div", "eq-tuile eq-f-" + f + (eq.id === selId ? " sel" : "") + (eq.absent || hs ? " hs" : "") + (al ? " alarme" : "") + (jo ? " joue" : ""));
     t.setAttribute("data-id", eq.id); t.setAttribute("data-famille", f); t.setAttribute("data-categorie", categorie(eq) || "");
-    // Appui ailleurs que sur l'action : ouvre la configuration (bouton couvrant la tuile, sous les actions)
-    const o = el("button", "eq-ouvrir", ""), fo = ouvreur(); o.setAttribute("aria-label", eq.nom + " : configuration"); o.onclick = () => fo(eq);
-    t.appendChild(o);
+    // Bouton couvrant la tuile, sous les actions : bascule (.eq-bascule), sinon ouvre la configuration (.eq-ouvrir)
+    const fo = ouvreur(), k = curseurDe(eq, f), ap = appuiDe(eq, f), o = el("button", "eq-ouvrir", ""), fond = ap ? el("button", "eq-bascule", "") : o;
+    o.setAttribute("aria-label", eq.nom + " : configuration");
+    if (ap) { fond.setAttribute("aria-label", eq.nom); fond.setAttribute("aria-pressed", ap.on ? "true" : "false"); }
+    if (k || ap) { const j = jauge(t, eq.id, k ? k.v : ap.on ? 100 : 0); if (k) { const glissee = glisser(fond, t, eq, k, j); fond.onclick = () => { if (!glissee()) (ap ? ap.faire : () => fo(eq))(); }; } }
+    if (!fond.onclick) fond.onclick = ap ? ap.faire : () => fo(eq);
+    t.appendChild(fond);
     const bulles = el("span", "eq-bulles", "");
     if (eq.nouveau) { const b = el("span", "eq-nouv", ""); b.setAttribute("role", "img"); b.setAttribute("aria-label", "Nouveau"); bulles.appendChild(b); }
     if (n.length || al) { const b = el("span", "eq-notif", ""); b.setAttribute("role", "img"); b.setAttribute("aria-label", "Notification : " + (al ? ["Alarme"] : []).concat(n).join(", ")); bulles.appendChild(b); }
@@ -127,14 +210,19 @@
     const l1 = el("div", "eq-l1"), ic = el("span", "eq-ic", "");
     const tn = el("span", "eq-tnom"); tn.appendChild(el("span", "eq-tnomt", eq.nom)); // texte dans sa propre boîte : défilement d'un titre coupé (placer())
     ic.innerHTML = dessin(eq, f); l1.appendChild(ic); l1.appendChild(tn);
+    if (ap) { o.classList.add("eq-plus"); o.innerHTML = PLUS; o.onclick = () => fo(eq); l1.appendChild(o); }
     t.appendChild(l1);
     const act = el("div", "eq-act"), pied = el("div", "eq-prec");
     contenu(eq, f, hs, jo, act, pied, t);
     // « — » seul : rien à dire (sauf absent, injoignable)
     if (!eq.absent && !hs) [].forEach.call(pied.querySelectorAll(".eq-v2"), (v) => { if (v.textContent === "—") pied.removeChild(v); });
     if (eq.simule) pied.appendChild(el("span", "eq-puce eq-simu", "Simulé")); // V2.3 : source simulée
-    if (act.firstChild) t.appendChild(act); else t.classList.add("eq-basse");
-    t.appendChild(pied);
+    const d = f === "lampe" || f === "prise" ? appareil(eq) : null, age = Date.now() - (echecs[eq.id] || 0);
+    if ((d && d.prevu) || caps(eq).some((c) => c.prevu)) t.classList.add("eq-envoi");
+    else if (age < T_ECHEC) { t.classList.add("eq-rate"); t.style.setProperty("--age", "-" + age + "ms"); pied.insertBefore(el("span", "eq-v2 orange", "Non appliqué"), pied.firstChild); }
+    const bas = el("div", "eq-bas"); bas.appendChild(pied);
+    if (act.firstChild) bas.appendChild(act); else t.classList.add("eq-basse");
+    t.appendChild(bas);
     return t;
   }
   // Actions (act) et pied (états) d'une tuile, par famille ; val : valeur principale (en tête du pied, couleur d'état) ; dit : précision
@@ -144,14 +232,10 @@
     act.appendChild(b); act.appendChild(el("span", "eq-etat" + (on ? " on" : ""), on ? "ON" : "OFF"));
     return true;
   }
-  function tuileLampe(eq, { f, val, dit, act, pied }) {
+  function tuileLampe(eq, { f, val, dit, pied }) {
     const d = appareil(eq), oc = de(eq, "onoff"), on = d ? d.isOn === true : oc && oc.valeur === true;
-    const b = rond("eq-power" + (on ? " on" : ""), POWER, on ? "OFF" : "ON");
-    if (d && d.reachable !== false) b.onclick = (e) => { e.stopPropagation(); bascule(eq); };
-    else inactif(b, eq);
-    allume(act, b, on);
-    const lum = num(de(eq, "luminosite")), niveau = d && typeof d.level === "number" ? d.level : lum;
-    if (on && f === "lampe" && niveau !== null && de(eq, "luminosite")) val(Math.round(niveau) + " %");
+    const lum = num(de(eq, "luminosite")), niveau = d && typeof d.level === "number" ? d.level : lum, k = curseurDe(eq, f);
+    val(!on ? "OFF" : f === "lampe" && niveau !== null && de(eq, "luminosite") ? "ON, " + Math.round(niveau) + " %" : "ON", (on ? "" : "eteint") + (k ? " eq-niv" : ""));
     if (f === "lampe" && on) {
       const k = de(eq, "temperature_couleur"), c = de(eq, "couleur");
       const mode = d && d.colorMode ? d.colorMode : k && num(k) !== null ? "temperature" : c ? "color" : null;
@@ -174,10 +258,10 @@
       mettre(m === "monte" ? stopR() : rapide(rond("", HAUT, "Monter"), eq, ov, sens("monte")));
       mettre(m === "descend" ? stopR() : rapide(rond("", BAS, "Descendre"), eq, ov, sens("descend")));
     }
-    // V2.2 ha-ouvrants : sans position (porte de garage), l'état lu (Ouverte, Fermée…) ; position : barre sur toute la largeur du pied
-    val(pos !== null ? nb(pos, 0) + " %" : ov1 && C.ETATS.ouverture[ov1.valeur] ? C.ETATS.ouverture[ov1.valeur] : "—");
+    // V2.2 ha-ouvrants : sans position (porte de garage), l'état lu (Ouverte, Fermée…) ; position : remplissage de la tuile
+    if (pos !== null) val(nb(pos, 0) + " %", "eq-niv");
+    else val(ov1 && C.ETATS.ouverture[ov1.valeur] ? C.ETATS.ouverture[ov1.valeur] : "—");
     dit(m === "monte" ? "monte…" : m === "descend" ? "descend…" : "");
-    if (pos !== null) { const barre = el("div", "eq-pbar"), r = el("i", ""); r.style.width = Math.max(0, Math.min(100, pos)) + "%"; barre.appendChild(r); pied.appendChild(barre); }
     pile(pied, num(de(eq, "batterie")));
   }
   function tuileEnceinte(eq, { jo, val, dit, act }) {
@@ -185,22 +269,13 @@
     // V2.2 ha-media-robots : lecteur OFF (Home Assistant) : « OFF »
     const on0 = de(eq, "onoff"), vol = de(eq, "volume");
     val(on0 && on0.valeur === false ? "OFF" : jo ? "Lecture" : "En pause", on0 && on0.valeur === false ? "eteint" : "");
-    if (vol) {
-      if (C.expose(vol)) {
-        const r = document.createElement("input"); r.type = "range"; r.min = 0; r.max = 100; r.value = num(vol) || 0; r.className = "eq-rng";
-        r.setAttribute("aria-label", "Volume");
-        if (C.peut(vol)) { r.onchange = () => C.ecrire(eq, vol, +r.value); r.onclick = (e) => e.stopPropagation(); } else r.disabled = true;
-        act.appendChild(r);
-      }
-      dit("Volume " + (num(vol) === null ? "—" : nb(num(vol), 0)) + " %");
-    }
+    if (vol) dit("Volume " + (num(vol) === null ? "—" : nb(num(vol), 0)) + " %", "eq-niv");
   }
-  function tuilePurificateur(eq, { val, dit, act, pied }) {
+  function tuilePurificateur(eq, { val, dit, pied }) {
     const oc = de(eq, "onoff"), v = de(eq, "vitesse_predefinie"), on = oc ? oc.valeur === true : v && v.valeur && v.valeur !== "off";
-    const rd = allume(act, rapide(rond("eq-power" + (on ? " on" : ""), POWER, on ? "OFF" : "ON"), eq, oc, !on), on);
     const n2 = de(eq, "niveau"), manuel = v && v.valeur === "on" && num(n2) !== null;
-    if (!on && !rd) val("OFF", "eteint");
-    else if (on) val(manuel ? "Vitesse " + nb(num(n2), 0) : v && v.valeur ? option(v, v.valeur) : "ON", on ? "" : "eteint");
+    if (!on) val("OFF", "eteint");
+    else val(manuel ? "Vitesse " + nb(num(n2), 0) : v && v.valeur ? option(v, v.valeur) : "ON", on ? "" : "eteint");
     const pm = de(eq, "pm25"), filtre = caps(eq).some((x) => x.cap === "probleme" && x.valeur === true && /filtre/i.test(x.libelle || ""));
     if (filtre) dit("Filtre à changer", "orange");
     else if (pm && num(pm) !== null) { const x = el("span", "eq-et"), q = C.qualite("pm25", num(pm)); if (q) C.pastille(x, q); x.appendChild(el("span", "", "PM2,5 " + texte(pm))); pied.appendChild(x); }
@@ -241,7 +316,8 @@
     const h = c ? null : caps(eq).filter((x) => C.dernier(x))[0];
     if (h) { val(C.quand(h.depuis)); dit(C.dernier(h)); return; }
     val(c ? texte(c) : "—");
-    dit(c ? c.libelle : "");
+    // Étape finitions : libellé absent quand il répète le nom ou la valeur (« Mode éco », « ON / OFF »)
+    if (c && c.libelle !== "ON / OFF" && String(c.libelle || "").toLowerCase() !== eq.nom.toLowerCase()) dit(c.libelle);
   }
   // Contenu d'une tuile par famille : (eq, {f, jo, val, dit, act, pied, t}) ; val et dit écrivent dans le pied, act reçoit l'action rapide ; famille absente : tuileRepli
   const TUILES = {
@@ -772,6 +848,7 @@
   function rendreGrille() {
     const box = $("viewEquip");
     if (!box || !vue) return;
+    if (enGlisse) { aRendre = true; return; } // tuile tenue : reconstruite au lever
     squelette();
     const g = $("eqGauche"), ancienne = g.querySelector(".eq-grille"), defil = ancienne ? ancienne.scrollTop : 0, fl = g.querySelector(".eq-filtres");
     if (fl) defilFiltres = fl.scrollLeft;
@@ -787,9 +864,9 @@
     if (window.ResizeObserver) { if (!suivi) suivi = new ResizeObserver(() => { const x = $("eqGauche") && $("eqGauche").querySelector(".eq-grille"); if (x && vue) placer(x); }); suivi.disconnect(); suivi.observe(grille); }
   }
   // Placement (étape tuiles-regles, demande du 05/12) : titre jamais coupé (sauf plus large que la grille) : largeur de colonne = titre le plus large
-  // (mesuré à sa largeur naturelle, classe eq-mesure), 150 px au moins ; colonnes de même largeur qui se partagent la grille. Hauteur selon le contenu :
-  // rangées de 2 px, chaque tuile couvre sa hauteur et l'écart (maçonnerie, grid-auto-flow dense : une tuile basse comble un trou)
-  let suivi = null;
+  // (mesuré à sa largeur naturelle, classe eq-mesure), 150 px au moins ; colonnes de même largeur qui se partagent la grille. Même hauteur pour toutes :
+  // rangées de 2 px, chaque tuile couvre cette hauteur et l'écart
+  let suivi = null, hauteur = {};
   function placer(grille) {
     const ts = [].slice.call(grille.querySelectorAll(".eq-tuile"));
     if (!ts.length || !grille.clientWidth) return;
@@ -798,7 +875,7 @@
     let w = 150;
     ts.forEach((t) => {
       const n = t.querySelector(".eq-tnom"), r = t.getBoundingClientRect(), q = n.getBoundingClientRect(), st = getComputedStyle(t);
-      w = Math.max(w, Math.ceil(q.right - r.left + parseFloat(st.paddingRight) + parseFloat(st.borderRightWidth) + 1));
+      w = Math.max(w, Math.ceil(q.right - r.left + (t.querySelector(".eq-plus") ? 34 : 0) + parseFloat(st.paddingRight) + parseFloat(st.borderRightWidth) + 1));
     });
     grille.classList.remove("eq-mesure");
     const nb = Math.max(1, Math.floor((utile + ecart) / (w + ecart)));
@@ -807,7 +884,12 @@
     // mouvement seulement sans « réduire les animations », sinon points de suspension)
     ts.forEach((t) => { const n = t.querySelector(".eq-tnom"); n.classList.remove("eq-defile"); const d = n.scrollWidth - n.clientWidth;
       if (d > 1) { n.classList.add("eq-defile"); n.style.setProperty("--defil", d + "px"); n.style.setProperty("--duree", (3 + d / 25).toFixed(1) + "s"); } });
-    const h = ts.map((t) => Math.max(1, Math.ceil((t.getBoundingClientRect().height + ecart) / 2)));
+    // Étape commandes-tuile : toutes les tuiles à la hauteur de la plus haute ; dans une même catégorie, cette hauteur ne redescend pas (un store qui part ne fait pas bouger la grille deux fois)
+    ts.forEach((t) => { t.style.height = ""; });
+    const cleH = filtre + "|" + nb + "|" + grille.clientWidth, H = Math.max.apply(null, ts.map((t) => Math.ceil(t.getBoundingClientRect().height)).concat(hauteur.cle === cleH ? hauteur.h : 0));
+    hauteur = { cle: cleH, h: H };
+    ts.forEach((t) => { t.style.height = H + "px"; });
+    const h = ts.map(() => Math.max(1, Math.ceil((H + ecart) / 2)));
     if (!grille.classList.contains("eq-parcol") || nb < 2) { ts.forEach((t, i) => { t.style.gridColumn = ""; t.style.gridRowStart = ""; t.style.gridRowEnd = "span " + h[i]; }); return; }
     // « Tous » (demandes du 05/12 et du 28/12) : tuiles dans l'ordre de visibles(), colonne après colonne, de haut en bas, en deux blocs l'un sous l'autre : joignables,
     // puis injoignables et absents (.hs) ; dans un bloc, découpage dans l'ordre qui rend la plus haute colonne la plus basse possible (recherche de la capacité, remplissage glouton)
@@ -930,7 +1012,11 @@
   APP.surActualisation(() => { if (!vue && !document.hidden && Date.now() - luLe > 60000) charger(); }, 55);
   APP.surTirer(() => charger(vue), 35); // étape tirer-actualiser : liste relue tout de suite (lecture fraîche, vue ouverte)
   // tuile(eq, ouvrirFn) (V2.3 étape pieces-vues-affichage) : même tuile que la grille, pour les raccourcis d'une pièce ; un appui hors des actions appelle ouvrirFn(eq)
-  function tuileHors(eq, fn) { ouvrirIci = typeof fn === "function" ? fn : null; try { return tuile(eq); } finally { ouvrirIci = null; } }
+  // (étape commandes-tuile : « ⋯ » en bas à droite, le nom garde toute la largeur d'une petite tuile)
+  function tuileHors(eq, fn) {
+    ouvrirIci = typeof fn === "function" ? fn : null;
+    try { const t = tuile(eq), o = t.querySelector(".eq-plus"); if (o) t.querySelector(".eq-bas").appendChild(o); return t; } finally { ouvrirIci = null; }
+  }
   // V2.4 étape piece-plan (demandes du 04/12 : le panneau d'une pièce ne montre que les paramètres configurables de la sélection ; un équipement sans réglage
   // y montre ses données, mêmes cartes que sa configuration) : commandes(eq, rendre) -> élément, ou null (absent, hub, lampe et prise : réglages communs du panneau
   // des lumières, panel.js). Équipement réglable : ses seules commandes (cartes de sa famille, sans en-tête, raisons, mesures, options, informations ni catégorie) ;

@@ -9,45 +9,81 @@
   const svg = (t, a, enfants) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); (enfants || []).forEach((e) => n.appendChild(e)); return n; };
   const borne = (v, a, b) => Math.max(a, Math.min(b, v)), f1 = (v) => v.toFixed(1);
 
-  // Caméra : la pièce entière dans w x h px. p(x, y, z) -> [px, py] ; inv(px, py, z) -> [x, y] ; prof(x, y) : plus grand = plus près ; fond(mur) : mur dessiné ; marges : celles de MARGES d'office
+  // Halo sous la pièce : demi-axes en mètres d'un ovale qui la dépasse de tous les côtés, plus rond qu'elle
+  const halo = (P) => [0.82 * (0.65 * P.l + 0.35 * P.p), 0.82 * (0.65 * P.p + 0.35 * P.l)];
+  // Caméra : la pièce entière dans w x h px. p(x, y, z) -> [px, py] ; inv(px, py, z) -> [x, y] ; prof(x, y) : plus grand = plus près ; fond(mur) : mur dessiné ; leve : hauteur en mètres de la pièce au-dessus de son halo ; halo : ses demi-axes en mètres ; marges : celles de MARGES d'office, plus cette hauteur
   function camera(P, vue, w, h, marges) {
-    const M = marges || MARGES;
     const a = vue[0] * RAD, e = vue[1] * RAD, c = Math.cos(a), s = Math.sin(a), S = Math.sin(e), C = Math.cos(e);
+    const M = marges || MARGES, leve = marges ? 0 : borne(h * 0.09, 34, 58), l = leve * C; // px entre la pièce et son halo : à la verticale, puis à l'écran
     const brut = (x, y, z) => { const X = x - P.l / 2, Y = y - P.p / 2; return [X * c - Y * s, (X * s + Y * c) * S - z * C]; };
-    const coins = []; for (const x of [0, P.l]) for (const y of [0, P.p]) for (const z of [0, P.h]) coins.push(brut(x, y, z));
-    const X = coins.map((q) => q[0]), Y = coins.map((q) => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
-    const k = Math.max(4, Math.min((w - 2 * M.cote) / (x1 - x0), (h - M.haut - M.bas) / (y1 - y0)));
-    const ox = w / 2 - k * (x0 + x1) / 2, oy = M.haut + (h - M.haut - M.bas) / 2 - k * (y0 + y1) / 2;
+    const X = (P.l * Math.abs(c) + P.p * Math.abs(s)) / 2, bas = (P.l * Math.abs(s) + P.p * Math.abs(c)) / 2 * S, haut = bas + P.h * C; // demi-largeur, dessous et dessus de la pièce autour du centre de son sol
+    const k = Math.max(4, Math.min((w / 2 - M.cote) / X, (h - M.haut - M.bas - l) / (haut + bas)));
+    const ox = w / 2, oy = Math.min(M.haut + (h - M.haut - M.bas) / 2 + k * (haut - bas) / 2, h - M.bas - l - k * bas), H = halo(P);
+    const q = Math.min(1, w / 2 / (k * Math.hypot(H[0] * c, H[1] * s)), Math.min(oy + l, h - oy - l) / (k * S * Math.hypot(H[0] * s, H[1] * c))); // halo réduit pour tenir dans la place, jamais la pièce
     return {
-      w, h, k, aplat: S,
+      w, h, k, aplat: S, leve: leve / k, halo: H.map((v) => v * q),
       p: (x, y, z) => { const q = brut(x, y, z); return [ox + k * q[0], oy + k * q[1]]; },
       inv: (px, py, z) => { const u = (px - ox) / k, v = ((py - oy) / k + z * C) / S; return [u * c + v * s + P.l / 2, v * c - u * s + P.p / 2]; },
       prof: (x, y) => (x - P.l / 2) * s + (y - P.p / 2) * c,
       vers: (nx, ny) => nx * s + ny * c, // une face de normale (nx, ny) est vue si > 0
-      fond: (mur) => C > 0.01 && [-c, s, c, -s][mur] < -0.001
+      fond: (mur) => C > 0.01 && [-c, s, c, -s][mur] < -0.001,
+      face: (mur) => C > 0.01 && [-c, s, c, -s][mur] > 0.001
     };
   }
   const longueur = (P, mur) => (mur % 2 ? P.p : P.l);
   // Point d'un mur : t mètres le long du mur, hauteur z
   const surMur = (P, mur, t, z) => (mur === 0 ? [t, 0, z] : mur === 1 ? [P.l, t, z] : mur === 2 ? [t, P.p, z] : [0, t, z]);
 
-  // Contour de la pièce au sol, élargi de e m (coins ronds) et décalé de dx, dy m
-  function pourtour(P, e, dx, dy) {
-    const l = [];
-    [[P.l, P.p, 0], [0, P.p, 1], [0, 0, 2], [P.l, 0, 3]].forEach(([x, y, q]) => { for (let i = 0; i <= 4; i++) { const a = Math.PI / 2 * (q + i / 4); l.push([x + dx + e * Math.cos(a), y + dy + e * Math.sin(a), 0]); } });
+  // Contour de la pièce à la hauteur z : rectangle réduit de r m, puis élargi de e m (coins ronds), décalé de dx, dy m
+  function pourtour(P, r, e, dx, dy, z) {
+    const l = [], a0 = Math.min(r, P.l / 2), b0 = Math.min(r, P.p / 2);
+    [[P.l - a0, P.p - b0, 0], [a0, P.p - b0, 1], [a0, b0, 2], [P.l - a0, b0, 3]].forEach(([x, y, q]) => { for (let i = 0; i <= 6; i++) { const a = Math.PI / 2 * (q + i / 6); l.push([x + dx + e * Math.cos(a), y + dy + e * Math.sin(a), z]); } });
     return l;
   }
-  // Dessin : sol et quadrillage au mètre, murs du fond, lueur des lampes ON (o.halos [{x, y, z, couleur, force 0-1}]), pied de chaque appareil (o.fils [{id, x, y, z, bout [px, py], sel, couvert (point au sol non dessiné : sous un texte)}]),
-  // portes et fenêtres (o.murs : élément SVG de ouvertures.js, sur les murs), meubles (o.meubles : éléments SVG de meubles.js, entre la lueur et les pieds), longueur et largeur (o.cotes), halo et ombre autour de la pièce (o.sol). Décor muet (aria-hidden) : les formes, elles, sont des boutons HTML posés par-dessus.
+  // Éclairage des murs du fond par les lampes (étape lumiere) : par mur, une tache ronde de rayon R autour du point du mur en face de chaque lampe, d'autant plus faible que la lampe en est loin (part 0-1) ;
+  // les 8 lampes les plus fortes seulement (tablette lente)
+  function eclairer(P, cam, lampes, fonds, pts) {
+    const R = 1.1 * P.h, fortes = lampes.map((q, i) => ({ q, i })).sort((a, b) => b.q.force - a.q.force).slice(0, 8);
+    return fonds.map((mur) => {
+      const n = longueur(P, mur), taches = [];
+      fortes.forEach(({ q, i }) => {
+        const loin = mur === 0 ? q.y : mur === 1 ? P.l - q.x : mur === 2 ? P.p - q.y : q.x, part = Math.max(0, 1 - loin / (1.6 * R)), t = mur % 2 ? q.y : q.x;
+        if (part < 0.05) return;
+        const o0 = cam.p(...surMur(P, mur, t, q.z)), u = cam.p(...surMur(P, mur, t + R, q.z)), v = cam.p(...surMur(P, mur, t, q.z + R));
+        taches.push({ i, part, matrice: "matrix(" + [u[0] - o0[0], u[1] - o0[1], v[0] - o0[0], v[1] - o0[1], o0[0], o0[1]].map((x) => x.toFixed(2)).join(" ") + ")" });
+      });
+      return { mur, taches, contour: pts([surMur(P, mur, 0, 0), surMur(P, mur, n, 0), surMur(P, mur, n, P.h), surMur(P, mur, 0, P.h)]) };
+    }).filter((e) => e.taches.length);
+  }
+
+  // Dessin : sol et quadrillage au mètre, murs du fond, lumière des lampes ON (o.halos [{x, y, z, couleur, force 0-1, age?, part?}] : sol, murs, halo sous la pièce), pied de chaque appareil (o.fils [{id, x, y, z, bout [px, py], sel, couvert (point au sol non dessiné : sous un texte)}]),
+  // portes et fenêtres (o.murs : élément SVG de ouvertures.js, sur les murs), meubles (o.meubles : éléments SVG de meubles.js, entre la lueur et les pieds), longueur et largeur (o.cotes), halo, ombre et tranche de la pièce en lévitation (o.sol). Décor muet (aria-hidden) : les formes, elles, sont des boutons HTML posés par-dessus.
   let serie = 0;
   function dessin(P, cam, o) {
     const pts = (l) => l.map((q) => cam.p(q[0], q[1], q[2]).map(f1).join(",")).join(" "), trace = (q) => cam.p(q[0], q[1], q[2]).map(f1).join(" ");
     const sol = [[0, 0, 0], [P.l, 0, 0], [P.l, P.p, 0], [0, P.p, 0]], g = [], defs = [], id = "vo" + (serie++ % 1000);
     const fonds = [0, 1, 2, 3].filter((m) => cam.fond(m));
-    // Halo et ombre au sol (demande du 29/12) : dessinés en mètres, dans le repère de la pièce : ils tournent et s'aplatissent avec elle ; l'ombre part toujours du même côté de la pièce. Aplats superposés, sans flou (la pièce tourne sous le doigt sur une tablette ancienne)
+    // Pièce en lévitation (demandes du 29/12) : halo et ombre à cam.leve sous le sol, l'ombre en mètres dans le repère de la pièce : elle tourne et s'aplatit avec elle, toujours du même côté. Un dégradé et des aplats superposés, sans flou (la pièce tourne sous le doigt sur une tablette ancienne)
     if (o.sol) {
-      const E = Math.min(0.9, 30 / cam.k), aplats = (cls, n, f) => svg("g", { class: cls }, Array.from({ length: n }, (_, i) => svg("polygon", { points: pts(pourtour(P, ...f((i + 1) / n))) })));
-      g.push(aplats("vo-halo", 12, (u) => [E * u, 0, 0]), aplats("vo-ombre", 9, (u) => [E * (0.04 + 0.14 * u), E * 0.46 * u, E * 0.3 * u]));
+      const H = cam.halo, z = -cam.leve, o0 = cam.p(P.l / 2, P.p / 2, z), ox = cam.p(P.l / 2 + H[0], P.p / 2, z), oy = cam.p(P.l / 2, P.p / 2 + H[1], z), R = Math.min(P.l, P.p) * 0.3;
+      defs.push(svg("radialGradient", { id: id + "g" }, [[0, 1], [0.55, 1], [0.66, 0.78], [0.76, 0.46], [0.86, 0.18], [0.94, 0.04], [1, 0]].map((q) => svg("stop", { class: "vo-lueur", offset: q[0], "stop-opacity": q[1] }))));
+      g.push(svg("circle", { class: "vo-halo", r: 1, fill: "url(#" + id + "g)", transform: "matrix(" + [ox[0] - o0[0], ox[1] - o0[1], oy[0] - o0[0], oy[1] - o0[1], o0[0], o0[1]].map((v) => v.toFixed(2)).join(" ") + ")" }));
+      // Lampes ON : la lumière de la plus forte réchauffe le halo sous la pièce
+      const f = (o.halos || []).slice().sort((a, b) => !!a.part - !!b.part || b.force - a.force)[0];
+      if (f) {
+        defs.push(svg("radialGradient", { id: id + "c" }, [[0, 1], [0.55, 1], [0.76, 0.46], [1, 0]].map((q) => svg("stop", { offset: q[0], style: "stop-color:" + f.couleur, "stop-opacity": q[1] }))));
+        const seule = o.halos.filter((q) => !q.part).length === (f.part ? 0 : 1), a = { class: "vo-chaud", r: 1, fill: "url(#" + id + "c)", opacity: (0.5 * f.force).toFixed(2), transform: g[g.length - 1].getAttribute("transform") };
+        const froid = g[g.length - 1]; // le halo bleu s'efface devant le chaud (les deux superposés donnent du gris)
+        if (!f.part) froid.classList.add("vo-tiede");
+        if (seule && (f.age !== undefined || f.part)) {
+          a.class += f.part ? " vo-part" : " vo-nait"; a.style = "animation-delay:-" + Math.round(f.age || 0) + "ms";
+          froid.classList.add(f.part ? "vo-refroidit" : "vo-tiedit"); froid.setAttribute("style", a.style);
+        }
+        g.push(svg("circle", a));
+      }
+      g.push(svg("g", { class: "vo-ombre" }, Array.from({ length: 20 }, (_, i) => svg("polygon", { points: pts(pourtour(P, R, R * 0.05 * i, 0.016 * R * i, 0.011 * R * i, z)) }))));
+      const ep = Math.min(0.12, 7 / cam.k); // tranche du sol
+      for (const m of [0, 1, 2, 3]) if (cam.face(m)) { const n = longueur(P, m); g.push(svg("polygon", { class: "vo-tranche", points: pts([surMur(P, m, 0, 0), surMur(P, m, n, 0), surMur(P, m, n, -ep), surMur(P, m, 0, -ep)]) })); }
     }
     g.push(svg("polygon", { class: "vo-sol", points: pts(sol) }));
     let d = "", v;
@@ -55,13 +91,20 @@
     for (v = 1; v < P.p; v++) d += "M" + trace([0, v, 0]) + "L" + trace([P.l, v, 0]);
     g.push(svg("path", { class: "vo-grille", d }));
     for (const m of fonds) { const n = longueur(P, m); g.push(svg("polygon", { class: m % 2 ? "vo-mur vo-mur-b" : "vo-mur", points: pts([surMur(P, m, 0, 0), surMur(P, m, n, 0), surMur(P, m, n, P.h), surMur(P, m, 0, P.h)]) })); }
+    // Lumière (étape lumiere) : dégradé de chaque lampe ON, employé au sol, sur les murs du fond et sous la pièce ; une lampe qui vient de passer ON ou OFF (q.age, ms ; q.part : OFF) monte ou descend
+    // en --t-lumiere (plan.css), reprise là où elle en était si la pièce est redessinée entre-temps
+    const L = o.halos || [], anime = (q, a) => { if (q.age !== undefined || q.part) { a.class = (a.class ? a.class + " " : "") + (q.part ? "vo-part" : "vo-nait"); a.style = "animation-delay:-" + Math.round(q.age || 0) + "ms"; } return a; };
+    L.forEach((q, i) => defs.push(svg("radialGradient", { id: id + "h" + i }, [[0, 1], [0.45, 0.42], [1, 0]].map((s) => svg("stop", { offset: s[0], style: "stop-color:" + q.couleur, "stop-opacity": (q.force * s[1] / 2).toFixed(2) })))));
+    if (o.sol && fonds.length) eclairer(P, cam, L, fonds, pts).forEach((e) => { // les murs, sous leurs portes et fenêtres
+      defs.push(svg("clipPath", { id: id + "m" + e.mur }, [svg("polygon", { points: e.contour })]));
+      g.push(svg("g", { class: "vo-murlum", "clip-path": "url(#" + id + "m" + e.mur + ")" }, e.taches.map((t) => svg("circle", anime(L[t.i], { r: 1, fill: "url(#" + id + "h" + t.i + ")", opacity: t.part.toFixed(2), transform: t.matrice })))));
+    });
     if (o.murs) g.push(o.murs);
-    if (o.halos && o.halos.length) {
+    if (L.length) {
       defs.push(svg("clipPath", { id: id + "s" }, [svg("polygon", { points: pts(sol) })]));
-      g.push(svg("g", { "clip-path": "url(#" + id + "s)" }, o.halos.map((q, i) => {
+      g.push(svg("g", { "clip-path": "url(#" + id + "s)" }, L.map((q, i) => {
         const c = cam.p(q.x, q.y, 0), r = (1.1 + 0.5 * q.z) * cam.k;
-        defs.push(svg("radialGradient", { id: id + "h" + i }, [svg("stop", { offset: 0, style: "stop-color:" + q.couleur, "stop-opacity": f1(q.force * 5) / 10 }), svg("stop", { offset: 1, style: "stop-color:" + q.couleur, "stop-opacity": 0 })]));
-        return svg("ellipse", { cx: f1(c[0]), cy: f1(c[1]), rx: f1(r), ry: f1(r * cam.aplat), fill: "url(#" + id + "h" + i + ")" });
+        return svg("ellipse", anime(q, { cx: f1(c[0]), cy: f1(c[1]), rx: f1(r), ry: f1(r * cam.aplat), fill: "url(#" + id + "h" + i + ")" }));
       })));
     }
     (o.meubles || []).forEach((e) => g.push(e));
@@ -162,6 +205,6 @@
   const nb = (x) => String(Math.round(x * 100) / 100).replace(".", ",");
   const lireNb = (t) => { const v = Number(String(t).trim().replace(",", ".")); return String(t).trim() && isFinite(v) ? v : null; }; // virgule admise ; vide ou illisible : null
 
-  APP.volume = { nb, lireNb, svg, VUE, camera, longueur, surMur, pourtour, dessin, tendre, placer, ecarter, ecarterDessus, degager, caler, hauteur, mural, normer, dessus, MARGES_2D };
+  APP.volume = { nb, lireNb, svg, VUE, camera, longueur, surMur, pourtour, eclairer, dessin, tendre, placer, ecarter, ecarterDessus, degager, caler, hauteur, mural, normer, dessus, MARGES_2D };
 })();
 // FIN

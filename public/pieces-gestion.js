@@ -1,6 +1,6 @@
 // @zone pieces | Fenêtre « Pièces » (V1.4, préfixe pg-, cadre et classes hb- et np- des fenêtres Hubs et Nouvelle pièce) : liste de toutes les pièces (du hub et locales) à gauche,
 // modification à droite (nom, icône, appareils du hub et indépendants), suppression en deux appuis avec pièce de destination ; GET /api/pieces, POST /api/pieces/:id/modifier et /supprimer.
-// Ouverte par APP.homeEdite(id) (crayon d'une carte de pièce de l'accueil, ou « Modifier la pièce » de son appui long ; étape plus-ecrans : crayon de la pièce dans l'écran Pièces de tel.js, seul accès hors accueil). Aucune marque.
+// Ouverte par APP.homeEdite(id) (« Modifier la pièce » de l'appui long d'une carte de pièce de l'accueil ; étape plus-ecrans : crayon de la pièce dans l'écran Pièces de tel.js, seul accès hors accueil). Aucune marque.
 // V2.6 étape zones-ha : hub qui le permet (peut.autres, Home Assistant) : destination facultative ;
 // automatisations qui visent la pièce listées par le serveur (409, utilisations) avant de la supprimer. Appareil du hub déjà dans la pièce : cadenas (le hub n'a pas de « sans pièce » : le ranger dans une autre pièce pour le retirer). Rien n'est renvoyé ni défait.
 (function () {

@@ -110,9 +110,8 @@
 /* V2.4 étape piece-tuiles : tuiles de la pièce (pieces-tuiles.js, #pvTuiles, préfixe pv-). Paysage : colonne de la largeur du panneau de commande, à droite du plan
    (#viewLights.pv-cote) ; le panneau glisse à sa place (marges croisées, même durée : le plan ne change pas de largeur). Portrait (.left.pv-sous) : sous le plan, dans la colonne
    qui défile (plan de 58 % de la colonne au moins, plan.css). Tuile : demi-largeur ; panneau de commande et blocs du mode Organiser : pleine largeur. */
-.pv-zone{flex:none;width:360px;margin-right:14px;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px 4px 24px 0;box-sizing:border-box;transition:margin .28s ease,transform .28s ease,visibility 0s linear 0s}
-#viewLights.q-ouvert .pv-zone{margin-right:-360px;transform:translateX(100%);visibility:hidden;transition:margin .28s ease,transform .28s ease,visibility 0s linear .28s}
-@media (prefers-reduced-motion:reduce){.pv-zone,#viewLights.q-ouvert .pv-zone{transition:none}}
+.pv-zone{flex:none;width:360px;margin-right:14px;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px 4px 24px 0;box-sizing:border-box;transition:margin var(--t-ecran) var(--courbe),transform var(--t-ecran) var(--courbe),visibility 0s linear 0s}
+#viewLights.q-ouvert .pv-zone{margin-right:-360px;transform:translateX(100%);visibility:hidden;transition:margin var(--t-ecran) var(--courbe),transform var(--t-ecran) var(--courbe),visibility 0s linear var(--t-ecran)}
 /* Étape widgets-largeur (demande du 17/12, audit S4) : portrait, zone élargie sur la marge de la colonne (12 px) : widgets à 8 px des bords (grille de 374 px sur 390 au lieu de 356), contour du mode Ranger gardé dans la colonne */
 .pv-zone.pv-dessous{width:auto;margin:14px -9px 0;padding:0;overflow:visible;transform:none;visibility:visible}
 #viewLights.q-ouvert .pv-zone.pv-dessous{margin:14px -9px 0;transform:none;visibility:visible}

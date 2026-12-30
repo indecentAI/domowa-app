@@ -40,7 +40,7 @@ body.busy .e-cmds{pointer-events:none}
 .e-cad-roue>.e-etat{position:absolute;left:0;top:0;margin-left:0}
 .e-cad-svg{position:absolute;left:0;top:0}
 .e-cad-anneau{fill:none;stroke:var(--ligne-a14);stroke-width:2}
-.e-cad-tick{stroke:var(--ligne-a32);stroke-width:2;stroke-linecap:round;transition:stroke .3s}
+.e-cad-tick{stroke:var(--ligne-a32);stroke-width:2;stroke-linecap:round;transition:stroke var(--t-ecran)}
 .e-cad-tick.sel{stroke:var(--sel);stroke-width:3;filter:drop-shadow(0 0 4px var(--accent-a85))}
 .e-cad-bouton{position:absolute;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle at 50% 30%,var(--surface-16-b) 0,var(--surface-7-b) 72%);border:2px solid var(--accent-72-a60);box-shadow:0 0 0 10px var(--trait-8),0 0 0 11px var(--ligne-a18),0 0 24px var(--accent-a30),inset 0 2px 10px var(--reflet-a7)}
 .e-cad-aiguille{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:50%;pointer-events:none;transition:transform .5s cubic-bezier(.3,1.25,.5,1)}
@@ -48,14 +48,14 @@ body.busy .e-cmds{pointer-events:none}
 .e-cad-cic{color:var(--sel);filter:drop-shadow(0 0 5px var(--accent-a70))}
 .e-cad-cnom{max-width:80%;margin-top:8px;font-size:24px;font-weight:500;line-height:1.15}
 .e-cad-csous{margin-top:8px;font-size:13px;color:var(--muted)}
-.e-cad-pos{position:absolute;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 6px;border:0;border-radius:12px;background:transparent;color:var(--texte-70);font-size:15px;font-weight:400;line-height:1.15;text-align:left;transform:translate(0,-50%);transition:color .3s,text-shadow .3s}
+.e-cad-pos{position:absolute;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 6px;border:0;border-radius:12px;background:transparent;color:var(--texte-70);font-size:15px;font-weight:400;line-height:1.15;text-align:left;transform:translate(0,-50%);transition:color var(--t-ecran),text-shadow var(--t-ecran),scale var(--t-appui) ease-out}
 .e-cad-pos.g{flex-direction:row-reverse;text-align:right;transform:translate(-100%,-50%)}
 .e-cad-pos.h{flex-direction:column;gap:4px;text-align:center;transform:translate(-50%,-50%)}
 .e-cad-pos.sel{color:var(--neutre-100);text-shadow:0 0 10px var(--accent-a80)}
 .e-cad-pos.sel .e-cad-ic{color:var(--sel);filter:drop-shadow(0 0 5px var(--accent-a85))}
 .e-cad-pos.actuel .e-cad-nom::after{content:"";display:inline-block;width:6px;height:6px;margin:0 0 2px 6px;border-radius:50%;background:var(--succes-59);box-shadow:0 0 3px var(--succes-59-a50)}
 .e-cad-pos.off{opacity:.4}
-.e-cad-ic{display:inline-flex;color:var(--muted);transition:color .3s}
+.e-cad-ic{display:inline-flex;color:var(--muted);transition:color var(--t-ecran)}
 .e-cad-nom{max-width:104px}
 .e-cad-infos{max-width:420px;margin-top:6px}
 .e-cad-infos .e-ligne{padding:3px 0;font-size:13px}
@@ -72,8 +72,8 @@ body.busy .e-cmds{pointer-events:none}
 .e-sl-titre{margin-top:4px;font-size:15px;font-weight:500;color:var(--accent-89)}
 .e-sl-echelle{position:relative;width:100%;margin:16px 0 18px;touch-action:none;cursor:pointer}
 .e-sl-rail{position:absolute;right:10px;top:-10px;bottom:-10px;width:16px;border-radius:8px;background:var(--surface-6);border:1px solid var(--ligne-a25)}
-.e-sl-plein{position:absolute;left:0;right:0;bottom:0;border-radius:8px;background:linear-gradient(180deg,#19b2ff,#1f6dff);box-shadow:0 0 8px rgba(31,140,255,.45);transition:height .25s}
-.e-sl-bouton{position:absolute;left:50%;width:28px;height:28px;margin-left:-14px;margin-top:-14px;border-radius:50%;background:radial-gradient(circle at 40% 35%,var(--pouce) 0,var(--accent-91-c) 45%,var(--surface-71) 100%);box-shadow:0 0 10px var(--accent-74-b-a65),0 2px 6px var(--ombre-a40);transition:top .25s}
+.e-sl-plein{position:absolute;left:0;right:0;bottom:0;border-radius:8px;background:linear-gradient(180deg,#19b2ff,#1f6dff);box-shadow:0 0 8px rgba(31,140,255,.45);transition:height var(--t-ecran)}
+.e-sl-bouton{position:absolute;left:50%;width:28px;height:28px;margin-left:-14px;margin-top:-14px;border-radius:50%;background:radial-gradient(circle at 40% 35%,var(--pouce) 0,var(--accent-91-c) 45%,var(--surface-71) 100%);box-shadow:0 0 10px var(--accent-74-b-a65),0 2px 6px var(--ombre-a40);transition:top var(--t-ecran)}
 .e-sl-grad{position:absolute;right:32px;display:flex;align-items:center;justify-content:flex-end;gap:4px;transform:translateY(-50%);color:var(--texte-70);font-size:13px;line-height:1.05;text-align:right;pointer-events:none}
 .e-sl-gtxt{max-width:58px}
 .e-sl-trait{flex:none;width:10px;height:2px;border-radius:1px;background:var(--ligne-a40)}

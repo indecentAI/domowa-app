@@ -12,7 +12,9 @@
 .pl-vue .q-seg{position:relative;min-height:40px;padding:0 18px;font-size:14px}
 .pl-vue .q-seg::after{content:"";position:absolute;left:0;right:0;top:-3px;bottom:-3px}
 .tel .pl-vue .q-seg{padding:0 13px} /* 3D | 2D | Liste : la ligne du haut tient dans 360 px */
-.selbar.pl-vide>:not(.pl-retour):not(.pl-widgets){display:none}
+.selbar.pl-vide>:not(.pl-retour):not(.pl-nom):not(.pl-widgets){display:none}
+/* Étape finitions : nom de la pièce, en paysage seulement (en-tête masqué : tel.css) ; prend la place libre de la ligne, jamais une seconde ligne */
+.pl-nom{display:none;margin:0 6px 0 2px;font-size:18px;font-weight:500;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(300px,calc(100cqw - 590px))}
 /* Commandes du plan, sous son titre (#plCmd) : Tout sélectionner, Aucune, compteur ; mode Organiser : dimensions et Réinitialiser ; liste : sélection multiple */
 .pl-cmd{flex:none;display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px;min-height:44px;margin:0 4px 6px}
 .pl-cmd .b-small{margin:0}
@@ -49,14 +51,29 @@ body.busy .tiles{pointer-events:none}
 .vo-grille{fill:none;stroke:var(--vo-grille);stroke-width:1}
 .vo-mur{fill:var(--vo-mur);stroke:var(--vo-trait);stroke-width:1.2}
 .vo-mur.vo-mur-b{fill:var(--vo-mur-b)}
-/* Halo et ombre au sol, autour de la pièce (demande du 29/12) */
-.vo-halo{fill:var(--vo-halo);fill-opacity:.05}
-.vo-ombre{fill:var(--vo-ombre);fill-opacity:.085}
+/* Pièce en lévitation au-dessus de son halo et de son ombre (demandes du 29/12) */
+.vo-tranche{fill:var(--vo-tranche);stroke:var(--vo-trait);stroke-width:1.2}
+.vo-halo{opacity:.52}
+.vo-lueur{stop-color:var(--vo-halo)}
+/* Étape lumiere (demande du 30/12) : la lumière d'une lampe (sol, murs, halo) monte à ON et descend à OFF ; reprise au bon moment par animation-delay (plan.js) */
+.vo-part{visibility:hidden}
+.vo-tiede{opacity:.12}
+@media (prefers-reduced-motion:no-preference){
+ .vo-nait{animation:vo-monte var(--t-lumiere) ease-out both}
+ .vo-tiedit{animation:vo-tiedit var(--t-lumiere) ease-out both}
+ .vo-refroidit{animation:vo-refroidit var(--t-lumiere) ease-out both}
+ .vo-part{visibility:visible;animation:vo-descend var(--t-lumiere) ease-out both}
+}
+@keyframes vo-monte{from{opacity:0}}
+@keyframes vo-descend{to{opacity:0}}
+@keyframes vo-tiedit{from{opacity:.52}}
+@keyframes vo-refroidit{from{opacity:.12}}
+.vo-ombre{fill:var(--vo-ombre);fill-opacity:.045}
 .vo-fil{stroke:var(--vo-fil);fill:var(--vo-fil)}
 .vo-fil line{stroke-width:1.2;stroke-dasharray:3 4}
 .vo-fil ellipse{stroke:none}
 .vo-fil.vo-sel{stroke:var(--sel);fill:var(--sel)}
-.vo-cote{fill:var(--muted);font-size:13px}
+.vo-cote{fill:var(--text);font-size:13px}
 /* Étape meubles (demande du 29/12) : une boîte = un groupe de faces de la même matière (--m) : dessus, face avant ou arrière, côté ; mode Organiser : un meuble se touche et se glisse
    (.vo-prise : rond transparent de 44 px à son milieu, sous les formes) */
 .vo-meuble{stroke:var(--vo-trait);stroke-width:.8}
@@ -146,6 +163,7 @@ body.busy .tiles{pointer-events:none}
 .pl-ic{display:none}
 /* ligne du haut étroite (smartphone, tablette panneau ouvert) : « Widgets » et « Tout sélectionner » en icônes, toujours une seule ligne */
 @container (max-width:540px){
+ .pl-nom{max-width:calc(100cqw - 390px)}
  .pl-piece .pl-ic{display:block}
  .pl-piece #selAll{display:flex;align-items:center;justify-content:center;width:44px;padding:0}
  .pl-piece #selAll span,.pl-widgets span{display:none}
@@ -185,8 +203,8 @@ body.busy .tiles{pointer-events:none}
 .tl-nom{font-size:17px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tl-etat{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tl-inter{position:relative;flex:none;width:76px;min-height:58px;padding:0 14px;border:0;border-radius:0 16px 16px 0;background:transparent;display:flex;align-items:center;justify-content:center}
-.tl-inter::before{content:"";width:48px;height:28px;border-radius:14px;background:var(--surface-20);border:1px solid var(--trait-27);transition:background .15s}
-.tl-bille{position:absolute;width:22px;height:22px;border-radius:50%;background:var(--surface-60);transform:translateX(-10px);transition:transform .15s,background .15s}
+.tl-inter::before{content:"";width:48px;height:28px;border-radius:14px;background:var(--surface-20);border:1px solid var(--trait-27);transition:background var(--t-appui)}
+.tl-bille{position:absolute;width:22px;height:22px;border-radius:50%;background:var(--surface-60);transform:translateX(-10px);transition:transform var(--t-appui),background var(--t-appui)}
 .tl-inter.on::before{background:var(--succes-33);border-color:var(--succes-59)}
 .tl-inter.on .tl-bille{background:var(--pouce);transform:translateX(10px)}
 @media (orientation:landscape){.tel #viewLights{flex-direction:row}.tel .left{flex:1;min-width:0}}

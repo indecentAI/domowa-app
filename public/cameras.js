@@ -440,7 +440,7 @@
       for (i = 0; i < d.cameras.length; i++) { c = build(d.cameras[i]); c.cle = cle(d.cameras[i]); cards.push(c); box.appendChild(c.root); }
       fsIcons();
       if (!d.cameras.length) box.appendChild(el("div", "cj-vide", "Aucune cam\u00e9ra. Touchez + pour en ajouter."));
-      box.className = "hcams";
+      box.className = "hcams" + (d.cameras.length ? "" : " hcam-vide"); // étape accueil-etat : aucune caméra : colonne absente de l'accueil (ajout : Plus › Caméras)
     });
   }
   // V1.7 : relecture de l'etat des cameras (30 s, accueil affiche, page visible) ; meme liste : etat mis a jour ; liste changee : reconstruite si aucune ne joue

@@ -103,6 +103,7 @@
       retirer(e.id, x);
       if (j === "cours") return;
       const p = x.cap === "ouverture" ? trouver(e, { element: x.element, cap: "position" }) : null, C = APP.cartes, valeur = C && C.texte && c.type !== "aucune" ? C.texte(p && typeof p.valeur === "number" ? p : c) : "";
+      if (APP.echec) APP.echec([e.id]); // étape commandes-tuile : « Non appliqué » sur la tuile
       APP.banner(e.nom + " : commande non appliquée" + (e.joignable === false ? " (injoignable)." : valeur && valeur !== "—" ? " (" + (j === "rien" ? "toujours " : "état rendu : ") + valeur + ")." : "."), "warn");
     });
     return attentes[e.id] ? affiche(e.id) : e;

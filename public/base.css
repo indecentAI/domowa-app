@@ -25,7 +25,7 @@
 @font-face{font-family:"Exo 2";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/exo-2-500.woff2) format("woff2")}
 @font-face{font-family:"Exo 2";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/exo-2-600.woff2) format("woff2")}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-button{font-family:inherit;font-size:17px;border:0;border-radius:14px;min-height:52px;padding:0 18px;font-weight:600;cursor:pointer;color:var(--text)}
+button{font-family:inherit;font-size:17px;border:0;border-radius:14px;min-height:52px;padding:0 18px;font-weight:600;cursor:pointer;color:var(--text);transition:scale var(--t-appui) ease-out}
 button:disabled{opacity:.4}
 :focus-visible{outline:2px solid var(--sel);outline-offset:-2px}
 .banner.err{background:var(--danger-16);color:var(--danger-85)}
@@ -46,11 +46,11 @@ body{margin:0;font-size:18px;overflow:hidden;display:flex;flex-direction:column;
 .b-danger{margin-right:8px;background:var(--bouton-danger);color:var(--danger-77);border:1px solid transparent;font-weight:500;min-height:44px;font-size:14px;border-radius:var(--r-bouton)}
 .b-danger.arme{background:var(--danger-23);color:var(--neutre-100);border-color:var(--danger-68)}
 .b-warn{background:var(--bouton-alerte);color:var(--alerte-74);border:1px solid transparent;font-weight:500;font-size:15px;min-height:46px;border-radius:var(--r-bouton)}
-.b-main{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--bouton-principal);color:var(--texte-96);border:1px solid transparent;font-weight:600;border-radius:var(--r-pilule);transition:background .15s,transform .08s}
+.b-main{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--bouton-principal);color:var(--texte-96);border:1px solid transparent;font-weight:600;border-radius:var(--r-pilule);transition:background var(--t-appui),transform var(--t-appui),scale var(--t-appui) ease-out}
 /* Bouton d'action principal (interface étape 1) : pilule à plat, fond d'accent uni ; survol à la souris seulement (pas de survol collant au toucher) ; appui plus sombre et enfoncé ;
    désactivé gris neutre (opacité 1, texte #8a96ab) ; chargement : aria-busy="true", anneau .b-anneau et libellé « Chargement… » (posés par le script, ex. Appliquer de scenes.js) ; icône ronde .b-ico (Appliquer). */
 @media (hover:hover){.b-main:hover:not(:disabled):not([aria-busy="true"]){background:color-mix(in srgb,var(--bouton-principal) 88%,var(--accent))}}
-.b-main:active:not(:disabled):not([aria-busy="true"]){filter:none;transform:translateY(1px) scale(.985);background:color-mix(in srgb,var(--bouton-principal) 85%,var(--bg))}
+.b-main:active:not(:disabled):not([aria-busy="true"]){filter:none;transform:translateY(1px);background:color-mix(in srgb,var(--bouton-principal) 85%,var(--bg))}
 .b-main:disabled{opacity:1;background:var(--surface-15);color:var(--texte-60-b)}
 .b-main[aria-busy="true"]{pointer-events:none;background:var(--surface-18);color:var(--accent-91-b);font-weight:500}
 .b-ico{flex:none;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:var(--accent-12)}
@@ -67,12 +67,32 @@ body{margin:0;font-size:18px;overflow:hidden;display:flex;flex-direction:column;
 .fondu-x{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--fx-g),#000 calc(100% - var(--fx-d)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--fx-g),#000 calc(100% - var(--fx-d)),transparent);animation:fondu-x linear both;animation-timeline:scroll(self inline)}
 /* Tirer pour actualiser (étape tirer-actualiser, tirer.js) : rond caché au-dessus de la vue, descendu par le geste (left, top et transform posés par le script), flèche d'accent au-delà du seuil, qui tourne pendant l'actualisation ; jamais une cible (pointer-events:none). */
 .tirer{position:fixed;left:50%;top:-52px;z-index:30;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--carte-fond);border:1px solid var(--carte-bord);box-shadow:var(--carte-ombre);color:var(--muted);opacity:0;pointer-events:none;transform:translate(-50%,0)}
-.tirer-anime{transition:transform .2s ease-out,opacity .2s ease-out}
+.tirer-anime{transition:transform var(--t-ecran) var(--courbe),opacity var(--t-ecran) ease-out}
 .tirer-pret{color:var(--accent)}
 .tirer-tourne svg{animation:b-tourne .8s linear infinite}
-@media (prefers-reduced-motion:reduce){.b-anneau,.tirer-tourne svg{animation-duration:2.4s}}
-button:active{filter:brightness(1.15)}
-.banner{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));width:max-content;max-width:min(560px,calc(100vw - 24px));margin:0;padding:12px 18px;border-radius:14px;border:1px solid var(--encre-a12);font-size:15px;line-height:1.35;z-index:1000;box-shadow:var(--flottant-ombre);cursor:pointer;padding-right:44px;opacity:0;transform:translate(-50%,24px);transition:opacity .25s ease,transform .25s ease}
+/* Mouvement (étape mouvement, règle « Mouvement » de ui-style.md) : une vue, une fenêtre ou un repère d'onglet arrive par une animation d'opacité et de transform, relancée d'elle-même
+   quand l'élément s'affiche ; sens de la vue (--mv-x, --mv-y sur <html>) et carte qui s'ouvre (.mv-vol) posés par mouvement.js ; l'écran est commandable dès l'appui.
+   « Réduire les animations » du système : plus aucune transition, plus aucune de ces animations, anneaux d'attente ralentis. */
+.mv-vol{display:none}
+@media (prefers-reduced-motion:no-preference){
+ .view,.hb-ecran>.hb-panel{animation:mv-vue var(--t-ecran) var(--courbe)}
+ .hb-scrim:not(.hb-ecran){animation:mv-voile var(--t-ecran) ease-out}
+ .hb-scrim:not(.hb-ecran)>.hb-panel{animation:mv-monte var(--t-ecran) var(--courbe)}
+ .mv-vol{display:block;position:fixed;z-index:1;pointer-events:none;transform-origin:0 0;border-radius:var(--r-carte);background:var(--carte-fond);opacity:0;animation:mv-ouvre var(--t-ecran) var(--courbe)}
+ .mv-vol.mv-ferme{animation-name:mv-ferme}
+}
+@keyframes mv-vue{from{opacity:0;transform:translate(var(--mv-x,0px),var(--mv-y,10px))}}
+@keyframes mv-voile{from{opacity:0}}
+@keyframes mv-monte{from{transform:translateY(16px)}}
+@keyframes mv-ouvre{from{opacity:1;transform:var(--mv-carte)}60%{opacity:.85}to{opacity:0;transform:none}}
+@keyframes mv-ferme{from{opacity:.85;transform:none}70%{opacity:.7}to{opacity:0;transform:var(--mv-carte)}}
+@media (prefers-reduced-motion:reduce){
+ .b-anneau,.tirer-tourne svg{animation-duration:2.4s}
+ *,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important}
+ button:active{scale:none}
+}
+button:active{filter:brightness(1.15);scale:.98}
+.banner{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));width:max-content;max-width:min(560px,calc(100vw - 24px));margin:0;padding:12px 18px;border-radius:14px;border:1px solid var(--encre-a12);font-size:15px;line-height:1.35;z-index:1000;box-shadow:var(--flottant-ombre);cursor:pointer;padding-right:44px;opacity:0;transform:translate(-50%,24px);transition:opacity var(--t-ecran) ease,transform var(--t-ecran) var(--courbe)}
 .banner.show{opacity:1;transform:translate(-50%,0)}
 .banner::after{content:"";position:absolute;right:9px;top:50%;width:28px;height:28px;transform:translateY(-50%);background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Cpath d='M5 5l14 14M19 5L5 19'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Cpath d='M5 5l14 14M19 5L5 19'/%3E%3C/svg%3E") center/contain no-repeat} /* croix de fenetres.js (étape croix-fine) */
 .banner-lien{display:flex;align-items:center;min-height:44px;margin:6px 0 -8px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}

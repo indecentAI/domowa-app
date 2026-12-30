@@ -55,7 +55,15 @@
     if (c.type === "choix") return ETATS[c.cap] && ETATS[c.cap][v] ? ETATS[c.cap][v] : option(c, v);
     if (c.type === "plage" && typeof v === "object") return nb(v.bas) + " – " + nb(v.haut) + unite(c.unite);
     if (c.type === "couleur" && typeof v === "object") return "teinte " + Math.round(v.hue || 0) + "°";
-    return typeof v === "object" ? "—" : String(v);
+    if (typeof v === "string" && c.options) return option(c, v); // étape finitions : dernier appui d'un bouton : libellé de son code
+    return typeof v === "object" ? "—" : c.cap === "texte" ? String(v) : dateLisible(String(v));
+  }
+  // Étape finitions : date, heure ou date et heure ISO en français (« 20/12/2026 », « 07:00 », « 20/11/2026 à 10:00 ») ; tout autre texte tel quel
+  function dateLisible(s) {
+    const j = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s), h = /^(\d{2}:\d{2}):\d{2}$/.exec(s);
+    if (j) return j[3] + "/" + j[2] + "/" + j[1];
+    if (h) return h[1];
+    return /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.test(s) && !isNaN(new Date(s).getTime()) ? date(s) + " à " + heure(s) : s;
   }
   const deux = (n) => ("0" + n).slice(-2);
   const date = (iso, court) => { const d = new Date(iso || ""); if (isNaN(d.getTime())) return "–"; const j = deux(d.getDate()) + "/" + deux(d.getMonth() + 1); return court ? j : j + "/" + d.getFullYear(); };
@@ -163,6 +171,24 @@
     (liste || []).forEach((e) => { const k = categorie(e); if (k) { n[k] = (n[k] || 0) + 1; if (e.nouveau) nv[k] = (nv[k] || 0) + 1; } });
     return toutes().filter((k) => n[k.cle]).map((k) => ({ cle: k.cle, libelle: k.libelle, nombre: n[k.cle], nouveaux: nv[k.cle] || 0 })); // nouveaux : étape tuiles-regles (bulle jaune)
   }
+  // Température d'une pièce (étape accueil-etat, carte de l'accueil) : médiane des capteurs d'air de la pièce ; sans capteur, température mesurée par ses chauffages (consigne au plus 40 °C : jamais un
+  // chauffe-eau) ; appareils joignables, même unité que le premier ; rien : null. {texte: « 21,3 », titre}
+  function temperaturePiece(liste, piece) {
+    const la = (liste || []).filter((e) => !e.absent && e.joignable !== false && e.piece && e.piece.id === piece);
+    const lue = (c) => (c && c.cap === "temperature" && c.disponible !== false && typeof c.valeur === "number" && isFinite(c.valeur) && /^°/.test(c.unite || "") ? [c] : []);
+    let l = [];
+    la.filter((e) => ["air", "purificateur"].indexOf(famille(e)) >= 0).forEach((e) => { l = l.concat(lue(de(e, "temperature"))); });
+    if (!l.length) la.filter((e) => famille(e) === "chauffage").forEach((e) => {
+      const k = de(e, "consigne_temperature") || de(e, "consigne_plage");
+      if (k && k.max > 40) return;
+      const m = lue(de(e, "temperature"));
+      l = l.concat(m.length ? m : [].concat(...((k && k.absorbees) || []).map((x) => lue(Object.assign({ unite: k.unite }, x)))));
+    });
+    const v = l.filter((c) => c.unite === l[0].unite).map((c) => c.valeur).sort((a, b) => a - b), n = v.length;
+    if (!n) return null;
+    const t = nb((v[(n - 1) >> 1] + v[n >> 1]) / 2);
+    return { texte: t, titre: "Température : " + t + " " + l[0].unite + (n > 1 ? " (" + n + " capteurs)" : "") };
+  }
   // Raison « air mauvais » (notification) : la mesure qui le fixe
   function raisonAir(eq) { const p = pire(caps(eq)); return p && p.mot === "mauvais" ? "Air mauvais : " + p.c.libelle + " " + texte(p.c) : null; }
   // Hub : état du logiciel (À jour, Mise à jour disponible, Installation N %) d'après logiciel (etat, etape, progression ; HA : maj, derniere)
@@ -176,7 +202,7 @@
   }
 
   APP.cartes = {
-    ALERTES, famille, CATEGORIES, categorie, categorieAuto, categories, trierTous, poserPerso, perso, toutes, libelleCategorie, SEUILS, MOT, nb, mille, unite, option, texte, date,
+    ALERTES, famille, CATEGORIES, categorie, categorieAuto, categories, trierTous, poserPerso, perso, toutes, libelleCategorie, temperaturePiece, SEUILS, MOT, nb, mille, unite, option, texte, date,
     heure, pluriel, depuis, vu, quand, dernier, caps, de, num, qualite, pire, raisonAir, logiciel, ETATS,
     // employés par les autres fichiers de cartes
     deux,

@@ -84,7 +84,7 @@
     // V2.4 étape categories-accueil : « equip » = Tous les appareils (vue Équipements, filtre Tous) ; catégories d'équipements ouvertes dans la vue Équipements
     pose("equip", "Tous", IC.equip, "Catégories", () => APP.nav.cat("tous"));
     md.ext.forEach((x) => pose("cat:" + x.key, x.label, IC.cat, "Catégories", () => APP.nav.vue(x.key)));
-    md.cats.forEach((x) => pose("cat:" + x.key, x.label, IC[{ eclairage: "light", prises: "outlet" }[x.key]] || IC.cat, "Catégories", () => APP.nav.cat(x.key)));
+    md.cats.forEach((x) => pose("cat:" + x.key, x.label, APP.iconesCategories[x.key] || IC.cat, "Catégories", () => APP.nav.cat(x.key)));
     md.rooms.forEach((x) => pose("piece:" + x.key, x.label, IC.piece, "Pièces", () => APP.nav.list(x.key, null)));
     return c;
   }
@@ -164,8 +164,18 @@
   }
   if (mqPays.addEventListener) mqPays.addEventListener("change", placerStatut); else mqPays.addListener(placerStatut);
   placerStatut();
-  function majOnglets() {
+  // Étape mouvement : écart entre l'onglet quitté et le nouveau (tel.css : le repère glisse) et sens d'arrivée de la vue (base.css, mv-vue), dans le sens de la barre
+  let repere = null;
+  function glisser(a) {
+    const v = boutons[repere], n = boutons[a], h = document.documentElement.style;
+    repere = a;
+    const dx = v && n ? v.offsetLeft - n.offsetLeft : 0, dy = v && n ? v.offsetTop - n.offsetTop : 0;
+    if (n) { n.style.setProperty("--tf-dx", dx + "px"); n.style.setProperty("--tf-dy", dy + "px"); }
+    h.setProperty("--mv-x", -Math.sign(dx) * 18 + "px"); h.setProperty("--mv-y", (dy ? -Math.sign(dy) * 18 : dx ? 0 : 10) + "px");
+  }
+  function majOnglets(vue) {
     const a = actif();
+    if (a !== repere || vue === true) glisser(a); // même onglet : la vue arrive d'en bas
     Object.keys(boutons).forEach((k) => { if (k === a) boutons[k].setAttribute("aria-current", "page"); else boutons[k].removeAttribute("aria-current"); });
   }
 
@@ -214,7 +224,7 @@
     // Étape pieces-icones (demande du 29/12) : icône de chaque pièce, celle que change son crayon (perdue avec la fenêtre « Pièces » de l'écran Plus, étape plus-ecrans)
     const rang = (x) => (x.key === "none" ? 1 : 0);
     md.rooms.slice().sort((a, b) => rang(a) - rang(b) || a.label.localeCompare(b.label, "fr", { sensitivity: "base" })).forEach((x) => {
-      const li = avecIcone(ligne(x.label, x.panne ? "Injoignable" : x.count, () => (x.panne ? APP.banner(x.label + " : " + x.panne, "warn") : APP.nav.list(x.key, null)), "tf-piece" + (x.panne ? " tf-panne" : "")), APP.piecesChoix ? APP.piecesChoix.icone(x.key, 24) : IC.piece);
+      const li = avecIcone(ligne(x.label + (x.hub ? " (" + x.hub + ")" : ""), x.panne ? "Injoignable" : x.count, () => (x.panne ? APP.banner(x.label + " : " + x.panne, "warn") : APP.nav.list(x.key, null)), "tf-piece" + (x.panne ? " tf-panne" : "")), APP.piecesChoix ? APP.piecesChoix.icone(x.key, 24) : IC.piece);
       if (x.key === "none" || !APP.homeEdite) { l.appendChild(li); return; }
       const r = el("div", "tf-prang"), ed = el("button", "tf-pmod adm", "");
       ed.innerHTML = CRAYON; ed.setAttribute("aria-label", "Modifier la pièce " + x.label); ed.title = "Modifier"; ed.setAttribute("data-piece", x.key);
@@ -440,7 +450,7 @@
     if (name === "scenario") rendreScenario();
     $("viewPlus").className = "view tf-vue" + (estPlus(name) ? "" : " hidden");
     if (estPlus(name)) rendrePlus();
-    majOnglets();
+    majOnglets(true);
   }, 5);
   APP.onRender(function () {
     construire(); // pièces et catégories lues : onglets épinglés posés, ou retirés quand leur cible manque

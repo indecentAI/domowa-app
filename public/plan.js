@@ -259,6 +259,17 @@
     f.n = VOL.svg("g", { id: "foa" + i, "data-forme": f.id }); f.n.style.setProperty("--l", f.e.couleur ? "color-mix(in srgb," + f.e.couleur + " " + Math.round(100 * f.e.force) + "%,var(--fo-opale))" : "var(--fo-ambre)"); f.n.style.setProperty("--lf", f.e.force || 1);
     dessiner3d(f); return f.n;
   }
+  // Étape lumiere : lampes qui viennent de passer ON (age) ou OFF (part : dernière lumière connue, qui s'éteint) depuis moins de --t-lumiere ; à l'ouverture d'une pièce, rien ne s'anime. La pièce est redessinée
+  // plusieurs fois par commande (appui, réponse, relecture) : l'âge fait reprendre l'animation, jamais recommencer
+  const DUREE_LUM = 650;
+  let lumiere = null;
+  function suivreLumiere(room, halos) {
+    const t = performance.now(), neuve = !lumiere || lumiere.room !== room, av = neuve ? { on: new Map(), off: new Map() } : lumiere, on = new Map(), off = new Map(av.off);
+    halos.forEach((h) => { const v = av.on.get(h.id), t0 = v ? v.t0 : neuve ? -Infinity : t; on.set(h.id, { t0, h: Object.assign({}, h) }); off.delete(h.id); if (t - t0 < DUREE_LUM) h.age = t - t0; });
+    av.on.forEach((v, id) => { if (!on.has(id)) off.set(id, { t0: t, h: v.h }); });
+    off.forEach((v, id) => { if (t - v.t0 < DUREE_LUM) halos.push(Object.assign({}, v.h, { age: t - v.t0, part: true })); else off.delete(id); });
+    lumiere = { room, on, off };
+  }
   // Pose la pièce et ses formes d'après la vue : modèles 3D ou bulles, puis noms et valeurs, cachés quand ils toucheraient une forme ou un texte déjà posé (jamais le nom d'une forme choisie), puis dessin
   function poser() {
     const S = scene, box = $("tiles"), cam = S.cam = VOL.camera(S.P, vueAffichee(S.room), S.w, S.h, est2d(S.room) ? VOL.MARGES_2D : null), F = S.formes, rangs = F.map((f, i) => i);
@@ -277,7 +288,8 @@
       t.e.style.visibility = cache ? "hidden" : ""; t.e.style.transform = "translateX(" + (g + t.w / 2 - p[0]).toFixed(1) + "px)";
       if (!cache) { poses.push(r); if (!nom) bas[i] = y + t.h + 2; }
     }));
-    const halos = F.filter((f) => f.x.type === "d" && f.x.d.kind === "light" && f.x.d.isOn === true && f.x.d.reachable).map((f) => { const d = f.x.d; return { x: f.q.x, y: f.q.y, z: f.q.z, couleur: APP.colorOf(true, d.colorMode, d.hue, d.sat, d.temp), force: 0.35 + 0.65 * (d.level === null || d.level === undefined ? 100 : d.level) / 100 }; });
+    const halos = F.filter((f) => f.x.type === "d" && f.x.d.kind === "light" && f.x.d.isOn === true && f.x.d.reachable).map((f) => { const d = f.x.d; return { x: f.q.x, y: f.q.y, z: f.q.z, couleur: APP.colorOf(true, d.colorMode, d.hue, d.sat, d.temp), force: 0.35 + 0.65 * (d.level === null || d.level === undefined ? 100 : d.level) / 100, id: f.id }; });
+    suivreLumiere(S.room, halos);
     // trait du pied : de la forme, ou du bas de sa valeur affichée, jusqu'au sol ; un modèle 3D n'en a que s'il flotte, si on l'a écarté de sa place, ou en mode Organiser s'il n'est pas au sol
     const fils = F.filter((f) => !f.f3 || f.g.flotte || Math.hypot(f.d[0], f.d[1]) > 8 || (S.org && f.g.b[2] > 0.05)).map((f) => { const i = F.indexOf(f), a = cam.p(f.q.x, f.q.y, 0), b = pts[i], u = bas[i] > b[1] ? Math.min(1, (bas[i] - b[1]) / Math.max(1, a[1] - b[1])) : 0; return { id: f.id, x: f.q.x, y: f.q.y, z: f.q.z, bout: [b[0] + (a[0] - b[0]) * u, b[1] + (a[1] - b[1]) * u], sel: choisi(f.id), couvert: bas[i] > b[1] && a[1] > b[1] && a[1] < bas[i] + 2 }; });
     const autres = F.filter((f) => f.f3).map((f, i) => ({ b: f.g.b, noeud: noeud3d(f, i), id: "foa" + i }));

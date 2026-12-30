@@ -14,7 +14,7 @@ header{padding:calc(6px + max(env(safe-area-inset-top),var(--barre-etat,0px))) c
 .stamp{font-size:12px;color:var(--muted)}
 .hbtn{width:48px;height:48px;min-height:0;padding:0;margin:0 6px 0 0;border-radius:50%;color:var(--text);display:flex;align-items:center;justify-content:center;flex:none;background:var(--bouton);border:1px solid transparent}
 .scrim{display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:20;background:var(--voile-a62)}
-.menu{position:fixed;left:0;top:0;bottom:0;width:270px;max-width:80%;z-index:21;transform:translateX(-105%);transition:transform .2s;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;background:linear-gradient(180deg,var(--surface-9),var(--surface-7-c));border-right:1px solid var(--ligne-a14)}
+.menu{position:fixed;left:0;top:0;bottom:0;width:270px;max-width:80%;z-index:21;transform:translateX(-105%);transition:transform var(--t-ecran) var(--courbe);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;background:linear-gradient(180deg,var(--surface-9),var(--surface-7-c));border-right:1px solid var(--ligne-a14)}
 .menu.open{transform:none;box-shadow:10px 0 24px var(--ombre-a50)}
 .mlabel{text-transform:uppercase;margin:16px 8px 6px;font-size:var(--sec-taille);letter-spacing:var(--sec-espace);color:var(--sec-couleur);font-weight:var(--sec-graisse)}
 .mitem{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:transparent;color:var(--text);min-height:50px;margin-bottom:2px;font-size:17px;font-weight:400;border:1px solid transparent;border-radius:14px}
@@ -34,3 +34,8 @@ header{padding:calc(6px + max(env(safe-area-inset-top),var(--barre-etat,0px))) c
 .pstamp{margin:-2px 14px 6px;font-size:12px;color:var(--muted)}
 .pstamp:empty{display:none}
 #alloff{flex:none;min-height:44px;padding:0 14px;white-space:nowrap}
+/* Étape finitions : smartphone en portrait : « Connecté » réduit à son point vert (toujours un bouton nommé), titre de l'écran en entier, sur deux lignes au plus ; tout autre état garde son texte */
+@media (orientation:portrait) and (max-width:480px){
+ .where{margin-right:4px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:17px;line-height:1.15}
+ .status.ok{position:relative;width:44px;height:44px;box-sizing:border-box;padding:0;margin-right:0;text-indent:100px;overflow:hidden;background:radial-gradient(circle,var(--succes) 0 5.5px,transparent 6.5px)}
+}

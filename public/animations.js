@@ -560,13 +560,13 @@
     carte.className = "hcard hscen an-hcarte" + (k ? " actif" : "");
     favBtns.forEach((x) => {
       const on = !!enCoursDe(x.a.id);
-      x.b.className = "hpow hscn " + (on ? "on" : "off");
+      x.b.className = "hpow hscn hfav " + (on ? "on" : "off");
       x.b.setAttribute("aria-label", x.a.nom + (on ? " (en cours)" : ""));
     });
   }
   APP.homeActions(() => {
     const f = favorites();
-    const r = APP.homeFavoris({ nom: "Animations", compte: "", ouvrir: () => APP.nav.vue(VUE), favoris: f.map((a) => ({ icone: a.icone && APP.sceneIcon(a.icone, 20), titre: a.nom, clic: () => basculer(a) })) });
+    const r = APP.homeFavoris({ nom: "Animations", compte: "", ouvrir: () => APP.nav.vue(VUE), favoris: f.map((a) => ({ icone: a.icone && APP.sceneIcon(a.icone, 20), titre: a.nom, clic: () => basculer(a) })), noms: true });
     carte = r.carte; favSig = sigFav();
     favBtns = f.map((a, i) => ({ a, b: r.boutons[i] }));
     majCarte();

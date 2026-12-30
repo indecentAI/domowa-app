@@ -48,12 +48,16 @@
       const e = empreinte(d);
       if (e !== a.vu) { a.vu = e; a.vuA = t; }
       if (d.reachable !== false && t < a.limite && (e === a.avant || t - a.vuA < STABLE_MS)) return prevoir(d, a.st);
-      perdus.push({ nom: d.name, motif: etat(d, a.avant, a.st) });
+      perdus.push({ id: d.id, nom: d.name, motif: etat(d, a.avant, a.st) });
     } else a.cmd.ok++;
     delete attentes[d.id];
     return d;
   }
-  function avertir(l) { if (l.length) APP.banner("Non appliqué sur : " + l.map((x) => x.nom + " (" + x.motif + ")").join(", "), "warn"); }
+  // Étape commandes-tuile : APP.surEchec(fn(ids)) : appareils (ou équipements, equipements-prevision.js) qui n'ont pas suivi, pour le montrer sur leur tuile
+  const surEchec = [];
+  APP.surEchec = function (fn) { surEchec.push(fn); };
+  APP.echec = function (ids) { surEchec.forEach((fn) => fn(ids)); };
+  function avertir(l) { if (l.length) APP.echec(l.map((x) => x.id)); if (l.length) APP.banner("Non appliqué sur : " + l.map((x) => x.nom + " (" + x.motif + ")").join(", "), "warn"); }
   function poser(liste) {
     const perdus = [], t = Date.now();
     APP.devices = liste.map((d) => adopter(d, t, perdus));
@@ -96,7 +100,7 @@
       const l = miennes(cmd);
       APP.devices = APP.devices.map((d) => (l.indexOf(d.id) >= 0 ? attentes[d.id].lu : d));
       l.forEach((id) => { delete attentes[id]; });
-      if (l.length) APP.render();
+      if (l.length) { APP.echec(l); APP.render(); }
       return;
     }
     // Relu 1 s après seulement par le serveur : un appareil lent a jusqu'à la limite ; tout autre motif est un refus
@@ -104,7 +108,7 @@
       const a = attentes[f.id], mienne = a && a.cmd === cmd;
       if (a && (!mienne || ((f.reason === "état non confirmé" || f.reason === "toujours ON") && !cmd.fondu))) return;
       if (mienne) delete attentes[f.id];
-      cmd.refus.push({ nom: f.name, motif: f.reason });
+      cmd.refus.push({ id: f.id, nom: f.name, motif: f.reason });
     });
     miennes(cmd).forEach((id) => { if (cmd.fondu) { delete attentes[id]; cmd.ok++; } else attentes[id].envoi = false; }); // fondu : l'état réel, qui glisse vers la scène
     cmd.refus = cmd.refus.concat(poser((r && r.devices) || lus()));
@@ -114,7 +118,7 @@
   }
   // Réponse d'une commande groupée : vert si tout est confirmé ; en attente, ou remplacé par un autre appui : rien (alerte seulement si l'appareil ne suit pas) ; sans règle APP.prevoir : échecs de la réponse
   APP.bilan = function (r, ok) {
-    const cmd = r && bilans.get(r), refus = cmd ? cmd.refus : ((r && r.failed) || []).map((f) => ({ nom: f.name, motif: f.reason }));
+    const cmd = r && bilans.get(r), refus = cmd ? cmd.refus : ((r && r.failed) || []).map((f) => ({ id: f.id, nom: f.name, motif: f.reason }));
     if (!cmd && refus.length) avertir(refus);
     if (!refus.length && (!cmd || cmd.ok === cmd.n)) APP.banner(ok, "ok");
   };

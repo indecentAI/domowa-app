@@ -14,6 +14,8 @@
 .onglet span{max-width:100%;padding:0 2px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .onglet[aria-current="page"]{position:relative;color:var(--text);background:var(--surface-7)}
 .onglet[aria-current="page"]::after{content:"";position:absolute;left:18px;right:18px;bottom:3px;border-bottom:2px solid var(--sel)}
+@media (prefers-reduced-motion:no-preference){.onglet[aria-current="page"]::after{animation:tf-repere var(--t-ecran) var(--courbe)}}
+@keyframes tf-repere{from{transform:translate(var(--tf-dx,0px),var(--tf-dy,0px))}} /* étape mouvement : le repère glisse depuis l'onglet quitté (écart posé par tel.js) */
 /* Écrans « Appareils » et « Plus » : liste de lignes de 56 px, défilement vertical dans la vue */
 .tf-vue{flex-direction:column;align-items:stretch;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px calc(12px + env(safe-area-inset-right)) 24px calc(12px + env(safe-area-inset-left))}
 .tf-liste{display:flex;flex-direction:column;gap:8px;width:100%;max-width:640px;margin:0 auto}
@@ -57,14 +59,17 @@
 @media (orientation:landscape){
  body{padding-left:calc(84px + env(safe-area-inset-left))}
  header{display:none}
+ .pl-nom:not(:empty){display:block}
  .onglets{position:fixed;left:0;top:0;bottom:0;width:calc(84px + env(safe-area-inset-left));flex-direction:column;gap:2px;padding:calc(4px + env(safe-area-inset-top)) 4px calc(4px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left));border-top:0;border-right:1px solid var(--ligne-a14);box-shadow:4px 0 14px var(--ombre-a40);overflow-y:auto}
  .onglet{flex:1 1 0;min-height:44px;max-height:64px;padding:2px 0}
  /* État des hubs (#status, tel.js) en haut du rail : pastille sur deux lignes au plus */
  .onglets .status{flex:none;margin:0 0 4px;padding:7px 2px;white-space:normal;text-align:center;font-size:12px;line-height:15px;min-height:44px;box-sizing:border-box}
- .onglets .tf-fs{width:auto;height:auto;min-height:48px;margin:6px 0 0;padding:4px 2px;border-radius:14px;font-size:12px;line-height:15px;color:var(--text)}
+ /* Étape accueil-etat : Plein écran et Tout OFF en bas du rail, à l'écart des onglets */
+ .onglets .tf-fs{width:auto;height:auto;min-height:48px;margin:auto 0 0;padding:4px 2px;border-radius:14px;font-size:12px;line-height:15px;color:var(--text)}
  .onglets .tf-fs svg{display:none}
+ .onglets .tf-fs~#alloffRail{margin-top:6px}
  .onglets .tf-fs-nom{display:block;white-space:normal;text-align:center}
- #alloffRail{display:flex;flex:none;min-height:48px;margin-top:6px;font-size:13px;color:var(--alerte-74);background:var(--bouton-alerte);border:1px solid transparent}
+ #alloffRail{display:flex;flex:none;min-height:48px;margin-top:auto;font-size:13px;color:var(--alerte-74);background:var(--bouton-alerte);border:1px solid transparent}
  .banner{bottom:12px;left:calc(50% + 42px)}
  .view{padding-right:calc(12px + env(safe-area-inset-right))}
 }

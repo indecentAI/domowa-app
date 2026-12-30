@@ -3,9 +3,8 @@
 #panel{display:block}
 /* V2.4 étape piece-plan : panneau caché sans sélection ; il glisse de la droite (paysage) ou monte du bas (portrait) quand #viewLights porte q-ouvert (panel.js) ;
    le plan prend la place libérée (marge négative animée). Contenu : en-tête (nombre, croix), réglages des lampes et prises, commandes des autres équipements (.q-equip). */
-.right{width:360px;flex:none;border-radius:var(--r-carte);top:8px;position:static;align-self:stretch;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;background:transparent;border:0;padding:0 4px 0 0;font-family:var(--police),Roboto,Arial,sans-serif;display:flex;flex-direction:column;margin-right:-374px;transform:translateX(100%);visibility:hidden;transition:margin .28s ease,transform .28s ease,visibility 0s linear .28s}
-#viewLights.q-ouvert .right{margin-right:0;transform:none;visibility:visible;transition:margin .28s ease,transform .28s ease}
-@media (prefers-reduced-motion:reduce){.right,#viewLights.q-ouvert .right{transition:none}}
+.right{width:360px;flex:none;border-radius:var(--r-carte);top:8px;position:static;align-self:stretch;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;background:transparent;border:0;padding:0 4px 0 0;font-family:var(--police),Roboto,Arial,sans-serif;display:flex;flex-direction:column;margin-right:-374px;transform:translateX(100%);visibility:hidden;transition:margin var(--t-ecran) var(--courbe),transform var(--t-ecran) var(--courbe),visibility 0s linear var(--t-ecran)}
+#viewLights.q-ouvert .right{margin-right:0;transform:none;visibility:visible;transition:margin var(--t-ecran) var(--courbe),transform var(--t-ecran) var(--courbe)}
 .q-tete{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:0 0 6px}
 .q-ttl{font-size:15px;font-weight:500;color:var(--text);padding-left:6px}
 .q-equip{flex:none;display:flex;flex-direction:column;gap:10px}
@@ -113,7 +112,7 @@
 .q-sect{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-evenly}
 /* Portrait : feuille en bas, qui monte (46 % de la hauteur, le plan garde le reste) */
 @media (orientation:portrait){
- .right{position:static;width:auto;flex:none;align-self:stretch;height:46%;max-height:none;margin:0 0 -46vh;padding:10px 12px 12px;border-radius:22px 22px 0 0;background:var(--carte-fond);border-top:1px solid var(--carte-bord);box-shadow:0 -8px 24px var(--ombre-a50);transform:translateY(100%);transition:margin .28s ease,transform .28s ease,height .28s ease,visibility 0s linear .28s}
+ .right{position:static;width:auto;flex:none;align-self:stretch;height:46%;max-height:none;margin:0 0 -46vh;padding:10px 12px 12px;border-radius:22px 22px 0 0;background:var(--carte-fond);border-top:1px solid var(--carte-bord);box-shadow:0 -8px 24px var(--ombre-a50);transform:translateY(100%);transition:margin var(--t-ecran) var(--courbe),transform var(--t-ecran) var(--courbe),height var(--t-ecran) var(--courbe),visibility 0s linear var(--t-ecran)}
  #viewLights.q-ouvert .right{margin:8px 0 0}
  /* V2.4 étape plan-defilement : feuille défilée vers le bas -> tout l'écran (classe q-plein, panel.js) ; tirée vers le bas en haut de son contenu -> moitié */
  #viewLights.q-ouvert.q-plein .right{height:100%;margin:0;border-radius:0}

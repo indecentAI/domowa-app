@@ -19,6 +19,9 @@ const LIBELLES = {
   forward: 'Avant', reverse: 'Arrière', all: 'Tout', one: 'Un seul', electric: 'Électrique', gas: 'Gaz', heat_pump: 'Pompe à chaleur', high_demand: 'Forte demande', performance: 'Performance',
   // V2.2 ha-climat : libelles de la specification V2.0 du climat (mode heat « Chauffe », prereglages)
   frost_protection: 'Hors-gel', 'comfort-1': 'Confort −1', 'comfort-2': 'Confort −2', external: 'Externe', prog: 'Programme',
+  // V3.1 etape finitions : boutons (domaine event) et choix courants
+  single: 'Appui simple', double: 'Double appui', triple: 'Triple appui', long: 'Appui long', press: 'Appui', short_press: 'Appui court', long_press: 'Appui long', double_press: 'Double appui',
+  normal: 'Normal', manual: 'Manuel', quiet: 'Silencieux', silent: 'Silencieux', turbo: 'Turbo',
 };
 // Tables lues par cle propre seulement (cle venue de Home Assistant : code d'option, device_class) : jamais une propriete heritee d'Object (constructor, __proto__)
 const de = (t, k) => (typeof k === 'string' && Object.hasOwn(t, k) ? t[k] : undefined);

@@ -60,10 +60,31 @@
 .eq-tuile.joue{border-color:var(--alerte-64-a85);box-shadow:0 0 0 1px var(--alerte-64-a85),var(--carte-ombre)}
 .eq-tuile.alarme{border-color:var(--danger-59);box-shadow:0 0 0 1px var(--danger-59),var(--carte-ombre)}
 .eq-tuile.hs{opacity:.55}
-/* appui ailleurs que sur l'action : bouton couvrant la tuile, sous les actions */
-.eq-ouvrir{position:absolute;inset:0;z-index:0;width:100%;height:100%;min-height:0;padding:0;margin:0;border:0;border-radius:16px;background:transparent}
-.eq-tuile > :not(.eq-ouvrir):not(.eq-bulles){position:relative;z-index:1;pointer-events:none}
-.eq-tuile .eq-rond,.eq-tuile .eq-rng{pointer-events:auto}
+/* appui ailleurs que sur l'action : bouton couvrant la tuile, sous les actions (étape commandes-tuile : .eq-bascule, ON ou OFF d'un appui ; .eq-ouvrir : configuration) */
+.eq-ouvrir,.eq-bascule{position:absolute;inset:0;z-index:0;width:100%;height:100%;min-height:0;padding:0;margin:0;border:0;border-radius:16px;background:transparent}
+.eq-tuile > :not(.eq-ouvrir):not(.eq-bascule):not(.eq-bulles):not(.eq-jauge){position:relative;z-index:1;pointer-events:none}
+.eq-tuile .eq-rond,.eq-plus{pointer-events:auto}
+.eq-plus{position:relative;inset:auto;flex:none;width:32px;height:32px;margin:-6px -7px -6px 0;display:grid;place-items:center;border-radius:50%;color:var(--texte-84-c)}
+.eq-plus::after{content:"";position:absolute;inset:-6px}
+.eq-plus svg{width:20px;height:20px}
+/* Étape commandes-tuile : remplissage au niveau (--j 0-1), découpé aux coins de la tuile ; glissement horizontal, le vertical reste au défilement */
+.eq-jauge{position:absolute;inset:-1px;border-radius:var(--r-tuile);overflow:hidden;pointer-events:none}
+.eq-jauge::before{content:"";position:absolute;inset:0;background:var(--jauge-store);transform:scaleX(var(--j));transform-origin:0 0}
+.eq-f-lampe>.eq-jauge::before{background:var(--jauge-lampe)}
+.eq-f-prise>.eq-jauge::before,.eq-f-purificateur>.eq-jauge::before{background:var(--jauge-prise)}
+.eq-glisse>.eq-bascule,.eq-glisse>.eq-ouvrir{touch-action:pan-y}
+.eq-plein .eq-prec,.eq-plein .eq-v2,.eq-plein .eq-ic,.eq-plein .eq-plus,.eq-plein .eq-bat{color:var(--text)}
+.eq-tenu{box-shadow:var(--sel-anneau),var(--carte-ombre)}
+/* envoi : trait qui passe au bas de la tuile jusqu'à la réponse de l'appareil ; échec : la tuile secoue une fois, « Non appliqué » */
+.eq-envoi::after{content:"";position:absolute;left:16px;right:16px;bottom:4px;height:2px;background:var(--text);opacity:.5}
+@media (prefers-reduced-motion:no-preference){
+ .eq-va::before{animation:eq-va var(--t-ecran) var(--courbe) var(--age,0ms) both}
+ .eq-envoi::after{animation:eq-envoi 1.1s ease-in-out infinite}
+ .eq-rate{animation:eq-rate .32s ease-in-out var(--age,0ms) both}
+}
+@keyframes eq-va{from{transform:scaleX(var(--de))}}
+@keyframes eq-envoi{0%{transform:scaleX(.15);transform-origin:0 0}50%{transform:scaleX(1);transform-origin:0 0}51%{transform:scaleX(1);transform-origin:100% 0}100%{transform:scaleX(.15);transform-origin:100% 0}}
+@keyframes eq-rate{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
 /* bulles du coin : notification (rouge), « Nouveau » (jaune, même couleur que la vignette de la configuration) */
 .eq-bulles{position:absolute;top:-5px;right:-5px;display:flex;gap:3px;z-index:2;pointer-events:none}
 .eq-notif,.eq-nouv{width:14px;height:14px;border-radius:50%;border:2px solid var(--bg);flex:none}
@@ -79,8 +100,9 @@
  .eq-defile > .eq-tnomt{display:inline-block;animation:eq-defil var(--duree,5s) ease-in-out infinite alternate}
 }
 @keyframes eq-defil{0%,20%{translate:0}80%,100%{translate:calc(-1 * var(--defil,0px))}}
-/* ligne des actions : centrée, entre le titre et le pied */
-.eq-act{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;flex:none}
+/* bas de la tuile : états à gauche, actions à droite */
+.eq-bas{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:4px 8px;margin-top:auto}
+.eq-act{display:flex;align-items:center;gap:8px;min-height:44px;flex:none;margin:-2px -3px -2px auto}
 .eq-etat{font-size:15px;font-weight:600;color:var(--muted);min-width:34px}
 .eq-etat.on{color:var(--text)}
 .eq-rond{width:44px;height:44px;min-height:44px;border-radius:50%;border:1px solid transparent;background:var(--bouton);color:var(--text);display:grid;place-items:center;padding:0;flex:none;font-size:15px}
@@ -96,9 +118,8 @@
 .eq-v2.rouge{color:var(--danger-85)}
 .eq-v2.bleu{color:var(--accent-74-d)}
 /* pied : états et valeurs, jamais coupés (retour à la ligne) */
-.eq-prec{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;margin-top:auto;min-height:20px;font-size:13px;line-height:18px;color:var(--muted)}
+.eq-prec{display:flex;flex-wrap:wrap;align-items:center;flex:1 1 0;min-width:44px;gap:3px 8px;min-height:20px;font-size:13px;line-height:18px;color:var(--muted)}
 .eq-prec > *{white-space:nowrap}
-.eq-prec .eq-pbar{flex:0 0 100%}
 .eq-et{display:inline-flex;align-items:center;gap:5px}
 .eq-prec .eq-bat{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:12px;color:var(--muted)}
 .eq-bat svg{flex:none;color:var(--texte-84-c)}
