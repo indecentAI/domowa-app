@@ -1,0 +1,25 @@
+# Application Home Assistant « Domowa » (règle « Application Home Assistant » de .claude/rules/distribution.md). Modèle : les lignes marquées en fin de ligne
+# (version, nom, slug, stade, port) sont réécrites à chaque publication par outils/publier-ha.mjs. Référence : developers.home-assistant.io, Apps, Configuration.
+name: "Domowa"
+version: "3.1.1"
+slug: "domowa"
+description: "Tableau de bord domotique local : lumières, volets, chauffage, caméras, pièces en 3D, scènes et automatisations."
+url: "https://github.com/indecentAI/domowa-app"
+arch:
+  - aarch64
+  - amd64
+stage: stable
+startup: application
+boot: auto
+init: true
+timeout: 20
+# Réseau de la machine : adresse du réseau local (écoute HTTPS), annonce mDNS à l'application Android, recherche des hubs, caméras et appareils Wi-Fi.
+# Aucun accès au Superviseur, à Home Assistant, à Docker ni aux dossiers partagés : seul /data (réglages, compris dans les sauvegardes de Home Assistant).
+host_network: true
+options:
+  port: 8443
+  code_admin: false
+schema:
+  adresse: "str?"
+  port: "int(1024,65535)"
+  code_admin: bool

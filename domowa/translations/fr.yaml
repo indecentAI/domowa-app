@@ -1,0 +1,10 @@
+configuration:
+  adresse:
+    name: Adresse
+    description: Adresse IPv4 de cette machine sur le réseau local. Laisser vide, elle est trouvée seule ; à remplir seulement si le journal en affiche une mauvaise.
+  port:
+    name: Port
+    description: Port de l'accès HTTPS. À changer seulement si le journal dit qu'il est déjà pris.
+  code_admin:
+    name: Code Admin au démarrage
+    description: Secours, quand plus aucun appareil Admin n'ouvre Domowa. Sur ON, chaque démarrage écrit un code Admin dans le journal. Remettre ensuite sur OFF.
