@@ -1,18 +1,14 @@
 # Nouveautés
 
-## 3.1.2
+## 3.2.1
 
-- Le serveur installé sur Home Assistant se met à jour depuis Domowa, application Android comprise : Plus › Réglages › Mises à jour. Home Assistant sauvegarde Domowa avant. Une installation en 3.1.1 passe une dernière fois par Home Assistant. (30/12/2026)
-
-## 3.1.1
-
-- Mouvement : les écrans, les fenêtres et les onglets s'animent, et une carte de pièce s'ouvre vers sa pièce. Rien ne bouge si l'appareil demande de réduire les animations.
-- Lumière : une lampe ON éclaire la carte de sa pièce, et ses murs en 3D, de sa couleur ; « Tout OFF » éteint les cartes l'une après l'autre.
-- Pièce en 3D : elle flotte au-dessus d'un grand halo ovale, avec une ombre légère qui tourne avec elle.
-- Accueil : chaque pièce montre son état et sa température, le titre dit combien de pièces sont ON, et les favoris portent leur nom. Sans caméra, leur colonne disparaît.
-- Accueil : le crayon des cartes a disparu ; un appui long sur une carte la modifie.
-- Appareils : un appui sur la tuile d'une lampe, d'une prise ou d'un purificateur la passe ON ou OFF ; « ⋯ » ouvre ses réglages.
-- Appareils : glisser le doigt de côté sur une tuile règle la luminosité, un store ou le volume. Jamais une serrure, une alarme, une vanne, un garage ni un portail.
-- Appareils : tuiles de même hauteur ; l'envoi d'une commande et « Non appliqué » se voient sur la tuile.
-- Lisibilité : titres entiers sur smartphone, nom de la pièce en paysage, hub indiqué quand deux pièces ont le même nom, dates et états de Home Assistant en français.
-- Installation : le serveur s'installe aussi comme application de Home Assistant, mise à jour avec chaque version (marche à suivre dans le guide).
+- Historique : un bouton dans chaque appareil ouvre un écran avec quatre valeurs clés, un graphique et la donnée à suivre : mouvement, température, énergie, ON / OFF, mode… Toucher le graphique lit une valeur.
+- Historique : les 5 derniers mouvements d'abord, puis 24 h, 3 jours, 1 semaine, 1, 3 ou 6 mois, 1 an, Tout, ou deux dates au choix. Cet écran remplace la liste des 24 heures.
+- Historique : Home Assistant fournit ces données (températures et consommations sans limite, mouvements 10 jours par défaut) ; hub IKEA et Zigbee : 24 heures.
+- Pièce en 3D : une seule teinte, le soleil entre par les fenêtres selon l'heure et la boussole de la pièce ; la pièce tourne lentement, un appui l'arrête.
+- Pièce en 3D : tout éclairage ON, guirlande comprise, éclaire les murs. Ombre du sol à sa forme exacte.
+- Correction : meubles, dimensions et places d'une pièce ne sont plus effacés par un écran ouvert depuis longtemps.
+- Accueil : une pièce sans appareil n'a plus de carte ; elle reste dans l'écran Pièces.
+- Appareils : température mesurée dans la fiche d'un chauffage, un bouton par mode d'alarme, état du garage en toutes lettres, recherche dans « Tous ».
+- Ajout d'un appareil : choix de sa pièce. Thèmes clairs plus nets. Écran Plus sur deux colonnes.
+- Application Android : « Changer de serveur » se trouve dans Plus › Réglages › Serveur.
