@@ -4,7 +4,7 @@
 FROM node:22-alpine
 RUN apk add --no-cache bash ffmpeg openssl tar tzdata
 COPY cle-publique.pem telecharger.sh lancer.sh /domowa/
-ARG DOMOWA_ETIQUETTE=v3.1-1
+ARG DOMOWA_ETIQUETTE=v3.1-2
 ARG DOMOWA_DEPOT=https://github.com/indecentAI/domowa-app.git
 RUN apk add --no-cache --virtual .telecharger git \
   && bash /domowa/telecharger.sh "$DOMOWA_ETIQUETTE" "$DOMOWA_DEPOT" /domowa/serveur \

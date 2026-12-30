@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 3.1.2
+
+- Le serveur installé sur Home Assistant se met à jour depuis Domowa, application Android comprise : Plus › Réglages › Mises à jour. Home Assistant sauvegarde Domowa avant. Une installation en 3.1.1 passe une dernière fois par Home Assistant. (30/12/2026)
+
 ## 3.1.1
 
 - Mouvement : les écrans, les fenêtres et les onglets s'animent, et une carte de pièce s'ouvre vers sa pièce. Rien ne bouge si l'appareil demande de réduire les animations.
