@@ -1,6 +1,7 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V3.2 - Historique de chaque appareil et pièce en 3D vivante
+- Révision 2 (01/01/2027) : dans une pièce, meubles, portes et fenêtres se glissent par n'importe quel point ; deux doigts l'agrandissent ; « T » masque le texte des appareils ; sa vitesse de rotation se règle (crayon). En paysage, une flèche masque les onglets de la barre latérale.
 - Historique : un bouton dans chaque appareil ouvre un écran avec quatre valeurs clés, un graphique et la donnée à suivre : mouvement, température, énergie, ON / OFF, mode… Toucher le graphique lit une valeur.
 - Historique : les 5 derniers mouvements d'abord, puis 24 h, 3 jours, 1 semaine, 1, 3 ou 6 mois, 1 an, Tout, ou deux dates au choix. Cet écran remplace la liste des 24 heures.
 - Historique : Home Assistant fournit ces données (températures et consommations sans limite, mouvements 10 jours par défaut) ; hub IKEA et Zigbee : 24 heures.
@@ -11,6 +12,8 @@
 - Appareils : température mesurée dans la fiche d'un chauffage, un bouton par mode d'alarme, état du garage en toutes lettres, recherche dans « Tous ».
 - Ajout d'un appareil : choix de sa pièce. Thèmes clairs plus nets. Écran Plus sur deux colonnes.
 - Application Android : « Changer de serveur » se trouve dans Plus › Réglages › Serveur.
+
+Technique (révision 2, étapes 39 à 47) : clé vitesse de pieces-volume.json (par pièce, d'office 0,8 tour par minute) ; public/plan-zoom.js ; 12 mois d'historique fictif du Home Assistant simulé et ventilateur simulé. Publiée sans banc complet, à la demande de l'utilisateur.
 
 Technique (étapes 28 à 38) : contrat « Historique » réécrit (.claude/rules/historique.md) : export serie d'un adaptateur, statistiques longues de Home Assistant par WebSocket (lecture seule), routes GET /api/equipements/:id/historique et …/historique/serie ; l'ancienne réponse {debut, fin, series} n'existe plus. Rien n'est enregistré sur Domowa.
 

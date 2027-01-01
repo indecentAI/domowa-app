@@ -88,6 +88,13 @@
     T.forEach((n) => { const p = n.closest(".vo-prise"), k = p && p.getAttribute("data-prise"); if (k) ajouter(ronds, k[0], Number(k.slice(1))); });
     return faces.concat(ronds);
   }
+  // Doigt juste à côté de l'élément choisi (24 px autour de son dessin) : un petit meuble se glisse sans viser juste
+  function pres(x, y) {
+    if (!choisi || !scene) return false;
+    const l = [...$("tiles").querySelectorAll("[" + SORTES[choisi.s].attr + '="' + choisi.i + '"]')].map((n) => n.getBoundingClientRect()).filter((r) => r.width || r.height);
+    const min = (c) => Math.min(...l.map((r) => r[c])) - 24, max = (c) => Math.max(...l.map((r) => r[c])) + 24;
+    return l.length > 0 && x >= min("left") && x <= max("right") && y >= min("top") && y <= max("bottom");
+  }
   // Élément pris par le doigt (plan.js) ; appui : à faire si le doigt se lève sans avoir bougé
   let g = null;
   function saisir(e, s, i, appui) { const o = scene[SORTES[s].champ][i]; if (!g && o) g = { id: e.pointerId, x: e.clientX, y: e.clientY, s, i, o, n: null, S: scene, appui }; }
@@ -178,7 +185,7 @@
   };
 
   APP.meublesEdition = {
-    SEL, prises, placer, barre, poserIci, sous, saisir, choisir, courant: () => choisi && { s: choisi.s, k: choisi.i }, de: (room) => ({ meubles: de("m", room), ouvertures: de("o", room) }),
+    SEL, prises, placer, barre, poserIci, sous, pres, saisir, choisir, courant: () => choisi && { s: choisi.s, k: choisi.i }, de: (room) => ({ meubles: de("m", room), ouvertures: de("o", room) }),
     charger: function (d) { // vrai si quelque chose a changé
       const change = [recevoir("m", d.meubles || {}), recevoir("o", d.ouvertures || {})].some(Boolean);
       if (d.meublesMax) SORTES.m.max = d.meublesMax; if (d.meubleBornes) SORTES.m.bornes = d.meubleBornes;

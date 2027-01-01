@@ -2,7 +2,7 @@
 /* tel.css : barre d'onglets et écrans « Appareils » et « Plus » (tel.js), communs aux deux versions depuis la V2.3 étape onglets-tablette (portrait : en-tête réduit et barre en bas ;
    paysage : rail à gauche, en-tête masqué, Tout OFF en bas du rail, état des hubs en haut du rail), marges de l'encoche et de la barre de gestes (safe-area : seule prise en compte de l'encoche,
    l'APK ne pose plus de marge native depuis l'étape encoche ; étape barre-etat : en haut, le plus grand de l'encoche et de --barre-etat, posée par apk.js ; paysage : rail à gauche, contenu à droite) ; feuille de réglages : smartphone seulement (.tel). */
-#alloffRail{display:none}
+#alloffRail,.tf-replier{display:none}
 /* Étape plein-ecran (tel.js, #fsTel, hors de l'APK) : portrait, icône ronde de 44 px (hauteur de Tout OFF : en-tête inchangé) à gauche de Tout OFF dans l'en-tête ; paysage, icône seule et sans fond au-dessus de Tout OFF dans le rail (étape audit-fin : Tout OFF ressort seul), masqué si le rail est trop court (téléphone en paysage : Tout OFF reste visible) */
 .tf-fs{width:44px;height:44px}
 /* Menu latéral, Accueil et menu « ⋯ » de l'ancien en-tête de la tablette : remplacés par les onglets et l'écran Plus (heure de lecture : ligne Actualiser) */
@@ -65,18 +65,32 @@
 .tf-aide{margin:4px 6px 0;font-size:13px;color:var(--muted);line-height:1.35}
 /* Paysage : rail vertical à gauche (onglets puis Tout OFF), en-tête masqué : toute la hauteur au contenu */
 @media (orientation:landscape){
- body{padding-left:calc(84px + env(safe-area-inset-left))}
+ /* --rail : largeur du rail sans l'encoche (réduit par le bouton .tf-replier : bande de 32 px, trait compris : avec la marge de 12 px du contenu, 44 px pour le doigt ; 24 px à côté d'une encoche, qui donne le reste) */
+ body{--rail:84px;padding-left:calc(var(--rail) + env(safe-area-inset-left))}
+ .rail-replie body{--rail:max(24px,32px - env(safe-area-inset-left))}
  header{display:none}
  .pl-nom:not(:empty){display:block}
- .onglets{position:fixed;left:0;top:0;bottom:0;width:calc(84px + env(safe-area-inset-left));flex-direction:column;gap:2px;padding:calc(4px + env(safe-area-inset-top)) 4px calc(4px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left));border-top:0;border-right:1px solid var(--ligne-a14);box-shadow:4px 0 14px var(--ombre-a40);overflow-y:auto}
+ .onglets{position:fixed;left:0;top:0;bottom:0;width:calc(var(--rail) + env(safe-area-inset-left));flex-direction:column;gap:2px;padding:calc(4px + env(safe-area-inset-top)) 4px calc(4px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left));border-top:0;border-right:1px solid var(--ligne-a14);box-shadow:4px 0 14px var(--ombre-a40);overflow-y:auto}
  .onglet{flex:1 1 0;min-height:44px;max-height:64px;padding:2px 0}
  /* État des hubs (#status, tel.js) en haut du rail : pastille sur deux lignes au plus */
  .onglets .status{flex:none;margin:0 0 4px;padding:7px 2px;white-space:normal;text-align:center;font-size:12px;line-height:15px;min-height:44px;box-sizing:border-box}
+ .onglets #status::before{inset:0} /* déjà 44 px de haut : sa zone n'empiète pas sur le bouton du dessus */
+ /* Étape barre-laterale : bouton qui masque ou affiche les onglets, toujours à la même place (haut du rail) */
+ .tf-replier{display:flex;flex:none;align-items:center;justify-content:center;width:100%;min-height:44px;padding:0;background:transparent;color:var(--texte-60)}
+ /* Rail réduit (étape rail-etroit, demande du 01/01/2027) : bouton et état seulement ; leurs zones de 44 px débordent sur la marge du contenu (« Connecté » : point sans appui, rien à couvrir) */
+ .rail-replie .onglets{padding-left:env(safe-area-inset-left);padding-right:0;overflow:visible}
+ .rail-replie .onglet,.rail-replie #alloffRail,.rail-replie .onglets .tf-fs{display:none}
+ .rail-replie .tf-replier{position:relative}
+ .rail-replie .tf-replier::after{content:"";position:absolute;left:calc(-1 * min(8px,env(safe-area-inset-left)));top:0;width:44px;height:44px}
+ .rail-replie .onglets .status{width:100%;margin:0;padding:10px 0;border:0;border-radius:0 var(--r-etiquette) var(--r-etiquette) 0;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;white-space:nowrap}
+ .rail-replie .onglets #status::before{right:-13px}
+ .rail-replie .onglets .status.ok{height:44px;padding:0;font-size:0;pointer-events:none;background:radial-gradient(circle,var(--succes) 0 4.5px,transparent 5.5px)}
+ .rail-replie .onglets:has(#ongletPlus.mj-point) .tf-replier::before{content:"";position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:var(--succes-59)}
  /* Étape accueil-etat : Plein écran et Tout OFF en bas du rail, à l'écart des onglets */
  .onglets .tf-fs{width:44px;height:44px;margin:auto auto 0;padding:0;background:transparent;box-shadow:none;color:var(--texte-60)}
  .onglets .tf-fs~#alloffRail{margin-top:6px}
  #alloffRail{display:flex;flex:none;min-height:48px;margin-top:auto;font-size:13px;color:var(--alerte-74);background:var(--bouton-alerte);border:1px solid transparent}
- .banner{bottom:12px;left:calc(50% + 42px)}
+ .banner{bottom:12px;left:calc(50% + var(--rail) / 2)}
  .view{padding-right:calc(12px + env(safe-area-inset-right))}
 }
 /* Feuille de réglages (tel.js) : voile et poignée (glisser vers le bas ou toucher : fermer) */
@@ -84,4 +98,15 @@
 .tel .tf-poignee{display:block;position:sticky;top:-10px;z-index:3;width:100%;min-height:54px;margin:-10px 0 4px;padding:10px 0 0;border:0;border-radius:0;background:linear-gradient(180deg,var(--carte-haut) 75%,transparent);box-shadow:none}
 .tel .tf-poignee::before{content:"";display:block;width:44px;height:5px;margin:0 auto;border-radius:3px;background:var(--surface-27)}
 @media (orientation:landscape){.tel .tf-poignee{display:none}}
-@media (orientation:landscape) and (max-height:479px){.onglets .tf-fs{display:none}}
+/* Étape barre-laterale : smartphone en paysage : bouton et état des hubs côte à côte en haut du rail (onglets et Tout OFF gardent leur hauteur) ; « Connecté » réduit à son point,
+   tout autre état en entier (rail élargi le temps de la panne) */
+@media (orientation:landscape) and (max-height:479px){
+ .onglets .tf-fs{display:none}
+ .onglets .tf-fs~#alloffRail{margin-top:auto}
+ html:not(.rail-replie) body{--rail:97px}
+ html:not(.rail-replie) body:has(.onglets .status:is(.warn,.bad)){--rail:129px}
+ html:not(.rail-replie) .tf-replier{position:absolute;top:calc(4px + env(safe-area-inset-top));left:calc(4px + env(safe-area-inset-left));width:44px}
+ html:not(.rail-replie) .onglets .status{margin-left:44px}
+ html:not(.rail-replie) .onglets .status:not(.warn):not(.bad){height:44px;padding:0;overflow:hidden;text-indent:100px;white-space:nowrap;background:radial-gradient(circle,var(--muted) 0 5.5px,transparent 6.5px)}
+ html:not(.rail-replie) .onglets .status.ok:not(.warn):not(.bad){background:radial-gradient(circle,var(--succes) 0 5.5px,transparent 6.5px)}
+}

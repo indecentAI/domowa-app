@@ -106,7 +106,7 @@
     const svg = (t, a, e) => ({ t, a, e: e || [] }); // description, posée par aligner
     const pts = (l) => l.map((q) => cam.p(q[0], q[1], q[2]).map(f1).join(",")).join(" "), trace = (q) => cam.p(q[0], q[1], q[2]).map(f1).join(" ");
     const sol = [[0, 0, 0], [P.l, 0, 0], [P.l, P.p, 0], [0, P.p, 0]], g = [], defs = [], id = o.dans ? o.dans.id : "vo" + (serie++ % 1000);
-    const fonds = [0, 1, 2, 3].filter((m) => cam.fond(m)), ep = Math.min(0.12, 7 / cam.k); // ep : tranche du sol
+    const fonds = [0, 1, 2, 3].filter((m) => cam.fond(m)), Z = cam.zoom ? cam.zoom.s : 1, ep = Math.min(0.12, 7 * Z / cam.k); // ep : tranche du sol ; Z : agrandissement (plan-zoom.js)
     const chemin = (l) => l.map((q) => "M" + pts(q).replace(/ /g, "L") + "Z").join(""), nuance = (id2, a, b, c) => g.push(svg("path", { d: "M0 0H1V1H0Z", fill: "url(#vog-" + id2 + ")", transform: matrice(cam.p(...a), cam.p(...b), cam.p(...c)) }));
     // Pièce en lévitation (demandes des 29 et 30/12) : halo à cam.leve sous le sol, et l'ombre du sol projetée droit dessus : même rectangle, coins à peine arrondis, bord fondu sur 40 cm, donc elle tourne et s'aplatit avec la pièce. Un dégradé et des aplats superposés, sans flou (la pièce tourne sous le doigt sur une tablette ancienne)
     if (o.sol) {
@@ -176,7 +176,7 @@
       const c = cam.p(P.l / 2, P.p / 2, 0), devant = [0, 1, 2, 3].filter((m) => cam.prof(...surMur(P, m, longueur(P, m) / 2, 0)) >= 0).slice(0, 2);
       devant.forEach((m) => { const n = longueur(P, m), q = cam.p(...surMur(P, m, n / 2, 0)), r = Math.hypot(q[0] - c[0], q[1] - c[1]) || 1;
         const m2 = String(n).replace(".", ",") + " m", d = 4 * m2.length; // moitié du texte : jamais rogné
-        const t = svg("text", { class: "vo-cote", x: f1(borne(q[0] + (q[0] - c[0]) / r * 24, d, cam.w - d)), y: f1(q[1] + (q[1] - c[1]) / r * 18 + 4), "text-anchor": "middle", texte: m2 }); g.push(t); });
+        const t = svg("text", { class: "vo-cote", x: f1(Z > 1 ? q[0] + (q[0] - c[0]) / r * 24 : borne(q[0] + (q[0] - c[0]) / r * 24, d, cam.w - d)), y: f1(q[1] + (q[1] - c[1]) / r * 18 + 4), "text-anchor": "middle", texte: m2 }); g.push(t); });
     }
     const n = o.dans || document.createElementNS(NS, "svg");
     poserAttributs(n, { id, class: "vo-svg" + (o.jour ? " vo-jour" : ""), width: cam.w, height: cam.h, viewBox: "0 0 " + cam.w + " " + cam.h, "aria-hidden": "true" });

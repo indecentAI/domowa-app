@@ -7,6 +7,8 @@
 import { HttpError } from '../../core/http.mjs';
 import { depuisEtats, versModele, versEquipements, actionLumiere, entiteDe, DOMAINES, rangeablesDe } from '../homeassistant/modele.mjs';
 import { actionDe, masquer } from '../homeassistant/ecriture.mjs';
+import { serieAvec } from '../homeassistant/historique.mjs';
+import { creerPasse } from './historique-ha.mjs';
 
 export const CODE_ALARME = '2468', CODE_SERRURE = '1357';
 const F = (entity_id, state, attributes) => ({ entity_id, state, attributes, last_changed: '2026-11-29T08:00:00+00:00', last_updated: '2026-11-29T08:00:00+00:00' });
@@ -19,13 +21,14 @@ export const depart = () => [
   F('button.simu_lampe_identifier', 'unknown', { friendly_name: 'Lampe couleur HA Identifier', device_class: 'identify' }),
   F('switch.simu_prise', 'off', { friendly_name: 'Prise HA', device_class: 'outlet' }),
   F('climate.simu_radiateur', 'heat', { friendly_name: 'Radiateur', supported_features: 401, hvac_modes: ['off', 'heat', 'auto'], min_temp: 7, max_temp: 30, temperature: 20, current_temperature: 19.5, preset_modes: ['frost_protection', 'eco', 'comfort'], preset_mode: 'comfort', hvac_action: 'heating' }),
-  F('sensor.simu_radiateur_temperature', '19.5', { friendly_name: 'Radiateur Température', device_class: 'temperature', unit_of_measurement: '°C' }),
-  F('sensor.simu_radiateur_signal', '-60', { friendly_name: 'Radiateur Signal', device_class: 'signal_strength', unit_of_measurement: 'dBm' }),
+  F('sensor.simu_radiateur_temperature', '19.5', { friendly_name: 'Radiateur Température', device_class: 'temperature', unit_of_measurement: '°C', state_class: 'measurement' }),
+  F('sensor.simu_radiateur_signal', '-60', { friendly_name: 'Radiateur Signal', device_class: 'signal_strength', unit_of_measurement: 'dBm', state_class: 'measurement' }),
   F('switch.simu_radiateur_verrou', 'off', { friendly_name: 'Radiateur Verrou enfant' }),
   F('climate.simu_clim', 'cool', { friendly_name: 'Climatiseur', supported_features: 2 | 8 | 32 | 128 | 256, hvac_modes: ['off', 'heat_cool', 'cool'], min_temp: 16, max_temp: 30, target_temp_step: 1, target_temp_low: 19, target_temp_high: 24, current_temperature: 26, fan_modes: ['low', 'high'], fan_mode: 'low', swing_modes: ['on', 'off'], swing_mode: 'off', hvac_action: 'cooling' }),
   F('water_heater.simu_ballon', 'eco', { friendly_name: 'Ballon d\'eau chaude', supported_features: 1 | 2 | 8, min_temp: 40, max_temp: 65, temperature: 55, current_temperature: 52, operation_mode: 'eco', operation_list: ['off', 'eco', 'performance'] }),
   F('humidifier.simu_deshu', 'on', { friendly_name: 'Déshumidificateur', supported_features: 1, humidity: 50, min_humidity: 30, max_humidity: 80, current_humidity: 62, mode: 'auto', available_modes: ['auto', 'sleep'], action: 'drying' }),
   F('fan.simu_ventilo', 'off', { friendly_name: 'Ventilateur', supported_features: 1 | 2 | 16 | 32, percentage: 0, percentage_step: 33.33, oscillating: false }),
+  F('fan.simu_plafond', 'off', { friendly_name: 'Ventilateur de plafond', supported_features: 1 | 4 | 8 | 16 | 32, percentage: 0, percentage_step: 16.67, direction: 'forward', preset_modes: ['auto', 'sleep'], preset_mode: null }),
   F('cover.simu_volet', 'open', { friendly_name: 'Volet', device_class: 'shutter', supported_features: 1 | 2 | 4 | 8, current_position: 100 }),
   F('cover.simu_garage', 'closed', { friendly_name: 'Porte de garage', device_class: 'garage', supported_features: 1 | 2 | 8 }),
   F('valve.simu_arrosage', 'closed', { friendly_name: 'Arrosage', supported_features: 1 | 2 }),
@@ -226,13 +229,13 @@ const virgule = (v) => String(v).replace('.', ',');
 const dom = (e) => e.split('.')[0];
 
 export function creerHa(horloge = () => Date.now()) {
-  const etats = depart(), reg = registre(), avant = new Map(), origines = new Map(), scenes = new Map();
+  const etats = depart(), reg = registre(), avant = new Map(), origines = new Map(), scenes = new Map(), passe = creerPasse(etats, horloge());
   let joint = true;
   const iso = () => new Date(horloge()).toISOString();
   const trouver = (e) => { const st = etats.find((x) => x.entity_id === e); if (!st) throw new HttpError(404, 'Entité absente de Home Assistant simulé.'); return st; };
   const accessible = () => { if (!joint) throw new HttpError(503, 'Home Assistant simulé injoignable.'); };
   const copie = (x) => JSON.parse(JSON.stringify(x));
-  const changer = (st, f) => { const s0 = st.state; const r = f(); if (st.state !== s0) st.last_changed = iso(); st.last_updated = iso(); return r; };
+  const changer = (st, f) => { const s0 = st.state; const r = f(); if (st.state !== s0) st.last_changed = iso(); st.last_updated = iso(); passe.suivre(etats, horloge()); return r; };
   // POST /api/services/<domaine>/<action> : entité du même domaine, disponible ; refus = 400 comme Home Assistant
   function service(chemin, corps) {
     accessible();
@@ -253,6 +256,7 @@ export function creerHa(horloge = () => Date.now()) {
     let e = base; for (let i = 2; etats.some((x) => x.entity_id === e); i++) e = base + '_' + i;
     scenes.set(e, copie(corps.entities));
     etats.push({ entity_id: e, state: 'unknown', attributes: { friendly_name: corps.name, id, entity_id: Object.keys(corps.entities) }, last_changed: iso(), last_updated: iso() });
+    passe.suivre(etats, horloge());
   }
   const lire = () => { accessible(); return copie(etats); };
   const versSimu = (e) => ({ ...e, ...(e.typeHub ? { typeHub: { motif: 'Appareil simulé : son type ne se change pas.' } } : {}), id: 'simulateur:' + e.idNatif, hub: 'simulateur' });
@@ -342,6 +346,12 @@ export function creerHa(horloge = () => Date.now()) {
     appliquer: async (n, st, o) => { const x = actionLumiere(n, st, o); if (x) service(x.chemin, x.corps); },
     ecrire: async (element, cap, valeur, descripteur, options) => { const x = actionDe(element, cap, valeur, descripteur, options); service(x.chemin, x.corps); },
     equipements: async () => equipementsBruts(),
+    // Etape historique-simule : ecran « Historique » par le vrai code de l'adaptateur (serieAvec), sur un passe fictif suivi des vrais changements
+    serie: async (d, debut, fin, opts) => {
+      accessible();
+      const e = entiteDe(d.element), t = horloge();
+      return serieAvec(d, debut, fin, { ...opts, etat: copie(etats.find((x) => x.entity_id === e) || null), lire: async (c) => passe.lire(c, t), lireStat: async (x, dem) => passe.lireStat(x, dem, t) });
+    },
     // V2.4 etape piece-plan : personne et traceur (presence) fixes, toujours dans « Autres » ; V2.5 etape ha-pieces : meme fonction que le vrai adaptateur (rangeablesDe)
     rangeables: () => rangeablesDe(masquer(versEquipements(copie(etats), reg, {})), etats),
     ids: () => depuisEtats(copie(etats)).map((d) => d.id),

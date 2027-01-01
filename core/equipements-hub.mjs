@@ -98,8 +98,9 @@ export async function equipementsDe(id, frais) {
 }
 // Contrat « Historique » (.claude/rules/historique.md) : un adaptateur exporte, au choix, serie(donnee, debut, fin, {n}) (hub qui garde l'historique de tout : Home Assistant) ou
 // historique(demandes, debut, fin) (presence et etats en texte, 24 h) ; puissance et energie d'une source sans serie : memoire du coeur. Lecture seule, jamais journalisee.
-const gardeTout = (x) => typeof x.a.serie === 'function';
-export function sourceHistorique(id) { const x = proprietaire(id); return x ? (gardeTout(x) ? 'hub' : 'memoire') : null; }
+// gardeHistorique(id d'equipement) facultatif : un adaptateur qui porte plusieurs hubs dit lesquels gardent tout (source simulee) ; absent : tous ceux d'un adaptateur a serie
+const gardeTout = (x, id) => typeof x.a.serie === 'function' && (typeof x.a.gardeHistorique !== 'function' || (id !== undefined && x.a.gardeHistorique(id) === true));
+export function sourceHistorique(id) { const x = proprietaire(id); return x ? (gardeTout(x, id) ? 'hub' : 'memoire') : null; }
 const DELAI_SERIE = 17000; // plusieurs lectures du hub ; sous les 20 s du client
 // d : donnee de suivables (core/historique.mjs) -> {source, points, genre?, unite?, pas?, total?, precedent?, tronque?} ; pas present : serie deja par pas
 export async function serieDe(id, d, debut, fin, opts = {}) {
@@ -107,7 +108,7 @@ export async function serieDe(id, d, debut, fin, opts = {}) {
   const x = proprietaire(id), vide = { source: 'memoire', points: [] };
   if (!x) return vide;
   try {
-    if (gardeTout(x)) return (await borne(() => x.a.serie(d, debut, fin, opts), DELAI_SERIE)) || vide;
+    if (gardeTout(x, id)) return (await borne(() => x.a.serie(d, debut, fin, opts), DELAI_SERIE)) || vide;
     const cap = d.enveloppe || d.cap;
     if (estConso({ genre: d.cap })) return { source: 'memoire', points: conso.lire(cleConso(x, { element: d.element, cap, genre: d.cap }), d.cap, fin) };
     const l = typeof x.a.historique === 'function' ? await borne(() => x.a.historique([{ element: d.element, cap, genre: d.cap === 'presence' ? 'presence' : 'texte' }], Math.max(debut, fin - DUREE_MS), fin), DELAI) : [];
@@ -122,11 +123,15 @@ const cleConso = (x, d) => x.id + '|' + d.element + '|' + d.cap + '|' + d.genre;
 function noterConso(x, l) {
   if (gardeTout(x)) return;
   let n = 0;
-  for (const e of l) for (const c of Array.isArray(e.capacites) ? e.capacites : []) {
+  for (const e of l) for (const c of Array.isArray(e.capacites) && !gardeTout(x, e.id) ? e.capacites : []) {
     const genre = consoDe(c);
     if (!genre || typeof c.element !== 'string') continue;
     n++;
-    if (e.joignable !== false && c.disponible !== false) conso.noter(cleConso(x, { element: c.element, cap: c.cap, genre }), c.valeur);
+    if (e.joignable === false || c.disponible === false) continue;
+    const cle = cleConso(x, { element: c.element, cap: c.cap, genre });
+    // amorce(element, genre, valeur, maintenant) facultatif -> [{t, v}] : 24 heures fictives d'une source simulee, a la premiere lecture
+    if (typeof x.a.amorce === 'function' && !conso.connue(cle)) for (const p of x.a.amorce(c.element, genre, c.valeur, Date.now())) conso.noter(cle, p.v, p.t);
+    conso.noter(cle, c.valeur);
   }
   suiteConso.set(x.id, Date.now() + (n ? 55000 : 30 * 60000));
 }

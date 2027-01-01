@@ -312,7 +312,7 @@
     c.appendChild(principal);
     if (ev) principal.appendChild(liste(r, d));
     const pied = [r.depuis && connu ? "Données depuis le " + new Date(r.depuis).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + "." : "",
-      r.source === "memoire" ? MEMOIRE : E.complet && (ev || !r.pas) && r.depuis ? "Home Assistant efface ce détail après 10 jours par défaut." : "",
+      E.eq.simule ? "Données fictives, calculées par le simulateur sur " + (r.source === "memoire" ? "24 heures." : "12 mois.") : r.source === "memoire" ? MEMOIRE : E.complet && (ev || !r.pas) && r.depuis ? "Home Assistant efface ce détail après 10 jours par défaut." : "",
       r.tronque ? "Trop de changements : les plus anciens ne sont pas montrés." : ""].filter(Boolean).join(" ");
     c.appendChild(el("p", "hi-pied", pied));
   }

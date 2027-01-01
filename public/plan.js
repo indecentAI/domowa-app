@@ -188,6 +188,7 @@
       if (!err && d && d.volumes && !tard()) {
         let change = [!APP.memeValeur(d.volumes, APP.volumes), ME.charger(d), PL.charger(d)].some(Boolean);
         if (d.nords && !APP.memeValeur(d.nords, APP.nords)) { APP.nords = d.nords; change = true; } // orientation (soleil.js)
+        if (d.vitesses && !APP.memeValeur(d.vitesses, APP.vitesses)) { APP.vitesses = d.vitesses; change = true; } // vitesse de rotation (presentoir.js, vitesse.js)
         APP.volumes = d.volumes; if (d.defaut) DEFAUT = d.defaut; if (d.bornes) BORNES = d.bornes; if (change) APP.render();
       }
       if (!err && d && d.lisible === false && !motifVu) { motifVu = true; APP.banner(String(d.motif || "Dimensions et meubles des pièces illisibles sur le serveur."), "warn"); } // V2.3 étape donnees-durables : une fois par chargement
@@ -195,7 +196,7 @@
   }
 
   // ---------- pièce en volume (étape piece-volume, demande du 28/12) ----------
-  const VOL = APP.volume, ME = APP.meublesEdition, PL = APP.placement, FO = APP.formes, FC = APP.formesChoix, PR = APP.presentoir, ECART = 50; // px au moins entre deux formes hors du mode Organiser (cible de 44 px)
+  const VOL = APP.volume, ME = APP.meublesEdition, PL = APP.placement, FO = APP.formes, FC = APP.formesChoix, PR = APP.presentoir, ZO = APP.planZoom, ECART = 50; // px au moins entre deux formes hors du mode Organiser (cible de 44 px)
   let DEFAUT = { l: 5, p: 4, h: 2.5 }, BORNES = { l: [1, 20], p: [1, 20], h: [1.8, 6] };
   const dimsDe = (room) => (Object.prototype.hasOwnProperty.call(APP.volumes, room) ? APP.volumes[room] : DEFAUT);
   // Vue de chaque pièce [azimut, élévation], et 1 en plus si elle s'affiche en 2D (étape vue-2d, demande du 29/12 : pièce surchargée) ; propre à cet appareil (localStorage « vues-pieces »)
@@ -244,9 +245,11 @@
   // Panneau de commande ouvert ou non, la pièce ne bouge pas : place mesurée panneau fermé, largeur calculée panneau ouvert (paysage : moins le panneau, sauf s'il glisse à la place des
   // widgets) ; trop d'appareils pour cette place : la pièce grandit et l'on fait défiler son cadre (#plCadre). Portrait : pas plus haute que large.
   function hauteurAuto(x) { const P = dimsDe(APP.room), q = places(APP.room, elements(APP.room).filter((e) => !PL.hors(APP.room, e.id)))[x.id]; return FO.hauteur(P, modeleDe(x), q ? APP.mobilier.support(P, ME.de(APP.room).meubles, q.x, q.y) : null); }
-  let planL = 0, planH = 0, scene = null;
+  let planL = 0, planH = 0, planV = 0, scene = null; // planV : largeur de la vue à cette mesure
   function mesurer(n) {
     const portrait = window.matchMedia("(orientation: portrait)").matches, vue = $("viewLights"), cadre = $("plCadre");
+    if (planL && !portrait && vue.classList.contains("q-ouvert")) planL += vue.clientWidth - planV; // panneau ouvert, rail réduit ou rendu (étape barre-laterale) : la pièce prend la largeur gagnée
+    planV = vue.clientWidth;
     if (!vue.classList.contains("q-ouvert") || !planL) { const r = cadre.getBoundingClientRect(); if (r.width) { planL = r.width + (parseFloat(getComputedStyle(cadre).marginRight) || 0); planH = r.height + (portrait && HORS.offsetHeight ? HORS.offsetHeight + 10 : 0); } } // place prise par la carte « Hors de la pièce » : rendue (la pièce ne bouge pas)
     let w = portrait || vue.classList.contains("pv-cote") || vue.classList.contains("pl-regle") ? planL : planL - (APP.tel ? planL * 0.46 : 374), h = portrait ? Math.min(planH, w * 1.02) : planH;
     if (portrait) { cadre.style.height = Math.round(h) + "px"; cadre.style.flex = "none"; }
@@ -266,6 +269,11 @@
     poser();
   }
   const choisi = (id) => !!(APP.sel[id] || APP.selEq[id] || choisie === id);
+  // Bouton T (étape textes, demande du 01/01) : noms et valeurs des appareils affichés (d'office) ou masqués dans toutes les pièces, sur cet appareil (localStorage « plan-textes ») ; masqués, ceux d'un appareil choisi restent
+  let textes = true;
+  try { textes = localStorage.getItem("plan-textes") !== "0"; } catch (e) { /* stockage indisponible : affichés */ }
+  const dits = (f) => (textes || choisi(f.id) ? f.textes : []);
+  function majTextes() { const b = $("plTextes"); b.classList.toggle("sel", textes); b.setAttribute("aria-pressed", textes ? "true" : "false"); b.title = textes ? "Masquer le texte des appareils" : "Afficher le texte des appareils"; }
   // Forme en 3D : son modèle, sauf en 2D, en vue presque de dessus (un appareil au mur n'y serait qu'un trait) et pour le modèle « Bulle » ; place (g), demi-taille à l'écran (t), bouton posé dessus (44 à 120 px)
   function situer(f) {
     const S = scene, cam = S.cam; f.f3 = !est2d(S.room) && cam.aplat < 0.96 && f.m.cle !== "bulle";
@@ -296,19 +304,22 @@
   }
   // Pose la pièce et ses formes d'après la vue : modèles 3D ou bulles, puis noms et valeurs, cachés quand ils toucheraient une forme ou un texte déjà posé (jamais le nom d'une forme choisie), puis dessin
   function poser() {
-    const S = scene, box = $("tiles"), cam = S.cam = VOL.camera(S.P, vueAffichee(S.room), S.w, S.h, est2d(S.room) ? VOL.MARGES_2D : null), F = S.formes, rangs = F.map((f, i) => i);
+    const S = scene, box = $("tiles"), cam = S.cam = ZO.cadrer(VOL.camera(S.P, vueAffichee(S.room), S.w, S.h, est2d(S.room) ? VOL.MARGES_2D : null), ZO.vue(S.room + (est2d(S.room) ? "|2d" : ""))), F = S.formes, rangs = F.map((f, i) => i);
     const vrais = F.map(situer); let pts = vrais;
+    // Agrandie (plan-zoom.js) : formes écartées dans toute la pièce agrandie, pas seulement dans ce que le cadre en montre ; arrondi : déplacée sans changer de taille, le calcul gardé resservira
+    const Z = cam.zoom, etendre = (f) => f(pts.map((p) => [Math.round((p[0] - Z.x) * 100) / 100, Math.round((p[1] - Z.y) * 100) / 100]), S.w * Z.s, S.h * Z.s).map((p) => [p[0] + Z.x, p[1] + Z.y]);
     // 3D : toujours à leur vraie place, elles ne glissent pas l'une par rapport à l'autre quand la pièce tourne (étape pieces-fixes) ; presque de dessus : bulles écartées dans la pièce, pas à l'écran.
     // 2D : écartées avec leurs textes, un trait mène à leur vraie place ; mode Organiser : chaque forme à sa vraie place, sauf deux formes l'une sur l'autre en 2D (même mur, deux hauteurs)
-    if (S.org) { if (est2d(S.room)) pts = VOL.ecarter(pts, 44, S.w, S.h); } else pts = est2d(S.room) ? VOL.degager(pts, F.map((f) => { const l = Math.max(22, ...f.textes.map((t) => t.w / 2)) + 3, t = (nom) => f.textes.filter((x) => x.nom === nom).reduce((s, x) => s + x.h + 1, 0); return [l, 25 + t(true), l, 24 + t(false)]; }), S.w, S.h) : cam.aplat >= 0.96 ? VOL.ecarterDessus(S.P, cam, F.map((f) => f.q), ECART / S.K) : pts;
+    if (S.org) { if (est2d(S.room)) pts = etendre((q, w, h) => VOL.ecarter(q, 44, w, h)); } else pts = est2d(S.room) ? etendre((q, w, h) => VOL.degager(q, F.map((f) => { const l = Math.max(22, ...dits(f).map((t) => t.w / 2)) + 3, t = (nom) => dits(f).filter((x) => x.nom === nom).reduce((s, x) => s + x.h + 1, 0); return [l, 25 + t(true), l, 24 + t(false)]; }), w, h)) : cam.aplat >= 0.96 ? VOL.ecarterDessus(S.P, cam, F.map((f) => f.q), ECART / S.K) : pts;
     const large = (f) => (f.f3 ? Math.round(f.t[0] * f.t[1] / 300) : 0);
     F.forEach((f, i) => { f.d = [pts[i][0] - vrais[i][0], pts[i][1] - vrais[i][1]]; });
     rangs.slice().sort((a, b) => large(F[b]) - large(F[a]) || cam.prof(F[a].q.x, F[a].q.y) - cam.prof(F[b].q.x, F[b].q.y)).forEach((i, n) => { const y = F[i].el.style; y.left = pts[i][0].toFixed(1) + "px"; y.top = pts[i][1].toFixed(1) + "px"; y.zIndex = n + 1 + (choisi(F[i].id) ? F.length : 0); }); // les petites sur les grandes, puis la plus proche devant, une forme choisie au-dessus de toutes
     const poses = [], touche = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], rond = pts.map((p, i) => { const t = F[i].t; return [p[0] - t[0], p[1] - t[1], p[0] + t[0], p[1] + t[1]]; });
     const bas = pts.map((p, i) => p[1] + (F[i].f3 ? F[i].t[1] : 0)), ordre = rangs.sort((a, b) => choisi(F[b].id) - choisi(F[a].id));
     for (const nom of [true, false]) ordre.forEach((i) => F[i].textes.filter((t) => t.nom === nom).forEach((t) => {
-      const p = pts[i], g = Math.max(2, Math.min(S.w - t.w - 2, p[0] - t.w / 2)), y = nom ? p[1] - F[i].t[1] - 3 - t.h : p[1] + F[i].t[1] + 1, r = [g, y, g + t.w, y + t.h];
-      const cache = !(nom && choisi(F[i].id)) && (y < 0 || y + t.h > S.h || rond.some((k, j) => j !== i && touche(r, k)) || poses.some((k) => touche(r, k)));
+      const p = pts[i], g = p[0] < 0 || p[0] > S.w ? p[0] - t.w / 2 : Math.max(2, Math.min(S.w - t.w - 2, p[0] - t.w / 2)), // hors du cadre (pièce agrandie) : avec sa forme
+        y = nom ? p[1] - F[i].t[1] - 3 - t.h : p[1] + F[i].t[1] + 1, r = [g, y, g + t.w, y + t.h];
+      const cache = !dits(F[i]).length || !(nom && choisi(F[i].id)) && (y < 0 || y + t.h > S.h || rond.some((k, j) => j !== i && touche(r, k)) || poses.some((k) => touche(r, k)));
       t.e.style.visibility = cache ? "hidden" : ""; t.e.style.opacity = cache ? 0 : ""; t.e.style.transform = "translateX(" + (g + t.w / 2 - p[0]).toFixed(1) + "px)";
       if (!cache) { poses.push(r); if (!nom) bas[i] = y + t.h + 2; }
     }));
@@ -389,7 +400,7 @@
     const S = scene; if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     surForme = false; if (!S || !S.org || !$("tiles").classList.contains("org")) return;
     const r = $("tiles").getBoundingClientRect(), D = APP.doigt, x = e.clientX, y = e.clientY, encore = !!dernier && Math.hypot(x - dernier.x, y - dernier.y) <= 24;
-    const t = D.suite(D.ordre(D.formes(S, x - r.left, y - r.top), ME.sous(x, y)), choisie ? { s: "f", k: choisie } : ME.courant(), encore), q = t.glisse;
+    const t = D.suite(D.ordre(D.formes(S, x - r.left, y - r.top), ME.sous(x, y)), choisie ? { s: "f", k: choisie } : ME.courant(), encore), q = t.glisse || (!orienter && ME.pres(x, y) ? ME.courant() : null); // rien sous le doigt : l'élément choisi, s'il est tout près
     surForme = !t.ici; dernier = null;
     const appui = function () {
       if (t.ici) return; // destination de l'élément choisi : l'appui (click) l'y pose
@@ -397,8 +408,17 @@
       if (t.appui) { if (t.appui.s === "f") choisie = t.appui.k; else ME.choisir(t.appui.s, t.appui.k); }
       APP.render();
     };
+    if (q) { ZO.laisser(); tenir(e); }
     if (q) { if (q.s === "f") saisir(S.formes.filter((f) => f.id === q.k)[0], e, appui); else ME.saisir(e, q.s, q.k, appui); }
   });
+  // Étape deplacer (demande du 31/12) : élément pris, la page ne défile plus jusqu'au lever du doigt. touch-action ne suffit pas sur les dessins SVG : le navigateur prenait le geste pour un défilement et
+  // l'annulait (pointercancel) après quelques pixels. Posé sur le point touché : même retiré de la page pendant le geste (porte redessinée), il reçoit seul les évènements tactiles
+  function tenir(e) {
+    if (e.pointerType === "mouse") return;
+    const n = e.target, bloquer = (ev) => { if (ev.cancelable) ev.preventDefault(); };
+    n.addEventListener("touchmove", bloquer, { passive: false });
+    ["touchend", "touchcancel"].forEach((t) => { n.addEventListener(t, () => { n.removeEventListener("touchmove", bloquer); }, { once: true }); });
+  }
   $("tiles").addEventListener("click", function (e) {
     if (surForme || vueBougee || ME.glisse() || !APP.organize || !scene || !$("tiles").classList.contains("org")) return;
     const r = $("tiles").getBoundingClientRect(), f = scene.formes.filter((x) => x.id === choisie)[0];
@@ -514,6 +534,8 @@
     if (!orienter || !d) return;
     e.preventDefault(); changerVue(APP.room, [v[0] + d[0], v[1] + d[1]], true); vueDirecte();
   };
+  $("plTextes").onclick = function () { textes = !textes; try { localStorage.setItem("plan-textes", textes ? "1" : "0"); } catch (e) { /* stockage indisponible : gardé jusqu'au rechargement */ } majTextes(); vueDirecte(); };
+  majTextes();
   $("plTourner").onclick = function () {
     if (rotation) return;
     const room = APP.room, v = vueCourante(room), t0 = performance.now(), duree = est2d(room) || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320;
@@ -544,11 +566,19 @@
 
   APP.soleil.brancher(vueDirecte);
   $("plBoussole").onclick = function () { const S = scene; if (S && S.org) APP.soleil.ouvrir(S.room, S.P, S.ouvertures, S.meubles, VOL.dessus(vueDe(S.room))[0]); };
+  $("plVitesse").onclick = function () { const S = scene; if (S && S.org) APP.vitesse.ouvrir(S.room, S.P, S.ouvertures, S.meubles, VOL.dessus(vueDe(S.room))[0]); };
 
   PR.brancher({
     montre: function () { return !!scene && scene.room === APP.room && !scene.org && !est2d(scene.room) && !rotation && !$("viewLights").classList.contains("hidden"); },
-    poser: vueDirecte,
+    poser: vueDirecte, revenir: ZO.revenir,
     tourne: function (oui) { $("tiles").classList.toggle("tourne", oui); }
+  });
+  // Zoom à deux doigts (plan-zoom.js, demande du 01/01) ; en « Orienter », un doigt oriente toujours ; le présentoir, en repartant, revient à la pièce entière comme à l'angle de départ
+  ZO.brancher({
+    box: $("tiles"), cadre: $("plCadre"), poser: vueDirecte,
+    sert: function () { return !!scene && scene.room === APP.room && $("tiles").classList.contains("vol"); },
+    seul: function () { return !orienter; },
+    change: function () { if (!est2d(APP.room)) PR.changer(APP.room, vueCourante(APP.room)); }
   });
 
   // Sélection quittée en changeant de pièce, de catégorie ou de vue (le panneau suit la sélection)
@@ -561,7 +591,7 @@
     var cadre = $("plCadre"), col = cadre.parentNode, ici0 = APP.view + "|" + APP.room + "|" + (APP.cat || "");
     var foyer = document.activeElement, prise = foyer && foyer.getAttribute("data-prise"), bulle = APP.organize && foyer && foyer.closest ? foyer.closest("#tiles .bub[data-place]") : null; // meuble ou forme au clavier : le focus revient à sa prise ou à sa forme, reconstruite (flèches, relecture)
     // Forme, meuble ou vue tenus au doigt : la pièce n'est jamais reconstruite sous le doigt (une lecture arrivée pendant le geste le faisait perdre) ; redessinée ensuite
-    if (APP.dragging && defile.ici === ici0) { clearTimeout(remis); remis = setTimeout(APP.render, 500); return; }
+    if ((APP.dragging || ZO.tenu()) && defile.ici === ici0) { clearTimeout(remis); remis = setTimeout(APP.render, 500); return; }
     var garde = defile.ici === ici0 ? { cx: cadre.scrollLeft, cy: cadre.scrollTop, col: col.scrollTop } : null;
     renderTiles0();
     defile.ici = ici0;
@@ -572,7 +602,7 @@
   function renderTiles0() {
     var box = $("tiles"); box.replaceChildren(); box.style.height = ""; box.style.width = ""; $("plCadre").style.height = ""; $("plCadre").style.flex = ""; $("plCadre").classList.remove("pl-vol"); scene = null;
     var ici = APP.view + "|" + APP.room + "|" + (APP.cat || "");
-    if (ici !== lieu) { if (lieu) APP.selVider(); lieu = ici; PR.ouvrir(); if (orienter) majOrienter(false); }
+    if (ici !== lieu) { if (lieu) APP.selVider(); lieu = ici; PR.ouvrir(); ZO.remettre(); if (orienter) majOrienter(false); }
     suivre(pieceAffichee());
     var flow = (APP.room === "all" || !!APP.cat), v = elements(APP.room), i, bb, org = APP.organize && !flow;
     // Étape piece-entete (demande du 10/12) : ligne du haut flèche de retour, « Widgets » (pieces-tuiles.js), affichage 3D | 2D | Liste (segments, tablette
@@ -590,7 +620,7 @@
     $("orgBtn").title = org ? "Terminer" : "Organiser le plan";
     $("orgBtn").setAttribute("aria-label", org ? "Terminer l'organisation du plan" : "Organiser le plan");
     $("orgBtn").setAttribute("aria-pressed", org ? "true" : "false");
-    $("orgReset").style.display = org ? "" : "none"; $("plBoussole").style.display = org && volume && v.length ? "" : "none";
+    $("orgReset").style.display = org ? "" : "none"; $("plBoussole").style.display = $("plVitesse").style.display = org && volume && v.length ? "" : "none";
     const edit = !!org && APP.admin(), vise = edit && choisie ? v.filter((x) => x.id === choisie)[0] : null;
     if (choisie) ME.oublier();
     const volet = rangerVolet(edit && volume && v.length > 0), meuble = ME.barre(edit), surMeuble = !!meuble || !!vise; $("plSujet").textContent = vise ? nomDe(vise) : meuble || "Pièce"; // meuble ou appareil choisi : sa barre à la place des dimensions et de Réinitialiser

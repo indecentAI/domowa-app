@@ -14,6 +14,7 @@ import { lireRegistre, estLocale } from '../../core/pieces-registre.mjs';
 import { SOURCES, lireReglage, ecrireReglage } from './modele.mjs';
 import { creerHub } from './dirigera.mjs';
 import { creerHa } from './homeassistant.mjs';
+import { passages as passagesFictifs, consommation } from './historique-ha.mjs';
 import { creerScene } from '../homeassistant/scenes.mjs';
 import { scenesDepuisEtats, lancerScene, SCENE_ENTITE, nomScene } from '../homeassistant/modele.mjs';
 
@@ -78,10 +79,19 @@ export async function ecrire(element, cap, valeur, descripteur, options) { const
 const passages = creerMemoire();
 export async function equipements() {
   const l = (await Promise.all(actifs().map(([, h]) => h.equipements()))).flat();
-  for (const e of l) for (const d of aSuivre(e.capacites)) passages.noter(d.element + '|' + d.cap, e.capacites.find((c) => c.element === d.element && c.cap === d.cap).valeur);
+  for (const e of l.filter((x) => !gardeHistorique(x.id))) for (const d of aSuivre(e.capacites)) {
+    const cle = d.element + '|' + d.cap;
+    if (d.genre === 'presence' && !passages.connue(cle)) for (const p of passagesFictifs(d.element, Date.now())) passages.noter(cle, p.v, { t: p.t }); // 24 heures fictives
+    passages.noter(cle, e.capacites.find((c) => c.element === d.element && c.cap === d.cap).valeur);
+  }
   return l;
 }
 export async function historique(l, debut, fin) { return l.map((d) => ({ element: d.element, cap: d.cap, source: 'memoire', ...passages.lire(d.element + '|' + d.cap, debut, fin) })); }
+// Hub DIRIGERA simule : puissance et energie des 24 dernieres heures, fictives (memoire du coeur, core/equipements-hub.mjs)
+export const amorce = (element, genre, valeur, maintenant) => (/^simu-dg-/.test(element) ? consommation(element, genre, valeur, maintenant) : []);
+// Etape historique-simule (demande du 31/12) : le Home Assistant simule garde l'historique de tout, comme le vrai ; le hub DIRIGERA simule, 24 heures en memoire (historique ci-dessus)
+export const gardeHistorique = (id) => !String(id).startsWith('simulateur:simu-dg-');
+export async function serie(d, debut, fin, opts) { const x = hubDe(d.element); if (!x) throw absent(); return x[1].serie(d, debut, fin, opts); }
 // V2.5 etape equipement-nom : renommer un equipement simule, par le code de la marque (DIRIGERA : renommerAvec ; Home Assistant : name_by_user du registre simule)
 export async function renommerEquipement(idNatif, nom, e) { const x = hubDe(e && Array.isArray(e.elements) ? e.elements[0] : null); if (!x) throw absent(); await x[1].renommerEquipement(idNatif, nom, e); }
 // V2.4 etape scenes-ha : scenes du Home Assistant simule, par le vrai code de l'adaptateur (scenesDepuisEtats, lancerScene de adapters/homeassistant/modele.mjs)

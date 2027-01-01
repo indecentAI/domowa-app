@@ -87,11 +87,12 @@ export async function statistiques(entite, debut, fin, lire = lireStatistiques) 
   const av = pointsStatistiques(s.avant || [], [], true);
   return { ...base, pas: grand, points, total: somme(points), precedent: av.length && av[0].t <= debut - duree + 1.5 * grand ? somme(av) : null };
 }
-export async function serieAvec(d, debut, fin, { n = null, etat = null } = {}) {
+// lire, lireStat, horloge : lecteurs du Home Assistant simule (adapters/simulateur/historique-ha.mjs)
+export async function serieAvec(d, debut, fin, { n = null, etat = null, lire, lireStat, horloge } = {}) {
   const entite = entiteDe(d.element);
   if (!entite) return { source: 'hub', points: [] };
-  if ((d.genre === 'mesure' || d.genre === 'compteur') && domaine(entite) === 'sensor') { const s = await statistiques(entite, debut, fin); if (s) return s; }
+  if ((d.genre === 'mesure' || d.genre === 'compteur') && domaine(entite) === 'sensor') { const s = await statistiques(entite, debut, fin, lireStat); if (s) return s; }
   const assez = n ? (p) => compter(fenetre(p, debut, fin, MAX_SERIE).points, d.genre) >= n : null;
-  return { source: 'hub', ...(await detail(entite, d, debut, fin, { etat, assez })) };
+  return { source: 'hub', ...(await detail(entite, d, debut, fin, { etat, assez, lire, horloge })) };
 }
 // FIN

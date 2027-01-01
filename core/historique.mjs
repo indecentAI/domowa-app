@@ -111,10 +111,10 @@ export function parPas(points, debut, fin, genre) {
 export function creerMemoire(horloge = () => Date.now()) {
   const m = new Map();
   return {
-    noter(cle, v, { constate = false } = {}) {
+    // t : heure du point (passe fictif d'une source simulee), sinon maintenant
+    noter(cle, v, { constate = false, t = horloge() } = {}) {
       const x = valeur(v);
       if (x === null) return;
-      const t = horloge();
       let l = m.get(cle);
       if (!l) { if (m.size >= MAX_SERIES) m.delete(m.keys().next().value); l = []; m.set(cle, l); }
       const d = l[l.length - 1];
@@ -124,6 +124,7 @@ export function creerMemoire(horloge = () => Date.now()) {
     },
     lire: (cle, debut, fin) => fenetre(m.get(cle) || [], debut, fin),
     vider: () => m.clear(),
+    connue: (cle) => m.has(cle),
     taille: () => m.size,
   };
 }
@@ -171,9 +172,9 @@ export function parHeure(points, debut, fin) {
 export function creerMemoireNombres(horloge = () => Date.now()) {
   const m = new Map();
   return {
-    noter(cle, v) {
+    noter(cle, v, t = horloge()) {
       if (!nombre(v)) return;
-      const t = horloge(), q = Math.floor(t / MINUTE) * MINUTE;
+      const q = Math.floor(t / MINUTE) * MINUTE;
       let l = m.get(cle);
       if (!l) { if (m.size >= MAX_SERIES) m.delete(m.keys().next().value); l = []; m.set(cle, l); }
       const d = l[l.length - 1];
@@ -188,6 +189,7 @@ export function creerMemoireNombres(horloge = () => Date.now()) {
       });
       return r;
     },
+    connue: (cle) => m.has(cle),
     taille: () => m.size,
   };
 }

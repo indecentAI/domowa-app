@@ -1,6 +1,6 @@
 // @zone cameras | Zoom à deux doigts dans l'image d'une caméra (étape cam-zoom) : écarter ou rapprocher deux doigts agrandit (jusqu'à MAX fois) ou réduit autour des doigts ; image agrandie : un doigt la déplace. Aucun bouton. Affichage seul (transform de la balise video) : le flux et la caméra ne changent pas.
 // Vue gardée en fractions de l'image {s: agrandissement, u, v: point de l'image au centre du cadre} : juste après une rotation, le plein écran ou un changement de qualité.
-// Chargé avant cameras.js : APP.camZoom {attacher(vue, video, actif) -> {remettre, poser}, MAX, _ (calculs purs, essais unitaires)}.
+// Chargé avant cameras.js : APP.camZoom {attacher(vue, video, actif) -> {remettre, poser}, MAX, RETOUR, limiter, geste (employés aussi par le zoom d'une pièce, plan-zoom.js), _ (calculs purs, essais unitaires)}.
 (function () {
   "use strict";
   const MAX = 5, RETOUR = 1.05; // agrandissement le plus fort ; en dessous de RETOUR au relâchement : image entière
@@ -76,6 +76,6 @@
     new ResizeObserver(poser).observe(vue); // rotation, plein écran, colonne
     return { poser, remettre() { z = ENTIERE; g = null; poser(); } };
   }
-  APP.camZoom = { attacher, MAX, _: { part, limiter, geste, css } };
+  APP.camZoom = { attacher, MAX, RETOUR, limiter, geste, _: { part, limiter, geste, css } };
 })();
 // FIN

@@ -139,6 +139,25 @@
   off.id = "alloffRail"; off.textContent = "Tout OFF";
   off.onclick = () => $("alloff").click();
   nav.appendChild(off);
+  // Étape barre-laterale (demande du 01/01/2027) : en paysage, bouton en haut du rail qui masque ou affiche les onglets ; rail réduit (tel.css, classe rail-replie de <html>) à une bande de 32 px : ce bouton et l'état des hubs ; Tout OFF et Plein écran reviennent avec les onglets (demande du 01/01/2027) ; réglage propre à cet appareil (localStorage « rail » : replie ; absent : onglets affichés) ; sans effet en portrait (bouton masqué)
+  const LS_RAIL = "rail", racine = document.documentElement, replier = el("button", "tf-replier", "");
+  replier.id = "railBtn"; replier.type = "button"; replier.setAttribute("aria-controls", "onglets");
+  function poserRail(oui) {
+    racine.classList.toggle("rail-replie", oui);
+    replier.innerHTML = SVG + (oui ? '<path d="M9 5l7 7-7 7"/>' : '<path d="M15 5l-7 7 7 7"/>') + "</svg>";
+    replier.setAttribute("aria-expanded", String(!oui));
+    replier.title = oui ? "Afficher les onglets" : "Masquer les onglets"; replier.setAttribute("aria-label", "Onglets");
+  }
+  let replie = false;
+  try { replie = localStorage.getItem(LS_RAIL) === "replie"; } catch (e) { /* stockage indisponible : onglets affichés */ }
+  poserRail(replie);
+  replier.onclick = () => {
+    replie = !replie; poserRail(replie);
+    try { if (replie) localStorage.setItem(LS_RAIL, "replie"); else localStorage.removeItem(LS_RAIL); } catch (e) { /* choix tenu jusqu'au rechargement */ }
+    window.dispatchEvent(new Event("resize")); // largeur du contenu changée : mêmes calculs qu'à une rotation (aperçu de pièce, vignette des caméras, alarmes)
+    APP.render(); // vue refaite aussitôt à sa nouvelle largeur : la pièce en 3D s'agrandit (mesurer de plan.js)
+  };
+  nav.insertBefore(replier, nav.firstChild);
   // Étape plein-ecran (demande du 19/12) : « Plein écran » hors de l'APK (déjà en plein écran), à côté de Tout OFF : en paysage, texte au-dessus de Tout OFF
   // dans le rail ; en portrait, icône seule à gauche de Tout OFF dans l'en-tête (même bouton déplacé, comme #status ; action : #fsBtn d'index.html)
   const FS_ON = '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', FS_OFF = '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>';
@@ -158,7 +177,7 @@
   // en portrait il revient dans l'en-tête, à sa place d'origine (même élément : texte, classe et appui de app.js et hubs.js gardés)
   const statut = $("status"), place = statut.nextSibling, mqPays = window.matchMedia("(orientation: landscape)");
   function placerStatut() {
-    if (mqPays.matches) { if (statut.parentNode !== nav) nav.insertBefore(statut, nav.firstChild); }
+    if (mqPays.matches) { if (statut.parentNode !== nav) nav.insertBefore(statut, replier.nextSibling); }
     else if (statut.parentNode === nav) place.parentNode.insertBefore(statut, place);
     if (fs) { if (mqPays.matches) nav.insertBefore(fs, off); else $("alloff").parentNode.insertBefore(fs, $("alloff")); } // étape plein-ecran
   }

@@ -39,14 +39,19 @@
   const VENTS = ["nord", "nord-est", "est", "sud-est", "sud", "sud-ouest", "ouest", "nord-ouest"], tour = (v) => ((Math.round(v) % 360) + 360) % 360;
   let fen = null; // {room, P, meubles, ouvertures, angle (de la vue 2D), nord, boite, dit, retirer, envoi}
   const haut = () => tour((fen.nord || 0) - fen.angle); // direction du haut du plan
+  // Plan d'une pièce vu de dessus (fenêtres Boussole et Vitesse), en SVG, centré sur 0,0 et inscrit dans un cercle de ce rayon
+  function dessus(P, ouvertures, meubles, rayon) {
+    const k = 2 * rayon / Math.hypot(P.l, P.p), x = (v) => ((v - P.l / 2) * k).toFixed(1), y = (v) => ((v - P.p / 2) * k).toFixed(1), t = (v) => (v * k).toFixed(1);
+    return '<rect class="so-piece" x="' + x(0) + '" y="' + y(0) + '" width="' + t(P.l) + '" height="' + t(P.p) + '"/>' +
+      APP.mobilier.emprises(P, meubles).map((e) => '<rect class="so-meuble" x="' + x(e.x) + '" y="' + y(e.y) + '" width="' + t(e.w) + '" height="' + t(e.d) + '"/>').join("") +
+      ouvertures.map((o) => { if (!APP.baies.type(o)) return ""; const q = APP.baies.place(P, o), a = V.surMur(P, o.m, q.a, 0), b = V.surMur(P, o.m, q.b, 0); return '<path class="' + (o.t === "porte" ? "so-porte" : "so-fenetre") + '" d="M' + x(a[0]) + " " + y(a[1]) + "L" + x(b[0]) + " " + y(b[1]) + '"/>'; }).join("");
+  }
   function cadran() {
-    const f = fen, h = haut(), P = f.P, k = 66 / Math.hypot(P.l, P.p), pt = (a, r) => [100 + r * Math.sin(a * Math.PI / 180), 100 - r * Math.cos(a * Math.PI / 180)].map((v) => v.toFixed(1)), x = (v) => ((v - P.l / 2) * k).toFixed(1), y = (v) => ((v - P.p / 2) * k).toFixed(1);
-    let t = "", d = ""; for (let a = 0; a < 360; a += 15) if (a % 90) t += "M" + pt(a - h, 90).join(" ") + "L" + pt(a - h, a % 45 ? 86 : 82).join(" ");
-    f.ouvertures.forEach((o) => { if (!APP.baies.type(o)) return; const q = APP.baies.place(P, o), a = V.surMur(P, o.m, q.a, 0), b = V.surMur(P, o.m, q.b, 0); d += '<path class="' + (o.t === "porte" ? "so-porte" : "so-fenetre") + '" d="M' + x(a[0]) + " " + y(a[1]) + "L" + x(b[0]) + " " + y(b[1]) + '"/>'; });
+    const f = fen, h = haut(), pt = (a, r) => [100 + r * Math.sin(a * Math.PI / 180), 100 - r * Math.cos(a * Math.PI / 180)].map((v) => v.toFixed(1));
+    let t = ""; for (let a = 0; a < 360; a += 15) if (a % 90) t += "M" + pt(a - h, 90).join(" ") + "L" + pt(a - h, a % 45 ? 86 : 82).join(" ");
     const s = ciel && ciel.jour && ciel.soleil, fl = [pt(-h, 74), pt(-h - 7, 63), pt(-h + 7, 63)];
     f.boite.innerHTML = '<svg viewBox="0 0 200 200" aria-hidden="true"><circle class="so-fond" cx="100" cy="100" r="97"/><path class="so-marques" d="' + t + '"/>' + [["N", 0], ["E", 90], ["S", 180], ["O", 270]].map((q) => { const c = pt(q[1] - h, 85); return '<text class="so-lettre' + (q[1] ? "" : " so-n") + '" x="' + c[0] + '" y="' + c[1] + '">' + q[0] + "</text>"; }).join("") +
-      '<path class="so-fleche" d="M' + fl.map((q) => q.join(" ")).join("L") + 'Z"/><g transform="translate(100 100) rotate(' + f.angle + ')"><rect class="so-piece" x="' + x(0) + '" y="' + y(0) + '" width="' + (P.l * k).toFixed(1) + '" height="' + (P.p * k).toFixed(1) + '"/>' +
-      APP.mobilier.emprises(P, f.meubles).map((e) => '<rect class="so-meuble" x="' + x(e.x) + '" y="' + y(e.y) + '" width="' + (e.w * k).toFixed(1) + '" height="' + (e.d * k).toFixed(1) + '"/>').join("") + d + "</g>" + (s ? '<circle class="so-soleil" cx="' + pt(s.az - h, 52)[0] + '" cy="' + pt(s.az - h, 52)[1] + '" r="6"/>' : "") + "</svg>";
+      '<path class="so-fleche" d="M' + fl.map((q) => q.join(" ")).join("L") + 'Z"/><g transform="translate(100 100) rotate(' + f.angle + ')">' + dessus(f.P, f.ouvertures, f.meubles, 33) + "</g>" + (s ? '<circle class="so-soleil" cx="' + pt(s.az - h, 52)[0] + '" cy="' + pt(s.az - h, 52)[1] + '" r="6"/>' : "") + "</svg>";
     const vers = VENTS[Math.round(h / 45) % 8];
     f.boite.setAttribute("aria-valuenow", h); f.boite.setAttribute("aria-valuetext", "Haut du plan : " + vers);
     f.dit.textContent = f.nord === null ? "Pas encore réglée" : "Haut du plan : " + vers + " (" + h + "°)";
@@ -81,6 +86,6 @@
     c.body.appendChild(el("p", "so-aide", "Tournez le cadran jusqu'à ce que N soit du côté du nord de votre pièce."));
     c.body.appendChild(b); pied.appendChild(dit); pied.appendChild(r); c.body.appendChild(pied); c.body.appendChild(note); cadran();
   }
-  APP.soleil = { suivre, rais, part, jour: () => !!ciel && ciel.jour, ouvrir, brancher: function (fn) { change = fn; } };
+  APP.soleil = { suivre, rais, part, dessus, jour: () => !!ciel && ciel.jour, ouvrir, brancher: function (fn) { change = fn; } };
 })();
 // FIN
