@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 3.2.4
+
+- La pièce en 3D se tourne au doigt à tout moment et repart de l'angle et du zoom où elle a été laissée. Pendant qu'elle tourne, ses boutons et son nom s'effacent ; un toucher les rend. Les noms ne clignotent plus quand « T » est décoché. (01/01/2027)
+
 ## 3.2.3
 
 - En paysage, une languette range la colonne de droite (pièce, accueil, Appareils). Widgets « Transports » dans une pièce, ville gardée par chaque widget météo. La pièce en 3D repart après 1 à 30 secondes, ses murs changent en fondu, la lumière entre par les portes ouvertes. (01/01/2027)
@@ -15,7 +19,6 @@
 - Historique : Home Assistant fournit ces données (températures et consommations sans limite, mouvements 10 jours par défaut) ; hub IKEA et Zigbee : 24 heures.
 - Pièce en 3D : une seule teinte, le soleil entre par les fenêtres selon l'heure et la boussole de la pièce ; la pièce tourne lentement, un appui l'arrête. Tout éclairage ON, guirlande comprise, éclaire les murs.
 - Correction : meubles, dimensions et places d'une pièce ne sont plus effacés par un écran ouvert depuis longtemps.
-- Accueil : une pièce sans appareil n'a plus de carte ; elle reste dans l'écran Pièces.
+- Accueil : une pièce sans appareil n'a plus de carte ; elle reste dans l'écran Pièces. Ajout d'un appareil : choix de sa pièce. Thèmes clairs plus nets. Écran Plus sur deux colonnes.
 - Appareils : température mesurée dans la fiche d'un chauffage, un bouton par mode d'alarme, état du garage en toutes lettres, recherche dans « Tous ».
-- Ajout d'un appareil : choix de sa pièce. Thèmes clairs plus nets. Écran Plus sur deux colonnes.
 - Application Android : « Changer de serveur » se trouve dans Plus › Réglages › Serveur.
