@@ -1,7 +1,7 @@
 # Application Home Assistant « Domowa » (règle « Application Home Assistant » de .claude/rules/distribution.md). Modèle : les lignes marquées en fin de ligne
 # (version, nom, slug, stade, port) sont réécrites à chaque publication par outils/publier-ha.mjs. Référence : developers.home-assistant.io, Apps, Configuration.
 name: "Domowa"
-version: "3.2.1"
+version: "3.2.2"
 slug: "domowa"
 description: "Tableau de bord domotique local : lumières, volets, chauffage, caméras, pièces en 3D, scènes et automatisations."
 url: "https://github.com/indecentAI/domowa-app"

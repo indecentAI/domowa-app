@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 3.2.2
+
+- Dans une pièce, meubles, portes et fenêtres se glissent par n'importe quel point ; deux doigts l'agrandissent ; « T » masque le texte des appareils ; sa vitesse de rotation se règle (crayon). En paysage, une flèche masque les onglets de la barre latérale. (01/01/2027)
+
 ## 3.2.1
 
 - Historique : un bouton dans chaque appareil ouvre un écran avec quatre valeurs clés, un graphique et la donnée à suivre : mouvement, température, énergie, ON / OFF, mode… Toucher le graphique lit une valeur.
