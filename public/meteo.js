@@ -5,6 +5,7 @@
 // (APP.surActualisation, ordre 58) ; GET et POST /api/meteo/reglage. Position jamais affichée hors du réglage, jamais gardée côté client.
 // Étape meteo-favoris (demande du 18/12) : favoris de l'accueil (3 au plus, Maison ou lieux nommés ; étoile dans la puce de chaque ville du réglage, Admin ; étape meteo-gestion) : un bouton par ville sur la carte,
 // la choisie contournée en vert (choix gardé par cet écran, localStorage « meteo.accueil ») ; la carte résume la ville choisie et ouvre la fenêtre sur elle.
+// Ville choisie dans la fenêtre : gardée par ce qui l'a ouverte (source), et lui seul : la carte de l'accueil (cet écran) ou le widget touché (son bloc, Admin).
 // Étape meteo-widget : APP.meteo.widget(format) (complet, compact, tres-compact) pour les widgets d'une pièce (pieces-tuiles.js), APP.meteo.signature() (refait quand les données changent).
 (function () {
   const el = APP.el;
@@ -12,7 +13,7 @@
   let geoEtat = "", geoMotif = "", f = null, mode = "detail", aide = false, reg = null, brouillon = null, erreur = "", occupe = false;
   // Étape meteo-lieux (demande du 17/12 : un widget par position / ville) : lieux nommés, Internet seul ; données par lieu (GET /api/meteo/lieu/:id), lieu affiché par la fenêtre
   const dl = {};
-  let vue = null, cherche = { q: "", res: null, cours: false, err: "" };
+  let vue = null, source = null, cherche = { q: "", res: null, cours: false, err: "" };
   const cur = () => (vue ? dl[vue] && dl[vue].d : d);
   const lieux = () => (d && Array.isArray(d.lieux) ? d.lieux : []);
   // Nombre à la française (1 décimale au plus)
@@ -47,12 +48,18 @@
     if (x.meteo.ciel && x.meteo.ciel.libelle) l.push(x.meteo.ciel.libelle);
     return l.join(" · ");
   }
-  // Favoris de l'accueil : [{id (null : Maison), nom}] ; ville choisie sur cet écran (un favori, sinon le premier, sinon Maison)
+  // Favoris de l'accueil : [{id (null : Maison), nom}] ; ville choisie sur cet écran (un favori, sinon le premier, sinon Maison). Ville choisie dans la fenêtre sans être un
+  // favori : gardée avec LIBRE devant, tant que le lieu est réglé (sans LIBRE, une ville retirée des favoris quitte la carte)
   const favoris = () => (d && Array.isArray(d.favoris) ? d.favoris : []);
-  const CLE = "meteo.accueil";
+  const CLE = "meteo.accueil", LIBRE = "libre:";
   function choixAccueil() {
     let c = null;
     try { c = localStorage.getItem(CLE); } catch (e) { /* stockage indisponible */ }
+    if (c && c.indexOf(LIBRE) === 0) {
+      const id = c.slice(LIBRE.length);
+      if (id === "maison") return null;
+      if (lieux().some((y) => y.id === id)) return id;
+    }
     const fv = favoris(), x = fv.filter((y) => (y.id || "maison") === c)[0] || fv[0];
     return x ? x.id : null;
   }
@@ -60,8 +67,8 @@
   function fabrique() {
     const ch = choixAccueil(), x = ch ? dl[ch] && dl[ch].d : d, fv = favoris();
     if (ch && !dl[ch]) chargerLieu(ch);
-    const nom = fv.length > 1 || ch ? (fv.filter((y) => y.id === ch)[0] || { nom: "Maison" }).nom + " · " : "";
-    const r = APP.homeFavoris({ nom: "Météo", compte: nom + resume(x), ouvrir: () => ouvrir(false, ch), favoris: fv.map((y) => ({ titre: y.nom, clic: () => choisir(y.id) })) });
+    const nom = fv.length > 1 || ch || (fv[0] && fv[0].id) ? (ch ? nomLieu(ch) : "Maison") + " · " : "";
+    const r = APP.homeFavoris({ nom: "Météo", compte: nom + resume(x), ouvrir: () => ouvrir(false, ch, choisir), favoris: fv.map((y) => ({ titre: y.nom, clic: () => choisir(y.id) })) });
     r.carte.classList.add("me-carte");
     // Étape meteo-heures (demande du 22/12) : icône du ciel actuel à côté du titre « Météo »
     const ci = x && x.meteo && x.meteo.ciel, tn = r.carte.querySelector(".hname");
@@ -80,7 +87,7 @@
         if (h.ciel) c.setAttribute("aria-label", heure(h.t) + " : " + h.ciel.libelle + ", " + nf(h.temperature, 0) + " °C");
         l.appendChild(c);
       });
-      l.onclick = () => ouvrir(false, ch);
+      l.onclick = () => ouvrir(false, ch, choisir);
       r.w.appendChild(l);
     }
     // Étape meteo-demain (demande du 20/12) : prévision de demain en haut à droite de la carte (tendance du ciel, min / max), Internet seulement
@@ -111,7 +118,8 @@
     return b;
   }
   function choisir(id) {
-    try { localStorage.setItem(CLE, id || "maison"); } catch (e) { /* stockage indisponible : choix de la séance */ }
+    const fav = favoris().some((y) => y.id === (id || null));
+    try { localStorage.setItem(CLE, (fav ? "" : LIBRE) + (id || "maison")); } catch (e) { /* stockage indisponible : choix de la séance */ }
     if (id) chargerLieu(id);
     if (APP.homeRafraichir) APP.homeRafraichir();
   }
@@ -126,7 +134,7 @@
       Object.keys(dl).forEach((id) => chargerLieu(id));
       signer();
       if (f && mode === "detail" && !aide) rendre();
-      const s = JSON.stringify([r.configure, r.meteo.ciel, r.meteo.jour, r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.favoris, r.meteo.heures, r.meteo.jours && r.meteo.jours[1]]);
+      const s = JSON.stringify([r.configure, r.meteo.ciel, r.meteo.jour, r.meteo.actuel.temperature, r.meteo.actuel.humidite, r.favoris, r.lieux, r.meteo.heures, r.meteo.jours && r.meteo.jours[1]]);
       if (s === sig) return;
       sig = s;
       if (!posee) { if (!r.configure) return; posee = true; APP.homeActions(fabrique, "meteo", "infos"); return; }
@@ -155,9 +163,11 @@
     });
   }
   // Fenêtre « Météo » : détail (tout rôle) ou réglage (Admin)
-  function fermer() { if (!f) return; f.root.remove(); f = null; aide = false; reg = null; brouillon = null; erreur = ""; occupe = false; vue = null; cherche = { q: "", res: null, cours: false, err: "" }; }
-  function ouvrir(enReglage, lieu) {
+  function fermer() { if (!f) return; f.root.remove(); f = null; aide = false; reg = null; brouillon = null; erreur = ""; occupe = false; vue = null; source = null; cherche = { q: "", res: null, cours: false, err: "" }; }
+  // garder(lieu | null, nom) : enregistre la ville choisie dans la fenêtre là d'où elle vient (carte de l'accueil, widget) ; null : widget d'un appareil Usage, lecture seule
+  function ouvrir(enReglage, lieu, garder) {
     if (f) fermer();
+    source = garder === undefined ? null : { lieu: lieu || null, garder };
     mode = enReglage ? "reglage" : "detail";
     vue = !enReglage && lieu ? lieu : null;
     if (vue) chargerLieu(vue);
@@ -165,6 +175,12 @@
       ...(enReglage ? { ecran: { nom: "Plus", vue: "plus" } } : {}) }); // étape meteo-gestion : écran de Plus › Gestion
     if (mode === "reglage") lireReglage(); else charger(true);
     rendre();
+  }
+  // Retour du réglage au détail : de nouveau la ville de la carte ou du widget touché, si elle est encore réglée
+  function reprendre() {
+    const l = source && source.lieu;
+    vue = l && ((reg && reg.lieux) || lieux()).some((x) => x.id === l) ? l : null;
+    if (vue) chargerLieu(vue);
   }
   function lireReglage() {
     APP.api("GET", "/api/meteo/reglage", null, (err, r) => {
@@ -195,13 +211,14 @@
       [{ id: null, nom: "Maison" }].concat(lieux()).forEach((x) => {
         const on = vue === x.id, y = el("button", "b-small me-lch" + (on ? " sel" : ""), x.nom);
         y.setAttribute("aria-pressed", on ? "true" : "false"); y.setAttribute("data-lieu", x.id || "");
-        y.onclick = () => { vue = x.id; erreur = ""; if (vue) chargerLieu(vue); else charger(true); rendre(); };
+        y.onclick = () => { vue = x.id; erreur = ""; if (source && source.garder) { source.lieu = x.id; source.garder(x.id, x.nom); } if (vue) chargerLieu(vue); else charger(true); rendre(); };
         s.appendChild(y);
       });
       b.appendChild(s);
       const sel = s.querySelector(".sel");
       if (sel && sel.offsetLeft + sel.offsetWidth > s.clientWidth) s.scrollLeft = sel.offsetLeft - 8;
     }
+    if (source && !source.garder && vue !== source.lieu) b.appendChild(el("p", "hb-note me-wgarde", "Le widget garde sa ville : elle se change depuis un appareil Admin."));
     if (vue && dl[vue] && dl[vue].absent) { b.appendChild(el("div", "hb-err", "Lieu météo introuvable : il a été retiré du réglage.")); return; }
     const d = cur();
     if (!d) { b.appendChild(el("div", "hb-note", "Lecture…")); return; }
@@ -344,7 +361,7 @@
     b.appendChild(w);
     const pied = el("div", "me-pied");
     const ret = el("button", "b-small me-detail", "Voir la météo");
-    ret.onclick = () => { mode = "detail"; erreur = ""; charger(true); rendre(); };
+    ret.onclick = () => { mode = "detail"; erreur = ""; reprendre(); charger(true); rendre(); };
     const ok = el("button", "b-main me-ok", occupe ? "Enregistrement…" : "Enregistrer");
     ok.disabled = occupe || !reg.lisible;
     ok.onclick = enregistrer;
@@ -422,7 +439,7 @@
   const avecFav = (o) => (brouillon.avecFav ? Object.assign(o, { favoris: corpsFavoris(brouillon.lieux) }) : o);
   function apresEnregistrement(r) {
     const nouveaux = brouillon.avecFav ? brouillon.lieux.filter((x) => x.fav && !x.id) : [];
-    const fini = (x) => { reg = x; mode = "detail"; d = null; rendre(); charger(true); [f.body, f.panel, f.root].forEach((z) => { z.scrollTop = 0; }); }; // météo montrée depuis le haut
+    const fini = (x) => { reg = x; mode = "detail"; d = null; reprendre(); rendre(); charger(true); [f.body, f.panel, f.root].forEach((z) => { z.scrollTop = 0; }); }; // météo montrée depuis le haut
     if (!nouveaux.length) { fini(r); return; }
     const ids = brouillon.lieux.map((x) => ({ ...x, id: x.id || ((r.lieux || []).filter((y) => y.nom === x.nom && y.lat === x.lat && y.lon === x.lon)[0] || {}).id }));
     APP.api("POST", "/api/meteo/reglage", { favoris: corpsFavoris(ids) }, (err, r2) => { occupe = false; if (!f) return; if (err) { erreur = err; rendre(); return; } fini(r2); });
@@ -570,7 +587,7 @@
     if (lieu && !x) chargerLieu(lieu);
     const d = lieu ? x && x.d : APP_D(), nom = lieu ? (d && d.lieu && d.lieu.nom) || nomLieu(lieu) : "";
     const b = el("button", "me-w me-w-" + format, ""), m = d && d.meteo, a = (m && m.actuel) || {};
-    b.type = "button"; b.onclick = () => ouvrir(false, lieu);
+    b.type = "button"; b.onclick = () => ouvrir(false, lieu, o && o.choisir ? (APP.admin() ? o.choisir : null) : undefined);
     if (lieu) b.setAttribute("data-lieu", lieu);
     const t = a.temperature ? nf(a.temperature.valeur) + " °C" : "–";
     b.setAttribute("aria-label", "Météo" + (nom ? " " + nom : "") + " : " + (d && d.configure ? t + (m.ciel ? ", " + m.ciel.libelle : "") : lieu && x && x.absent ? "lieu introuvable" : "aucune source réglée"));

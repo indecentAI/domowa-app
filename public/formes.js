@@ -1,6 +1,6 @@
 // @zone plan | Appareils en 3D dans la pièce en volume (étape formes-3d, demandes du 29/12) : crayon (volumes et faces dessinés en SVG par la caméra de volume.js), place d'un modèle dans la pièce (mur, sol, plafond, meuble), dessin, contour, vignette, dégradés ; sans état (APP.formes) ; catalogue : formes-modeles.js ; choix et état réel : formes-choix.js.
 // Modèle : {type, cle, nom, pose (mur | sol | dessus | plafond), l, p, h (cm), dessin(d, e), zc?, z?, bas?} ; son repère, en cm : x à droite, y vers la pièce (dos en y = 0 pour un modèle de mur, centre au sol pour les autres), z vers le haut ;
-// zc : hauteur de son milieu quand son repère part de ce milieu ; z ou bas : hauteur d'office de son milieu ou de son bas, en m (sans elles : celle de son type, ACCROCHES de volume.js).
+// zc : hauteur de son milieu quand son repère part de ce milieu ; z ou bas : hauteur d'office de son milieu ou de son bas, en m (sans elles : celle de son type, ACCROCHES de volume.js). passage(e) -> [largeur, hauteur] (cm, depuis le bas) laissées libres par une porte dans cet état : la lumière du jour y entre.
 (function () {
   "use strict";
   const V = APP.volume, f1 = (v) => v.toFixed(2), PI = Math.PI, borne = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -106,6 +106,12 @@
     if (mural) { o.x = x - f[0] * D / 2; o.y = y - f[1] * D / 2; } // son repère part de son dos
     return { o, b, pied, c: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, haut + H / 2], voile: devant && mural && L > 0.7, tablette, flotte: m.pose !== "plafond" && !o.pose && !(contre && mural), tige: m.pose === "plafond" ? Math.max(0, P.h - haut - H) : 0 };
   }
+  /** Passage d'une porte connectée ouverte, contre un mur : {m, k: {a, b, z0, z1}} comme une ouverture placée (ouvertures.js), sinon null ; g : sa place (placer) */
+  function passage(P, m, g, e) {
+    const v = m.passage && !e.nul && !g.flotte ? m.passage(e) : null; if (!v || v[1] < 1) return null;
+    const mur = g.o.r / 90, t = mur % 2 ? g.c[1] : g.c[0], l = v[0] * g.o.s / 200;
+    return { m: mur, k: { a: Math.max(0, t - l), b: Math.min(V.longueur(P, mur), t + l), z0: g.b[2], z1: Math.min(P.h, g.b[2] + v[1] * g.o.s / 100) } };
+  }
   const coins = (b) => { const l = []; for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) l.push([x, y, z]); return l; };
   /** Demi-largeur et demi-hauteur à l'écran (px) de sa boîte */
   function demi(cam, b) { const c = coins(b).map((q) => cam.p(q[0], q[1], q[2])), X = c.map((q) => q[0]), Y = c.map((q) => q[1]); return [(Math.max(...X) - Math.min(...X)) / 2, (Math.max(...Y) - Math.min(...Y)) / 2]; }
@@ -123,6 +129,6 @@
     degrades(); V.degrades(); n.innerHTML = (fond ? '<polygon class="' + (mur ? "vo-mur" : "vo-sol") + '" points="' + p(fond) + '"/>' : "") + m.dessin(crayon(cam, o), e);
     return n;
   }
-  APP.formes = { rond, rr, reference, hauteur, placer, demi, coque, contour, dessin, vignette, degrades, auMilieu, echelle, PRES };
+  APP.formes = { rond, rr, reference, hauteur, placer, passage, demi, coque, contour, dessin, vignette, degrades, auMilieu, echelle, PRES };
 })();
 // FIN

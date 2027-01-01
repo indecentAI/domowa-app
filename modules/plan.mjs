@@ -127,6 +127,9 @@ const nords = (brut) => Object.fromEntries(Object.entries(brut).filter(([, e]) =
 // Vitesse du presentoir d'une piece (etape vitesse) : tours par minute, au dixieme, 0 = immobile ; absente : celle d'office (public/presentoir.js)
 const VITESSE_MAX = 10, vitesseOk = (v) => typeof v === 'number' && v >= 0 && v <= VITESSE_MAX;
 const vitesses = (brut) => Object.fromEntries(Object.entries(brut).filter(([, e]) => vitesseOk(e.vitesse)).map(([k, e]) => [k, e.vitesse]));
+// Attente du presentoir (etape rotation-touche) : secondes sans toucher la piece avant qu'elle reparte ; absente : celle d'office
+const ATTENTE = [1, 30], attenteOk = (v) => Number.isInteger(v) && v >= ATTENTE[0] && v <= ATTENTE[1];
+const attentes = (brut) => Object.fromEntries(Object.entries(brut).filter(([, e]) => attenteOk(e.attente)).map(([k, e]) => [k, e.attente]));
 // Listes d'une piece : cle de son entree -> {lire (un element, null si invalide), max, messages}
 const LISTES = {
   meubles: { lire: lireMeuble, max: MEUBLES_MAX, faux: 'Meuble invalide.', trop: 'Trop de meubles : ' + MEUBLES_MAX + ' au plus par pièce.', change: 'ce meuble a été changé depuis un autre écran. La pièce est relue.' },
@@ -192,24 +195,26 @@ export const routes = [
     ecrireJson('layout.json', layout);
     return { layout };
   }, { droit: 'admin', corps: CORPS_LAYOUT }],
-  ['GET', '/api/volumes', async () => { const f = lireParPiece('pieces-volume.json'), r = { volumes: volumes(f.pieces), defaut: VOLUME_DEFAUT, bornes: VOLUME_BORNES, meubles: listesDe(f.pieces, 'meubles'), meublesMax: MEUBLES_MAX, meubleBornes: MEUBLE_BORNES, ouvertures: listesDe(f.pieces, 'ouvertures'), ouverturesMax: OUVERTURES_MAX, ouvertureBornes: OUVERTURE_BORNES, appareils: placementsDe(f.pieces), nords: nords(f.pieces), vitesses: vitesses(f.pieces) }; return f.lisible ? r : { ...r, lisible: false, motif: VOLUMES_ILLISIBLE }; }],
-  // {room, l?, p?, h?} (metres) : dimensions changees de la piece, les autres gardees ; {room, nord} : son orientation seule, {room, vitesse} : sa vitesse de rotation seule (null : retiree)
+  ['GET', '/api/volumes', async () => { const f = lireParPiece('pieces-volume.json'), r = { volumes: volumes(f.pieces), defaut: VOLUME_DEFAUT, bornes: VOLUME_BORNES, meubles: listesDe(f.pieces, 'meubles'), meublesMax: MEUBLES_MAX, meubleBornes: MEUBLE_BORNES, ouvertures: listesDe(f.pieces, 'ouvertures'), ouverturesMax: OUVERTURES_MAX, ouvertureBornes: OUVERTURE_BORNES, appareils: placementsDe(f.pieces), nords: nords(f.pieces), vitesses: vitesses(f.pieces), attentes: attentes(f.pieces) }; return f.lisible ? r : { ...r, lisible: false, motif: VOLUMES_ILLISIBLE }; }],
+  // {room, l?, p?, h?} (metres) : dimensions changees de la piece, les autres gardees ; {room, nord} : son orientation seule, {room, vitesse} ou {room, attente} : sa vitesse de rotation, ou les secondes avant qu'elle reparte, seules (null : retiree)
   ['POST', '/api/volumes', async (c) => {
     const body = await c.corps(), room = body.room;
     if (typeof room !== 'string' || !cleOk(room)) throw new HttpError(400, 'Pièce invalide.');
     if (body.nord !== undefined && body.nord !== null && !nordOk(body.nord)) throw new HttpError(400, 'Orientation invalide : de 0 à 359 degrés.');
     if (body.vitesse !== undefined && body.vitesse !== null && !vitesseOk(body.vitesse)) throw new HttpError(400, 'Vitesse invalide : de 0 à 10 tours par minute.');
+    if (body.attente !== undefined && body.attente !== null && !attenteOk(body.attente)) throw new HttpError(400, 'Attente invalide : de 1 à 30 secondes.');
     const f = lireParPiece('pieces-volume.json'), lues = volumes(f.pieces), n = Object.fromEntries(['l', 'p', 'h'].filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
     const d = Object.keys(n).length ? dimensions({ ...(Object.hasOwn(lues, room) ? lues[room] : VOLUME_DEFAUT), ...n }) : null;
-    if (!d && (Object.keys(n).length || (body.nord === undefined && body.vitesse === undefined))) throw new HttpError(400, 'Dimensions invalides : longueur et largeur de 1 à 20 m, hauteur de 1,8 à 6 m.');
+    if (!d && (Object.keys(n).length || ['nord', 'vitesse', 'attente'].every((k) => body[k] === undefined))) throw new HttpError(400, 'Dimensions invalides : longueur et largeur de 1 à 20 m, hauteur de 1,8 à 6 m.');
     if (!f.lisible) throw new HttpError(409, VOLUMES_ILLISIBLE);
     if (!Object.hasOwn(f.pieces, room) && Object.keys(f.pieces).length >= 50) throw new HttpError(400, 'Trop de pièces.');
     const e = { ...f.pieces[room], ...d };
     if (body.nord !== undefined) e.nord = body.nord;
     if (body.vitesse !== undefined) e.vitesse = body.vitesse === null ? null : Math.round(body.vitesse * 10) / 10;
-    for (const k of ['nord', 'vitesse']) if (e[k] === null) delete e[k];
+    if (body.attente !== undefined) e.attente = body.attente;
+    for (const k of ['nord', 'vitesse', 'attente']) if (e[k] === null) delete e[k];
     garder(f.pieces, room, e);
-    return { volumes: volumes(f.pieces), nords: nords(f.pieces), vitesses: vitesses(f.pieces) };
+    return { volumes: volumes(f.pieces), nords: nords(f.pieces), vitesses: vitesses(f.pieces), attentes: attentes(f.pieces) };
   }, { droit: 'admin' }],
   ['POST', '/api/meubles', posterElement('meubles'), { droit: 'admin' }],
   ['POST', '/api/ouvertures', posterElement('ouvertures'), { droit: 'admin' }],

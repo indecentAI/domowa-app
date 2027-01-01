@@ -258,7 +258,8 @@ export function creerTransports(d = {}) {
     return { cle: !!lireCle(), idf: c.suivis.some((s) => idf(lirePaquet(s))) || c.reseaux.some((r) => { const x = lireIndex(r.id); return !!(x && x.arrets.length && /^IDFM:/.test(x.arrets[0].id)); }),
       etat: refusee ? 'cle_refusee' : aujourdhui('passages') >= PRIM_JOUR.passages ? 'quota' : null, appels_jour: aujourdhui('passages'), alertes_jour: aujourdhui('alertes'), max_jour: PRIM_JOUR.passages, page: PRIM_PAGE };
   }
-  function transports() {
+  // demandes : destinations des widgets compacts affichés ([{suivi, direction}], demandesDe) -> suivi.destinations [{direction, departs}] (filtre de lignes du suivi gardé, sa direction remplace les autres)
+  function transports(demandes = []) {
     regrouperAncien();
     const c = lire(), m = maintenant();
     const suivis = c.suivis.map((s) => {
@@ -271,7 +272,8 @@ export function creerTransports(d = {}) {
       for (const x of departs) if (p.plans && p.plans[x.plan]) plans[x.plan] = p.plans[x.plan];
       const routes = new Set((s.lignes && s.lignes.length ? s.lignes : Object.keys(p.lignes)));
       const alertes = tr.alertes ? tr.alertes : tr.donnees && tr.donnees.alertes ? alertesDe(tr.donnees, m, routes, new Set(p.quais || [p.arret.id]), new Set(), p.lignes) : [];
-      return { ...base, etat: 'pret', departs, plans, temps_reel: tr.etat, alertes, ...(tr.cle_refusee ? { cle_refusee: true } : {}) };
+      const destinations = demandes.filter((x) => x.suivi === s.id).map((x) => ({ direction: x.direction, departs: prochains(p, m, { lignes: s.lignes, directions: [x.direction] }, PROCHAINS, tr.donnees).map(({ plan, ...y }) => y) }));
+      return { ...base, etat: 'pret', departs, ...(destinations.length ? { destinations } : {}), plans, temps_reel: tr.etat, alertes, ...(tr.cle_refusee ? { cle_refusee: true } : {}) };
     });
     return { suivis, attribution: ATTRIBUTION, lisible: c.lisible, time: m.toISOString() };
   }
@@ -456,12 +458,18 @@ let inst = null;
 const m = () => { if (!inst) { inst = creerTransports(); inst.demarrerMaj(); } return inst; };
 const depart = setTimeout(() => m(), MAJ_PREMIER); if (depart.unref) depart.unref(); // vérification automatique même si rien n'affiche les transports
 export const transports = () => m().transports();
+// GET /api/transports?dest=<suivi>~<direction> (répété, DEMANDES_MAX au plus, doublons et formes invalides ignorés) -> [{suivi, direction}]
+export const DEMANDES_MAX = 24;
+export function demandesDe(url) {
+  const l = [...new Set(new URL(String(url), 'http://x').searchParams.getAll('dest'))].map((x) => ({ suivi: x.slice(0, 9), sep: x[9], direction: x.slice(10) }));
+  return l.filter((x) => ID_SUIVI.test(x.suivi) && x.sep === '~' && x.direction.length >= 1 && x.direction.length <= 120).slice(0, DEMANDES_MAX).map(({ suivi, direction }) => ({ suivi, direction }));
+}
 export const prochainDepart = (id, ligne) => m().prochainDepart(id, ligne);
 export const suivisPourConditions = () => m().pourConditions();
 export const fichiersCache = () => m().fichiersCache();
 export const oublierCatalogue = () => m().oublierCatalogue();
 export const routes = [
-  ['GET', '/api/transports', async () => m().transports(), { droit: 'usage' }],
+  ['GET', '/api/transports', async (c) => m().transports(demandesDe(c.req.url)), { droit: 'usage' }],
   ['GET', '/api/transports/reglage', async () => m().reglage(), { droit: 'admin' }],
   ['POST', '/api/transports/reseaux', async (c) => m().chercherReseaux(await c.corps()), { droit: 'admin' }],
   ['POST', '/api/transports/reseau', async (c) => m().installer(await c.corps()), { droit: 'admin' }],

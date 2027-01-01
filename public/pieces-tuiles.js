@@ -9,7 +9,7 @@
 // changement = un POST /api/pieces-vues {piece, blocs} (liste complète). Zone refaite seulement si ce qu'elle montre change, jamais pendant un geste ni un réglage en cours.
 // Grille à la manière de l'accueil d'Android (étape piece-widgets) : chaque widget a sa place et sa taille en cases (TAILLES par genre), déplacé et redimensionné
 // Étape apercu-ajout : une puce de la fenêtre ouvre l'aperçu du widget (rendreApercu), « Ajouter à la pièce » l'y pose.
-// en mode Organiser (glisser, poignée, « Taille », flèches du clavier). Genres de bloc (GENRES) : tuile, panneau, capacite ; étape meteo-widget : meteo-complet, meteo-compact, meteo-tres-compact (bloc {widget: 'meteo', format}, rendu par APP.meteo.widget de meteo.js).
+// en mode Organiser (glisser, poignée, « Taille », flèches du clavier). Genres de bloc (GENRES) : tuile, panneau, capacite ; transports-complet, transports-compact (transports.js) ; étape meteo-widget : meteo-complet, meteo-compact, meteo-tres-compact (bloc {widget: 'meteo', format}, rendu par APP.meteo.widget de meteo.js).
 (function () {
   const el = APP.el, $ = APP.$;
   let vues = {}, lues = false, lisible = true, motif = "", max = 24, envoi = false, choisi = null, fen = null, liste = null, filtre = "", aideOuverte = false;
@@ -36,15 +36,24 @@
   // Étape meteo-widget : widget sans équipement (météo) : nom montré (fenêtre, voile, croix)
   // étape meteo-lieux : nom du lieu (b.lieu) entre les deux
   const nomLieu = (id) => { const l = id && APP.meteo && APP.meteo.lieux ? APP.meteo.lieux().filter((x) => x.id === id)[0] : null; return l ? l.nom : id ? "lieu retiré" : ""; };
-  const nomWidget = (b) => "Météo · " + (b.choix ? "ville à choisir · " : b.lieu ? nomLieu(b.lieu) + " · " : "") + ((APP.meteo && APP.meteo.FORMATS[b.format]) || b.format);
-  // Étape meteo-villes : ville choisie dans le widget (lieu, ou rien pour « Maison ») : le bloc perd choix, garde n et sa place
-  function villeChoisie(b, lieu, nom) {
-    const piece = pieceAffichee() ? APP.room : null;
-    if (!piece) return;
-    const l = placee(piece);
-    if (!l.some((y) => cle(y) === cle(b))) return;
-    envoyer(piece, l.map((y) => { if (cle(y) !== cle(b)) return y; const z = Object.assign({}, y); delete z.choix; delete z.lieu; if (lieu) z.lieu = lieu; return z; }),
-      () => APP.banner("Météo : " + (lieu ? nom || nomLieu(lieu) : "Maison") + ".", "ok"));
+  // Module qui rend un widget sans appareil (absent : fichier non chargé)
+  const moduleDe = (b) => (b.widget === "transports" ? APP.transports : APP.meteo);
+  const DESSIN_TRANSPORTS = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8.5 14h.01M15.5 14h.01M8 17l-2 4M16 17l2 4"/></svg>';
+  const dessinWidget = (b) => (b.widget === "transports" ? DESSIN_TRANSPORTS : APP.meteo ? APP.meteo.icone(null, null, 22) : "");
+  const nomWidget = (b) => b.widget === "transports" ? (APP.transports ? APP.transports.nomWidget(b) : "Transports") : "Météo · " + (b.choix ? "ville à choisir · " : b.lieu ? nomLieu(b.lieu) + " · " : "") + ((APP.meteo && APP.meteo.FORMATS[b.format]) || b.format);
+  // Ville d'un widget « Météo », choisie dans le widget en attente ou dans la fenêtre ouverte en le touchant (Admin) : lieu, ou rien pour « Maison » ; le bloc perd choix et
+  // garde sa place. La fenêtre garde cette fonction pendant plusieurs choix : b suit le bloc enregistré ; un widget d'avant, sans n, en reçoit un (sa clé contenait sa ville).
+  let villeEnAttente = null; // choix fait pendant un envoi : le dernier part ensuite
+  function choixVille(b) {
+    const piece = APP.room;
+    return function choisir(lieu, nom) {
+      if (!APP.admin()) return;
+      if (envoi) { villeEnAttente = () => choisir(lieu, nom); return; }
+      const l = placee(piece), y = l.filter((v) => cle(v) === cle(b))[0];
+      if (!y || (!y.choix && (y.lieu || null) === (lieu || null))) return;
+      const z = Object.assign({}, y, { n: y.n || nouvelN() }); delete z.choix; delete z.lieu; if (lieu) z.lieu = lieu;
+      envoyer(piece, l.map((v) => (v === y ? z : v)), () => { b = z; APP.banner("Météo : " + (lieu ? nom || nomLieu(lieu) : "Maison") + ".", "ok"); });
+    };
   }
   const nouvelN = () => "w" + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
   const famille = (eq) => (C() ? C().famille(eq) : "repli");
@@ -55,7 +64,7 @@
 
   // Bloc -> {b, eq, c?} (affichable) ou {b, absent: true} (équipement ou capacité introuvable) ; V2.5 étape capacites-masquees : capacité masquée -> {b, masque: true}, jamais montré
   function resoudre(b) {
-    if (b.widget) return APP.meteo ? { b: b, widget: true } : { b: b, absent: true }; // étape meteo-widget
+    if (b.widget) return moduleDe(b) ? { b: b, widget: true } : { b: b, absent: true }; // étape meteo-widget
     if (APP.appareilMasque && APP.appareilMasque(b.id)) return { b: b, masque: true }; // V2.5 étape appareils-visibles : appareil masqué, jamais montré (widget gardé)
     const eq = (equip() || []).filter((e) => e.id === b.id && !e.absent)[0];
     if (!eq) return { b: b, absent: true };
@@ -122,10 +131,13 @@
     panneau: { libelle: "Panneau", rendre: (x, compact) => blocPanneau(x.eq, compact) },
     capacite: { libelle: "Valeur", rendre: (x) => blocCap(x.eq, x.c) },
     // Étape meteo-widget (demande du 17/12) : trois formats du widget « Météo » (meteo.js)
-    "meteo-complet": { libelle: "Météo complet", rendre: (x) => APP.meteo.widget("complet", x.b.lieu, { choix: !!x.b.choix, choisir: (l, nom) => villeChoisie(x.b, l, nom) }) },
-    "meteo-compact": { libelle: "Météo compact", rendre: (x) => APP.meteo.widget("compact", x.b.lieu, { choix: !!x.b.choix, choisir: (l, nom) => villeChoisie(x.b, l, nom) }) },
-    "meteo-compact-heures": { libelle: "Météo compact heures", rendre: (x) => APP.meteo.widget("compact-heures", x.b.lieu, { choix: !!x.b.choix, choisir: (l, nom) => villeChoisie(x.b, l, nom) }) },
-    "meteo-tres-compact": { libelle: "Météo très compact", rendre: (x) => APP.meteo.widget("tres-compact", x.b.lieu, { choix: !!x.b.choix, choisir: (l, nom) => villeChoisie(x.b, l, nom) }) },
+    "meteo-complet": { libelle: "Météo complet", rendre: (x) => APP.meteo.widget("complet", x.b.lieu, { choix: !!x.b.choix, choisir: choixVille(x.b) }) },
+    "meteo-compact": { libelle: "Météo compact", rendre: (x) => APP.meteo.widget("compact", x.b.lieu, { choix: !!x.b.choix, choisir: choixVille(x.b) }) },
+    "meteo-compact-heures": { libelle: "Météo compact heures", rendre: (x) => APP.meteo.widget("compact-heures", x.b.lieu, { choix: !!x.b.choix, choisir: choixVille(x.b) }) },
+    "meteo-tres-compact": { libelle: "Météo très compact", rendre: (x) => APP.meteo.widget("tres-compact", x.b.lieu, { choix: !!x.b.choix, choisir: choixVille(x.b) }) },
+    // Widgets « Transports » (demande du 01/01 ; transports.js)
+    "transports-complet": { libelle: "Transports complet", rendre: (x) => APP.transports.widget(x.b) },
+    "transports-compact": { libelle: "Transports compact", rendre: (x) => APP.transports.widget(x.b) },
   };
   function bloc(x, compact) {
     const g = genreDe(x.b), k = el("div", "pv-bloc pv-" + g);
@@ -151,6 +163,8 @@
     "meteo-compact": { min: [3, 2], max: [4, 3], defaut: () => [4, 2] },
     "meteo-compact-heures": { min: [3, 2], max: [4, 3], defaut: () => [4, 2] },
     "meteo-tres-compact": { min: [2, 1], max: [4, 1], defaut: () => [2, 1] },
+    "transports-complet": { min: [4, 3], max: [4, 6], defaut: () => [4, 4] },
+    "transports-compact": { min: [2, 2], max: [4, 4], defaut: (eq, b) => [!b.suivi || (APP.transports && APP.transports.unique(b)) ? 2 : 4, 2] }, // toutes les directions : leur nom prend la largeur
   };
   // Hauteur par défaut d'un panneau (rangs), selon ce qu'il montre ; son contenu défile dans le widget s'il dépasse
   function hauteurPanneau(eq) {
@@ -184,7 +198,7 @@
     return h > 0 ? borne(Math.ceil((h + ECART + 6) / (RANG + ECART)), TAILLES.panneau.min[1], ESSENTIEL) : null;
   }
   function tailleDe(b, eq) {
-    const t = TAILLES[genreDe(b)], d = t.defaut(eq);
+    const t = TAILLES[genreDe(b)], d = t.defaut(eq, b);
     return [borne(d[0], t.min[0], t.max[0]), borne(d[1], t.min[1], t.max[1])];
   }
   // Taille dans les bornes du genre (place enregistrée par une autre taille de grille : ramenée dans les bornes)
@@ -225,6 +239,8 @@
     envoi = true; signature = ""; APP.render(); rendreFen();
     APP.api("POST", "/api/pieces-vues", { piece: piece, blocs: blocs }, (err, d) => {
       envoi = false; signature = "";
+      const suite = villeEnAttente; villeEnAttente = null;
+      if (suite) setTimeout(suite, 0);
       if (err) { APP.banner("Widgets non enregistrés : " + err, "err", { texte: "Que faire ?", fn: () => APP.guide.ouvrir("widgets-echec") }); lire(); APP.render(); rendreFen(); return; }
       if (d && d.pieces) vues = d.pieces;
       if (ok) ok();
@@ -361,7 +377,7 @@
     l.forEach((b) => { pris[cle(b)] = true; });
     fen.note.textContent = !lisible ? (motif || "Widgets illisibles sur le serveur : rien ne peut être modifié.")
       : plein ? max + " widgets au plus : retirez-en un pour en ajouter un autre."
-      : "Ajoutez la météo, le raccourci d'un appareil (ses actions rapides) ou son panneau de commande, de cette pièce ou d'une autre.";
+      : "Ajoutez la météo, les transports, le raccourci d'un appareil (ses actions rapides) ou son panneau de commande, de cette pièce ou d'une autre.";
     const defil = fen.body.scrollTop;
     // Widgets affichés (étape piece-entete) : nom, genre, taille, Retirer
     fen.pris.replaceChildren(el("div", "hb-sec pv-gpris", "Dans cette pièce · " + l.length + "/" + max));
@@ -372,7 +388,7 @@
       const w = !!b.widget, e = w ? null : eqDe(b), ok = w || (e && !e.absent), p = P[cle(b)], r = el("div", "pv-eqligne pv-affiche"), ic = el("span", "pv-pic", "");
       const nom = w ? nomWidget(b) : ok ? e.nom : "Absent du hub";
       r.setAttribute("data-cle", cle(b));
-      ic.innerHTML = w ? (APP.meteo ? APP.meteo.icone(null, null, 22) : "") : ok && E() && E().dessin ? E().dessin(e) : ""; r.appendChild(ic);
+      ic.innerHTML = w ? dessinWidget(b) : ok && E() && E().dessin ? E().dessin(e) : ""; r.appendChild(ic);
       r.appendChild(el("span", "pv-eqnom", nom));
       r.appendChild(el("span", "pv-dim", (w ? "Widget" : (GENRES[genreDe(b)] || { libelle: "Widget" }).libelle) + " · " + fois(p.l, p.h)));
       const re = bouton("b-small pv-oter", "Retirer", (ok ? nom : "Widget absent du hub") + " : retirer de la pièce", () => {
@@ -391,6 +407,14 @@
       ic.innerHTML = APP.meteo.icone(null, null, 22); r.appendChild(ic);
       r.appendChild(el("span", "pv-eqnom", "Météo (ville au choix)")); r.appendChild(aj);
       Object.keys(APP.meteo.FORMATS).forEach((f) => puce(aj, { widget: "meteo", format: f }, APP.meteo.FORMATS[f], "Météo", null, piece, {}, plein));
+      liste.appendChild(r);
+    }
+    if (APP.transports && (!fq || ["transports", "bus", "train", "metro", "tram", "arret", "depart"].some((m) => m.indexOf(fq) >= 0 || fq.indexOf(m) >= 0))) {
+      liste.appendChild(el("div", "hb-sec pv-gwidget", "Transports"));
+      const r = el("div", "pv-eqligne pv-wchoix pv-transports"), ic = el("span", "pv-pic", ""), aj = el("div", "pv-ajouts"), suivi = APP.transports.suivis().length > 0;
+      ic.innerHTML = DESSIN_TRANSPORTS; r.appendChild(ic);
+      r.appendChild(el("span", "pv-eqnom", suivi ? "Prochains départs" : "Aucun arrêt suivi : choisissez-en un dans Plus › Transports."));
+      if (suivi) { r.appendChild(aj); Object.keys(APP.transports.FORMATS).forEach((f) => puce(aj, { widget: "transports", format: f }, APP.transports.FORMATS[f], "Transports", null, piece, {}, plein)); }
       liste.appendChild(r);
     }
     if (!eqs) { liste.appendChild(el("p", "hb-note", "Lecture des appareils…")); return; }
@@ -429,6 +453,10 @@
     k.disabled = envoi || plein || deja || !lisible;
     k.onclick = () => {
       if (b.panneau) { const n = rangsPanneau(eq); if (n) t[1] = n; }
+      if (b.widget === "transports" && b.format === "compact") { // destination proposée d'office, changée dans l'aperçu
+        const c = Object.assign({}, b, APP.transports.cible());
+        APP.transports.lireDirections(); ouvrirApercu({ b: c, t: tailleDe(c, null), txt, nom, piece }); return;
+      }
       ouvrirApercu({ b, t, txt, nom, piece });
     };
     aj.appendChild(k);
@@ -478,11 +506,28 @@
     v("autre", "Autre ville", { choix: true });
     return z;
   }
+  // Arrêt suivi, puis destination, du widget « Transports » compact (sous l'aperçu, comme les villes)
+  function destinationsApercu() {
+    const z = el("div", "pv-apdest"), b = ap.b, T = APP.transports, s = T.suivis().filter((x) => x.id === b.suivi)[0], l = T.directions(b.suivi);
+    const groupe = (titre) => { const g = el("div", "pv-apvilles"); g.setAttribute("role", "group"); g.setAttribute("aria-label", titre); z.appendChild(el("div", "hb-sec", titre)); z.appendChild(g); return g; };
+    const choix = (g, id, txt, on, change) => {
+      const k = bouton("b-small pv-apville" + (on ? " sel" : ""), txt, null, () => { ap.b = Object.assign({ widget: b.widget, format: b.format }, change); ap.t = tailleDe(ap.b, null); rendreApercu(); });
+      k.setAttribute("aria-pressed", on ? "true" : "false"); k.setAttribute("data-ap", id); g.appendChild(k);
+    };
+    const ga = groupe("Arrêt suivi");
+    T.suivis().forEach((x) => choix(ga, "a-" + x.id, x.nom, x.id === b.suivi, T.cible(x.id)));
+    if (!s || s.vers) return z; // itinéraire : sa destination est son arrivée
+    const gd = groupe("Destination");
+    if (!l) { gd.appendChild(el("span", "hb-note", "Lecture…")); return z; }
+    l.forEach((x, i) => choix(gd, "d-" + i, x, x === b.direction, { suivi: b.suivi, direction: x }));
+    if (l.length !== 1) choix(gd, "d-toutes", "Toutes", !b.direction, { suivi: b.suivi });
+    return z;
+  }
   function rendreApercu() {
     if (!fen || !ap || aideOuverte) return;
     const o = ap, r = resoudre(o.b), x = r.masque ? { b: o.b, absent: true } : r, l = listeDe(o.piece), plein = l.length >= max;
-    const deja = !o.b.widget && l.some((b) => cle(b) === cle(o.b)), meteo = !!o.b.widget && !!APP.meteo;
-    const s = JSON.stringify([sig([x]), o.b, envoi, plein, deja, lisible, meteo && APP.meteo.lieux()]);
+    const deja = !o.b.widget && l.some((b) => cle(b) === cle(o.b)), meteo = o.b.widget === "meteo" && !!APP.meteo, dest = o.b.widget === "transports" && o.b.format === "compact" && !!APP.transports;
+    const s = JSON.stringify([sig([x]), o.b, envoi, plein, deja, lisible, meteo && APP.meteo.lieux(), dest && [APP.transports.suivis().map((y) => [y.id, y.nom, y.vers]), APP.transports.directions(o.b.suivi)]]);
     if (s === apSig) return;
     apSig = s;
     const act = document.activeElement, foc = act && fen.body.contains(act) ? act.getAttribute("data-ap") : null, haut = fen.body.scrollTop;
@@ -491,6 +536,7 @@
     inf.appendChild(el("div", "pv-apnom", o.nom));
     inf.appendChild(el("div", "pv-dim", o.txt + " · " + fois(o.t[0], o.t[1])));
     if (meteo) inf.appendChild(villesApercu());
+    if (dest) inf.appendChild(destinationsApercu());
     const note = el("p", "hb-note", x.absent ? "Cet appareil n'est plus disponible." : deja ? "Déjà dans la pièce." : plein ? max + " widgets au plus : retirez-en un pour en ajouter un autre." : "Aperçu avec les valeurs actuelles, sans commande.");
     inf.appendChild(note);
     const a = bouton("b-main pv-apajout", envoi ? "Ajout…" : "Ajouter à la pièce", null, ajouterApercu);
@@ -548,7 +594,7 @@
   function sig(l) {
     return JSON.stringify(l.map((x) => {
       if (x.absent) return [cle(x.b), 0];
-      if (x.widget) return [cle(x.b), APP.meteo ? APP.meteo.signature() : ""];
+      if (x.widget) return [cle(x.b), x.b.lieu, x.b.choix, moduleDe(x.b) ? moduleDe(x.b).signature(x.b) : ""];
       const d = (x.eq.elements || []).map(appareil).filter(Boolean).map((a) => [a.isOn, a.level, a.reachable, a.hue, a.sat, a.temp, a.colorMode]);
       return [cle(x.b), x.eq.nom, x.eq.joignable, x.eq.capacites, x.eq.piece, d, APP.cartes.pieceChauffage(x.eq)];
     }));

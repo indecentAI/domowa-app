@@ -1,4 +1,4 @@
-// @zone plan | Lumière du jour dans la pièce en volume (étape maquette, demandes du 30/12) : ce que le soleil éclaire par chaque vitre (sol, murs, meubles), ombre des meubles déduite, et la lueur douce au pied des fenêtres ; géométrie seule, sans dessin ni état (APP.rayons) ; soleil et boussole : soleil.js.
+// @zone plan | Lumière du jour dans la pièce en volume (étape maquette, demandes du 30/12) : ce que le soleil éclaire par chaque vitre ou porte ouverte (sol, murs, meubles), ombre des meubles déduite, et la lueur douce au pied des fenêtres ; géométrie seule, sans dessin ni état (APP.rayons) ; soleil et boussole : soleil.js.
 // Repère de volume.js. Une source : {v: vecteur vers le soleil, vitres: [quatre coins]}. Soleil connu (position de la maison réglée, pièce orientée) : une source, le vrai soleil ; sinon un jour simple, une source par mur, face à lui.
 // Tout est en mètres dans la pièce, donc indépendant de l'angle de vue : calculé une fois, gardé tant que rien ne change, seulement projeté à chaque image.
 (function () {
@@ -25,15 +25,16 @@
     return demi(q).concat(demi(q.reverse()));
   }
 
-  /** Lumière du jour d'une pièce : P, ciel {soleil: {az, h} | null, nuages 0-1}, nord (degrés ou null), vitres [{t, m, x, l, h, store? 0-1 : part du haut cachée par un store}], boites [[x0, y0, z0, x1, y1, z1]] (meubles).
+  /** Lumière du jour d'une pièce : P, ciel {soleil: {az, h} | null, nuages 0-1}, nord (degrés ou null), vitres [{t, m, x, l, h, store? 0-1 : part du haut cachée par un store, ouverte? (porte)} | {m, k : place déjà connue} (porte connectée ouverte)], boites [[x0, y0, z0, x1, y1, z1]] (meubles).
       -> {baies: [{pied, dehors, l, f}], touche(face, n) -> [{l: [polygone 3D], s}], sol(), mur(m) (de même, gardés), lueur(c, n) -> 0-0,34, force} ; null sans fenêtre */
   function creer(P, ciel, nord, ouvertures, boites) {
     const vrai = !!ciel.soleil && typeof nord === "number", h = ciel.soleil ? ciel.soleil.h : SIMPLE.h, clair = 1 - 0.85 * borne(((ciel.nuages || 0) - 0.3) / 0.6, 0, 1);
     const force = (vrai ? borne(h / 10, 0, 1) : SIMPLE.force * borne(h / 6, 0, 1)) * clair, doux = borne(h / 6, 0, 1), baies = [], sources = [];
     if (vrai) sources.push({ v: vecteur(ciel.soleil, nord), vitres: [] });
     (ouvertures || []).forEach((w) => {
-      if (w.t === "porte" || !APP.baies.type(w)) return;
-      const k = APP.baies.place(P, w), n = Math.max(1, Math.round((k.b - k.a) / 0.7)), e = 0.05, z0 = Math.max(0.05, k.z0), z1 = k.z1 - (w.store || 0) * (k.z1 - k.z0), N = DEHORS[w.m], l = k.b - k.a, m = (k.a + k.b) / 2;
+      const vide = !!w.k || (w.t === "porte" && !!w.ouverte); // passage libre : ni montant ni vitre
+      if (!vide && (w.t === "porte" || !APP.baies.type(w))) return;
+      const k = w.k || APP.baies.place(P, w), n = vide ? 1 : Math.max(1, Math.round((k.b - k.a) / 0.7)), e = vide ? 0 : 0.05, z0 = Math.max(0.05, k.z0), z1 = k.z1 - (w.store || 0) * (k.z1 - k.z0), N = DEHORS[w.m], l = k.b - k.a, m = (k.a + k.b) / 2;
       if (z1 - z0 < 0.05) return;
       baies.push({ dehors: N, l, pied: V.surMur(P, w.m, m, 0), c: V.surMur(P, w.m, m, (z0 + z1) / 2), f: doux * (z1 - z0) / 2.1 });
       let s = sources[0];

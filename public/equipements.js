@@ -760,7 +760,7 @@
     if (oubli !== id) { oubli = id; if (oubliT) clearTimeout(oubliT); oubliT = setTimeout(() => { oubli = null; rendreDetail(); }, 5000); rendreDetail(); return; }
     oubli = null; if (oubliT) { clearTimeout(oubliT); oubliT = null; }
     // Étape feuille-vide (bug du 10/12) : appareil oublié = feuille fermée aussitôt, jamais vide en attendant la relecture
-    APP.api("POST", "/api/equipements/oublier", { id: id, confirm: true }, (err) => { if (err) APP.banner(err, "warn"); selId = null; if (feuille()) selOuvert = false; rendre(); charger(); });
+    APP.api("POST", "/api/equipements/oublier", { id: id, confirm: true }, (err) => { if (err) APP.banner(err, "warn"); selId = null; if (cachee()) selOuvert = false; rendre(); charger(); });
   }
 
   // ---------- sélection et « Nouveau » ----------
@@ -859,7 +859,7 @@
   }
   function visibles() {
     // Étape feuille-vide (bug du 10/12) : l'appareil ouvert depuis « Nouveaux » y reste tant qu'il est sélectionné (vu() lui retire « Nouveau » à l'ouverture)
-    if (filtre === "nouveaux") return liste.filter((e) => e.nouveau || (e.id === neufOuvert && e.id === selId && (selOuvert || !feuille())));
+    if (filtre === "nouveaux") return liste.filter((e) => e.nouveau || (e.id === neufOuvert && e.id === selId && (selOuvert || !cachee())));
     if (filtre === "absents") return liste.filter((e) => e.absent);
     if (estCat(filtre)) return liste.filter((e) => "cat:" + categorie(e) === filtre);
     return C.trierTous(trouves(liste)); // « Tous » (demande du 28/12) : joignables, puis injoignables, puis absents, par ordre alphabétique
@@ -870,12 +870,14 @@
     montrerFiltre = true; defilFiltres = 0;
     if (vue) { rendre(); if (APP.render) APP.render(); } else APP.nav.vue(VUE);
   }
+  let languette = null;
   function squelette() {
     const box = $("viewEquip");
     if (box.querySelector("#eqGauche")) return;
     box.innerHTML = "";
     const g = el("div", "eq-gauche"), t = el("div", "eq-tete"); g.id = "eqGauche"; t.appendChild(champRecherche()); g.appendChild(t); box.appendChild(g);
     const d = el("aside", "eq-detail"); d.id = "eqDetail"; box.appendChild(d);
+    box.appendChild(languette = languette || APP.colonnes.languette("appareils", { ouverte: () => selOuvert, fermer: fermerFeuille })); // colonne en tiroir (colonnes.js)
     d.addEventListener("pointerdown", () => { geste = true; }, true);
   }
   const lever = () => { geste = false; };
@@ -979,19 +981,22 @@
     return p;
   }
   // Configuration en feuille (V2.3 étape equipements-etroit) : smartphone, ou version tablette sous 820 px de large ; jamais d'équipement ouvert d'office
-  function fermerFeuille() { C.siApplique(selection(), () => { selOuvert = false; rendre(); }); } // rendre : grille comprise (« Nouveaux » : l'appareil vu en sort)
+  function fermerFeuille(suite) { C.siApplique(selection(), () => { selOuvert = false; if (typeof suite === "function") suite(); rendre(); }); } // rendre : grille comprise (« Nouveaux » : l'appareil vu en sort)
   // Étape retour-fenetres : feuille ouverte = mode d'écran (APP.modesDessus de navigation.js) : Retour d'Android et Échap la ferment
-  const feuilleOuverte = () => !!(vue && selOuvert && $("viewEquip").classList.contains("eq-feuille"));
+  const feuilleOuverte = () => !!(vue && selOuvert && cachee());
   (APP.modesDessus = APP.modesDessus || []).push({ actif: feuilleOuverte, quitter: fermerFeuille });
   const etroit = window.matchMedia ? window.matchMedia("(max-width: 819.98px)") : null;
   const feuille = () => document.documentElement.classList.contains("tel") || !!(etroit && etroit.matches);
+  const cachee = () => feuille() || APP.colonnes.reduite("appareils"); // configuration montrée seulement pour l'appareil touché : feuille, ou colonne réduite
+  window.addEventListener("colonne", (e) => { if (e.detail === "appareils" && vue) rendre(); });
   if (etroit && etroit.addEventListener) etroit.addEventListener("change", () => { if (vue) rendre(); });
   function rendre(auto) {
     if (!vue) return;
-    const v = visibles(), f = feuille();
-    $("viewEquip").classList.toggle("eq-feuille", f);
+    const v = visibles(), f = cachee();
+    $("viewEquip").classList.toggle("eq-feuille", feuille());
+    if (!selOuvert && APP.colonnes.reduite("appareils")) selId = null; // colonne réduite : aucune tuile entourée sans sa configuration
     if (!v.some((e) => e.id === selId)) { selId = f ? null : v.length ? v[0].id : null; if (f) selOuvert = false; } // étape feuille-vide : jamais de feuille ouverte sans appareil
-    rendreGrille(); rendreDetail(auto === true);
+    rendreGrille(); rendreDetail(auto === true); APP.colonnes.peindre();
     if (APP.alarmes) APP.alarmes.rendre(); // fiche ouverte ou fermée : bandeau de son alarme
   }
 

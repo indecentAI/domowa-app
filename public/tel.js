@@ -139,7 +139,7 @@
   off.id = "alloffRail"; off.textContent = "Tout OFF";
   off.onclick = () => $("alloff").click();
   nav.appendChild(off);
-  // Étape barre-laterale (demande du 01/01/2027) : en paysage, bouton en haut du rail qui masque ou affiche les onglets ; rail réduit (tel.css, classe rail-replie de <html>) à une bande de 32 px : ce bouton et l'état des hubs ; Tout OFF et Plein écran reviennent avec les onglets (demande du 01/01/2027) ; réglage propre à cet appareil (localStorage « rail » : replie ; absent : onglets affichés) ; sans effet en portrait (bouton masqué)
+  // Étape barre-laterale (demande du 01/01/2027) : en paysage, bouton en haut du rail qui masque ou affiche les onglets ; rail réduit (tel.css, classe rail-replie de <html>) à ce bouton et à l'état des hubs, dans la bande de l'encoche s'il y en a une, sinon 32 px ; Tout OFF et Plein écran reviennent avec les onglets (demande du 01/01/2027) ; réglage propre à cet appareil (localStorage « rail » : replie ; absent : onglets affichés) ; sans effet en portrait (bouton masqué)
   const LS_RAIL = "rail", racine = document.documentElement, replier = el("button", "tf-replier", "");
   replier.id = "railBtn"; replier.type = "button"; replier.setAttribute("aria-controls", "onglets");
   function poserRail(oui) {

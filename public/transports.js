@@ -3,9 +3,10 @@
 // arrêt choisi et ses prochains départs (ligne, direction, minutes) sur une ligne qui défile ; un bouton par arrêt suivi (3 premiers) ; toucher : fenêtre « Transports » (#tpFenetre,
 // tout rôle : chaque arrêt suivi et ses 8 prochains départs). Admin : « Régler » et ligne « Transports » de Plus › Gestion (écran) : réseaux (chercher dans le catalogue national,
 // installer, mettre à jour, retirer), arrêts suivis (chercher, suivre, directions, retirer) ; « Autour de moi » (étape transports-proximite) : arrêts à moins de 2 km de cet appareil. GET /api/transports toutes les 30 s au plus (APP.surActualisation, ordre 59).
+// Widgets « Transports » d'une pièce (demande du 01/01 : « un complet comme sur le menu d'accueil, un autre plus compact qui affiche uniquement les prochains départs de la destination choisie ») : APP.transports.widget(bloc), rendus par pieces-tuiles.js.
 (function () {
   const el = APP.el;
-  let d = null, sig = "", posee = false, lecture = false, lu = 0;
+  let d = null, sig = "", sigW = "", posee = false, lecture = false, encore = false, lu = 0;
   let f = null, mode = "detail", aide = false, reg = null, erreur = "", occupe = false, suivreT = null;
   let cherche = { q: "", res: null, cours: false, err: "" };
   const arrets = {}; // réseau -> {q, res, cours, err}
@@ -49,6 +50,15 @@
     h.appendChild(r);
     h.setAttribute("aria-label", x.theorique ? "Horaire prévu " + x.heure : x.supprime ? "Supprimé, prévu " + x.heure : "Temps réel " + x.heure + (x.prevue ? ", prévu " + x.prevue : ""));
     return h;
+  }
+  // Ligne d'un départ (fenêtre, widget complet) : pastille, direction ou arrivée, état du temps réel, minutes, heure
+  function remplirDepart(li, x) {
+    li.appendChild(pastille(x.ligne));
+    li.appendChild(el("span", "tp-dir", x.arrivee ? "Arrivée " + x.arrivee + " (" + x.duree + " min)" + (x.direction ? " · " + x.direction : "") : x.direction || "—"));
+    const e = etatTr(x);
+    li.appendChild(el("span", "tp-rt" + (e ? " " + e[1] : ""), e ? e[0] : ""));
+    li.appendChild(el("span", "tp-dm", x.supprime ? "" : minutes(x.dans) || ""));
+    li.appendChild(heureDepart(x, "tp-h"));
   }
   function choixAccueil() {
     let c = null;
@@ -100,12 +110,15 @@
     if (APP.homeRafraichir) APP.homeRafraichir();
   }
   function charger(force) {
-    if (lecture || (!force && Date.now() - lu < 30000)) return;
+    if (lecture) { if (force) encore = true; return; }
+    if (!force && Date.now() - lu < 30000) return;
     lecture = true;
-    APP.api("GET", "/api/transports", null, (err, r) => {
+    APP.api("GET", "/api/transports" + demandes(), null, (err, r) => {
       lecture = false;
+      if (encore) { encore = false; setTimeout(() => charger(true), 0); }
       if (err || !r || !Array.isArray(r.suivis)) return; // serveur ancien ou panne : carte inchangée
       lu = Date.now(); d = r;
+      signer();
       if (f && mode === "detail" && !aide) rendre();
       const s = JSON.stringify(r.suivis.map((x) => [x.id, x.nom, x.etat, x.departs.map((y) => [y.route, y.direction, quand(y)])]));
       if (s === sig) return;
@@ -170,12 +183,7 @@
             const ouvrirPlan = () => { plan = { suivi: s.id, cle: x.plan, depart: i }; planArme = -1; rendre(); };
             li.onclick = ouvrirPlan; li.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrirPlan(); } };
           }
-          li.appendChild(pastille(x.ligne));
-          li.appendChild(el("span", "tp-dir", x.arrivee ? "Arrivée " + x.arrivee + " (" + x.duree + " min)" + (x.direction ? " · " + x.direction : "") : x.direction || "—"));
-          const e = etatTr(x);
-          li.appendChild(el("span", "tp-rt" + (e ? " " + e[1] : ""), e ? e[0] : ""));
-          li.appendChild(el("span", "tp-dm", x.supprime ? "" : minutes(x.dans) || ""));
-          li.appendChild(heureDepart(x, "tp-h"));
+          remplirDepart(li, x);
           l.appendChild(li);
         });
         c.appendChild(l);
@@ -579,7 +587,126 @@
   }
   APP.surActualisation(() => charger(false), 59);
   APP.surTirer(() => charger(true), 59);
-  APP.transports = { ouvrir: () => ouvrir(false), reglages: () => ouvrir(true), charger: () => charger(true), pastille };
+  // ---------- widgets « Transports » d'une pièce (genres transports-<format> de pieces-tuiles.js) ----------
+  // complet : la carte de l'accueil en hauteur (résumé, un bouton par arrêt suivi, prochains départs) ; arrêt choisi propre à chaque widget et à chaque écran (localStorage transports.widgets {n: suivi}).
+  // compact {suivi, direction?} : départs d'une destination (direction de l'arrêt, ou arrivée de l'itinéraire) ; ses départs sont demandés au serveur (?dest=) : les 8 de l'arrêt peuvent n'en contenir aucun.
+  const FORMATS = { complet: "Complet", compact: "Compact" }, CLE_W = "transports.widgets", VOULUE = 120000;
+  const voulues = {}; // « suivi~direction » -> dernier affichage (ms) : demandée tant qu'un widget la montre
+  let choixW = {}, choixDir = null, dirLecture = false;
+  try { choixW = JSON.parse(localStorage.getItem(CLE_W)) || {}; } catch (e) { /* stockage indisponible ou abîmé : premier arrêt */ }
+  const span = (cls, t) => el("span", cls, t === undefined ? "" : t);
+  function demandes() {
+    const l = Object.keys(voulues).filter((k) => { if (Date.now() - voulues[k] < VOULUE) return true; delete voulues[k]; return false; });
+    return l.length ? "?" + l.slice(0, 24).map((k) => "dest=" + encodeURIComponent(k)).join("&") : "";
+  }
+  function vouloir(b) {
+    if (!b.suivi || !b.direction) return;
+    const k = b.suivi + "~" + b.direction, neuve = !voulues[k] || Date.now() - voulues[k] >= VOULUE;
+    voulues[k] = Date.now();
+    if (neuve) setTimeout(() => charger(true), 0);
+  }
+  const suiviDe = (id) => suivis().filter((s) => s.id === id)[0] || null;
+  const arretDuWidget = (b) => (b.format === "compact" ? suiviDe(b.suivi) : suiviDe(b.n && choixW[b.n]) || suivis()[0] || null);
+  // Départs à montrer, ou null tant qu'ils ne sont pas lus
+  function departsDe(b, s) {
+    if (!s || !b.direction) return s ? s.departs : null;
+    const x = (s.destinations || []).filter((y) => y.direction === b.direction)[0];
+    return x ? x.departs : null;
+  }
+  // Une seule destination montrée : ni direction à écrire sur chaque ligne, ni largeur pour elle
+  const unique = (b) => { const s = suiviDe(b.suivi); return !!b.direction || !!(s && s.vers); };
+  const perturbe = (s) => !!(s.alertes && s.alertes.length);
+  function signature(b) {
+    vouloir(b);
+    const s = arretDuWidget(b), l = departsDe(b, s);
+    return JSON.stringify([!!d, b.format === "compact" ? 0 : suivis().slice(0, 3).map((x) => [x.id, x.nom]), s && [s.id, s.nom, s.arret, s.vers, s.etat, perturbe(s)], l && l.map((x) => [x.route, x.direction, x.arrivee, quand(x), x.heure, x.theorique, x.retard, x.supprime])]);
+  }
+  function signer() {
+    const w = JSON.stringify(suivis().map((s) => [s.id, s.nom, s.etat, perturbe(s), s.departs, s.destinations]));
+    if (w !== sigW) { sigW = w; if (APP.view === "lights") APP.render(); }
+  }
+  const motifVide = (s, l) => (!d ? "Lecture…" : !s ? "Arrêt retiré de la liste" : s.etat === "en_cours" ? "Mise à jour…" : s.etat !== "pret" ? "Horaires indisponibles" : !l ? "Lecture…" : !l.length ? "Aucun départ dans les 24 h" : "");
+  // Destination et provenance du widget compact
+  function titres(b) {
+    const s = suiviDe(b.suivi), de = s ? s.arret || s.nom : "";
+    if (!s) return [b.direction || "Transports", ""];
+    return b.direction ? [b.direction, "depuis " + de] : s.vers ? [s.vers, "depuis " + de] : [de, "toutes les directions"];
+  }
+  const nomWidget = (b) => { if (b.format !== "compact") return "Transports · " + FORMATS[b.format]; const t = titres(b); return "Transports · " + t[0] + (t[1] ? " " + t[1] : "") + " · " + FORMATS.compact; };
+  function widget(b) { return b.format === "compact" ? widgetCompact(b) : widgetComplet(b); }
+  function widgetComplet(b) {
+    const w = el("div", "tp-w tp-w-complet", ""), s = arretDuWidget(b), l = suivis().slice(0, 3), dep = departsDe(b, s), vide = d && !suivis().length ? "Aucun arrêt suivi" : motifVide(s, dep);
+    w.setAttribute("role", "group"); w.setAttribute("aria-label", "Transports");
+    w.onclick = () => ouvrir(false);
+    const t = el("button", "tp-wtete", ""); t.type = "button"; // son appui remonte au widget
+    t.appendChild(span("tp-wnom", "Transports")); t.appendChild(span("tp-wsub", d ? resume(s) : "Lecture…"));
+    w.appendChild(t);
+    if (l.length > 1) {
+      const z = el("div", "tp-wchoix", "");
+      l.forEach((x) => {
+        const on = !!s && x.id === s.id, k = el("button", "b-small tp-wsuivi" + (on ? " sel" : ""), x.nom);
+        k.type = "button"; k.setAttribute("aria-pressed", on ? "true" : "false");
+        k.onclick = (e) => { e.stopPropagation(); choisirWidget(b.n, x.id); };
+        z.appendChild(k);
+      });
+      w.appendChild(z);
+    }
+    if (vide) { if (d && s) w.appendChild(el("div", "tp-wvide", vide)); return w; }
+    const u = el("ul", "tp-wl", "");
+    dep.forEach((x) => { const li = el("li", "tp-li tp-wli" + (x.supprime ? " tp-supp" : ""), ""); remplirDepart(li, x); u.appendChild(li); });
+    w.appendChild(u);
+    return w;
+  }
+  function widgetCompact(b) {
+    const w = el("button", "tp-w tp-w-compact", ""), s = arretDuWidget(b), dep = departsDe(b, s), t = titres(b), vide = motifVide(s, dep), seule = unique(b);
+    w.type = "button"; w.onclick = () => ouvrir(false);
+    const h = span("tp-wtete"); h.appendChild(span("tp-wnom", t[0])); h.appendChild(span("tp-wsub", (s && perturbe(s) ? "perturbé · " : "") + t[1])); w.appendChild(h);
+    w.setAttribute("aria-label", "Transports, " + t.filter(Boolean).join(" ") + " : " + (vide || dep.slice(0, 3).map((x) => ((x.ligne && x.ligne.court) || "") + (seule ? " " : " vers " + x.direction + " ") + quand(x)).join(", ")));
+    if (vide) { w.appendChild(span("tp-wvide", vide)); return w; }
+    const u = span("tp-wl");
+    dep.forEach((x) => {
+      const li = span("tp-wd" + (x.supprime ? " tp-supp" : ""));
+      li.appendChild(pastille(x.ligne));
+      if (!seule) li.appendChild(span("tp-dir", x.direction || "—"));
+      li.appendChild(span("tp-dm" + (x.supprime ? " tp-rtsup" : ""), x.supprime ? "Supprimé" : minutes(x.dans) || ""));
+      if (x.supprime || x.dans > 0) li.appendChild(heureDepart(x, "tp-h")); // « maintenant » se passe de l'heure
+      u.appendChild(li);
+    });
+    w.appendChild(u);
+    return w;
+  }
+  function choisirWidget(n, id) {
+    if (!n) return;
+    delete choixW[n]; choixW[n] = id;
+    Object.keys(choixW).slice(0, -100).forEach((k) => delete choixW[k]); // widgets retirés depuis longtemps
+    try { localStorage.setItem(CLE_W, JSON.stringify(choixW)); } catch (e) { /* stockage indisponible : choix de la séance */ }
+    APP.render();
+  }
+  // Aperçu du widget compact (Admin) : destination proposée d'office pour un arrêt (celle de son prochain départ), directions servies lues dans le réglage
+  function cible(id) {
+    const s = suiviDe(id) || choixAccueil();
+    if (!s) return {};
+    const x = s.vers ? null : s.departs.filter((y) => y.direction && y.direction.length <= 120)[0];
+    return Object.assign({ suivi: s.id }, x ? { direction: x.direction } : {});
+  }
+  function lireDirections() {
+    if (dirLecture) return;
+    dirLecture = true;
+    APP.api("GET", "/api/transports/reglage", null, (err, r) => {
+      dirLecture = false;
+      if (err || !r || !Array.isArray(r.suivis)) { choixDir = choixDir || {}; APP.render(); return; }
+      choixDir = {};
+      r.suivis.forEach((s) => {
+        const vus = {};
+        (s.choix || []).forEach((x) => { if (!s.lignes.length || s.lignes.indexOf(x.route) >= 0) x.directions.forEach((y) => { if (y && y.length <= 120 && (!s.directions.length || s.directions.indexOf(y) >= 0)) vus[y] = true; }); });
+        choixDir[s.id] = Object.keys(vus).sort((a, c) => a.localeCompare(c, "fr"));
+      });
+      APP.render();
+    });
+  }
+  // -> [directions], ou null tant qu'elles ne sont pas lues
+  const directions = (id) => (choixDir ? choixDir[id] || [] : null);
+  APP.transports = { ouvrir: () => ouvrir(false), reglages: () => ouvrir(true), charger: () => charger(true), pastille, widget, FORMATS, signature, nomWidget, unique, cible, suivis, directions, lireDirections };
   charger(true);
 })();
 // FIN

@@ -11,7 +11,7 @@ export async function toutOff(origine = 'all-off') {
     toutArreter('Tout OFF'); // V1.5 : toutes les animations arretees, sans retour a l'etat de depart
     const etat = await listerEtat();
     if (etat.horsLigne && !etat.liste.some(estOnOff)) throw etat.horsLigne; // aucun appareil : « Hors ligne » comme avant
-    const targets = etat.liste.filter((d) => estOnOff(d) && d.state.on === true); // appareils ON/OFF seulement (CLAUDE.md, estOnOff) ; V2.3 (demande du 27/11) : appareils simules compris
+    const targets = etat.liste.filter((d) => estOnOff(d) && d.state.on === true); // appareils ON/OFF seulement (règle coeur.md, estOnOff) ; V2.3 (demande du 27/11) : appareils simules compris
     // Lumieres : UNE commande par piece (le hub les applique toutes ensemble : ~90 ms mesure).
     const parPiece = new Map();
     // V2.3 : un appareil simule (estReel faux) n'est jamais couvert par la commande native d'une piece : commande a lui

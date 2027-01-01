@@ -486,10 +486,15 @@
   document.addEventListener("fullscreenchange", fsIcons);
   document.addEventListener("webkitfullscreenchange", fsIcons);
   // Etape cam-vignette : hors de l'accueil, les flux en cours passent en vignette (plus d'arret) ; retour a l'accueil : remis dans la colonne
+  // Colonne reduite a l'accueil (colonnes.js) : meme chose, le flux continue en vignette
+  function ranger(name) {
+    var i, ici = name === "cameras" || (name === "home" && !APP.colonnes.reduite("accueil"));
+    for (i = 0; i < cards.length; i++) { if (!ici && cards[i].live) flotter(cards[i]); else if (ici && !cards[i].force) rentrer(cards[i]); } // mise en vignette demandee : gardee a l'accueil
+  }
+  window.addEventListener("colonne", function (e) { if (e.detail === "accueil") ranger(APP.view || "home"); });
   APP.surVue(function (name) {
-    var i;
     visible = name === "home" || name === "cameras"; // étape barre-onglets : vue Caméras (home.js), mêmes cartes
-    for (i = 0; i < cards.length; i++) { if (!visible && cards[i].live) flotter(cards[i]); else if (visible && !cards[i].force) rentrer(cards[i]); } // mise en vignette demandee : gardee a l'accueil
+    ranger(name);
     if (!visible) return;
     if (loaded) relire(); else load();
   }, 40);

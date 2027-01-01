@@ -50,20 +50,22 @@
     const pt = (o, t, z) => cam.p(...V.surMur(P, o.m, t, z)), xy = (q) => q.map((v) => v.toFixed(1)).join(",");
     const g = liste.map((o, i) => {
       if (!type(o)) return null;
-      const k = place(P, o), f = [], fen = o.t !== "porte", pf = o.t === "portefenetre";
+      const k = place(P, o), f = [], fen = o.t !== "porte", pf = o.t === "portefenetre", seuil = (a) => V.svg("path", Object.assign({ class: "vo-seuil" + (fen ? " vo-seuil-f" : ""), d: "M" + xy(pt(o, k.a, 0)) + "L" + xy(pt(o, k.b, 0)) }, a));
       if (cam.fond(o.m)) { // dans l'épaisseur du mur (étape maquette) : embrasure, appui, puis battant ou vitres au fond, coupés au bord de l'ouverture
         const N = V.DEHORS[o.m], R = APP.rayons, E = 0.1, c = 0.06, q3 = (t, z, d) => { const s = V.surMur(P, o.m, t, z); return cam.p(s[0] + N[0] * d, s[1] + N[1] * d, z); }, carre = (a, b, z0, z1, d) => [q3(a, z0, d), q3(b, z0, d), q3(b, z1, d), q3(a, z1, d)], bord = R.direct(carre(k.a, k.b, k.z0, k.z1, 0));
         const pose = (cls, l, a) => { const q = R.commun(R.direct(l), bord); if (q) f.push(V.svg("polygon", Object.assign({ class: cls, points: q.map(xy).join(" ") }, a))); };
         pose("vo-embrasure vo-n", bord); pose("vo-appui vo-n", [q3(k.a, k.z0, 0), q3(k.b, k.z0, 0), q3(k.b, k.z0, E), q3(k.a, k.z0, E)]);
-        if (!fen) { pose("vo-battant vo-n", carre(k.a, k.b, k.z0, k.z1, E)); if (k.b - k.a > 0.4 && k.z1 > 0.6) pose("vo-panneau", carre(k.a + 0.12, k.b - 0.12, 0.15, k.z1 - 0.14, E)); }
+        if (o.ouverte) pose("vo-vitre vo-n", carre(k.a, k.b, k.z0, k.z1, E)); // porte au capteur ouvert (soleil.js) : le dehors
+        else if (!fen) { pose("vo-battant vo-n", carre(k.a, k.b, k.z0, k.z1, E)); if (k.b - k.a > 0.4 && k.z1 > 0.6) pose("vo-panneau", carre(k.a + 0.12, k.b - 0.12, 0.15, k.z1 - 0.14, E)); }
         const n = Math.max(1, Math.round((k.b - k.a) / 0.7)), l = (k.b - k.a) / n;
         for (let j = 0; fen && j < n; j++) {
           const a = k.a + l * j + (j ? c / 2 : c), b = k.a + l * (j + 1) - (j < n - 1 ? c / 2 : c), z0 = k.z0 + c, z1 = k.z1 - c, w = b - a, h = z1 - z0; if (w < 0.02 || h < 0.02) continue;
           pose("vo-vitre vo-n", carre(a, b, z0, z1, E)); pose("vo-reflet", [q3(a + w * 0.15, z1, E), q3(a + w * 0.45, z1, E), q3(a + w * 0.05, z0 + h * 0.35, E), q3(a, z0 + h * 0.35, E), q3(a, z0 + h * 0.6, E)]);
         }
-        if (!fen || pf) { const c2 = pt(o, (pf && n > 1 ? k.a + (k.b - k.a) * Math.ceil(n / 2) / n : k.b) - Math.min(0.12, (k.b - k.a) / 4), Math.min(1, k.z1 / 2)); f.push(V.svg("circle", { class: "vo-poignee vo-n", cx: c2[0].toFixed(1), cy: c2[1].toFixed(1), r: 2.2 })); }
+        if ((!fen || pf) && !o.ouverte) { const c2 = pt(o, (pf && n > 1 ? k.a + (k.b - k.a) * Math.ceil(n / 2) / n : k.b) - Math.min(0.12, (k.b - k.a) / 4), Math.min(1, k.z1 / 2)); f.push(V.svg("circle", { class: "vo-poignee vo-n", cx: c2[0].toFixed(1), cy: c2[1].toFixed(1), r: 2.2 })); }
+        const a = cam.part(o.m); if (a < V.ENTIER) f.splice(0, f.length, V.svg("g", { opacity: a.toFixed(2) }, f.slice()), seuil({ opacity: (1 - a).toFixed(2) })); // mur en fondu (étape murs-fondu) : son seuil le relaie
         if (i === choisi) f.push(V.svg("polygon", { class: "vo-cerne", points: bord.map(xy).join(" ") }));
-      } else f.push(V.svg("path", { class: "vo-seuil" + (fen ? " vo-seuil-f" : ""), d: "M" + xy(pt(o, k.a, 0)) + "L" + xy(pt(o, k.b, 0)) }));
+      } else f.push(seuil());
       return V.svg("g", { class: "vo-ouverture" + (i === choisi ? " vo-choisi" : ""), "data-ouverture": i }, f);
     }).filter(Boolean);
     return V.svg("g", { class: "vo-ouvertures" }, g);

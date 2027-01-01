@@ -64,7 +64,7 @@ html.role-usage #status::after{content:none}
    sans voile ni carte ; flèche en tête, titre à côté ; marges de l'encoche comme une vue */
 .hb-scrim.hb-ecran{position:static;flex:1;min-height:0;min-width:0;z-index:auto;display:flex;align-items:stretch;justify-content:stretch;background:none}
 .hb-ecran ~ .view{display:none}
-.hb-scrim.hb-ecran > .hb-panel{flex:1;width:auto;max-width:none;height:auto;max-height:none;min-height:0;min-width:0;border:0;border-radius:0;background:transparent;box-shadow:none;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.hb-scrim.hb-ecran > .hb-panel{flex:1;width:auto;max-width:none;height:auto;max-height:none;min-height:0;min-width:0;border:0;border-radius:0;background:transparent;box-shadow:none;padding:0 env(safe-area-inset-right) 0 var(--encoche-g)}
 .hb-ecran .hb-head{justify-content:flex-start;gap:12px;padding:12px 12px 6px}
 .hb-ecran .hb-titre{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Étape bouton-retour : flèche seule, une par écran, à gauche du titre */

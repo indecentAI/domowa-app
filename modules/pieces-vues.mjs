@@ -1,4 +1,4 @@
-// @zone pieces | Vue personnalisée des pièces (V2.3 étape pieces-vues-donnees ; V2.4 étape piece-tuiles : tuiles de la pièce) : donnees/pieces-vues.json {v: 1, pieces: {pieceId: {blocs: [{id, element?, cap?, panneau?, x?, y?, l?, h?} | {widget: 'meteo', format, x?, y?, l?, h?}]}}} (tuiles de la vue d'une pièce, de tout équipement, de la pièce ou non : sa tuile, son panneau de commande (panneau: true) ou une capacité seule ; commun à tous les appareils ; sans secret) ; GET /api/pieces-vues (Usage), POST /api/pieces-vues {piece, blocs} (Admin ; blocs vides = entrée retirée) ; oublierVue (pièce supprimée) et deplacerVue (pièce locale créée dans le hub) pour modules/pieces-gestion.mjs ; analyser et valider purs (essais banc/unitaires/pieces-vues.test.mjs).
+// @zone pieces | Vue personnalisée des pièces (V2.3 étape pieces-vues-donnees ; V2.4 étape piece-tuiles : tuiles de la pièce) : donnees/pieces-vues.json {v: 1, pieces: {pieceId: {blocs: [{id, element?, cap?, panneau?, x?, y?, l?, h?} | {widget: 'meteo' | 'transports', format, x?, y?, l?, h?}]}}} (tuiles de la vue d'une pièce, de tout équipement, de la pièce ou non : sa tuile, son panneau de commande (panneau: true) ou une capacité seule ; commun à tous les appareils ; sans secret) ; GET /api/pieces-vues (Usage), POST /api/pieces-vues {piece, blocs} (Admin ; blocs vides = entrée retirée) ; oublierVue (pièce supprimée) et deplacerVue (pièce locale créée dans le hub) pour modules/pieces-gestion.mjs ; analyser et valider purs (essais banc/unitaires/pieces-vues.test.mjs).
 import { HttpError } from '../core/http.mjs';
 import { log, lireStrict, signalerIllisible, ecrireJson } from '../core/outils.mjs';
 import { ID_RE } from '../core/modele.mjs';
@@ -17,6 +17,8 @@ export const CORPS_VUES = 16384;
 export const EQ_RE = /^[a-z0-9_-]{1,40}:[A-Za-z0-9_.:-]{1,160}$/;
 const CAP_RE = /^[a-z_]{1,40}$/;
 const elementValide = (s) => typeof s === 'string' && s.length >= 1 && s.length <= 200 && !/[\u0000-\u001f\u007f]/.test(s);
+export const DIRECTION_MAX = 120;
+const directionValide = (s) => elementValide(s) && s.length <= DIRECTION_MAX;
 const pieceValide = (p) => typeof p === 'string' && ID_RE.test(p) && p !== '__proto__';
 const objet = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 export const vide = () => ({ v: 1, pieces: {} });
@@ -26,7 +28,7 @@ export const ILLISIBLE = 'Widgets des pièces illisibles sur le serveur (pieces-
 // ou privée (localisation, GPS) : jamais en tuile (règle « Données sensibles ») ; panneau avec une capacité : invalide. Bloc d'un autre genre (widget à venir : horloge…) : null ici.
 // Étape meteo-widget (demande du 17/12 : « 3 différents : 1 complet, 1 compact, et 1 très compact ») : widget sans équipement {widget: 'meteo', format} (WIDGETS ;
 // lu par meteo() de modules/meteo.mjs, rien de plus côté serveur) ; ignoré (perdu s'il réécrit le fichier) par une version précédente.
-export const WIDGETS = Object.freeze({ meteo: Object.freeze(['complet', 'compact', 'compact-heures', 'tres-compact']) });
+export const WIDGETS = Object.freeze({ meteo: Object.freeze(['complet', 'compact', 'compact-heures', 'tres-compact']), transports: Object.freeze(['complet', 'compact']) });
 function bloc(b) {
   if (objet(b) && b.widget !== undefined) {
     const f = Object.prototype.hasOwnProperty.call(WIDGETS, b.widget) ? WIDGETS[b.widget] : null;
@@ -37,8 +39,13 @@ function bloc(b) {
     // choix: true = ville à choisir (jamais avec lieu) ; ni lieu ni choix = lieu principal (widgets d'avant)
     const n = b.n === undefined ? null : typeof b.n === 'string' && /^w[a-z0-9]{3,11}$/.test(b.n) ? b.n : false;
     const choix = b.choix === undefined ? null : b.choix === true && b.widget === 'meteo' && !lieu ? true : false;
-    return f && f.includes(b.format) && lieu !== false && n !== false && choix !== false && b.id === undefined && b.cap === undefined && b.element === undefined && b.panneau === undefined
-      ? { widget: b.widget, format: b.format, ...(n ? { n } : {}), ...(lieu ? { lieu } : {}), ...(choix ? { choix } : {}) } : null;
+    // Widgets « Transports » (demande du 01/01) : compact = arrêt suivi (suivi, ID_SUIVI de modules/transports.mjs) et sa direction (absente : toutes, ou l'arrivée de l'itinéraire) ; complet : ni l'un ni
+    // l'autre (arrêt choisi sur chaque écran) ; suivi retiré depuis : le client le dit
+    const compact = b.widget === 'transports' && b.format === 'compact';
+    const suivi = compact ? (typeof b.suivi === 'string' && /^s[0-9a-f]{8}$/.test(b.suivi) ? b.suivi : false) : b.suivi === undefined ? null : false;
+    const direction = b.direction === undefined ? null : compact && directionValide(b.direction) ? b.direction : false;
+    return f && f.includes(b.format) && lieu !== false && n !== false && choix !== false && suivi !== false && direction !== false && b.id === undefined && b.cap === undefined && b.element === undefined && b.panneau === undefined
+      ? { widget: b.widget, format: b.format, ...(n ? { n } : {}), ...(lieu ? { lieu } : {}), ...(choix ? { choix } : {}), ...(suivi ? { suivi } : {}), ...(direction ? { direction } : {}) } : null;
   }
   if (!objet(b) || typeof b.id !== 'string' || !EQ_RE.test(b.id)) return null;
   const aCap = b.cap !== undefined && b.cap !== null, aEl = b.element !== undefined && b.element !== null, aPan = b.panneau !== undefined && b.panneau !== null && b.panneau !== false;
@@ -99,7 +106,7 @@ export function valider(corps) {
   if (corps.blocs.length > MAX_BLOCS) throw new HttpError(400, MAX_BLOCS + ' widgets au plus par pièce.');
   const vu = new Set(), l = [];
   for (const x of corps.blocs) {
-    if (objet(x)) for (const k of Object.keys(x)) if (!['id', 'element', 'cap', 'panneau', 'widget', 'format', 'lieu', 'n', 'choix'].concat(PLACE).includes(k)) throw new HttpError(400, 'Widget invalide.');
+    if (objet(x)) for (const k of Object.keys(x)) if (!['id', 'element', 'cap', 'panneau', 'widget', 'format', 'lieu', 'n', 'choix', 'suivi', 'direction'].concat(PLACE).includes(k)) throw new HttpError(400, 'Widget invalide.');
     if (objet(x) && typeof x.cap === 'string' && (secrete(x.cap) || privee(x.cap))) throw new HttpError(400, 'Cette capacité ne peut pas devenir un widget (donnée sensible).');
     const b = bloc(x);
     if (!b) throw new HttpError(400, 'Widget invalide.');

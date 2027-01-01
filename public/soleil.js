@@ -1,4 +1,4 @@
-// @zone plan | Lumière du jour des pièces en 3D (étape maquette, demandes du 30/12) : soleil lu sur le serveur (modules/soleil.mjs) tant qu'une pièce est ouverte, lumière qui entre par les fenêtres (rayons.js), et boussole : orientation de chaque pièce (mode Organiser, Admin).
+// @zone plan | Lumière du jour des pièces en 3D (étape maquette, demandes du 30/12) : soleil lu sur le serveur (modules/soleil.mjs) tant qu'une pièce est ouverte, lumière qui entre par les fenêtres et les portes connectées ouvertes (rayons.js), et boussole : orientation de chaque pièce (mode Organiser, Admin).
 // APP.nords {pièce: direction, en degrés, à laquelle fait face le mur 0 vu de l'intérieur} : pieces-volume.json, lu et relu avec les dimensions (plan.js).
 (function () {
   "use strict";
@@ -20,16 +20,19 @@
     if (oui && !timer) { lire(); timer = setInterval(function () { if (!document.hidden) lire(); }, PAS); }
     if (!oui && timer) { clearInterval(timer); timer = null; }
   }
-  // Part cachée par un store posé contre une fenêtre : stores [{x, y (m), part: 0-1}]
-  function part(P, o, stores) {
-    const k = APP.baies.place(P, o), N = V.DEHORS[o.m], n = V.longueur(P, o.m); let p = 0;
-    stores.forEach((s) => { const t = o.m % 2 ? s.y : s.x, loin = N[0] ? (N[0] > 0 ? P.l - s.x : s.x) : N[1] > 0 ? P.p - s.y : s.y; if (n && loin < 0.4 && t > k.a - 0.1 && t < k.b + 0.1) p = Math.max(p, s.part); });
-    return Math.round(p * 20) / 20;
+  // Appareil s {x, y (m)} posé contre une ouverture, à marge (m) près de ses bords
+  function contre(P, o, s, marge) {
+    const k = APP.baies.place(P, o), N = V.DEHORS[o.m], t = o.m % 2 ? s.y : s.x, loin = N[0] ? (N[0] > 0 ? P.l - s.x : s.x) : N[1] > 0 ? P.p - s.y : s.y;
+    return loin < 0.4 && t > k.a - marge && t < k.b + marge;
   }
-  /** Lumière du jour d'une pièce ouverte -> objet de rayons.js, ou null (nuit, sans fenêtre, soleil pas encore lu) ; gardée tant que le ciel, la pièce, ses meubles et ses stores ne changent pas */
-  function rais(room, P, ouvertures, meubles, stores) {
+  // Part cachée par un store posé contre une fenêtre : stores [{x, y (m), part: 0-1}]
+  const part = (P, o, stores) => Math.round(stores.reduce((p, s) => (contre(P, o, s, 0.1) ? Math.max(p, s.part) : p), 0) * 20) / 20;
+  /** Ouvertures de la pièce, chaque porte marquée ouverte si un capteur ouvert est posé contre elle : capteurs [{x, y (m)}] */
+  const ouvertes = (P, ouvertures, capteurs) => (capteurs.length ? ouvertures.map((o) => (o.t === "porte" && capteurs.some((s) => contre(P, o, s, 0.3)) ? Object.assign({}, o, { ouverte: true }) : o)) : ouvertures);
+  /** Lumière du jour d'une pièce ouverte -> objet de rayons.js, ou null (nuit, sans fenêtre ni porte ouverte, soleil pas encore lu) ; passages : portes connectées ouvertes (APP.formes.passage) ; gardée tant que le ciel, la pièce, ses meubles, ses stores et ses portes ne changent pas */
+  function rais(room, P, ouvertures, meubles, stores, passages) {
     if (!ciel || !ciel.jour) return null;
-    const nord = nordDe(room), l = ouvertures.filter((o) => o.t !== "porte" && APP.baies.type(o)).map((o) => Object.assign({}, o, { store: part(P, o, stores) })), cle = JSON.stringify([P, ciel, nord, l, meubles]);
+    const nord = nordDe(room), l = ouvertures.filter((o) => (o.t !== "porte" || o.ouverte) && APP.baies.type(o)).map((o) => Object.assign({}, o, { store: part(P, o, stores) })).concat(passages || []), cle = JSON.stringify([P, ciel, nord, l, meubles]);
     if (garde.cle !== cle) garde = { cle, rais: l.length ? APP.rayons.creer(P, ciel, nord, l, APP.mobilier.boites(P, meubles)) : null };
     return garde.rais;
   }
@@ -86,6 +89,6 @@
     c.body.appendChild(el("p", "so-aide", "Tournez le cadran jusqu'à ce que N soit du côté du nord de votre pièce."));
     c.body.appendChild(b); pied.appendChild(dit); pied.appendChild(r); c.body.appendChild(pied); c.body.appendChild(note); cadran();
   }
-  APP.soleil = { suivre, rais, part, dessus, jour: () => !!ciel && ciel.jour, ouvrir, brancher: function (fn) { change = fn; } };
+  APP.soleil = { suivre, rais, part, ouvertes, dessus, jour: () => !!ciel && ciel.jour, ouvrir, brancher: function (fn) { change = fn; } };
 })();
 // FIN

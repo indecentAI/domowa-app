@@ -49,7 +49,7 @@
 .fo-liste .hidden{display:none}
 /* À plat : pleins */
 .fo-cr{fill:var(--fo-creme)}
-.fo-nr{fill:var(--fo-encre)}
+.fo-nr,.fo-de{fill:var(--fo-encre)} /* de : dehors, vu par une porte ouverte ; clair le jour (plan.css) */
 .fo-mt{fill:var(--fo-metal)}
 .fo-gt{fill:var(--fo-gris)}
 .fo-ob{fill:var(--fo-objectif)}

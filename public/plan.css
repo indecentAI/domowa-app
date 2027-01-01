@@ -111,7 +111,7 @@ body.busy .tiles{pointer-events:none}
 .vo-appui{--p:60%}
 .vo-battant{--p:40%}
 .vo-vitre{--p:18%}
-.vo-jour .vo-vitre,.vo-jour .fo-vi{fill:var(--vo-jour);fill-opacity:var(--vo-jour-vitre)}
+.vo-jour .vo-vitre,.vo-jour .fo-vi,.vo-jour .fo-de{fill:var(--vo-jour);fill-opacity:var(--vo-jour-vitre)}
 .vo-reflet{fill:var(--vo-teinte);fill-opacity:.1}
 .vo-panneau{fill:none;stroke:color-mix(in srgb,var(--vo-teinte) 29%,var(--vo-fond));stroke-width:1}
 .vo-poignee{--p:60%}
@@ -137,8 +137,8 @@ body.busy .tiles{pointer-events:none}
 .so-pied{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 .so-pied .b-small{margin:0}
 .hb-panel.vr-panel{width:420px}
-.vr-plateau{height:min(190px,34vh);display:flex;align-items:center;justify-content:center;overflow:hidden;perspective:600px}
-.vr-plateau svg{flex:none;width:250px;height:250px;transform:rotateX(58deg)}
+.vr-plateau{height:min(190px,56vh - 125px);display:flex;align-items:center;justify-content:center;overflow:hidden;perspective:600px}
+.vr-plateau svg{flex:none;width:min(250px,70vh - 113px);height:min(250px,70vh - 113px);transform:rotateX(58deg)}
 .vr-tour{transform-box:view-box;transform-origin:center}
 .vr-reglage{display:flex;align-items:center;font-size:14px;color:var(--muted)}
 #voDegrades{position:absolute;width:0;height:0;overflow:hidden}
@@ -230,7 +230,7 @@ body.busy .tiles{pointer-events:none}
 /* V1.6 : smartphone (classe tel) : liste des appareils (plan.js, listeTel) : une ligne de 56 px par appareil (type, nom, état, interrupteur à droite) ;
    barre de sélection repliée (Plan, ou Tout sélectionner, Aucune, Régler, Terminer en mode sélection). */
 .tel #viewLights{flex-direction:column;padding:0}
-.tel .left{margin:0;padding:12px calc(12px + env(safe-area-inset-right)) 16px calc(12px + env(safe-area-inset-left))}
+.tel .left{margin:0;padding:12px calc(12px + env(safe-area-inset-right)) 16px calc(12px + var(--encoche-g))}
 .tel .selbar{margin-bottom:10px}
 .tl-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-content:start;gap:8px} /* étape piece-entete : liste aussi sur la tablette, en colonnes */
 .tl-app{display:flex;align-items:stretch;min-height:60px;border-radius:var(--r-tuile);background:var(--carte-fond);border:1px solid var(--carte-bord);box-shadow:var(--carte-ombre)}

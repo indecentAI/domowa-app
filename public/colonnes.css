@@ -1,0 +1,37 @@
+/* @zone telephone */
+/* colonnes.css : tiroir de la colonne de droite (colonnes.js, préfixe co-) : languette de 44 x 96 px, dessin de 14 px collé au bord de la colonne, ou au bord de l'écran si elle est réduite (classes col-<cle> de <html>).
+   Elle tient dans la marge entre les deux colonnes : jamais sur une commande. Paysage seulement ; en portrait tout est empilé. */
+.co-languette{display:none}
+@media (orientation:landscape){
+ .co-languette{align-items:center;justify-content:flex-end;flex:none;box-sizing:border-box;width:44px;height:96px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--texte-60);z-index:3}
+ .co-languette span{display:flex;align-items:center;justify-content:center;width:14px;height:72px;border-radius:var(--r-etiquette) 0 0 var(--r-etiquette);background:var(--surface-16)}
+ .co-languette.co-ferme svg{transform:scaleX(-1)}
+ /* Pièce : en volume ou en 2D, toujours ; en liste, seulement avec des widgets. Cachée quand le panneau de commande prend la place de la colonne (il a sa croix) */
+ #viewLights{position:relative}
+ #viewLights:is(.pv-cote,.pl-regle,:has(.pl-cadre.pl-vol)):not(.q-ouvert) .co-languette{display:flex;position:absolute;top:calc(50% - 48px);right:386px}
+ .col-piece #viewLights:not(.pl-regle) .co-languette,.col-organiser #viewLights.pl-regle .co-languette{right:0!important}
+ .col-piece #viewLights:not(.pl-regle) .pv-zone,.col-piece .pl-hors.pl-cote,.col-organiser #viewLights.pl-regle .pl-volet{display:none}
+ .col-piece .left.pl-avec-hors .pl-cadre.pl-vol,.col-piece .left.pl-avec-hors .pl-tete{margin-right:0}
+}
+/* Accueil et Appareils : deux colonnes sur la tablette en paysage seulement (mêmes conditions que colonnes.js) */
+@media (orientation:landscape) and (min-width:821px){
+ .tab #viewHome:not(.hcam-seules):not(.horg):not(.hcam-masq):has(.hcams:not(.hidden):not(.hcam-vide)) .co-languette{display:flex;align-self:center}
+ .tab.col-accueil #viewHome:not(.hcam-seules):not(.horg) .hcams{display:none}
+ .tab #viewEquip{position:relative;gap:34px}
+ .tab #viewEquip .co-languette{display:flex;position:absolute;top:calc(50% - 48px);right:376px}
+ .tab.col-appareils #viewEquip:has(.eq-detail:not(.ouvert)){padding-right:34px}
+ .tab.col-appareils .eq-detail:not(.ouvert){display:none}
+ .tab.col-appareils #viewEquip .eq-detail:not(.ouvert) ~ .co-languette{right:0}
+ .tab.col-appareils .eq-detail.ouvert .eq-fermer{display:inline-flex}
+}
+@media (orientation:landscape) and (min-width:821px) and (max-height:640px){
+ .tab #viewEquip .co-languette{right:370px}
+}
+/* Smartphone en paysage : la marge droite de la pièce fait la largeur de la languette, colonne ouverte ou non (mesurer de plan.js en tient compte : même pièce avec ou sans volet) ; colonne réduite : languette dans la bande de l'encoche, sous la caméra */
+@media (orientation:landscape){
+ .tel #viewLights:is(.pv-cote,.pl-regle,:has(.pl-cadre.pl-vol)):not(.q-ouvert) .left{padding-right:max(44px,12px + env(safe-area-inset-right))}
+ .tel #viewLights:is(.pv-cote,.pl-regle,:has(.pl-cadre.pl-vol)):not(.q-ouvert) .co-languette{top:auto;bottom:20px;right:min(46%,420px)}
+ .tel #viewLights.pl-regle:not(.q-ouvert) .co-languette{right:calc(46% - 11px)}
+ .tel #viewLights .co-languette{width:max(44px,12px + env(safe-area-inset-right))}
+}
+/* FIN */

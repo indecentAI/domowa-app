@@ -189,6 +189,7 @@
         let change = [!APP.memeValeur(d.volumes, APP.volumes), ME.charger(d), PL.charger(d)].some(Boolean);
         if (d.nords && !APP.memeValeur(d.nords, APP.nords)) { APP.nords = d.nords; change = true; } // orientation (soleil.js)
         if (d.vitesses && !APP.memeValeur(d.vitesses, APP.vitesses)) { APP.vitesses = d.vitesses; change = true; } // vitesse de rotation (presentoir.js, vitesse.js)
+        if (d.attentes) APP.attentes = d.attentes; // secondes avant de repartir
         APP.volumes = d.volumes; if (d.defaut) DEFAUT = d.defaut; if (d.bornes) BORNES = d.bornes; if (change) APP.render();
       }
       if (!err && d && d.lisible === false && !motifVu) { motifVu = true; APP.banner(String(d.motif || "Dimensions et meubles des pièces illisibles sur le serveur."), "warn"); } // V2.3 étape donnees-durables : une fois par chargement
@@ -251,7 +252,9 @@
     if (planL && !portrait && vue.classList.contains("q-ouvert")) planL += vue.clientWidth - planV; // panneau ouvert, rail réduit ou rendu (étape barre-laterale) : la pièce prend la largeur gagnée
     planV = vue.clientWidth;
     if (!vue.classList.contains("q-ouvert") || !planL) { const r = cadre.getBoundingClientRect(); if (r.width) { planL = r.width + (parseFloat(getComputedStyle(cadre).marginRight) || 0); planH = r.height + (portrait && HORS.offsetHeight ? HORS.offsetHeight + 10 : 0); } } // place prise par la carte « Hors de la pièce » : rendue (la pièce ne bouge pas)
-    let w = portrait || vue.classList.contains("pv-cote") || vue.classList.contains("pl-regle") ? planL : planL - (APP.tel ? planL * 0.46 : 374), h = portrait ? Math.min(planH, w * 1.02) : planH;
+    // Colonne réduite (colonnes.js) : toute la largeur à la pièce, moins le panneau dès qu'une sélection l'ouvre ; ouverte : elle a déjà sa place, ou la place est gardée à droite
+    const regle = vue.classList.contains("pl-regle"), entiere = APP.colonnes.reduite(regle ? "organiser" : "piece") ? regle || ![APP.sel, APP.selEq].some((s) => Object.values(s || {}).some(Boolean)) : regle || vue.classList.contains("pv-cote");
+    let w = portrait || entiere ? planL : planL - (APP.tel ? planL * 0.46 + 15 : 374), h = portrait ? Math.min(planH, w * 1.02) : planH;
     if (portrait) { cadre.style.height = Math.round(h) + "px"; cadre.style.flex = "none"; }
     const f = Math.sqrt(Math.max(1, n * ECART * ECART * 1.5 / (w * h * 0.5)));
     return { w: Math.round(w * f), h: Math.floor(h * f) };
@@ -328,9 +331,10 @@
     // trait du pied : de la forme, ou du bas de sa valeur affichée, jusqu'au sol ; un modèle 3D n'en a que s'il flotte, si on l'a écarté de sa place, ou en mode Organiser s'il n'est pas au sol
     const fils = F.filter((f) => !f.f3 || f.g.flotte || Math.hypot(f.d[0], f.d[1]) > 8 || (S.org && f.g.b[2] > 0.05)).map((f) => { const i = F.indexOf(f), a = cam.p(f.q.x, f.q.y, 0), b = pts[i], u = bas[i] > b[1] ? Math.min(1, (bas[i] - b[1]) / Math.max(1, a[1] - b[1])) : 0; return { id: f.id, x: f.q.x, y: f.q.y, z: f.q.z, bout: [b[0] + (a[0] - b[0]) * u, b[1] + (a[1] - b[1]) * u], sel: choisi(f.id), couvert: bas[i] > b[1] && a[1] > b[1] && a[1] < bas[i] + 2 }; });
     const autres = F.filter((f) => f.f3).map((f, i) => ({ b: f.g.b, noeud: noeud3d(f, i), id: "foa" + i }));
-    // lumière du jour (étape maquette) : par les fenêtres, moins ce que cachent les stores posés devant ; vue 3D seulement
-    const vol = !est2d(S.room), rais = vol ? APP.soleil.rais(S.room, S.P, S.ouvertures, S.meubles, F.filter((f) => f.m.type === "store" && typeof f.e.pos === "number" && !f.e.nul).map((f) => ({ x: f.q.x, y: f.q.y, part: f.e.pos }))) : null;
-    const meubles = APP.mobilier.dessiner(S.P, cam, S.meubles, S.org ? ME.choisi("m") : null, autres, halos, rais).concat(autres.filter((a) => a.couvert).map((a) => VOL.svg("use", { href: "#" + a.id, class: "fo-fantome" }))), murs = APP.baies.dessiner(S.P, cam, S.ouvertures, S.org ? ME.choisi("o") : null);
+    // lumière du jour (étape maquette) : par les fenêtres, moins ce que cachent les stores posés devant, et par les portes connectées ouvertes (étape portes-lumiere : modèle de porte, ou capteur seul posé contre une porte dessinée) ; vue 3D seulement
+    const vol = !est2d(S.room), baies = vol ? APP.soleil.ouvertes(S.P, S.ouvertures, F.filter((f) => f.m.type === "ouverture" && f.m.cle === "contact" && f.e.on).map((f) => f.q)) : S.ouvertures;
+    const passages = F.filter((f) => vol && f.m.passage).map((f) => FO.passage(S.P, f.m, FO.placer(S.P, cam, f.m, f.q, S.K), f.e)).filter(Boolean), rais = vol ? APP.soleil.rais(S.room, S.P, baies, S.meubles, F.filter((f) => f.m.type === "store" && typeof f.e.pos === "number" && !f.e.nul).map((f) => ({ x: f.q.x, y: f.q.y, part: f.e.pos })), passages) : null;
+    const meubles = APP.mobilier.dessiner(S.P, cam, S.meubles, S.org ? ME.choisi("m") : null, autres, halos, rais).concat(autres.filter((a) => a.couvert).map((a) => VOL.svg("use", { href: "#" + a.id, class: "fo-fantome" }))), murs = APP.baies.dessiner(S.P, cam, baies, S.org ? ME.choisi("o") : null);
     if (S.org) ME.placer(S);
     const vieux = box.querySelector(".vo-svg"), svg = VOL.dessin(S.P, cam, { dans: vieux, halos, murs, meubles, cotes: S.org, fils, sol: vol, rais, jour: vol && APP.soleil.jour(), emprises: vol ? APP.mobilier.emprises(S.P, S.meubles) : null });
     if (!vieux) box.prepend(svg);
@@ -570,6 +574,7 @@
 
   PR.brancher({
     montre: function () { return !!scene && scene.room === APP.room && !scene.org && !est2d(scene.room) && !rotation && !$("viewLights").classList.contains("hidden"); },
+    dedans: function (e) { return $("tiles").contains(e); },
     poser: vueDirecte, revenir: ZO.revenir,
     tourne: function (oui) { $("tiles").classList.toggle("tourne", oui); }
   });
@@ -614,7 +619,7 @@
     if (liste || !volume) org = false;
     if (orienter && (liste || !volume || deux)) majOrienter(false);
     $("plOrienter").style.display = deux ? "none" : ""; // 2D : toujours vue de dessus, seulement tournée
-    box.className = "tiles " + (volume ? "abs vol" + (deux ? " plat" : "") : "flow") + (org ? " org" : "") + (orienter ? " oriente" : "");
+    box.className = "tiles " + (volume ? "abs vol" + (deux ? " plat" : "") + (box.classList.contains("tourne") ? " tourne" : "") : "flow") + (org ? " org" : "") + (orienter ? " oriente" : "");
     $("orgBtn").innerHTML = org ? ICON_OK : ICON_CRAYON;
     $("orgBtn").classList.toggle("sel", !!org);
     $("orgBtn").title = org ? "Terminer" : "Organiser le plan";
@@ -814,7 +819,7 @@
   }
   Object.keys(CHAMPS).forEach((k) => { $(CHAMPS[k]).onchange = envoyerDims; APP.mesures.champ(CHAMPS[k], () => BORNES[k]); });
   $("orgBtn").onclick = function () {
-    APP.organize = !APP.organize;
+    APP.organize = !APP.organize; PR.touchee();
     if (APP.organize) APP.selVider(); // le panneau de commande laisse sa place aux réglages
     APP.banner("", "");
     APP.render();

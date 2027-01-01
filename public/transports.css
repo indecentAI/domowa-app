@@ -35,6 +35,29 @@
 .tp-pied{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
 .tp-attr{font-size:12px;color:var(--muted)}
 .tp-regler{min-height:44px;margin:0}
+/* Widgets d'une pièce (pieces-tuiles.js : complet 4 × 4, compact 2 × 2) : dessin d'une tuile. Autant de rangs de départs que la hauteur en tient, les suivants dans
+   des rangs de hauteur nulle (jamais un départ coupé en deux) */
+.tp-w{box-sizing:border-box;width:100%;height:100%;margin:0;overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:8px 12px;border-radius:var(--r-tuile);background:var(--carte-fond);box-shadow:var(--carte-ombre);border:1px solid transparent;color:var(--text);text-align:left;font:inherit;cursor:pointer}
+.tp-w-compact{gap:4px;padding:8px 10px}
+.tp-wtete{flex:none;display:flex;flex-direction:column;justify-content:center;min-width:0;width:100%;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+button.tp-wtete{min-height:44px}
+.tp-wnom,.tp-wsub{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-wnom{font-size:16px;font-weight:600;line-height:1.25}
+.tp-wsub,.tp-wvide{font-size:13px;color:var(--muted)}
+.tp-w-compact .tp-wsub{font-size:12px}
+.tp-wvide{display:block}
+.tp-wchoix{flex:none;display:flex;gap:6px}
+.tp-wsuivi{flex:1 1 0;min-width:0;min-height:44px;margin:0;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.tp-wsuivi.sel{color:var(--succes-59);border-color:var(--succes-59)}
+.tp-wl{list-style:none;margin:0;padding:0;flex:1 1 0;min-height:0;display:grid;grid-template:repeat(auto-fill,30px)/minmax(0,1fr);grid-auto-rows:0;overflow:hidden}
+.tp-w-compact .tp-wl{grid-template-rows:repeat(auto-fill,28px)}
+.tp-wli,.tp-wd{min-height:0;overflow:hidden}
+.tp-wli{font-size:14px}
+/* nom de ligne long dans un widget étroit : l'heure passe sur une seconde ligne, masquée, plutôt que d'être coupée */
+.tp-wd{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:8px 6px;padding-top:2px;font-size:15px}
+.tp-wd .tp-rtsup{font-size:12px}
+.tp-wd .tp-dir{flex:1;font-size:14px}
+.tp-wd .tp-h{margin-left:auto}
 /* Réglage */
 .tp-reg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 .tp-col{display:flex;flex-direction:column;gap:6px;min-width:0}
