@@ -197,11 +197,11 @@
   }
 
   // ---------- pièce en volume (étape piece-volume, demande du 28/12) ----------
-  const VOL = APP.volume, ME = APP.meublesEdition, PL = APP.placement, FO = APP.formes, FC = APP.formesChoix, PR = APP.presentoir, ZO = APP.planZoom, ECART = 50; // px au moins entre deux formes hors du mode Organiser (cible de 44 px)
+  const VOL = APP.volume, ME = APP.meublesEdition, PL = APP.placement, FO = APP.formes, FC = APP.formesChoix, PR = APP.presentoir, ZO = APP.planZoom, SE = APP.planSeule, ECART = 50; // px au moins entre deux formes hors du mode Organiser (cible de 44 px)
   let DEFAUT = { l: 5, p: 4, h: 2.5 }, BORNES = { l: [1, 20], p: [1, 20], h: [1.8, 6] };
   const dimsDe = (room) => (Object.prototype.hasOwnProperty.call(APP.volumes, room) ? APP.volumes[room] : DEFAUT);
   // Vue de chaque pièce [azimut, élévation], et 1 en plus si elle s'affiche en 2D (étape vue-2d, demande du 29/12 : pièce surchargée) ; propre à cet appareil (localStorage « vues-pieces »)
-  let vues = {}, orienter = false, rotation = 0;
+  let vues = {}, rotation = 0;
   try { vues = JSON.parse(localStorage.getItem("vues-pieces")) || {}; } catch (e) { vues = {}; }
   if (typeof vues !== "object" || Array.isArray(vues)) vues = {};
   const vueDe = (room) => VOL.normer(Object.prototype.hasOwnProperty.call(vues, room) ? vues[room] : null);
@@ -246,11 +246,13 @@
   // Panneau de commande ouvert ou non, la pièce ne bouge pas : place mesurée panneau fermé, largeur calculée panneau ouvert (paysage : moins le panneau, sauf s'il glisse à la place des
   // widgets) ; trop d'appareils pour cette place : la pièce grandit et l'on fait défiler son cadre (#plCadre). Portrait : pas plus haute que large.
   function hauteurAuto(x) { const P = dimsDe(APP.room), q = places(APP.room, elements(APP.room).filter((e) => !PL.hors(APP.room, e.id)))[x.id]; return FO.hauteur(P, modeleDe(x), q ? APP.mobilier.support(P, ME.de(APP.room).meubles, q.x, q.y) : null); }
-  let planL = 0, planH = 0, planV = 0, scene = null; // planV : largeur de la vue à cette mesure
+  let planL = 0, planH = 0, planV = 0, planG = 0, scene = null; // planV : largeur de la vue à cette mesure ; planG : hauteur prise aux boutons effacés
   function mesurer(n) {
     const portrait = window.matchMedia("(orientation: portrait)").matches, vue = $("viewLights"), cadre = $("plCadre");
     if (planL && !portrait && vue.classList.contains("q-ouvert")) planL += vue.clientWidth - planV; // panneau ouvert, rail réduit ou rendu (étape barre-laterale) : la pièce prend la largeur gagnée
     planV = vue.clientWidth;
+    if (!portrait && vue.classList.contains("q-ouvert")) planH += SE.gain() - planG; // de même en hauteur, boutons de la pièce effacés ou rendus (plan-seule.js) ; portrait : sa largeur la limite
+    planG = SE.gain();
     if (!vue.classList.contains("q-ouvert") || !planL) { const r = cadre.getBoundingClientRect(); if (r.width) { planL = r.width + (parseFloat(getComputedStyle(cadre).marginRight) || 0); planH = r.height + (portrait && HORS.offsetHeight ? HORS.offsetHeight + 10 : 0); } } // place prise par la carte « Hors de la pièce » : rendue (la pièce ne bouge pas)
     // Colonne réduite (colonnes.js) : toute la largeur à la pièce, moins le panneau dès qu'une sélection l'ouvre ; ouverte : elle a déjà sa place, ou la place est gardée à droite
     const regle = vue.classList.contains("pl-regle"), entiere = APP.colonnes.reduite(regle ? "organiser" : "piece") ? regle || ![APP.sel, APP.selEq].some((s) => Object.values(s || {}).some(Boolean)) : regle || vue.classList.contains("pv-cote");
@@ -260,17 +262,22 @@
     return { w: Math.round(w * f), h: Math.floor(h * f) };
   }
   function rendreVolume(box, v, org) {
+    SE.poser();
     const t = mesurer(v.length), P = dimsDe(APP.room), pl = places(APP.room, v);
     box.style.width = t.w + "px"; box.style.height = t.h + "px";
     scene = { room: APP.room, P, org, w: t.w, h: t.h, cam: null, K: FO.reference(P, t.w, t.h), formes: v.map((x) => ({ x, id: x.id, el: tile(x), q: pl[x.id], m: modeleDe(x), e: FC.etat(x, familleVolume(x)) })) };
     Object.assign(scene, ME.de(APP.room)); FO.degrades(); VOL.degrades(); // meubles, ouvertures
     if (org) ME.prises(box, scene); // avant les formes : une forme se touche toujours avant un meuble
-    scene.formes.forEach((f) => { if (org) attachDrag(f.el, f); box.appendChild(f.el); });
+    const TEXTES = [".bname", ".bpiece"];
+    scene.formes.forEach((f) => { TEXTES.forEach((c) => { const e = montres.has(f.id + c) ? null : f.el.querySelector(c); if (e) { e.style.visibility = "hidden"; e.style.opacity = 0; } }); if (org) attachDrag(f.el, f); box.appendChild(f.el); });
     // tailles des textes mesurées une fois : la vue tourne ensuite sans aucune mesure
     const zone = document.createRange();
-    scene.formes.forEach((f) => { f.textes = [".bname", ".bpiece"].map((c) => { const e = f.el.querySelector(c); if (!e) return null; zone.selectNodeContents(e); const r = zone.getBoundingClientRect(); return { e, w: r.width, h: r.height, nom: c === ".bname" }; }).filter(Boolean); });
+    scene.formes.forEach((f) => { f.textes = TEXTES.map((c) => { const e = f.el.querySelector(c); if (!e) return null; zone.selectNodeContents(e); const r = zone.getBoundingClientRect(); return { e, w: r.width, h: r.height, nom: c === ".bname", cle: f.id + c }; }).filter(Boolean); });
     poser();
   }
+  // Étape angle-libre (demande du 01/01 : « ils apparaissent puis disparaissent aussitôt ») : textes affichés au dernier dessin. Un rendu recrée les formes : un texte caché l'est dès sa création (avant toute mesure), sinon le fondu de la
+  // pièce qui tourne (plan.css) le montrait entier puis l'effaçait, à chaque lecture
+  const montres = new Set();
   const choisi = (id) => !!(APP.sel[id] || APP.selEq[id] || choisie === id);
   // Bouton T (étape textes, demande du 01/01) : noms et valeurs des appareils affichés (d'office) ou masqués dans toutes les pièces, sur cet appareil (localStorage « plan-textes ») ; masqués, ceux d'un appareil choisi restent
   let textes = true;
@@ -324,6 +331,7 @@
         y = nom ? p[1] - F[i].t[1] - 3 - t.h : p[1] + F[i].t[1] + 1, r = [g, y, g + t.w, y + t.h];
       const cache = !dits(F[i]).length || !(nom && choisi(F[i].id)) && (y < 0 || y + t.h > S.h || rond.some((k, j) => j !== i && touche(r, k)) || poses.some((k) => touche(r, k)));
       t.e.style.visibility = cache ? "hidden" : ""; t.e.style.opacity = cache ? 0 : ""; t.e.style.transform = "translateX(" + (g + t.w / 2 - p[0]).toFixed(1) + "px)";
+      if (cache) montres.delete(t.cle); else montres.add(t.cle);
       if (!cache) { poses.push(r); if (!nom) bas[i] = y + t.h + 2; }
     }));
     const halos = F.map((f) => { const l = FC.lumiere(f.x, f.m, f.e); return l && { x: f.q.x, y: f.q.y, z: f.q.z, couleur: l.couleur, force: l.force, id: f.id }; }).filter(Boolean);
@@ -399,12 +407,12 @@
   // Appareil et meuble (étape meubles) : un seul choisi à la fois ; appareil choisi, meuble touché : c'est la destination de l'appareil
   APP.planOublier = function () { choisie = null; };
   // Étape modeles-cuisine (demande du 29/12) : un seul endroit décide de ce que le doigt prend (plan-doigt.js) : glissé, l'élément choisi s'il est dessous, sinon le premier ; appui : le premier, encore un appui au même endroit : celui qu'il cache
-  let dernier = null; // dernier appui {x, y}
+  let dernier = null, pris = false; // dernier appui {x, y} ; élément pris par ce doigt : la pièce ne tourne pas
   $("tiles").addEventListener("pointerdown", function (e) {
     const S = scene; if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
-    surForme = false; if (!S || !S.org || !$("tiles").classList.contains("org")) return;
+    surForme = pris = false; if (!S || !S.org || !$("tiles").classList.contains("org")) return;
     const r = $("tiles").getBoundingClientRect(), D = APP.doigt, x = e.clientX, y = e.clientY, encore = !!dernier && Math.hypot(x - dernier.x, y - dernier.y) <= 24;
-    const t = D.suite(D.ordre(D.formes(S, x - r.left, y - r.top), ME.sous(x, y)), choisie ? { s: "f", k: choisie } : ME.courant(), encore), q = t.glisse || (!orienter && ME.pres(x, y) ? ME.courant() : null); // rien sous le doigt : l'élément choisi, s'il est tout près
+    const t = D.suite(D.ordre(D.formes(S, x - r.left, y - r.top), ME.sous(x, y)), choisie ? { s: "f", k: choisie } : ME.courant(), encore), q = t.glisse || (ME.pres(x, y) ? ME.courant() : null); // rien sous le doigt : l'élément choisi, s'il est tout près
     surForme = !t.ici; dernier = null;
     const appui = function () {
       if (t.ici) return; // destination de l'élément choisi : l'appui (click) l'y pose
@@ -412,7 +420,7 @@
       if (t.appui) { if (t.appui.s === "f") choisie = t.appui.k; else ME.choisir(t.appui.s, t.appui.k); }
       APP.render();
     };
-    if (q) { ZO.laisser(); tenir(e); }
+    if (q) { pris = true; ZO.laisser(); tenir(e); }
     if (q) { if (q.s === "f") saisir(S.formes.filter((f) => f.id === q.k)[0], e, appui); else ME.saisir(e, q.s, q.k, appui); }
   });
   // Étape deplacer (demande du 31/12) : élément pris, la page ne défile plus jusqu'au lever du doigt. touch-action ne suffit pas sur les dessins SVG : le navigateur prenait le geste pour un défilement et
@@ -523,21 +531,10 @@
   }
   HORS.addEventListener("click", function (e) { if (!APP.organize || !choisie || PL.hors(APP.room, choisie) || !$("tiles").classList.contains("org") || (e.target.closest && e.target.closest(".bub"))) return; sortir(choisie); APP.render(); });
 
-  // Vue de la pièce (demande du 28/12) : « Orienter » (cube) : le doigt glissé sur la pièce la fait tourner et l'incline, un appui choisit toujours une forme ; « Tourner » : un quart de tour.
-  // Vue gardée par pièce sur cet appareil ; aucun rôle exigé (affichage seul). Quitté : même bouton, autre pièce, liste.
+  // Vue de la pièce en 3D (étape angle-libre, demande du 01/01) : un doigt glissé la tourne et l'incline à tout moment, sans bouton ; un appui choisit toujours une forme ; « Tourner » : un quart de tour, ou 5° par
+  // flèche du clavier. Mode Organiser : glissé sur un élément, c'est lui qui bouge. Aucun rôle exigé (affichage seul).
   let vueBougee = false;
   function vueDirecte() { if (scene && scene.room === APP.room && $("tiles").classList.contains("vol")) poser(); }
-  function majOrienter(actif) {
-    orienter = actif;
-    $("plOrienter").classList.toggle("sel", orienter); $("plOrienter").setAttribute("aria-pressed", orienter ? "true" : "false");
-    $("tiles").classList.toggle("oriente", orienter);
-  }
-  $("plOrienter").onclick = function () { majOrienter(!orienter); APP.render(); };
-  $("plOrienter").onkeydown = function (e) {
-    const d = { ArrowLeft: [5, 0], ArrowRight: [-5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key], v = vueCourante(APP.room);
-    if (!orienter || !d) return;
-    e.preventDefault(); changerVue(APP.room, [v[0] + d[0], v[1] + d[1]], true); vueDirecte();
-  };
   $("plTextes").onclick = function () { textes = !textes; try { localStorage.setItem("plan-textes", textes ? "1" : "0"); } catch (e) { /* stockage indisponible : gardé jusqu'au rechargement */ } majTextes(); vueDirecte(); };
   majTextes();
   $("plTourner").onclick = function () {
@@ -549,22 +546,31 @@
       rotation = fini ? 0 : requestAnimationFrame(pas);
     })();
   };
+  $("plTourner").onkeydown = function (e) {
+    const d = { ArrowLeft: [5, 0], ArrowRight: [-5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key], v = vueCourante(APP.room);
+    if (!d || est2d(APP.room)) return;
+    e.preventDefault(); changerVue(APP.room, [v[0] + d[0], v[1] + d[1]], true); vueDirecte();
+  };
   (function () {
     const box = $("tiles"); let g = null, image = 0;
     box.addEventListener("pointerdown", function (e) {
+      if (!e.isPrimary) return; // second doigt : zoom (plan-zoom.js)
+      if (g) terminer(); // lever du doigt précédent jamais reçu
       vueBougee = false;
-      if (!orienter || g || !box.classList.contains("vol") || (e.pointerType === "mouse" && e.button !== 0) || (APP.organize && e.target.closest(".bub," + ME.SEL))) return;
-      g = { id: e.pointerId, x: e.clientX, y: e.clientY, v: vueCourante(APP.room), room: APP.room };
+      if (pris || !box.classList.contains("vol") || est2d(APP.room) || (e.pointerType === "mouse" && e.button !== 0)) return;
+      g = { id: e.pointerId, x: e.clientX, y: e.clientY, v: vueCourante(APP.room), room: APP.room, org: APP.organize };
     });
     box.addEventListener("pointermove", function (e) {
       if (!g || g.id !== e.pointerId) return;
+      if (!vueBougee && g.org !== APP.organize) { g = null; return; } // appui long : mode Organiser ouvert sous ce doigt
       const dx = e.clientX - g.x, dy = e.clientY - g.y;
       if (!vueBougee && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
       if (!vueBougee) { vueBougee = true; APP.dragging = true; try { box.setPointerCapture(e.pointerId); } catch (x) { /* pointeur déjà levé */ } }
       changerVue(g.room, [g.v[0] - dx * 0.4, g.v[1] + dy * 0.3], false);
       if (!image) image = requestAnimationFrame(function () { image = 0; vueDirecte(); });
     });
-    function fin(e) { if (!g || g.id !== e.pointerId) return; if (vueBougee) { APP.dragging = false; changerVue(g.room, vueCourante(g.room), true); } g = null; }
+    function terminer() { if (vueBougee) { APP.dragging = false; changerVue(g.room, vueCourante(g.room), true); } g = null; }
+    function fin(e) { if (g && g.id === e.pointerId) terminer(); }
     box.addEventListener("pointerup", fin); box.addEventListener("pointercancel", fin);
   })();
 
@@ -575,15 +581,20 @@
   PR.brancher({
     montre: function () { return !!scene && scene.room === APP.room && !scene.org && !est2d(scene.room) && !rotation && !$("viewLights").classList.contains("hidden"); },
     dedans: function (e) { return $("tiles").contains(e); },
-    poser: vueDirecte, revenir: ZO.revenir,
-    tourne: function (oui) { $("tiles").classList.toggle("tourne", oui); }
+    poser: vueDirecte,
+    tourne: function (oui) { $("tiles").classList.toggle("tourne", oui); },
+    masquer: SE.masquer, toucher: SE.toucher
   });
-  // Zoom à deux doigts (plan-zoom.js, demande du 01/01) ; en « Orienter », un doigt oriente toujours ; le présentoir, en repartant, revient à la pièce entière comme à l'angle de départ
+  SE.brancher({ box: $("tiles"), cadre: $("plCadre"), repere: function () {
+    const S = scene; if (!S || !S.cam) return null;
+    const r = $("tiles").getBoundingClientRect(), c = S.cam.p(S.P.l / 2, S.P.p / 2, 0);
+    return { x: r.left + c[0], y: r.top + c[1], k: S.cam.k, gauche: r.left, haut: r.top };
+  } });
+  // Zoom à deux doigts (plan-zoom.js, demande du 01/01) ; agrandie, un doigt la déplace en 2D, la tourne en 3D
   ZO.brancher({
     box: $("tiles"), cadre: $("plCadre"), poser: vueDirecte,
     sert: function () { return !!scene && scene.room === APP.room && $("tiles").classList.contains("vol"); },
-    seul: function () { return !orienter; },
-    change: function () { if (!est2d(APP.room)) PR.changer(APP.room, vueCourante(APP.room)); }
+    seul: function () { return est2d(APP.room); }
   });
 
   // Sélection quittée en changeant de pièce, de catégorie ou de vue (le panneau suit la sélection)
@@ -607,7 +618,7 @@
   function renderTiles0() {
     var box = $("tiles"); box.replaceChildren(); box.style.height = ""; box.style.width = ""; $("plCadre").style.height = ""; $("plCadre").style.flex = ""; $("plCadre").classList.remove("pl-vol"); scene = null;
     var ici = APP.view + "|" + APP.room + "|" + (APP.cat || "");
-    if (ici !== lieu) { if (lieu) APP.selVider(); lieu = ici; PR.ouvrir(); ZO.remettre(); if (orienter) majOrienter(false); }
+    if (ici !== lieu) { if (lieu) APP.selVider(); lieu = ici; PR.ouvrir(); ZO.remettre(); SE.remettre(); }
     suivre(pieceAffichee());
     var flow = (APP.room === "all" || !!APP.cat), v = elements(APP.room), i, bb, org = APP.organize && !flow;
     // Étape piece-entete (demande du 10/12) : ligne du haut flèche de retour, « Widgets » (pieces-tuiles.js), affichage 3D | 2D | Liste (segments, tablette
@@ -617,9 +628,8 @@
     var piece = !flow, liste = flow ? !!APP.tel : !APP.telPlan, volume = piece && APP.room !== "none";
     const deux = volume && est2d(APP.room);
     if (liste || !volume) org = false;
-    if (orienter && (liste || !volume || deux)) majOrienter(false);
-    $("plOrienter").style.display = deux ? "none" : ""; // 2D : toujours vue de dessus, seulement tournée
-    box.className = "tiles " + (volume ? "abs vol" + (deux ? " plat" : "") + (box.classList.contains("tourne") ? " tourne" : "") : "flow") + (org ? " org" : "") + (orienter ? " oriente" : "");
+    if (org || liste || !volume || deux || !PR.vue(APP.room)) SE.remettre();
+    box.className = "tiles " + (volume ? "abs vol" + (deux ? " plat" : "") + (box.classList.contains("tourne") ? " tourne" : "") : "flow") + (org ? " org" : "");
     $("orgBtn").innerHTML = org ? ICON_OK : ICON_CRAYON;
     $("orgBtn").classList.toggle("sel", !!org);
     $("orgBtn").title = org ? "Terminer" : "Organiser le plan";
@@ -828,13 +838,13 @@
   (function () {
     var box = $("tiles"), t = null, x0 = 0, y0 = 0, fait = false;
     function stop() { clearTimeout(t); t = null; }
-    function vide(e) { return !APP.organize && APP.admin() && box.classList.contains("vol") && !box.classList.contains("org") && !orienter && !(e.target.closest && e.target.closest(".bub")); }
+    function vide(e) { return !APP.organize && APP.admin() && box.classList.contains("vol") && !box.classList.contains("org") && !(e.target.closest && e.target.closest(".bub")); }
     box.addEventListener("pointerdown", function (e) {
       fait = false; stop(); if (!vide(e) || (e.button && e.button !== 0)) return;
       x0 = e.clientX; y0 = e.clientY;
       t = setTimeout(function () { t = null; fait = true; if (!APP.organize) $("orgBtn").onclick(); }, 600);
     });
-    box.addEventListener("pointermove", function (e) { if (t && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) stop(); });
+    box.addEventListener("pointermove", function (e) { if (t && (vueBougee || Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) stop(); });
     box.addEventListener("pointerup", stop); box.addEventListener("pointercancel", stop); box.addEventListener("pointerleave", stop);
     box.addEventListener("contextmenu", function (e) { if (fait || vide(e)) e.preventDefault(); });
     box.addEventListener("click", function (e) { if (fait) { fait = false; e.stopPropagation(); e.preventDefault(); } }, true);

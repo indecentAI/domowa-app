@@ -2,7 +2,7 @@
 Tailles en tokens estimes (octets / 3,3). R = routes (sans le prefixe /api), E = expose, I = importe ((dyn) : import() a l'appel), L = reperes nom@ligne (fichiers de plus de 20 Ko : Read avec offset et limit).
 Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones demandees.
 
-## socle (~64.4k tok)
+## socle (~64.3k tok)
 - config.mjs 156 : Constantes LOCAL_HOST, LOCAL_PORT (8080 ; DOMOWA_PORT_LOCAL : autre port de l'ecoute locale... E: LOCAL_HOST LOCAL_PORT
 - core/alertes.mjs 1.5k : Alertes importantes (étape notifications) : registre des sources... E: ATTENTE_MAX creerAlertes declarerAlertes signalerAlertes attendreAlertes I: outils.mjs
 - core/file.mjs 2.0k : File d'ecritures commune (qualite 2026-11-12, socle de la proposition P2)... E: creerFile
@@ -17,7 +17,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/base.css 4.2k : variables, polices, page figée, boutons génériques, bandeau, vues. Charger en premier.
 - public/commandes.js 255 : Réglage de lampes et prises : APP.applyLights(ids, st, msgOk, fin) (POST /api/lights/apply... E: APP.applyLights
 - public/entete.css 1.5k : en-tête (portrait ; règles du téléphone, communes depuis la V2.3 étape onglets-tablette), boutons ronds...
-- public/index.html 5.3k : Structure de la page (header (portrait seulement depuis la V2.3 étape onglets-tablette)...
+- public/index.html 5.2k : Structure de la page (header (portrait seulement depuis la V2.3 étape onglets-tablette)...
 - public/menu.js 3.7k : Menu lateral et navigation : navModel (pieces, dont celles sans appareil ON/OFF, categories... E: APP.nav
 - public/mouvement.js 1.3k : Mouvement (étapes mouvement et lumiere-murs, règle « Mouvement » de .claude/rules/ui-style.md)... E: APP.mouvement
 - public/navigation.js 2.9k : Navigation commune aux deux versions (V1.6) : menu « ⋯ » de l'en-tête... E: APP.affichage APP.theme APP.fermerDessus APP.vuePrecedente APP.tel
@@ -155,7 +155,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/panneau.css 3.5k : colonne droite (panneau de réglage, préfixe q-). Construit par panel.js.
 - public/reglages.js 7.4k : Reglages d'une lumiere (prefixe q-, panneau.css), composant partage (V1.5) : APP.reglages(opts) -> {root... E: APP.reglages APP.reglagesRetirer L: clamp@25 svgEl@26 stepBtn@31 renderAll@40 exitDel@41 addCustom@42 delCustom@48 loadCustom@56
 
-## plan (~95.4k tok)
+## plan (~96.7k tok)
 - modules/formes.mjs 958 : Modeles 3D choisis pour les appareils (vue d'une piece en volume) : formes-3d.json {v: 1... R: GET /formes ; POST /formes E: FORME_RE FORMES_MAX analyserFormes routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs plan.mjs
 - modules/plan.mjs 6.0k : Plan des pieces (layout.json {piece: {appareil: {x, y, r?}}}, positions 0-100 %)... R: GET /layout /volumes ; POST /layout /volumes /meubles /ouvertures /plan-appareils E: EQ_RE MAX_POSITIONS CORPS_LAYOUT nettoyer lireLayout placer VOLUME_BORNES VOLUME_DEFAUT dimensions depuisRapport MEUBLES_MAX MEUBLE_BORNES lireMeuble OUVERTURES_MAX OUVERTURE_BORNES lireOuverture HAUTEUR_BORNES nettoyerPlacements routes I: ../core/http.mjs ../core/outils.mjs ../core/modele.mjs
 - modules/soleil.mjs 748 : Soleil à l'instant présent (étape maquette, demande du 30/12... R: GET /soleil E: positionSoleil lire routes I: meteo.mjs
@@ -169,10 +169,11 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/ouvertures.js 2.5k : Portes et fenêtres de la pièce en volume (étapes ouvertures et porte-fenetre, demandes des 28 et 29/12)... E: APP.baies
 - public/placements.js 1.4k : Placement d'un appareil dans la pièce en volume (étape placer, demandes des 28 et 29/12)... E: APP.placement
 - public/plan-doigt.js 920 : Ce que le doigt touche dans la pièce en mode Organiser (étape modeles-cuisine, demande du 29/12... E: APP.doigt
-- public/plan-zoom.js 1.9k : Zoom à deux doigts dans une pièce (étape zoom-piece, demande du 01/01), en 3D et en 2D... E: APP.planZoom
-- public/plan.css 7.2k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
-- public/plan.js 22.3k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), piece en volume (volume.js... E: APP.planEquip APP.planRelire APP.piecesAutresEquip APP.selEqIds APP.selEquipements APP.selVider APP.envoyerPlan APP.relirePlan APP.eclairage APP.planOublier APP.selEq APP.layout APP.organize APP.memeValeur APP.telPlan L: visible@4 renderRooms@10 lireEquip@31 pieceAffichee@38 relireLave@44 suivre@45 ecouter@53 famille@62 dansPiece@64 autresDe@66 independantsDe@71 elements@86 cleGenre@94 nomDe@95 etatEq@97 tile@103 tileEq@133 tileInd@153 trier@177 loadLayout@180 dimsDe@202 vueDe@207 est2d@208 vueCourante@210 vueAffichee@211 changerVue@212 garderVue@213 familleVolume@224 modeleDe@229 hauteurEn@231 places@234 hauteurAuto@248 mesurer@250 rendreVolume@262 choisi@274 dits@278 majTextes@279 situer@281 dessiner3d@289 noeud3d@293 suivreLumiere@301 poser@309 suivreForme@350 viser@358 saveRoom@367 enregistrerPlaces@376 auClavier@382 tenir@420 verifierChoix@435 attachDrag@437 saisir@444 dansHors@468 sortir@469 rentrer@471 rangerVolet@480 deplacer@486 rendreHors@493 puceHors@504 vueDirecte@529 majOrienter@530 renderTiles@595 renderTiles0@607 etatTel@673 ligneTel@678 ligneEq@718 ligneInd@749 listeTel@761 majBarre@768 choisirVue@788 remplirDims@803 envoyerDims@804
-- public/presentoir.js 2.3k : Présentoir (étape presentoir, demande du 30/12) : une pièce affichée en 3D tourne lentement sur elle-même... E: APP.presentoir APP.vitesses
+- public/plan-seule.js 1.1k : Pièce seule à l'écran (étape piece-seule, demande du 01/01) : pendant que la pièce en 3D tourne... E: APP.planSeule
+- public/plan-zoom.js 1.7k : Zoom à deux doigts dans une pièce (étape zoom-piece, demande du 01/01), en 3D et en 2D... E: APP.planZoom
+- public/plan.css 7.5k : colonne gauche, barre de sélection, plan des pièces, bulles, mode Organiser.
+- public/plan.js 22.6k : Vue Lumieres, colonne gauche : puces de pieces, bulles (tile), piece en volume (volume.js... E: APP.planEquip APP.planRelire APP.piecesAutresEquip APP.selEqIds APP.selEquipements APP.selVider APP.envoyerPlan APP.relirePlan APP.eclairage APP.planOublier APP.selEq APP.layout APP.organize APP.memeValeur APP.telPlan L: visible@4 renderRooms@10 lireEquip@31 pieceAffichee@38 relireLave@44 suivre@45 ecouter@53 famille@62 dansPiece@64 autresDe@66 independantsDe@71 elements@86 cleGenre@94 nomDe@95 etatEq@97 tile@103 tileEq@133 tileInd@153 trier@177 loadLayout@180 dimsDe@202 vueDe@207 est2d@208 vueCourante@210 vueAffichee@211 changerVue@212 garderVue@213 familleVolume@224 modeleDe@229 hauteurEn@231 places@234 hauteurAuto@248 mesurer@250 rendreVolume@264 choisi@281 dits@285 majTextes@286 situer@288 dessiner3d@296 noeud3d@300 suivreLumiere@308 poser@316 suivreForme@358 viser@366 saveRoom@375 enregistrerPlaces@384 auClavier@390 tenir@428 verifierChoix@443 attachDrag@445 saisir@452 dansHors@476 sortir@477 rentrer@479 rangerVolet@488 deplacer@494 rendreHors@501 puceHors@512 vueDirecte@537 renderTiles@606 renderTiles0@618 etatTel@683 ligneTel@688 ligneEq@728 ligneInd@759 listeTel@771 majBarre@778 choisirVue@798 remplirDims@813 envoyerDims@814
+- public/presentoir.js 2.2k : Présentoir (étape presentoir, demande du 30/12) : une pièce affichée en 3D tourne lentement sur elle-même... E: APP.presentoir APP.vitesses
 - public/rayons.js 2.2k : Lumière du jour dans la pièce en volume (étape maquette, demandes du 30/12)... E: APP.rayons
 - public/soleil.js 2.9k : Lumière du jour des pièces en 3D (étape maquette, demandes du 30/12) : soleil lu sur le serveur... E: APP.soleil APP.nords
 - public/vitesse.js 1.5k : Rotation d'une pièce en 3D (étapes vitesse et rotation-touche, demandes du 01/01)... E: APP.vitesse
@@ -301,7 +302,7 @@ Un paquet = CLAUDE.md + regles de zone + INDEX.md + fichiers de la ou des zones 
 - public/serveur.js 11.1k : Fenêtre « Serveur » (V2.4 étape serveur-etat, préfixe sv-, cadre hb- de hubs.css, serveur.css... E: APP.serveur L: fermer@30 armer@31 ouvrir@32 lire@39 virg@47 taille@48 duree@53 ligne@60 bouton@61 colEtat@63 colActions@85 redemarrer@119 suivre@127 rendre@149 lireSauv@176 quand@179 sauvegarder@183 supprimer@191 restaurer@199 rendreSauv@209 reinitialiser@260 rendreUsine@270 lireJourn@297 copier@300 rendreJourn@309 lireSources@351 regler@354 pas@362 rendreSources@370 ecranVoulu@410 garderEcran@411 lacherEcran@415 lireDem@420 inter@423 blocInter@430 rendreDem@436 poids@464 lireCache@465 viderCache@468 rendreCache@477
 - scripts/sauvegardes.mjs 3.7k : Sauvegardes des donnees (V2.4 etape serveur-sauvegardes) : liste des archives de sauvegardes/... E: LISTE NOM_RE lister MANUELLE etiquetteDe lireEtiquettes normEtiquette etiquetteParDefaut jourLocal noterEtiquette supprimer chemin controler COPIE restaurer GARDES CONNEXIONS resteAEffacer reinitialiser I: ../core/outils.mjs
 
-## guide (~46.6k tok)
+## guide (~46.7k tok)
 - public/guide-textes.js 37.7k : Textes du guide (étapes guide-socle, guide-clair ; règle « Guide » de .claude/rules/guide.md)... E: APP.GUIDE_TEXTES
 - public/guide.css 1.4k : guide de l'application (étape guide-socle, guide.js, préfixe gd-) : écran ou fenêtre du guide (recherche...
 - public/guide.js 7.6k : Guide de l'application (étape guide-socle ; règle « Guide » de .claude/rules/guide.md)... E: APP.guide L: sansAccent@15 racine@16 normaliser@17 corps@21 indexer@23 ecart@33 proches@46 variantes@55 chercher@64 copier@88 commande@97 trouver@107 marquer@113 remplir@124 visible@125 depuisHubs@140 pret@149 charger@159 trouverId@181 rubriques@182 chapitres@183 nomChap@184 tel@189 accordeon@192 fermer@195 etat@196 aller@198 bouton@199 morceaux@200 entree@205 sansResultat@214 rendreZone@222 construire@277 ecran@304 ouvrir@305 point@313 poser@321 aide@327 rubriqueDe@363 echec@370

@@ -38,10 +38,10 @@
     pied.appendChild(dit); pied.appendChild(office); body.appendChild(pied); body.appendChild(l);
     return { curseur: s, dit, office, envoi: null };
   }
-  /** Fenêtre « Vitesse de rotation » : angle (azimut de la vue 2D, degrés), départ du plateau */
+  /** Fenêtre « Animation de la pièce » : angle (azimut de la vue 2D, degrés), départ du plateau */
   function ouvrir(room, P, ouvertures, meubles, angle) {
     if (fen || !APP.admin()) return;
-    const c = APP.cadre({ id: "vrFenetre", panneau: "vr-panel", titre: "Vitesse de rotation", fermer: fermer }), plateau = el("div", "vr-plateau");
+    const c = APP.cadre({ id: "vrFenetre", panneau: "vr-panel", titre: "Animation de la pièce", fermer: fermer }), plateau = el("div", "vr-plateau");
     if (APP.guide) c.ics.insertBefore(APP.guide.point("piece-vitesse"), c.ics.firstChild);
     plateau.innerHTML = '<svg viewBox="0 0 200 200" aria-hidden="true"><circle class="so-fond" cx="100" cy="100" r="97"/><g class="vr-tour"><g transform="translate(100 100) rotate(' + Math.round(angle) + ')">' + APP.soleil.dessus(P, ouvertures, meubles, 80) + "</g></g></svg>";
     c.body.appendChild(plateau);

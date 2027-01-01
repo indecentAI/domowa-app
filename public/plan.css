@@ -33,7 +33,7 @@ body.busy .tiles{pointer-events:none}
 .pl-cadre{display:contents}
 .pl-cadre.pl-vol{display:block;flex:1 1 auto;min-height:240px;overflow:auto;-webkit-overflow-scrolling:touch}
 .left.pv-sous .pl-cadre.pl-vol{min-height:max(240px,58%)}
-.tiles.vol{display:block;position:relative;overflow:clip;touch-action:pan-x pan-y} /* la page y défile à un doigt, ne zoome pas ; clip : une forme hors du cadre (pièce agrandie) ne le fait jamais défiler au clavier */
+.tiles.vol{display:block;position:relative;overflow:clip;touch-action:pan-x pan-y} /* 2D : la page y défile à un doigt, ne zoome pas ; clip : une forme hors du cadre (pièce agrandie) ne le fait jamais défiler au clavier */
 .tiles.vol .bub{position:absolute;display:block;width:96px;height:0;margin:0 0 0 -48px}
 .tiles.vol .bubble{position:absolute;left:27px;top:-21px;background:var(--card)}
 .tiles.vol .bname,.tiles.vol .bpiece{position:absolute;left:0;right:0;margin:0;text-align:center;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;pointer-events:none}
@@ -187,8 +187,8 @@ body.busy .tiles{pointer-events:none}
 .pl-hors .bpiece{grid-area:2/2;align-self:start;margin:2px 0 0;font-size:13px}
 .pl-hors.pl-edit .bub{cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
 .pl-hors .bub.drag{position:relative;z-index:200}
-.tiles.vol.zoome{touch-action:none;border-radius:var(--r-carte-int)} /* agrandie : un doigt la déplace */
-.tiles.oriente{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.tiles.vol:not(.plat){touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none} /* 3D : un doigt la tourne (étape angle-libre) */
+.tiles.vol.zoome{touch-action:none;border-radius:var(--r-carte-int)} /* agrandie, en 2D aussi : la page ne défile pas dessous */
 .tiles.org .bub{cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
 .bub.drag{opacity:.9}
 .bub.choisie .bubble{border-color:var(--sel);box-shadow:var(--sel-anneau)}
@@ -197,10 +197,17 @@ body.busy .tiles{pointer-events:none}
 .bub.on .bfill{opacity:var(--o,.85)}
 #rooms{display:none}
 .selcount{font-size:13px;color:var(--muted)}
-/* V2.4 étape plan-liste : titre « Plan » au-dessus du plan, petits ronds au bout de la ligne, à droite : Orienter, Tourner (étape piece-volume), crayon (Organiser ; coche en mode Organiser) */
+/* V2.4 étape plan-liste : titre « Plan » au-dessus du plan, petits ronds au bout de la ligne, à droite : Tourner (étape piece-volume), crayon (Organiser ; coche en mode Organiser) */
 /* ronds posés sur le coin libre de la pièce, sans prendre de hauteur */
 .pl-tete{position:relative;z-index:5;flex:none;display:flex;align-items:flex-start;justify-content:flex-end;gap:14px;height:0;margin:0 4px}
 .pl-tete .pl-crayon{margin-top:4px}
+/* étape piece-seule (plan-seule.js) : la pièce en 3D tourne : ligne du haut et ronds effacés, leur place (--gain) à la pièce ; rendus au toucher, par-dessus elle, exactement où ils étaient */
+.left>.selbar,.left>.pl-tete{transition:opacity var(--t-ecran),visibility var(--t-ecran)}
+.left.pl-seule>.selbar{position:relative;z-index:5;margin-bottom:calc(10px - var(--gain))}
+.left.pl-seule>.pl-tete{top:var(--gain)}
+.left.pl-seule .pl-cadre.pl-vol{isolation:isolate} /* formes et noms toujours sous ces boutons */
+.left.pl-seule:not(.pl-rendue)>.selbar,.left.pl-seule:not(.pl-rendue)>.pl-tete{opacity:0;visibility:hidden}
+.pl-glisse .pl-cadre.pl-vol{overflow:hidden} /* pièce qui change de taille : sans barre de défilement d'un instant */
 .left:has(.zoome) .pl-tete .pl-crayon{background:var(--surface-16)} /* pièce agrandie : ses boutons peuvent être devant une fenêtre ou un meuble clair */
 .pl-ic{display:none}
 /* ligne du haut étroite (smartphone, tablette panneau ouvert) : « Widgets » et « Tout sélectionner » en icônes, toujours une seule ligne */
