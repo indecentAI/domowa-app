@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 3.2.5
+
+- Pendant que la pièce en 3D tourne, l'en-tête des widgets s'efface aussi. Un appui long sur un widget change sa ville, son arrêt ou sa destination. Un appui juste après un geste rapide compte toujours ; « + » puis OFF laisse la lampe OFF. Historique : dates entières. (02/01/2027)
+
 ## 3.2.4
 
 - La pièce en 3D se tourne au doigt à tout moment et repart de l'angle et du zoom où elle a été laissée. Pendant qu'elle tourne, ses boutons et son nom s'effacent ; un toucher les rend. Les noms ne clignotent plus quand « T » est décoché. (01/01/2027)
@@ -20,5 +24,4 @@
 - Pièce en 3D : une seule teinte, le soleil entre par les fenêtres selon l'heure et la boussole de la pièce ; la pièce tourne lentement, un appui l'arrête. Tout éclairage ON, guirlande comprise, éclaire les murs.
 - Correction : meubles, dimensions et places d'une pièce ne sont plus effacés par un écran ouvert depuis longtemps.
 - Accueil : une pièce sans appareil n'a plus de carte ; elle reste dans l'écran Pièces. Ajout d'un appareil : choix de sa pièce. Thèmes clairs plus nets. Écran Plus sur deux colonnes.
-- Appareils : température mesurée dans la fiche d'un chauffage, un bouton par mode d'alarme, état du garage en toutes lettres, recherche dans « Tous ».
-- Application Android : « Changer de serveur » se trouve dans Plus › Réglages › Serveur.
+- Appareils : température mesurée dans la fiche d'un chauffage, un bouton par mode d'alarme, état du garage en toutes lettres, recherche dans « Tous ». Application Android : « Changer de serveur » se trouve dans Plus › Réglages › Serveur.
