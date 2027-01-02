@@ -420,17 +420,9 @@
       if (t.appui) { if (t.appui.s === "f") choisie = t.appui.k; else ME.choisir(t.appui.s, t.appui.k); }
       APP.render();
     };
-    if (q) { pris = true; ZO.laisser(); tenir(e); }
+    if (q) { pris = true; ZO.laisser(); APP.tenir(e); } // étape deplacer : en 2D, touch-action ne suffit pas sur les dessins SVG : le navigateur prenait le geste pour un défilement et l'annulait (pointercancel)
     if (q) { if (q.s === "f") saisir(S.formes.filter((f) => f.id === q.k)[0], e, appui); else ME.saisir(e, q.s, q.k, appui); }
   });
-  // Étape deplacer (demande du 31/12) : élément pris, la page ne défile plus jusqu'au lever du doigt. touch-action ne suffit pas sur les dessins SVG : le navigateur prenait le geste pour un défilement et
-  // l'annulait (pointercancel) après quelques pixels. Posé sur le point touché : même retiré de la page pendant le geste (porte redessinée), il reçoit seul les évènements tactiles
-  function tenir(e) {
-    if (e.pointerType === "mouse") return;
-    const n = e.target, bloquer = (ev) => { if (ev.cancelable) ev.preventDefault(); };
-    n.addEventListener("touchmove", bloquer, { passive: false });
-    ["touchend", "touchcancel"].forEach((t) => { n.addEventListener(t, () => { n.removeEventListener("touchmove", bloquer); }, { once: true }); });
-  }
   $("tiles").addEventListener("click", function (e) {
     if (surForme || vueBougee || ME.glisse() || !APP.organize || !scene || !$("tiles").classList.contains("org")) return;
     const r = $("tiles").getBoundingClientRect(), f = scene.formes.filter((x) => x.id === choisie)[0];
@@ -605,14 +597,14 @@
   let remis = null;
   function renderTiles() {
     var cadre = $("plCadre"), col = cadre.parentNode, ici0 = APP.view + "|" + APP.room + "|" + (APP.cat || "");
-    var foyer = document.activeElement, prise = foyer && foyer.getAttribute("data-prise"), bulle = APP.organize && foyer && foyer.closest ? foyer.closest("#tiles .bub[data-place]") : null; // meuble ou forme au clavier : le focus revient à sa prise ou à sa forme, reconstruite (flèches, relecture)
+    var foyer = document.activeElement, prise = foyer && foyer.getAttribute("data-prise"), bulle = APP.organize && foyer && foyer.closest ? foyer.closest("#tiles .bub[data-place], #plHors .bub") : null; // carte « Hors de la pièce » comprise ; meuble ou forme au clavier : le focus revient à sa prise ou à sa forme, reconstruite (flèches, relecture)
     // Forme, meuble ou vue tenus au doigt : la pièce n'est jamais reconstruite sous le doigt (une lecture arrivée pendant le geste le faisait perdre) ; redessinée ensuite
     if ((APP.dragging || ZO.tenu()) && defile.ici === ici0) { clearTimeout(remis); remis = setTimeout(APP.render, 500); return; }
     var garde = defile.ici === ici0 ? { cx: cadre.scrollLeft, cy: cadre.scrollTop, col: col.scrollTop } : null;
     renderTiles0();
     defile.ici = ici0;
     if (prise) { foyer = $("tiles").querySelector('[data-prise="' + prise + '"]'); if (foyer) foyer.focus({ preventScroll: true }); }
-    if (bulle) { foyer = $("tiles").querySelector('.bub[data-place="' + CSS.escape(bulle.getAttribute("data-place")) + '"]'); if (foyer) (foyer.querySelector(".bubble") || foyer).focus({ preventScroll: true }); }
+    if (bulle) { foyer = $("viewLights").querySelector(["#tiles .bub[data-place=", "#plHors .bub[data-id="].map((q) => q + JSON.stringify(bulle.getAttribute("data-place") || bulle.getAttribute("data-id")) + "]").join()); if (foyer) (foyer.querySelector(".bubble") || foyer).focus({ preventScroll: true }); }
     if (garde) { cadre.scrollLeft = garde.cx; cadre.scrollTop = garde.cy; col.scrollTop = garde.col; }
   }
   function renderTiles0() {

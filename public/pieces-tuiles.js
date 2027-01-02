@@ -26,6 +26,7 @@
 
   const pieceAffichee = () => APP.view === "lights" && APP.room && APP.room !== "all" && !APP.cat;
   const equip = () => (APP.planEquip && APP.planEquip()) || null;
+  let choisiVu = null; // dernier widget choisi montré (rendre)
   const org = () => pieceAffichee() && ranger && APP.admin(); // mode Ranger des widgets (crayon du titre « Widgets »), jamais avec le mode Organiser du plan
   const C = () => APP.cartes;
   const E = () => APP.equipements;
@@ -52,7 +53,7 @@
       const l = placee(piece), y = l.filter((v) => cle(v) === cle(b))[0];
       if (!y || (!y.choix && (y.lieu || null) === (lieu || null))) return;
       const z = Object.assign({}, y, { n: y.n || nouvelN() }); delete z.choix; delete z.lieu; if (lieu) z.lieu = lieu;
-      envoyer(piece, l.map((v) => (v === y ? z : v)), () => { b = z; APP.banner("Météo : " + (lieu ? nom || nomLieu(lieu) : "Maison") + ".", "ok"); });
+      envoyer(piece, l.map((v) => (v === y ? z : v)), () => { if (choisi === cle(y)) choisi = cle(z); b = z; APP.banner("Météo : " + (lieu ? nom || nomLieu(lieu) : "Maison") + ".", "ok"); });
     };
   }
   const nouvelN = () => "w" + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
@@ -341,6 +342,33 @@
     }
     return b;
   }
+  // Widget « Météo » ou « Transports » choisi : sa ville, son arrêt ou sa destination (étape widgets-lieu, demande du 02/01) ; sur le widget, car la barre peut être hors de l'écran
+  function boutonLieu(w) {
+    const meteo = w.widget === "meteo", txt = meteo ? "Ville" : w.format === "compact" ? "Destination" : "Arrêt";
+    const li = bouton("pv-lieu", txt, txt + " du widget : changer", (e) => { e.stopPropagation(); if (meteo) APP.meteo.choisirVille(choixVille(w)); else modifierTransports(w); });
+    li.disabled = envoi || !lisible;
+    return li;
+  }
+  // Arrêt ou destination d'un widget « Transports » posé : l'aperçu de la fenêtre « Widgets », qui enregistre au lieu d'ajouter (modif : clé du widget)
+  function modifierTransports(w) {
+    const T = APP.transports;
+    if (envoi) return;
+    if (!T.suivis().length) { APP.banner("Aucun arrêt suivi : choisissez-en un dans Plus › Transports.", "warn"); return; }
+    const compact = w.format === "compact", b = { widget: w.widget, format: w.format, suivi: compact ? w.suivi : T.affiche(w) };
+    if (compact && w.direction) b.direction = w.direction;
+    ouvrirFen();
+    if (!fen) return;
+    if (compact) T.lireDirections();
+    const o = { b, txt: T.FORMATS[w.format], nom: "Transports", piece: APP.room, modif: cle(w) }, p = placeModif(o);
+    o.t = [p.l, p.h]; ouvrirApercu(o);
+  }
+  // Place du widget modifié : la sienne ; élargie pour « Toutes » (direction écrite sur chaque ligne) si la place est libre ; null : retiré entre-temps
+  function placeModif(o) {
+    const l = listeDe(o.piece), P = places(l, eqDe), y = l.filter((x) => cle(x) === o.modif)[0], p = y && P[o.modif], U = APP.transports.unique;
+    if (!p || o.b.format !== "compact" || U(o.b) || !U(y)) return p || null;
+    const q = { x: 0, y: p.y, l: COLS, h: p.h };
+    return libre(q, Object.keys(P).filter((k) => k !== o.modif).map((k) => P[k])) ? q : p;
+  }
   // Petite grille qui montre une taille (choix d'un widget, comme le sélecteur de widgets d'Android)
   function glyphe(l, h) {
     const s = el("span", "pv-glyphe", ""), W = 4, c = 5, g = 1.5;
@@ -476,6 +504,7 @@
   function fermerApercu() {
     const o = ap;
     if (!o) return;
+    if (o.modif) { fermerFen(); return; } // ouvert depuis le mode Ranger : y revenir
     oublierApercu();
     if (!fen) return;
     fen.body.replaceChildren(fen.pris, fen.note, fen.filtre, liste); rendreFen();
@@ -492,6 +521,18 @@
       APP.banner(o.nom + " : " + o.txt.toLowerCase() + " ajouté (" + fois(t[0], t[1]) + ")" + (b.choix ? " : choisissez sa ville dans le widget." : "."), "ok");
     });
   }
+  function enregistrerApercu() {
+    const o = ap, p = placeModif(o), l = placee(o.piece), y = l.filter((x) => cle(x) === o.modif)[0];
+    if (!y || !p) { fermerFen(); APP.banner("Ce widget n'est plus dans la pièce.", "warn"); return; }
+    const z = Object.assign({}, y, { n: y.n || nouvelN() }); delete z.suivi; delete z.direction;
+    z.suivi = o.b.suivi; if (o.b.direction) z.direction = o.b.direction;
+    envoyer(o.piece, l.map((x) => (x === y ? avecPlace(z, p) : x)), () => {
+      APP.transports.oublierChoix(z.n); // l'arrêt enregistré l'emporte sur celui choisi sur cet écran
+      if (choisi === o.modif) choisi = cle(z);
+      if (ap === o) fermerFen();
+      APP.banner(APP.transports.nomWidget(z) + " : enregistré.", "ok");
+    });
+  }
   // Villes proposées sous l'aperçu d'un widget « Météo »
   function villesApercu() {
     const z = el("div", "pv-apvilles"), b = ap.b;
@@ -506,17 +547,17 @@
     v("autre", "Autre ville", { choix: true });
     return z;
   }
-  // Arrêt suivi, puis destination, du widget « Transports » compact (sous l'aperçu, comme les villes)
+  // Arrêt suivi, puis destination (compact), du widget « Transports » (sous l'aperçu, comme les villes)
   function destinationsApercu() {
     const z = el("div", "pv-apdest"), b = ap.b, T = APP.transports, s = T.suivis().filter((x) => x.id === b.suivi)[0], l = T.directions(b.suivi);
     const groupe = (titre) => { const g = el("div", "pv-apvilles"); g.setAttribute("role", "group"); g.setAttribute("aria-label", titre); z.appendChild(el("div", "hb-sec", titre)); z.appendChild(g); return g; };
     const choix = (g, id, txt, on, change) => {
-      const k = bouton("b-small pv-apville" + (on ? " sel" : ""), txt, null, () => { ap.b = Object.assign({ widget: b.widget, format: b.format }, change); ap.t = tailleDe(ap.b, null); rendreApercu(); });
+      const k = bouton("b-small pv-apville" + (on ? " sel" : ""), txt, null, () => { ap.b = Object.assign({ widget: b.widget, format: b.format }, change); const p = ap.modif && placeModif(ap); ap.t = p ? [p.l, p.h] : tailleDe(ap.b, null); rendreApercu(); });
       k.setAttribute("aria-pressed", on ? "true" : "false"); k.setAttribute("data-ap", id); g.appendChild(k);
     };
     const ga = groupe("Arrêt suivi");
-    T.suivis().forEach((x) => choix(ga, "a-" + x.id, x.nom, x.id === b.suivi, T.cible(x.id)));
-    if (!s || s.vers) return z; // itinéraire : sa destination est son arrivée
+    T.suivis().forEach((x) => choix(ga, "a-" + x.id, x.nom, x.id === b.suivi, b.format === "compact" ? T.cible(x.id) : { suivi: x.id }));
+    if (b.format !== "compact" || !s || s.vers) return z; // itinéraire : sa destination est son arrivée
     const gd = groupe("Destination");
     if (!l) { gd.appendChild(el("span", "hb-note", "Lecture…")); return z; }
     l.forEach((x, i) => choix(gd, "d-" + i, x, x === b.direction, { suivi: b.suivi, direction: x }));
@@ -525,8 +566,8 @@
   }
   function rendreApercu() {
     if (!fen || !ap || aideOuverte) return;
-    const o = ap, r = resoudre(o.b), x = r.masque ? { b: o.b, absent: true } : r, l = listeDe(o.piece), plein = l.length >= max;
-    const deja = !o.b.widget && l.some((b) => cle(b) === cle(o.b)), meteo = o.b.widget === "meteo" && !!APP.meteo, dest = o.b.widget === "transports" && o.b.format === "compact" && !!APP.transports;
+    const o = ap, r = resoudre(o.b), x = r.masque ? { b: o.b, absent: true } : r, l = listeDe(o.piece), plein = !o.modif && l.length >= max;
+    const deja = !o.b.widget && l.some((b) => cle(b) === cle(o.b)), meteo = o.b.widget === "meteo" && !!APP.meteo, dest = o.b.widget === "transports" && (o.b.format === "compact" || !!o.modif) && !!APP.transports;
     const s = JSON.stringify([sig([x]), o.b, envoi, plein, deja, lisible, meteo && APP.meteo.lieux(), dest && [APP.transports.suivis().map((y) => [y.id, y.nom, y.vers]), APP.transports.directions(o.b.suivi)]]);
     if (s === apSig) return;
     apSig = s;
@@ -539,7 +580,7 @@
     if (dest) inf.appendChild(destinationsApercu());
     const note = el("p", "hb-note", x.absent ? "Cet appareil n'est plus disponible." : deja ? "Déjà dans la pièce." : plein ? max + " widgets au plus : retirez-en un pour en ajouter un autre." : "Aperçu avec les valeurs actuelles, sans commande.");
     inf.appendChild(note);
-    const a = bouton("b-main pv-apajout", envoi ? "Ajout…" : "Ajouter à la pièce", null, ajouterApercu);
+    const a = o.modif ? bouton("b-main pv-apajout", envoi ? "Enregistrement…" : "Enregistrer", null, enregistrerApercu) : bouton("b-main pv-apajout", envoi ? "Ajout…" : "Ajouter à la pièce", null, ajouterApercu);
     a.disabled = envoi || plein || deja || !lisible || !!x.absent; a.setAttribute("data-ap", "ajout"); inf.appendChild(a);
     // Le widget, inerte (ni appui, ni focus) ; réglages de lampe à part de ceux de la zone (instances), retirés avec l'aperçu
     const anciens = apInst, n0 = instances.length, k = bloc(x, false);
@@ -618,7 +659,8 @@
         t = setTimeout(() => {
           t = null; fait = true; geste = false;
           ranger = true; APP.organize = false; choisi = k.getAttribute("data-cle"); signature = "";
-          APP.banner("Widgets : faites glisser le widget choisi ou tirez sa poignée ; la croix d'un widget l'enlève. La coche ✓ du titre « Widgets » termine.", "ok");
+          const lieu = /^(meteo|transports)-/.test(k.getAttribute("data-genre") || ""); // étape widgets-lieu
+          APP.banner("Widgets : faites glisser le widget choisi ou tirez sa poignée" + (lieu ? ", ou changez son lieu par le bouton posé dessus" : "") + " ; la croix d'un widget l'enlève. La coche ✓ du titre « Widgets » termine.", "ok");
           APP.render();
         }, 600);
       });
@@ -636,6 +678,11 @@
     const v = $("viewLights"), right = v.querySelector(".right"), avant = $("stTous");
     if (sous) { if (z.parentNode !== avant.parentNode || z.nextSibling !== avant) avant.parentNode.insertBefore(z, avant); }
     else if (z.parentNode !== v || z.nextSibling !== right) v.insertBefore(z, right);
+  }
+  // Fait défiler la seule colonne (scrollIntoView déplacerait aussi les conteneurs masqués, sur smartphone) ; 12 px pour la poignée
+  function montrerEntier(k, c) {
+    const r = k.getBoundingClientRect(), q = c.getBoundingClientRect(), bas = r.bottom + 12 - q.bottom, haut = q.top - (r.top - 12);
+    if (haut > 0) c.scrollTop -= haut; else if (bas > 0) c.scrollTop += Math.min(bas, -haut);
   }
   function rendre() {
     const v = $("viewLights");
@@ -660,6 +707,8 @@
     if (s === signature) { if (!o) z.querySelectorAll(".pv-bloc.pv-panneau > .pv-panneau").forEach(essentiel); return; } // un panneau qui a grandi sur place (lampe : Blanc -> Couleur) est réduit de nouveau
     if (occupe()) { clearTimeout(retard); retard = setTimeout(() => APP.render(), 700); return; }
     signature = s;
+    const defil = z.scrollTop, montrerChoisi = o && choisi && choisi !== choisiVu;
+    choisiVu = choisi;
     retirerInstances(); z.replaceChildren();
     z.className = "pv-zone" + (montre ? "" : " hidden") + (o ? " pv-org" : "") + (sous ? " pv-dessous" : "");
     if (!montre) return;
@@ -704,6 +753,7 @@
           po.type = "button"; po.setAttribute("aria-label", "Redimensionner " + (y.widget ? nomWidget(y.b) : y.eq ? y.eq.nom : "le widget") + " (glisser)");
           po.addEventListener("pointerdown", (e) => tenir(e, k, c, "taille"));
           k.appendChild(po);
+          if (y.widget && moduleDe(y.b)) k.appendChild(boutonLieu(y.b));
         }
       }
       g.appendChild(k);
@@ -718,6 +768,8 @@
     }
     if (!eqs) g.appendChild(el("div", "pv-vide", "Lecture des appareils…"));
     z.appendChild(g);
+    z.scrollTop = defil; // la zone refaite reste où elle était ; un widget qui vient d'être choisi est montré en entier, bouton du lieu compris
+    if (montrerChoisi) { const k = g.querySelector(".pv-choisi"); if (k) montrerEntier(k, sous ? v.querySelector(".left") : z); }
     if (!o) g.querySelectorAll(".pv-bloc.pv-panneau > .pv-panneau").forEach(essentiel);
   }
   // Étape widgets-essentiel (demande du 17/12, audit S3 : « on doit pouvoir les afficher sans avoir à scroller dedans ») : un panneau plus haut que sa case

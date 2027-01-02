@@ -39,10 +39,10 @@ function bloc(b) {
     // choix: true = ville à choisir (jamais avec lieu) ; ni lieu ni choix = lieu principal (widgets d'avant)
     const n = b.n === undefined ? null : typeof b.n === 'string' && /^w[a-z0-9]{3,11}$/.test(b.n) ? b.n : false;
     const choix = b.choix === undefined ? null : b.choix === true && b.widget === 'meteo' && !lieu ? true : false;
-    // Widgets « Transports » (demande du 01/01) : compact = arrêt suivi (suivi, ID_SUIVI de modules/transports.mjs) et sa direction (absente : toutes, ou l'arrivée de l'itinéraire) ; complet : ni l'un ni
-    // l'autre (arrêt choisi sur chaque écran) ; suivi retiré depuis : le client le dit
-    const compact = b.widget === 'transports' && b.format === 'compact';
-    const suivi = compact ? (typeof b.suivi === 'string' && /^s[0-9a-f]{8}$/.test(b.suivi) ? b.suivi : false) : b.suivi === undefined ? null : false;
+    // Widgets « Transports » (demande du 01/01) : compact = arrêt suivi (suivi, ID_SUIVI de modules/transports.mjs) et sa direction (absente : toutes, ou l'arrivée de l'itinéraire) ; complet : suivi
+    // facultatif (arrêt montré d'office, chaque écran peut en choisir un autre), jamais de direction ; suivi retiré depuis : le client le dit
+    const transports = b.widget === 'transports', compact = transports && b.format === 'compact';
+    const suivi = b.suivi === undefined ? (compact ? false : null) : transports && typeof b.suivi === 'string' && /^s[0-9a-f]{8}$/.test(b.suivi) ? b.suivi : false;
     const direction = b.direction === undefined ? null : compact && directionValide(b.direction) ? b.direction : false;
     return f && f.includes(b.format) && lieu !== false && n !== false && choix !== false && suivi !== false && direction !== false && b.id === undefined && b.cap === undefined && b.element === undefined && b.panneau === undefined
       ? { widget: b.widget, format: b.format, ...(n ? { n } : {}), ...(lieu ? { lieu } : {}), ...(choix ? { choix } : {}), ...(suivi ? { suivi } : {}), ...(direction ? { direction } : {}) } : null;

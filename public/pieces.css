@@ -168,6 +168,9 @@
 /* Poignée du widget choisi (coin bas droit, 22 px, zone de 44 px) : glisser = redimensionner */
 .pv-poignee{position:absolute;right:-8px;bottom:-8px;z-index:5;width:22px;height:22px;min-height:0;padding:0;border-radius:50%;background:var(--sel);border:2px solid var(--neutre-100);cursor:nwse-resize;touch-action:none}
 .pv-poignee::after{content:"";position:absolute;inset:-14px;border-radius:50%}
+/* Étape widgets-lieu : « Ville », « Arrêt » ou « Destination » du widget choisi (coin bas gauche), 32 px, zone de 44 px */
+.pv-lieu{position:absolute;left:6px;bottom:6px;z-index:5;height:32px;min-height:0;margin:0;padding:0 12px;border:0;border-radius:var(--r-pilule);background:var(--sel);color:var(--neutre-0);font-size:13px;font-weight:600}
+.pv-lieu::after{content:"";position:absolute;inset:-6px}
 /* Étape widget-croix : croix de retrait dans le coin haut droit de chaque widget (mode Ranger ; dedans : la zone qui défile couperait un débordement), 22 px, zone de 44 px ; danger en rond (modèle .sdel, en petit) */
 .pv-croix{position:absolute;right:6px;top:6px;z-index:5;width:22px;height:22px;min-height:0;padding:0;margin:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--danger-59);border:0;color:var(--neutre-100)}
 .pv-croix::after{content:"";position:absolute;inset:-13px;border-radius:50%}

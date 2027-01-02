@@ -237,8 +237,9 @@
 .hi-cles{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0}
 .hi-cle{background:var(--carte-fond);border-radius:var(--r-carte-int);padding:8px 16px;min-width:0}
 .hi-cle dt{font-size:13px;color:var(--muted)}
-.hi-cle dd{margin:0;font-size:23px;font-weight:500;line-height:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.hi-cle small{font-size:13px;font-weight:400;color:var(--muted)}
+/* Précision (« le 10 déc. 2026 ») sous la valeur quand elle ne tient pas à côté : jamais coupée */
+.hi-cle dd{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;font-size:23px;font-weight:500;line-height:30px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.hi-cle small{font-size:13px;line-height:18px;font-weight:400;color:var(--muted)}
 .hi-principal{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:10px}
 .hi-double{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
 .hi-graphique,.hi-liste{display:flex;flex-direction:column;min-height:0}

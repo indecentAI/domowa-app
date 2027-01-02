@@ -588,7 +588,7 @@
   APP.surActualisation(() => charger(false), 59);
   APP.surTirer(() => charger(true), 59);
   // ---------- widgets « Transports » d'une pièce (genres transports-<format> de pieces-tuiles.js) ----------
-  // complet : la carte de l'accueil en hauteur (résumé, un bouton par arrêt suivi, prochains départs) ; arrêt choisi propre à chaque widget et à chaque écran (localStorage transports.widgets {n: suivi}).
+  // complet : la carte de l'accueil en hauteur (résumé, un bouton par arrêt suivi, prochains départs) ; arrêt enregistré avec le widget (suivi, facultatif), remplacé sur un écran par son bouton (localStorage transports.widgets).
   // compact {suivi, direction?} : départs d'une destination (direction de l'arrêt, ou arrivée de l'itinéraire) ; ses départs sont demandés au serveur (?dest=) : les 8 de l'arrêt peuvent n'en contenir aucun.
   const FORMATS = { complet: "Complet", compact: "Compact" }, CLE_W = "transports.widgets", VOULUE = 120000;
   const voulues = {}; // « suivi~direction » -> dernier affichage (ms) : demandée tant qu'un widget la montre
@@ -606,7 +606,11 @@
     if (neuve) setTimeout(() => charger(true), 0);
   }
   const suiviDe = (id) => suivis().filter((s) => s.id === id)[0] || null;
-  const arretDuWidget = (b) => (b.format === "compact" ? suiviDe(b.suivi) : suiviDe(b.n && choixW[b.n]) || suivis()[0] || null);
+  // Choix fait sur cet écran : « suivi » ou « suivi~arrêt enregistré alors » ; il ne vaut plus quand l'arrêt enregistré avec le widget a changé
+  const choixLocal = (b) => { const c = String((b.n && choixW[b.n]) || "").split("~"); return (c[1] || "") === (b.suivi || "") ? c[0] : ""; };
+  const arretDuWidget = (b) => (b.format === "compact" ? suiviDe(b.suivi) : suiviDe(choixLocal(b)) || suiviDe(b.suivi) || suivis()[0] || null);
+  // Boutons du complet : les trois premiers arrêts, celui enregistré avec le widget toujours compris
+  const boutonsDe = (b) => { const l = suivis(), s = suiviDe(b.suivi); return !s || l.indexOf(s) < 3 ? l.slice(0, 3) : l.slice(0, 2).concat([s]); };
   // Départs à montrer, ou null tant qu'ils ne sont pas lus
   function departsDe(b, s) {
     if (!s || !b.direction) return s ? s.departs : null;
@@ -619,7 +623,7 @@
   function signature(b) {
     vouloir(b);
     const s = arretDuWidget(b), l = departsDe(b, s);
-    return JSON.stringify([!!d, b.format === "compact" ? 0 : suivis().slice(0, 3).map((x) => [x.id, x.nom]), s && [s.id, s.nom, s.arret, s.vers, s.etat, perturbe(s)], l && l.map((x) => [x.route, x.direction, x.arrivee, quand(x), x.heure, x.theorique, x.retard, x.supprime])]);
+    return JSON.stringify([!!d, b.format === "compact" ? 0 : boutonsDe(b).map((x) => [x.id, x.nom]), s && [s.id, s.nom, s.arret, s.vers, s.etat, perturbe(s)], l && l.map((x) => [x.route, x.direction, x.arrivee, quand(x), x.heure, x.theorique, x.retard, x.supprime])]);
   }
   function signer() {
     const w = JSON.stringify(suivis().map((s) => [s.id, s.nom, s.etat, perturbe(s), s.departs, s.destinations]));
@@ -635,7 +639,7 @@
   const nomWidget = (b) => { if (b.format !== "compact") return "Transports · " + FORMATS[b.format]; const t = titres(b); return "Transports · " + t[0] + (t[1] ? " " + t[1] : "") + " · " + FORMATS.compact; };
   function widget(b) { return b.format === "compact" ? widgetCompact(b) : widgetComplet(b); }
   function widgetComplet(b) {
-    const w = el("div", "tp-w tp-w-complet", ""), s = arretDuWidget(b), l = suivis().slice(0, 3), dep = departsDe(b, s), vide = d && !suivis().length ? "Aucun arrêt suivi" : motifVide(s, dep);
+    const w = el("div", "tp-w tp-w-complet", ""), s = arretDuWidget(b), l = boutonsDe(b), dep = departsDe(b, s), vide = d && !suivis().length ? "Aucun arrêt suivi" : motifVide(s, dep);
     w.setAttribute("role", "group"); w.setAttribute("aria-label", "Transports");
     w.onclick = () => ouvrir(false);
     const t = el("button", "tp-wtete", ""); t.type = "button"; // son appui remonte au widget
@@ -646,7 +650,7 @@
       l.forEach((x) => {
         const on = !!s && x.id === s.id, k = el("button", "b-small tp-wsuivi" + (on ? " sel" : ""), x.nom);
         k.type = "button"; k.setAttribute("aria-pressed", on ? "true" : "false");
-        k.onclick = (e) => { e.stopPropagation(); choisirWidget(b.n, x.id); };
+        k.onclick = (e) => { e.stopPropagation(); choisirWidget(b, x.id); };
         z.appendChild(k);
       });
       w.appendChild(z);
@@ -675,13 +679,15 @@
     w.appendChild(u);
     return w;
   }
-  function choisirWidget(n, id) {
-    if (!n) return;
-    delete choixW[n]; choixW[n] = id;
+  function choisirWidget(b, id) {
+    if (!b.n) return;
+    delete choixW[b.n]; choixW[b.n] = id + (b.suivi ? "~" + b.suivi : "");
     Object.keys(choixW).slice(0, -100).forEach((k) => delete choixW[k]); // widgets retirés depuis longtemps
-    try { localStorage.setItem(CLE_W, JSON.stringify(choixW)); } catch (e) { /* stockage indisponible : choix de la séance */ }
+    garderChoix();
     APP.render();
   }
+  function garderChoix() { try { localStorage.setItem(CLE_W, JSON.stringify(choixW)); } catch (e) { /* stockage indisponible : choix de la séance */ } }
+  function oublierChoix(n) { if (choixW[n]) { delete choixW[n]; garderChoix(); } }
   // Aperçu du widget compact (Admin) : destination proposée d'office pour un arrêt (celle de son prochain départ), directions servies lues dans le réglage
   function cible(id) {
     const s = suiviDe(id) || choixAccueil();
@@ -706,7 +712,7 @@
   }
   // -> [directions], ou null tant qu'elles ne sont pas lues
   const directions = (id) => (choixDir ? choixDir[id] || [] : null);
-  APP.transports = { ouvrir: () => ouvrir(false), reglages: () => ouvrir(true), charger: () => charger(true), pastille, widget, FORMATS, signature, nomWidget, unique, cible, suivis, directions, lireDirections };
+  APP.transports = { ouvrir: () => ouvrir(false), reglages: () => ouvrir(true), charger: () => charger(true), pastille, widget, FORMATS, signature, nomWidget, unique, cible, suivis, directions, lireDirections, affiche: (b) => (arretDuWidget(b) || {}).id, oublierChoix };
   charger(true);
 })();
 // FIN

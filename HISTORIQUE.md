@@ -1,6 +1,7 @@
 # HISTORIQUE.md - évolutions (inutile pour coder)
 
 ## V3.2 - Historique de chaque appareil et pièce en 3D vivante
+- Révision 5 (02/01/2027) : pendant que la pièce en 3D tourne, l'en-tête des widgets s'efface aussi. Un appui long sur un widget change sa ville, son arrêt ou sa destination. Un appui juste après un geste rapide compte toujours ; « + » puis OFF laisse la lampe OFF. Historique : dates entières.
 - Révision 4 (01/01/2027) : la pièce en 3D se tourne au doigt à tout moment et repart de l'angle et du zoom où elle a été laissée. Pendant qu'elle tourne, ses boutons et son nom s'effacent ; un toucher les rend. Les noms ne clignotent plus quand « T » est décoché.
 - Révision 3 (01/01/2027) : en paysage, une languette range la colonne de droite (pièce, accueil, Appareils). Widgets « Transports » dans une pièce, ville gardée par chaque widget météo. La pièce en 3D repart après 1 à 30 secondes, ses murs changent en fondu, la lumière entre par les portes ouvertes.
 - Révision 2 (01/01/2027) : dans une pièce, meubles, portes et fenêtres se glissent par n'importe quel point ; deux doigts l'agrandissent ; « T » masque le texte des appareils ; sa vitesse de rotation se règle (crayon). En paysage, une flèche masque les onglets de la barre latérale.
@@ -10,8 +11,9 @@
 - Pièce en 3D : une seule teinte, le soleil entre par les fenêtres selon l'heure et la boussole de la pièce ; la pièce tourne lentement, un appui l'arrête. Tout éclairage ON, guirlande comprise, éclaire les murs.
 - Correction : meubles, dimensions et places d'une pièce ne sont plus effacés par un écran ouvert depuis longtemps.
 - Accueil : une pièce sans appareil n'a plus de carte ; elle reste dans l'écran Pièces. Ajout d'un appareil : choix de sa pièce. Thèmes clairs plus nets. Écran Plus sur deux colonnes.
-- Appareils : température mesurée dans la fiche d'un chauffage, un bouton par mode d'alarme, état du garage en toutes lettres, recherche dans « Tous ».
-- Application Android : « Changer de serveur » se trouve dans Plus › Réglages › Serveur.
+- Appareils : température mesurée dans la fiche d'un chauffage, un bouton par mode d'alarme, état du garage en toutes lettres, recherche dans « Tous ». Application Android : « Changer de serveur » se trouve dans Plus › Réglages › Serveur.
+
+Technique (révision 5, étapes 59 à 64) : public/tenir.js (APP.tenir) retient la page sous un réglage au doigt ; OFF annule un réglage de lampe en attente ; installation Android : Retour aussitôt après « Installer le serveur » ne mélange plus deux écrans.
 
 Technique (révision 4, étapes 57 et 58) : public/plan-seule.js (boutons de la pièce effacés pendant la rotation) ; bouton « Orienter » retiré. Chaînes pieces-vues et guide vertes ; publiée sans banc complet, à la demande de l'utilisateur.
 

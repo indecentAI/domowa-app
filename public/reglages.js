@@ -279,7 +279,7 @@
       N.bOn = el("button", "q-seg", ""); N.bOn.innerHTML = ICON_POWER + "<span>ON</span>";
       N.bOff = el("button", "q-seg", ""); N.bOff.innerHTML = ICON_POWER + "<span>OFF</span>";
       N.bOn.onclick = function () { opts.on(true); };
-      N.bOff.onclick = function () { opts.on(false); };
+      N.bOff.onclick = function () { clearTimeout(timer); timer = null; opts.on(false); }; // étape appui-perdu : un réglage encore en attente (0,6 s après « + ») partait après OFF et remettait la lampe ON
       seg.appendChild(N.bOn); seg.appendChild(N.bOff); c1.appendChild(seg);
     }
     if (!aLum) return;

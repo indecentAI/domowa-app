@@ -207,8 +207,12 @@ body.busy .tiles{pointer-events:none}
 .left.pl-seule>.pl-tete{top:var(--gain)}
 .left.pl-seule .pl-cadre.pl-vol{isolation:isolate} /* formes et noms toujours sous ces boutons */
 .left.pl-seule:not(.pl-rendue)>.selbar,.left.pl-seule:not(.pl-rendue)>.pl-tete{opacity:0;visibility:hidden}
+/* étape widgets-epures : de même pour l'en-tête des widgets (44 px : sa hauteur) et la languette de la colonne */
+.pv-tete,#viewLights>.co-languette{transition:opacity var(--t-ecran),visibility var(--t-ecran)}
+#viewLights.pv-epure .pv-tete{margin-bottom:-44px}
+#viewLights.pv-epure :is(.pv-tete,.co-languette){opacity:0;visibility:hidden}
 .pl-glisse .pl-cadre.pl-vol{overflow:hidden} /* pièce qui change de taille : sans barre de défilement d'un instant */
-.left:has(.zoome) .pl-tete .pl-crayon{background:var(--surface-16)} /* pièce agrandie : ses boutons peuvent être devant une fenêtre ou un meuble clair */
+.left:is(:has(.zoome),.pl-rendue) .pl-tete .pl-crayon{background:var(--surface-16)} /* pièce agrandie, ou boutons revenus sous le doigt : ils peuvent être devant un nom, une fenêtre ou un meuble clair */
 .pl-ic{display:none}
 /* ligne du haut étroite (smartphone, tablette panneau ouvert) : « Widgets » et « Tout sélectionner » en icônes, toujours une seule ligne */
 @container (max-width:540px){
